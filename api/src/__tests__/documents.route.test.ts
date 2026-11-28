@@ -851,6 +851,24 @@ describe('GET /documents/:id/edit', () => {
     expect(res.body.document.dados_json.investimento).toBe('20.000,00');
   });
 
+  // Regressão do "=== 2 ? 2 : 1": a proposta no Moderno clássico (modelo 5) tem que reabrir no 5, não no 1.
+  it('modelo-5 (Moderno clássico) reabre como modelo 5', async () => {
+    mockSingle
+      .mockResolvedValueOnce({ data: {
+        id: DOC_UUID, tipo: 'propostaSolar', cliente_nome: 'Adelides',
+        dados_json: { codigo: '202600010036', investimento: '20.000,00' },
+        modelo_usado: 'modelo-5', content: '<html>proposta</html>',
+        codigo_curto: '20260036', created_at: '2026-11-28T03:41:43.000Z',
+      } })
+      .mockResolvedValueOnce({ data: { slug: 'aiorosgroup' } })
+      .mockResolvedValueOnce({ data: { plano: 'pro', is_admin: false } });
+
+    const res = await request(app).get(`/documents/${DOC_UUID}/edit`).set('Authorization', AUTH);
+
+    expect(res.status).toBe(200);
+    expect(res.body.document.modelo_numero).toBe(5);
+  });
+
   it('retorna 404 pra doc de outro usuario', async () => {
     mockSingle.mockResolvedValueOnce({ data: null });
     const res = await request(app).get(`/documents/${DOC_UUID}/edit`).set('Authorization', AUTH);

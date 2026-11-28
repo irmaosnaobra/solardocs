@@ -20,7 +20,8 @@ export interface DocEdicao {
   // (a trava de verdade é a do servidor, que responde 409 cliente_diferente).
   pode_trocar_cliente: boolean;
   dados_json: Record<string, unknown>;
-  modelo_numero: 1 | 2 | 3;
+  // 4 e 5 só existem na proposta solar (Completa + Banco e Moderno clássico).
+  modelo_numero: 1 | 2 | 3 | 4 | 5;
   content: string;
   codigo: string | null;
   codigo_curto: string | null;

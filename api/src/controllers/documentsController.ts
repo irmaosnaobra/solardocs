@@ -30,7 +30,7 @@ const generateSchema = z.object({
   cliente_nome_avulso: z.string().min(2).optional(),
   fields: z.record(z.string(), z.unknown()),
   useTemplate: z.boolean().optional().default(false),
-  modeloNumero: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional().default(1),
+  modeloNumero: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional().default(1),
 });
 
 // Tipos que aceitam modo rapido (so nome do cliente, sem cadastro)
@@ -43,7 +43,7 @@ const TIPOS_MODO_RAPIDO = ['vistoria', 'propostaSolar', 'propostaOffGrid'];
 const regenerateSchema = z.object({
   fields: z.record(z.string(), z.unknown()),
   useTemplate: z.boolean().optional().default(true),
-  modeloNumero: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional().default(1),
+  modeloNumero: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional().default(1),
   cliente_nome_avulso: z.string().min(2).optional(),
   // Só vale para quem pode trocar de cliente (ilimitado e admin). Plano com limite que
   // mande um id diferente do salvo recebe 409: editar não gasta cota, então não pode
@@ -1000,9 +1000,9 @@ export async function getDocumentForEdit(req: Request, res: Response): Promise<v
         // 'modelo-2' → 2. Sem isso a reedição cairia sempre no modelo padrão e
         // trocaria o layout da proposta que o cliente já tinha aberto. O 3 (Moderno
         // com capa) entrou em 24/08/2026 e precisou entrar aqui junto: preso em
-        // "=== 2 ? 2 : 1", reabrir uma proposta com capa devolvia o modelo 1.
-        modelo_numero: [2, 3, 4].includes(Number(String(doc.modelo_usado || '').replace(/\D/g, '')))
-          ? (Number(String(doc.modelo_usado || '').replace(/\D/g, '')) as 2 | 3 | 4)
+        // "=== 2 ? 2 : 1", reabrir uma proposta com capa devolvia o modelo 1. O 5 (Moderno clássico) também.
+        modelo_numero: [2, 3, 4, 5].includes(Number(String(doc.modelo_usado || '').replace(/\D/g, '')))
+          ? (Number(String(doc.modelo_usado || '').replace(/\D/g, '')) as 2 | 3 | 4 | 5)
           : 1,
         content: doc.content ?? '',
         codigo: (dados.codigo as string) ?? null,

@@ -18,7 +18,7 @@ import { useViaCep, type ViaCepAchado } from '@/hooks/useViaCep';
 import { comporEndereco, enderecoLegado, maskCep, temPartesDoEndereco } from '@/utils/enderecoCliente';
 import { chaveCliente } from '@/utils/chaveCliente';
 import { cpfValido, cnpjValido, maskCpf, maskCnpj as maskCnpjDoc } from '@/utils/documento';
-import { Home, Building2, Factory, Layers, Mountain, Car, Grid3x3, FileText, LineChart, BookOpen, Images } from 'lucide-react';
+import { Home, Building2, Factory, Layers, Mountain, Car, Grid3x3, FileText, LineChart, BookOpen, Images, History } from 'lucide-react';
 import styles from '../documentos.module.css';
 import FinanciamentoCampos from '@/components/FinanciamentoCampos/FinanciamentoCampos';
 import {
@@ -542,9 +542,11 @@ export default function PropostaSolarPage() {
   // · 3 = o MESMO Moderno com uma folha de rosto na frente (pedido do Eduardo
   // Boso, 21/08/2026: "falta uma capa na proposta"). O 3 nao muda o 2 — quem
   // ja' manda o Moderno continua mandando exatamente o mesmo PDF.
+  // · 5 = "Moderno clássico": o Moderno de antes de 18/11/2026 (página contínua, sem capa), que
+  // clientes pediram de volta. Mesmas contas do 2; não herda nenhuma regra do 4.
   // Proposta nova abre sempre no 4. Só o rascunho (que guarda o modelo) e a edição de proposta
   // antiga (que traz o modelo dela) mudam isso.
-  const [modelo, setModelo] = useState<1 | 2 | 3 | 4>(4);
+  const [modelo, setModelo] = useState<1 | 2 | 3 | 4 | 5>(4);
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState<GeneratedDoc | null>(null);
   // Corrigindo uma proposta JÁ emitida: volta pro form com tudo preenchido e o
@@ -670,7 +672,7 @@ export default function PropostaSolarPage() {
       const d = JSON.parse(raw);
       if (d.clienteNome) setClienteNome(d.clienteNome);
       // O modelo que a pessoa escolheu no rascunho continua.
-      if (d.modelo === 1 || d.modelo === 2 || d.modelo === 3 || d.modelo === 4) setModelo(d.modelo);
+      if (d.modelo === 1 || d.modelo === 2 || d.modelo === 3 || d.modelo === 4 || d.modelo === 5) setModelo(d.modelo);
       if (d.cidadeUf) setCidadeUf(d.cidadeUf);
       if (d.fields) {
         // Rascunho antigo não tem os campos da Completa + Banco: valem os padrões de agora.
@@ -855,7 +857,7 @@ export default function PropostaSolarPage() {
       setClienteNome(String(d.cliente_nome || ''));
       const cid = String(dados.cidade || '').trim(), uf = String(dados.uf || '').trim();
       if (cid || uf) setCidadeUf([cid, uf].filter(Boolean).join(' - '));
-      setModelo(d.modelo_numero === 2 ? 2 : d.modelo_numero === 3 ? 3 : d.modelo_numero === 4 ? 4 : 1);
+      setModelo(d.modelo_numero === 2 ? 2 : d.modelo_numero === 3 ? 3 : d.modelo_numero === 4 ? 4 : d.modelo_numero === 5 ? 5 : 1);
       setGenerated({
         content: String(d.content || ''),
         modelo_usado: `modelo-${d.modelo_numero}`,
@@ -1720,6 +1722,13 @@ export default function PropostaSolarPage() {
                 titulo="Moderno com capa"
                 desc="o mesmo, com folha de rosto na frente"
                 selo={seloNovoModernoAtivo() ? 'Novo' : undefined}
+              />
+              <Escolha
+                on={modelo === 5}
+                icone={History}
+                onClick={() => setModelo(5)}
+                titulo="Moderno clássico"
+                desc="o Moderno de antes de novembro"
               />
             </Escolhas>
           </div>
