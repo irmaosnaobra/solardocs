@@ -31,7 +31,7 @@ export default function ProcuracaoPage() {
     slug: 'procuracao',
     aoCarregar: (d) => {
       setClienteId(d.cliente_id ?? '');
-      setModelo(d.modelo_numero);
+      setModelo(d.modelo_numero === 2 || d.modelo_numero === 3 ? d.modelo_numero : 1);
       setFields(f => mesclarCampos(f, d.dados_json));
     },
   });

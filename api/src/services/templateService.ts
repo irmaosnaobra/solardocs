@@ -10,6 +10,7 @@ import {
 } from './templates/propostaSolarPartes';
 import { normalizarFinanciamento } from './propostaFinanciamento';
 import { propostaModernoHtml } from './templates/propostaModerno';
+import { propostaModernoClassicoHtml } from './templates/propostaModernoClassico';
 import { fotoSegura, logoSegura } from './templates/propostaModernoPaginas';
 import { medidasLogo } from './templates/propostaModernoLogo';
 import { normalizarAssinatura, formatarCpf, formatarCnpj, CPF_OCULTO, documentoVazio } from '../utils/documentoBr';
@@ -86,7 +87,7 @@ export function generateFromTemplate(
   company: Company,
   client: Client,
   fields: Record<string, unknown>,
-  modelo: 1 | 2 | 3 | 4 = 1,
+  modelo: 1 | 2 | 3 | 4 | 5 = 1,
   // out opcional: propostaSolar preenche out.resumo com o texto pro WhatsApp
   // (mesmos números do PDF). Outros tipos ignoram — não afeta chamadas existentes.
   out?: { resumo?: string },
@@ -110,7 +111,7 @@ function gerarDoTemplate(
   company: Company,
   client: Client,
   fields: Record<string, unknown>,
-  modelo: 1 | 2 | 3 | 4,
+  modelo: 1 | 2 | 3 | 4 | 5,
   out?: { resumo?: string }
 ): string {
   switch (type) {
@@ -160,6 +161,9 @@ function gerarDoTemplate(
         return propostaSolarCompleta(company, client, fields);
       }
       if (modelo === 3) return propostaSolarM1(company, client, fields, out, { capa: true });
+      // Modelo 5 = "Moderno clássico": o Moderno de antes de 18/11/2026 (página contínua, sem capa), com as mesmas
+      // contas do 2 (mesmo corpo de cálculo; só o desenho muda, em templates/propostaModernoClassico.ts).
+      if (modelo === 5) return propostaSolarM1(company, client, fields, out, { classico: true });
       return modelo === 2
         ? propostaSolarM1(company, client, fields, out)
         : propostaSolar1Pagina(company, client, fields, out);
@@ -2408,7 +2412,7 @@ ${CSS_MODELO1}
 </body></html>`;
 }
 
-function propostaSolarM1(company: Company, client: Client, f: Record<string, unknown>, out?: { resumo?: string }, opts?: { capa?: boolean; fioB?: boolean }): string {
+function propostaSolarM1(company: Company, client: Client, f: Record<string, unknown>, out?: { resumo?: string }, opts?: { capa?: boolean; fioB?: boolean; classico?: boolean }): string {
   // CAPA (modelo 3). O corpo da proposta e' EXATAMENTE o mesmo do modelo 2 — a capa
   // e' uma folha a mais na frente, nao um segundo template. Se fossem dois templates,
   // toda mudanca futura teria que ser feita duas vezes e uma delas seria esquecida.
@@ -2639,7 +2643,7 @@ function propostaSolarM1(company: Company, client: Client, f: Record<string, unk
   const nomeCliente = String(client.nome || '').trim();
   const cidadeEmpresa = String((company as { cidade?: string }).cidade || '').trim();
   const cnpjEmpresaAssin = assin?.empresa.cnpj ? `CNPJ ${formatarCnpj(assin.empresa.cnpj)}` : (contatoDoc.cnpjDoc ? `CNPJ ${pCnpj(contatoDoc.cnpjDoc)}` : '');
-  return propostaModernoHtml({
+  const dados: Parameters<typeof propostaModernoHtml>[0] = {
     comCapa,
     palette,
     contato: { ...contatoDoc, logo: logoSegura(contatoDoc.logo) },
@@ -2700,7 +2704,10 @@ function propostaSolarM1(company: Company, client: Client, f: Record<string, unk
       paineis: garPaineis, inversorUnico: garInversor, inversoresDiferentes: garInvDiferentes !== '', estrutura: garEstrutura,
       instalacao: garInstalacao, instalacaoUnidade: garInstalacaoUnidade, bateria: bateriaGarantia, extras: garExtras,
     },
-  });
+  };
+  // Modelo 5 (Moderno clássico): os mesmos dados, no desenho de antes de 18/11/2026.
+  if (opts?.classico) return propostaModernoClassicoHtml({ ...dados, comCapa: false, validadeLongo: validade.longo });
+  return propostaModernoHtml(dados);
 }
 
 // ════════════════════════════════════════════════════════════
