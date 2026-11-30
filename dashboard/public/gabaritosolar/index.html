@@ -240,6 +240,16 @@ p{margin:0}
     <div class="wrap">
       <div class="hero-txt">
         <h1 id="t-hero">O cliente falou <span class="nw">“vou pensar”</span>. A resposta está na página certa.</h1>
+        <script>
+          // Título por anúncio: utm_content chega como "AD8|<id do anúncio>"; vale só o que vem antes do primeiro "|".
+          (function () {
+            try {
+              var v = (new URLSearchParams(location.search).get('utm_content') || '').split('|')[0].replace(/\s+/g, '').toLowerCase();
+              var t = { ad8: 'O cliente visualizou e sumiu. A mensagem certa está na página certa.', ad9: 'O cliente achou mais barato. A resposta está na página certa.' }[v];
+              if (t) document.getElementById('t-hero').textContent = t;
+            } catch (e) {}
+          })();
+        </script>
         <p class="lead">Gabarito Solar: 87 páginas visuais da venda de energia solar, organizadas por cor.</p>
       </div>
       <figure class="hero-img">
