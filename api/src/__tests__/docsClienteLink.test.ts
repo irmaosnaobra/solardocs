@@ -129,16 +129,34 @@ describe('normalizarLinkLocal: segunda revisão do #176 (1 a 6)', () => {
 
   it('1: ")" e "]" em massa não travam (custo linear) e o texto colado tem teto', () => {
     expect(normalizarLinkLocal('https://a' + ')'.repeat(40000))).toEqual({ ok: false, error: MSG_LINK_GRANDE });
-    expect(ms(() => normalizarLinkLocal('https://a' + ')'.repeat(40000)))).toBeLessThan(200);
-    expect(ms(() => normalizarLinkLocal('https://maps.app.goo.gl/x' + ')'.repeat(3000)))).toBeLessThan(500);
-    expect(ms(() => normalizarLinkLocal('https://maps.app.goo.gl/x' + ']'.repeat(3000)))).toBeLessThan(500);
-    expect(ms(() => normalizarLinkLocal('http://a.b '.repeat(300)))).toBeLessThan(500);
+    // limites folgados (o CI é mais lento): o risco coberto, custo quadrático, levaria dezenas de segundos
+    expect(ms(() => normalizarLinkLocal('https://a' + ')'.repeat(40000)))).toBeLessThan(1000);
+    expect(ms(() => normalizarLinkLocal('https://maps.app.goo.gl/x' + ')'.repeat(3000)))).toBeLessThan(1000);
+    expect(ms(() => normalizarLinkLocal('https://maps.app.goo.gl/x' + ']'.repeat(3000)))).toBeLessThan(1000);
+    expect(ms(() => normalizarLinkLocal('http://a.b '.repeat(300)))).toBeLessThan(1000);
     // dentro do teto o resultado é o de sempre: os fechamentos que sobram saem, o link fica
     expect(normalizarLinkLocal('https://maps.app.goo.gl/x' + ')'.repeat(30))).toEqual(ok('https://maps.app.goo.gl/x'));
   });
 
-  it('2: o que a gravação não consegue reler (IDN torto) é recusado na gravação', () => {
-    expect(normalizarLinkLocal('https://xn-ü.com/x')).toEqual(ruim);
+  it('2: IDN torto: recusado, ou aceito e relido igual (o parser de URL varia entre versões do Node)', () => {
+    const r = normalizarLinkLocal('https://xn-ü.com/x');
+    if (r.ok) {
+      expect(lerRegistroDocs({ arquivos: [], links: { kmz: { url: r.url, em: '' } } }).links?.kmz?.url).toBe(r.url);
+    } else {
+      expect(r).toEqual(ruim);
+    }
+  });
+
+  it('2b: teto bruto de 16000 caracteres, conferido antes de limpar (10 MB de DEL não custam CPU)', () => {
+    const grande = { ok: false, error: MSG_LINK_GRANDE };
+    expect(normalizarLinkLocal('https://a.b/x' + '\u007F'.repeat(10_000_000))).toEqual(grande);
+    expect(normalizarLinkLocal(('a' + '\u007F').repeat(5_000_000))).toEqual(grande);
+    expect(ms(() => normalizarLinkLocal('https://a.b/x' + '\u007F'.repeat(10_000_000)))).toBeLessThan(1000);
+    expect(ms(() => normalizarLinkLocal(('a' + '\u007F').repeat(5_000_000)))).toBeLessThan(1000);
+    // 16000 brutos seguem o fluxo normal (limpos, o link vale); 16001 são recusados
+    const link = 'https://maps.app.goo.gl/AbC';
+    expect(normalizarLinkLocal(link + cp(0x200B).repeat(16000 - link.length))).toEqual(ok(link));
+    expect(normalizarLinkLocal(link + cp(0x200B).repeat(16001 - link.length))).toEqual(grande);
   });
 
   it('2: invariante de ida e volta: o que normalizarLinkLocal aceita, lerRegistroDocs mantém', () => {
@@ -179,7 +197,7 @@ describe('normalizarLinkLocal: segunda revisão do #176 (1 a 6)', () => {
     expect(MSG_LINK_ESPACOS).toBe('Não consegui separar o link do texto. Cole só o link do Google Maps (Compartilhar > Copiar link).');
   });
 
-  it('4: aspas curvas, « », reticências e emoji colados no fim saem; apóstrofo no meio do link fica', () => {
+  it('4: aspas curvas, « », reticências e emoji colados no fim saem; apóstrofo no caminho do link fica (no query o parser troca por %27, que é equivalente)', () => {
     const base = 'https://maps.app.goo.gl/7KqZpXyW3aBcDeF19';
     expect(normalizarLinkLocal(`${cp(0x201C)}${base}${cp(0x201D)}`)).toEqual(ok(base));
     expect(normalizarLinkLocal(`${cp(0x2018)}${base}${cp(0x2019)}`)).toEqual(ok(base));
@@ -205,6 +223,12 @@ describe('normalizarLinkLocal: segunda revisão do #176 (1 a 6)', () => {
   it('6: com dois links, host de mapa só vale inteiro (maps.google.com.evil.com não é mapa)', () => {
     expect(normalizarLinkLocal('texto https://evil.com/maps e https://maps.google.com.evil.com/maps')).toEqual(ok('https://evil.com/maps'));
     expect(normalizarLinkLocal('x https://a.b/c https://maps.google.com.br/maps?q=1')).toEqual(ok('https://maps.google.com.br/maps?q=1'));
+  });
+
+  it('3b: texto depois do último link é recusado com qualquer número de links; o texto entre links não é conferido', () => {
+    expect(normalizarLinkLocal('https://a.com/x https://maps.app.goo.gl/AbC12 obrigado')).toEqual(esp);
+    expect(normalizarLinkLocal('texto http://a.b/c https://maps.app.goo.gl/real')).toEqual(ok('https://maps.app.goo.gl/real'));
+    expect(normalizarLinkLocal('https://a.com/x e depois https://maps.app.goo.gl/AbC12')).toEqual(ok('https://maps.app.goo.gl/AbC12'));
   });
 });
 

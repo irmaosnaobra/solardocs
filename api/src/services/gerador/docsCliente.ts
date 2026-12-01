@@ -362,8 +362,13 @@ export function slotsDoRegistro(reg: Pick<RegistroDocs, 'arquivos' | 'links'>): 
 }
 
 const LIMITE_LINK = 2000;
-/** Texto colado maior que isto nem é analisado (2 x o limite do link): o PUT aceita corpo de até 10 MB e a análise não pode virar custo de CPU. */
+/**
+ * Dois tetos para o texto colado, porque o PUT aceita corpo de até 10 MB e a análise não pode virar custo de CPU:
+ * BRUTO (16000), conferido antes de qualquer limpeza (os `replace` de tabs e invisíveis também custam em texto enorme), e COLADO (4000, 2 x o
+ * limite do link), conferido depois de tirar tabs, invisíveis e espaços das pontas.
+ */
 const LIMITE_TEXTO_COLADO = 4000;
+const LIMITE_TEXTO_BRUTO = 4 * LIMITE_TEXTO_COLADO;
 export const MSG_LINK_INVALIDO = 'Cole o link do Google Maps ou as coordenadas (ex.: -18.9186, -48.2772).';
 export const MSG_LINK_GRANDE = 'O link é grande demais (máximo 2000 caracteres). Cole o link curto do Google Maps (Compartilhar > Copiar link).';
 
@@ -458,18 +463,21 @@ const sobraTexto = (resto: string): boolean =>
  * O que a pessoa colou no lugar do KMZ: URL http(s) (Google Maps longo, `maps.app.goo.gl` curto ou outro), ou coordenadas "lat, lng"
  * (vírgula, ponto e vírgula ou espaço), com 4 casas decimais ou mais nas duas, que viram o link do Google Maps.
  * Tolera: caracteres invisíveis e de controle; link no meio de um texto (vale o primeiro link de mapa, ou o primeiro link, sem a pontuação
- * final); domínio de mapa sem `https://`. Texto DEPOIS do link (ou espaço dentro do endereço, que o parte em dois) é recusado; texto antes do link é aceito.
+ * final); domínio de mapa sem `https://`. Texto DEPOIS do último link (ou espaço dentro do endereço, que o parte em dois) é recusado, com um link ou com vários; texto antes do link é aceito; com 2 ou mais links o texto entre eles não é conferido.
  * Guarda `new URL(t).href` (esquema em minúsculas). Recusa usuário/senha na URL, host IP e localhost. Link com mais de 2000 caracteres
- * tem mensagem própria. Qualquer outra coisa é recusada com a mensagem que diz o que colar (nunca em silêncio).
+ * (ou texto colado com mais de 16000 caracteres brutos, ou 4000 depois da limpeza) tem mensagem própria. Qualquer outra coisa é recusada com a mensagem que diz o que colar (nunca em silêncio).
  */
 export function normalizarLinkLocal(texto: unknown): { ok: true; url: string } | { ok: false; error: string } {
+  if (typeof texto === 'string' && texto.length > LIMITE_TEXTO_BRUTO) return { ok: false, error: MSG_LINK_GRANDE };
   const t = typeof texto === 'string' ? texto.replace(/[\t\r\n]+/g, ' ').replace(RE_INVISIVEIS, '').trim() : '';
   if (!t) return { ok: false, error: MSG_LINK_INVALIDO };
   if (t.length > LIMITE_TEXTO_COLADO) return { ok: false, error: MSG_LINK_GRANDE };
   const achados = [...t.matchAll(/https?:\/\/\S+/gi)];
   let candidato: string | null = null;
   if (achados.length) {
-    if (!achados.slice(1).length && sobraTexto(t.slice((achados[0].index ?? 0) + achados[0][0].length))) return { ok: false, error: MSG_LINK_ESPACOS };
+    // Texto DEPOIS do último link (qualquer número de links) é recusado; o texto ENTRE links não é conferido.
+    const ult = achados[achados.length - 1];
+    if (sobraTexto(t.slice((ult.index ?? 0) + ult[0].length))) return { ok: false, error: MSG_LINK_ESPACOS };
     const limpos = achados.map((m) => cortarPontuacao(m[0]));
     candidato = limpos.find(ehLinkDeMapa) ?? limpos[0];
   } else if (RE_MAPAS_SEM_ESQUEMA.test(t)) {
