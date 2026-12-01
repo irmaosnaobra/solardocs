@@ -93,7 +93,7 @@ describe('normalizarLinkLocal: revisão do #176 (B a F)', () => {
     expect(normalizarLinkLocal('https://www.google.com/maps?q=Rua Goiás 845')).toEqual(esp);
     expect(normalizarLinkLocal('www.google.com/maps/place/Rua+X, 123')).toEqual(esp);
     expect(normalizarLinkLocal('https://maps.app.goo.gl/AbC obrigado')).toEqual(esp);
-    expect(MSG_LINK_ESPACOS).toBe('O link tem espaços. Cole o link curto do Google Maps (Compartilhar > Copiar link).');
+    expect(MSG_LINK_ESPACOS).toBe('Não consegui separar o link do texto. Cole só o link do Google Maps (Compartilhar > Copiar link).');
     expect(normalizarLinkLocal('Rua X, 123 https://maps.app.goo.gl/AbC')).toEqual(ok('https://maps.app.goo.gl/AbC'));
     expect(normalizarLinkLocal('  https://maps.app.goo.gl/AbC  .')).toEqual(ok('https://maps.app.goo.gl/AbC'));
     expect(normalizarLinkLocal('https://maps.app.goo.gl/AbC https://outro.com/x')).toEqual(ok('https://maps.app.goo.gl/AbC'));
@@ -116,6 +116,95 @@ describe('normalizarLinkLocal: revisão do #176 (B a F)', () => {
     expect(normalizarLinkLocal('waze.com/ul?ll=1,2')).toEqual(ok('https://waze.com/ul?ll=1,2'));
     expect(normalizarLinkLocal('ul.waze.com/ul?q=x')).toEqual(ok('https://ul.waze.com/ul?q=x'));
     expect(normalizarLinkLocal('maps.apple.com/?q=x')).toEqual(ok('https://maps.apple.com/?q=x'));
+  });
+});
+
+// Segunda revisão do #176 (01/12): desempenho, ida e volta com a leitura, texto antes/depois do link, sinais colados no fim e domínios de mapa.
+describe('normalizarLinkLocal: segunda revisão do #176 (1 a 6)', () => {
+  const ok = (url: string) => ({ ok: true, url });
+  const ruim = { ok: false, error: MSG_LINK_INVALIDO };
+  const esp = { ok: false, error: MSG_LINK_ESPACOS };
+  const cp = (...n: number[]) => String.fromCodePoint(...n);
+  const ms = (f: () => unknown): number => { const t0 = process.hrtime.bigint(); f(); return Number(process.hrtime.bigint() - t0) / 1e6; };
+
+  it('1: ")" e "]" em massa não travam (custo linear) e o texto colado tem teto', () => {
+    expect(normalizarLinkLocal('https://a' + ')'.repeat(40000))).toEqual({ ok: false, error: MSG_LINK_GRANDE });
+    expect(ms(() => normalizarLinkLocal('https://a' + ')'.repeat(40000)))).toBeLessThan(200);
+    expect(ms(() => normalizarLinkLocal('https://maps.app.goo.gl/x' + ')'.repeat(3000)))).toBeLessThan(500);
+    expect(ms(() => normalizarLinkLocal('https://maps.app.goo.gl/x' + ']'.repeat(3000)))).toBeLessThan(500);
+    expect(ms(() => normalizarLinkLocal('http://a.b '.repeat(300)))).toBeLessThan(500);
+    // dentro do teto o resultado é o de sempre: os fechamentos que sobram saem, o link fica
+    expect(normalizarLinkLocal('https://maps.app.goo.gl/x' + ')'.repeat(30))).toEqual(ok('https://maps.app.goo.gl/x'));
+  });
+
+  it('2: o que a gravação não consegue reler (IDN torto) é recusado na gravação', () => {
+    expect(normalizarLinkLocal('https://xn-ü.com/x')).toEqual(ruim);
+  });
+
+  it('2: invariante de ida e volta: o que normalizarLinkLocal aceita, lerRegistroDocs mantém', () => {
+    const entradas = [
+      'https://maps.app.goo.gl/AbC123xyz', 'https://maps.app.goo.gl/7KqZpXyW3aBcDeF19', 'http://maps.app.goo.gl/x', 'https://goo.gl/maps/abcDEF12', 'https://g.co/kgs/Xy12Ab',
+      'https://www.google.com/maps/place/Uberl%C3%A2ndia,+MG/@-18.9186,-48.2772,13z/data=!3m1!4b1!4m6!3m5!1s0x94a4450e8d6c0a1b:0x2f1f!8m2!3d-18.9!4d-48.27',
+      'https://www.google.com.br/maps/@-18.9186,-48.2772,17z', 'https://www.google.com/maps?q=-18.9186,-48.2772', 'https://maps.google.com/?q=Uberlândia',
+      'https://www.google.com/maps/dir/?api=1&destination=-18.91,-48.27', 'https://www.google.com/maps/place/Foo+(Loja)', 'https://pt.wikipedia.org/wiki/Foo_(bar)',
+      "https://www.google.com/maps/place/McDonald's/@-18.9186,-48.2772,17z", `https://www.google.com/maps/place/${'a'.repeat(1900)}`,
+      'https://waze.com/ul?ll=-18.9186,-48.2772&navigate=yes', 'https://ul.waze.com/ul?place=ChIJ&ll=-18.91%2C-48.27', 'https://maps.apple.com/?ll=-18.9186,-48.2772&q=Casa',
+      'https://uberlândia.com.br/x', 'https://pão.com/x', 'https://日本語.jp/x', 'https://xn--po-sia.com/x', 'https://xn--uberlndia-f2a.com.br/x',
+      'Casa do João: Rua X, 123 https://maps.app.goo.gl/AbC', '(veja https://maps.app.goo.gl/AbC).',
+      `${cp(0x201C)}https://maps.app.goo.gl/7KqZpXyW3aBcDeF19${cp(0x201D)}`, `https://maps.app.goo.gl/AbC${cp(0x1F4CD)}`, 'maps.app.goo.gl/AbC', 'www.waze.com/ul?ll=1,2',
+      '-18.9186, -48.2772', '-18,9186; -48,2772', '-18.912345 -48.275432', 'https://xn-ü.com/x', 'https://xn--xn--joa.com/x', 'https://a.b/x%ZZ', 'https://a.b/ção',
+    ];
+    expect(entradas.length).toBeGreaterThanOrEqual(25);
+    let aceitas = 0;
+    for (const x of entradas) {
+      const r = normalizarLinkLocal(x);
+      if (!r.ok) continue;
+      aceitas++;
+      expect(lerRegistroDocs({ arquivos: [], links: { kmz: { url: r.url, em: '' } } }).links?.kmz.url, x).toBe(r.url);
+    }
+    expect(aceitas).toBeGreaterThanOrEqual(25);
+  });
+
+  it('3: texto antes do link com espaço dentro da URL, ou texto depois do link, é recusado; texto antes do link segue aceito', () => {
+    const pin = cp(0x1F4CD);
+    for (const x of ['Local: https://www.google.com/maps/search/Rua Goiás, 845 Uberlândia', 'Endereço do cliente https://www.google.com/maps?q=Rua Goiás 845',
+      '- https://www.google.com/maps/place/Rua Goiás, 845', '(https://www.google.com/maps/place/Rua Goiás, 845', 'Endereço: https://www.google.com/maps/place/Rua Goiás, 845 - Centro',
+      `${pin} https://www.google.com/maps/place/Rua Goiás, 845`, `${pin}https://www.google.com/maps/search/Rua Goiás, 845 Uberlândia`,
+      'Segue https://maps.app.goo.gl/AbC obrigado', 'https://maps.app.goo.gl/AbC\n\nCasa do João',
+      'Casa https://maps.app.goo.gl/AbC\nRua Goiás 845']) {   // este último tem texto DEPOIS do link: recusado (regra decidida)
+      expect(normalizarLinkLocal(x), x).toEqual(esp);
+    }
+    expect(normalizarLinkLocal('Casa do João: Rua X, 123 https://maps.app.goo.gl/AbC')).toEqual(ok('https://maps.app.goo.gl/AbC'));
+    expect(normalizarLinkLocal('Casa\nhttps://maps.app.goo.gl/AbC')).toEqual(ok('https://maps.app.goo.gl/AbC'));
+    expect(MSG_LINK_ESPACOS).toBe('Não consegui separar o link do texto. Cole só o link do Google Maps (Compartilhar > Copiar link).');
+  });
+
+  it('4: aspas curvas, « », reticências e emoji colados no fim saem; apóstrofo no meio do link fica', () => {
+    const base = 'https://maps.app.goo.gl/7KqZpXyW3aBcDeF19';
+    expect(normalizarLinkLocal(`${cp(0x201C)}${base}${cp(0x201D)}`)).toEqual(ok(base));
+    expect(normalizarLinkLocal(`${cp(0x2018)}${base}${cp(0x2019)}`)).toEqual(ok(base));
+    expect(normalizarLinkLocal(`${cp(0xAB)}https://maps.app.goo.gl/AbC${cp(0xBB)}`)).toEqual(ok('https://maps.app.goo.gl/AbC'));
+    expect(normalizarLinkLocal(`${base}${cp(0x2026)}`)).toEqual(ok(base));
+    expect(normalizarLinkLocal(`${base}${cp(0x1F4CD)}`)).toEqual(ok(base));
+    expect(normalizarLinkLocal(`${base}${cp(0x1F44D, 0x1F3FD)}`)).toEqual(ok(base));
+    expect(normalizarLinkLocal(`${base}${cp(0x1F1E7, 0x1F1F7)}`)).toEqual(ok(base));
+    expect(normalizarLinkLocal(`${base}${cp(0x2764, 0xFE0F)}`)).toEqual(ok(base));
+    expect(normalizarLinkLocal(`${base}${cp(0x1F4CD)} ${cp(0x1F44D)}`)).toEqual(ok(base));
+    const mc = "https://www.google.com/maps/place/McDonald's/@-18.9186,-48.2772,17z";
+    expect(normalizarLinkLocal(mc)).toEqual(ok(mc));
+  });
+
+  it('5: domínio sem esquema só vale com os pontos de verdade (regex literal)', () => {
+    for (const d of ['maps-app.goo.gl/abc', 'maps-google.com/x', 'wwwXgoogle.com/maps', 'google.com-br/maps/x']) expect(normalizarLinkLocal(d), d).toEqual(ruim);
+    expect(normalizarLinkLocal('www.waze.com/ul?ll=1,2')).toEqual(ok('https://www.waze.com/ul?ll=1,2'));
+    expect(normalizarLinkLocal('maps.google.com?q=Uberlandia')).toEqual(ok('https://maps.google.com/?q=Uberlandia'));
+    expect(normalizarLinkLocal('g.co/kgs/AbC123')).toEqual(ok('https://g.co/kgs/AbC123'));
+    expect(normalizarLinkLocal('maps.google.com.br/maps?q=x')).toEqual(ok('https://maps.google.com.br/maps?q=x'));
+  });
+
+  it('6: com dois links, host de mapa só vale inteiro (maps.google.com.evil.com não é mapa)', () => {
+    expect(normalizarLinkLocal('texto https://evil.com/maps e https://maps.google.com.evil.com/maps')).toEqual(ok('https://evil.com/maps'));
+    expect(normalizarLinkLocal('x https://a.b/c https://maps.google.com.br/maps?q=1')).toEqual(ok('https://maps.google.com.br/maps?q=1'));
   });
 });
 

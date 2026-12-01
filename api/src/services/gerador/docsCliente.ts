@@ -362,6 +362,8 @@ export function slotsDoRegistro(reg: Pick<RegistroDocs, 'arquivos' | 'links'>): 
 }
 
 const LIMITE_LINK = 2000;
+/** Texto colado maior que isto nem é analisado (2 x o limite do link): o PUT aceita corpo de até 10 MB e a análise não pode virar custo de CPU. */
+const LIMITE_TEXTO_COLADO = 4000;
 export const MSG_LINK_INVALIDO = 'Cole o link do Google Maps ou as coordenadas (ex.: -18.9186, -48.2772).';
 export const MSG_LINK_GRANDE = 'O link é grande demais (máximo 2000 caracteres). Cole o link curto do Google Maps (Compartilhar > Copiar link).';
 
@@ -380,6 +382,7 @@ function analisarUrl(t: string): { ok: true; href: string } | { ok: false; grand
     const h = u.hostname;
     if (!h.includes('.') || h.startsWith('.') || h.endsWith('.') || hostEhIpOuLocal(h)) return { ok: false, grande: false };
     if (u.href.length > LIMITE_LINK) return { ok: false, grande: true };
+    if (!linkLegivel(u.href)) return { ok: false, grande: false };   // o que a gravação aceita tem que sobreviver à leitura (ex.: IDN 'xn-ü' vira um punycode que o `new URL` não relê)
     return { ok: true, href: u.href };
   } catch { return { ok: false, grande: false }; }
 }
@@ -398,56 +401,75 @@ function linkLegivel(t: string): boolean {
 }
 
 /** Domínios de mapa que a pessoa costuma colar sem o `https://`. */
-const RE_MAPAS_SEM_ESQUEMA = new RegExp('^(maps\.app\.goo\.gl/|goo\.gl/maps/|g\.co/kgs/|maps\.google\.[a-z]{2,3}(\.[a-z]{2})?/|(www\.)?google\.com(\.br)?/maps|waze\.com/ul|ul\.waze\.com/|maps\.apple\.com/)', 'i');
-export const MSG_LINK_ESPACOS = 'O link tem espaços. Cole o link curto do Google Maps (Compartilhar > Copiar link).';
+const RE_MAPAS_SEM_ESQUEMA = /^(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|g\.co\/kgs\/|(www\.)?google\.(com|com\.br)\/maps|maps\.google\.[a-z]{2,3}(\.[a-z]{2})?[/?]|(www\.)?waze\.com\/ul|ul\.waze\.com\/|maps\.apple\.com\/)/i;
+export const MSG_LINK_ESPACOS = 'Não consegui separar o link do texto. Cole só o link do Google Maps (Compartilhar > Copiar link).';
 
 /** Caracteres invisíveis e de controle que vêm junto de um link copiado: hífen suave, largura zero, marcas de direção, U+2060 a U+2064, U+2066 a U+2069, BOM e controles. */
 const RE_INVISIVEIS = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u0000-\u001F\u007F]/g;
 
+/** Sinais tipográficos que colam no fim do link vindo de uma frase: aspas curvas, aspas angulares e reticências. (Dentro do link virariam %E2%80%9D etc. e o link curto morre.) */
+const SINAIS_FINAIS = '.,;:!?\'">\u201C\u201D\u2018\u2019\u00AB\u00BB\u2026';
+/** Um ponto de código de emoji (pictograma, tom de pele, bandeira, seletor de emoji). */
+const RE_EMOJI = /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0F]$/u;
+
 /**
- * Tira a pontuação que cola no fim do link quando ele vem numa frase: . , ; : ! ? ' " > sempre; `)` e `]` só quando há mais fechamentos
- * do que aberturas daquele tipo no próprio link (assim `.../Foo_(bar)` e `.../Foo+(Loja)` ficam intactos e `(veja https://x.y/z)` perde o `)`).
+ * Tira o que cola no fim do link quando ele vem numa frase: . , ; : ! ? ' " > aspas curvas, aspas angulares, reticências e emoji sempre; `)` e `]` só quando há mais
+ * fechamentos do que aberturas daquele tipo no próprio link (assim `.../Foo_(bar)` e `.../Foo+(Loja)` ficam intactos e `(veja https://x.y/z)`
+ * perde o `)`). Custo linear: conta aberturas e fechamentos uma vez e corta pelo fim com contadores (nada de recontar o texto a cada corte).
  */
 function cortarPontuacao(c: string): string {
-  let r = c;
-  for (;;) {
-    const ult = r[r.length - 1];
-    if (ult && '.,;:!?\'">'.includes(ult)) { r = r.slice(0, -1); continue; }
-    if (ult === ')' || ult === ']') {
-      const [ab, fe] = ult === ')' ? ['(', ')'] : ['[', ']'];
-      if (r.split(fe).length - 1 > r.split(ab).length - 1) { r = r.slice(0, -1); continue; }
-    }
-    return r;
+  let pa = 0, pf = 0, ca = 0, cf = 0;
+  for (let i = 0; i < c.length; i++) {
+    const ch = c[i];
+    if (ch === '(') pa++; else if (ch === ')') pf++; else if (ch === '[') ca++; else if (ch === ']') cf++;
   }
+  let fim = c.length;
+  while (fim > 0) {
+    const ult = c[fim - 1];
+    if (SINAIS_FINAIS.includes(ult)) { fim--; continue; }
+    if (ult === ')' && pf > pa) { pf--; fim--; continue; }
+    if (ult === ']' && cf > ca) { cf--; fim--; continue; }
+    const lo = c.charCodeAt(fim - 1);
+    const par = fim >= 2 && lo >= 0xDC00 && lo <= 0xDFFF && c.charCodeAt(fim - 2) >= 0xD800 && c.charCodeAt(fim - 2) <= 0xDBFF;
+    const n = par ? 2 : 1;
+    if (RE_EMOJI.test(c.slice(fim - n, fim))) { fim -= n; continue; }
+    break;
+  }
+  return c.slice(0, fim);
 }
 
-/** O link é de mapa (Google Maps, curto do Google, Waze, Apple Maps)? Quando o texto traz dois links, vale o primeiro que for. */
+const RE_HOST_GOOGLE = /^(www\.)?google\.[a-z]{2,3}(\.[a-z]{2})?$/;
+const RE_HOST_MAPS_GOOGLE = /^maps\.google\.[a-z]{2,3}(\.[a-z]{2})?$/;
+
+/** O link é de mapa (Google Maps, curto do Google, Waze, Apple Maps)? Quando o texto traz dois links, vale o primeiro que for. O host é conferido inteiro (`maps.google.com.evil.com` não é). */
 function ehLinkDeMapa(c: string): boolean {
   try {
     const u = new URL(c); const h = u.hostname.toLowerCase(); const p = u.pathname.toLowerCase();
-    return h === 'maps.app.goo.gl' || (h === 'goo.gl' && p.startsWith('/maps')) || (/^(www\.)?google\.[a-z.]+$/.test(h) && p.startsWith('/maps'))
-      || /^maps\.google\.[a-z.]+$/.test(h) || (h === 'g.co' && p.startsWith('/kgs')) || h === 'waze.com' || h.endsWith('.waze.com') || h === 'maps.apple.com';
+    return h === 'maps.app.goo.gl' || (h === 'goo.gl' && p.startsWith('/maps')) || (RE_HOST_GOOGLE.test(h) && p.startsWith('/maps'))
+      || RE_HOST_MAPS_GOOGLE.test(h) || (h === 'g.co' && p.startsWith('/kgs')) || h === 'waze.com' || h === 'www.waze.com' || h === 'ul.waze.com' || h === 'maps.apple.com';
   } catch { return false; }
 }
 
 /** Sobrou, depois do link, algo além de pontuação e espaço? */
-const sobraTexto = (resto: string): boolean => resto.replace(/[\s.,;:!?)\]>'"]+/g, '') !== '';
+const sobraTexto = (resto: string): boolean =>
+  resto.replace(/[\s.,;:!?)\]>'"\u201C\u201D\u2018\u2019\u00AB\u00BB\u2026\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0F]+/gu, '') !== '';
 
 /**
  * O que a pessoa colou no lugar do KMZ: URL http(s) (Google Maps longo, `maps.app.goo.gl` curto ou outro), ou coordenadas "lat, lng"
  * (vírgula, ponto e vírgula ou espaço), com 4 casas decimais ou mais nas duas, que viram o link do Google Maps.
  * Tolera: caracteres invisíveis e de controle; link no meio de um texto (vale o primeiro link de mapa, ou o primeiro link, sem a pontuação
- * final); domínio de mapa sem `https://`. Texto que COMEÇA pelo link e traz mais texto depois (espaço dentro do endereço) é recusado.
+ * final); domínio de mapa sem `https://`. Texto DEPOIS do link (ou espaço dentro do endereço, que o parte em dois) é recusado; texto antes do link é aceito.
  * Guarda `new URL(t).href` (esquema em minúsculas). Recusa usuário/senha na URL, host IP e localhost. Link com mais de 2000 caracteres
  * tem mensagem própria. Qualquer outra coisa é recusada com a mensagem que diz o que colar (nunca em silêncio).
  */
 export function normalizarLinkLocal(texto: unknown): { ok: true; url: string } | { ok: false; error: string } {
   const t = typeof texto === 'string' ? texto.replace(/[\t\r\n]+/g, ' ').replace(RE_INVISIVEIS, '').trim() : '';
   if (!t) return { ok: false, error: MSG_LINK_INVALIDO };
+  if (t.length > LIMITE_TEXTO_COLADO) return { ok: false, error: MSG_LINK_GRANDE };
   const achados = [...t.matchAll(/https?:\/\/\S+/gi)];
   let candidato: string | null = null;
   if (achados.length) {
-    if (achados[0].index === 0 && !achados.slice(1).length && sobraTexto(t.slice(achados[0][0].length))) return { ok: false, error: MSG_LINK_ESPACOS };
+    if (!achados.slice(1).length && sobraTexto(t.slice((achados[0].index ?? 0) + achados[0][0].length))) return { ok: false, error: MSG_LINK_ESPACOS };
     const limpos = achados.map((m) => cortarPontuacao(m[0]));
     candidato = limpos.find(ehLinkDeMapa) ?? limpos[0];
   } else if (RE_MAPAS_SEM_ESQUEMA.test(t)) {
