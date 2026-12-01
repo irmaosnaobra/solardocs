@@ -338,7 +338,7 @@ export function lerRegistroDocs(value: unknown): RegistroDocs {
     for (const [slot, l] of Object.entries(v.links as Record<string, unknown>)) {
       if (!slotAceitaLink(slot) || !l || typeof l !== 'object' || Array.isArray(l)) continue;
       const x = l as Record<string, unknown>;
-      if (typeof x.url !== 'string' || !urlDeLinkValida(x.url)) continue;
+      if (typeof x.url !== 'string' || !linkLegivel(x.url)) continue;
       const doc: LinkDoc = { url: x.url, em: txt(x.em) };
       if (typeof x.por === 'string' && x.por) doc.por = x.por;
       links[slot] = doc;
@@ -362,9 +362,42 @@ export function slotsDoRegistro(reg: Pick<RegistroDocs, 'arquivos' | 'links'>): 
 }
 
 const LIMITE_LINK = 2000;
+/**
+ * Dois tetos para o texto colado, porque o PUT aceita corpo de até 10 MB e a análise não pode virar custo de CPU:
+ * BRUTO (16000), conferido antes de qualquer limpeza (os `replace` de tabs e invisíveis também custam em texto enorme), e COLADO (4000, 2 x o
+ * limite do link), conferido depois de tirar tabs, invisíveis e espaços das pontas.
+ */
+const LIMITE_TEXTO_COLADO = 4000;
+const LIMITE_TEXTO_BRUTO = 4 * LIMITE_TEXTO_COLADO;
 export const MSG_LINK_INVALIDO = 'Cole o link do Google Maps ou as coordenadas (ex.: -18.9186, -48.2772).';
+export const MSG_LINK_GRANDE = 'O link é grande demais (máximo 2000 caracteres). Cole o link curto do Google Maps (Compartilhar > Copiar link).';
 
-function urlDeLinkValida(t: string): boolean {
+/** Host que é IP (v4 ou v6) ou localhost: nunca é link de mapa. (`new URL` já converte hosts numéricos como 2130706433 em IPv4 com pontos.) */
+const hostEhIpOuLocal = (h: string): boolean =>
+  h.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h === 'localhost' || h.endsWith('.localhost');
+
+/** Analisa uma URL já isolada: devolve o `href` (esquema em minúsculas) ou o motivo da recusa. */
+function analisarUrl(t: string): { ok: true; href: string } | { ok: false; grande: boolean } {
+  if (!t || /\s/.test(t)) return { ok: false, grande: false };
+  if (t.length > LIMITE_LINK) return { ok: false, grande: true };
+  try {
+    const u = new URL(t);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, grande: false };
+    if (u.username || u.password) return { ok: false, grande: false };
+    const h = u.hostname;
+    if (!h.includes('.') || h.startsWith('.') || h.endsWith('.') || hostEhIpOuLocal(h)) return { ok: false, grande: false };
+    if (u.href.length > LIMITE_LINK) return { ok: false, grande: true };
+    if (!linkLegivel(u.href)) return { ok: false, grande: false };   // o que a gravação aceita tem que sobreviver à leitura (ex.: IDN 'xn-ü' vira um punycode que o `new URL` não relê)
+    return { ok: true, href: u.href };
+  } catch { return { ok: false, grande: false }; }
+}
+
+/**
+ * LEITURA do registro (`lerRegistroDocs`): o critério frouxo do #175 (http/https, host com ponto, o tamanho do texto como foi gravado, sem espaço).
+ * As regras mais duras (IP, localhost, usuário/senha, href normalizado e seu tamanho) valem só na GRAVAÇÃO (`normalizarLinkLocal`): link que o
+ * #175 já gravou nunca some do cliente por regra nova.
+ */
+function linkLegivel(t: string): boolean {
   if (!t || t.length > LIMITE_LINK || /\s/.test(t)) return false;
   try {
     const u = new URL(t);
@@ -372,15 +405,91 @@ function urlDeLinkValida(t: string): boolean {
   } catch { return false; }
 }
 
+/** Domínios de mapa que a pessoa costuma colar sem o `https://`. */
+const RE_MAPAS_SEM_ESQUEMA = /^(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|g\.co\/kgs\/|(www\.)?google\.(com|com\.br)\/maps|maps\.google\.[a-z]{2,3}(\.[a-z]{2})?[/?]|(www\.)?waze\.com\/ul|ul\.waze\.com\/|maps\.apple\.com\/)/i;
+export const MSG_LINK_ESPACOS = 'Não consegui separar o link do texto. Cole só o link do Google Maps (Compartilhar > Copiar link).';
+
+/** Caracteres invisíveis e de controle que vêm junto de um link copiado: hífen suave, largura zero, marcas de direção, U+2060 a U+2064, U+2066 a U+2069, BOM e controles. */
+const RE_INVISIVEIS = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u0000-\u001F\u007F]/g;
+
+/** Sinais tipográficos que colam no fim do link vindo de uma frase: aspas curvas, aspas angulares e reticências. (Dentro do link virariam %E2%80%9D etc. e o link curto morre.) */
+const SINAIS_FINAIS = '.,;:!?\'">\u201C\u201D\u2018\u2019\u00AB\u00BB\u2026';
+/** Um ponto de código de emoji (pictograma, tom de pele, bandeira, seletor de emoji). */
+const RE_EMOJI = /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0F]$/u;
+
 /**
- * O que a pessoa colou no lugar do KMZ: URL http(s) (Google Maps longo, `maps.app.goo.gl` curto ou outro), guardada como veio; ou
- * coordenadas "lat, lng" (vírgula, ponto e vírgula ou espaço), com 4 casas decimais ou mais nas duas, que viram o link do Google Maps.
- * Qualquer outra coisa é recusada com a mensagem que diz o que colar (nunca em silêncio).
+ * Tira o que cola no fim do link quando ele vem numa frase: . , ; : ! ? ' " > aspas curvas, aspas angulares, reticências e emoji sempre; `)` e `]` só quando há mais
+ * fechamentos do que aberturas daquele tipo no próprio link (assim `.../Foo_(bar)` e `.../Foo+(Loja)` ficam intactos e `(veja https://x.y/z)`
+ * perde o `)`). Custo linear: conta aberturas e fechamentos uma vez e corta pelo fim com contadores (nada de recontar o texto a cada corte).
+ */
+function cortarPontuacao(c: string): string {
+  let pa = 0, pf = 0, ca = 0, cf = 0;
+  for (let i = 0; i < c.length; i++) {
+    const ch = c[i];
+    if (ch === '(') pa++; else if (ch === ')') pf++; else if (ch === '[') ca++; else if (ch === ']') cf++;
+  }
+  let fim = c.length;
+  while (fim > 0) {
+    const ult = c[fim - 1];
+    if (SINAIS_FINAIS.includes(ult)) { fim--; continue; }
+    if (ult === ')' && pf > pa) { pf--; fim--; continue; }
+    if (ult === ']' && cf > ca) { cf--; fim--; continue; }
+    const lo = c.charCodeAt(fim - 1);
+    const par = fim >= 2 && lo >= 0xDC00 && lo <= 0xDFFF && c.charCodeAt(fim - 2) >= 0xD800 && c.charCodeAt(fim - 2) <= 0xDBFF;
+    const n = par ? 2 : 1;
+    if (RE_EMOJI.test(c.slice(fim - n, fim))) { fim -= n; continue; }
+    break;
+  }
+  return c.slice(0, fim);
+}
+
+const RE_HOST_GOOGLE = /^(www\.)?google\.[a-z]{2,3}(\.[a-z]{2})?$/;
+const RE_HOST_MAPS_GOOGLE = /^maps\.google\.[a-z]{2,3}(\.[a-z]{2})?$/;
+
+/** O link é de mapa (Google Maps, curto do Google, Waze, Apple Maps)? Quando o texto traz dois links, vale o primeiro que for. O host é conferido inteiro (`maps.google.com.evil.com` não é). */
+function ehLinkDeMapa(c: string): boolean {
+  try {
+    const u = new URL(c); const h = u.hostname.toLowerCase(); const p = u.pathname.toLowerCase();
+    return h === 'maps.app.goo.gl' || (h === 'goo.gl' && p.startsWith('/maps')) || (RE_HOST_GOOGLE.test(h) && p.startsWith('/maps'))
+      || RE_HOST_MAPS_GOOGLE.test(h) || (h === 'g.co' && p.startsWith('/kgs')) || h === 'waze.com' || h === 'www.waze.com' || h === 'ul.waze.com' || h === 'maps.apple.com';
+  } catch { return false; }
+}
+
+/** Sobrou, depois do link, algo além de pontuação e espaço? */
+const sobraTexto = (resto: string): boolean =>
+  resto.replace(/[\s.,;:!?)\]>'"\u201C\u201D\u2018\u2019\u00AB\u00BB\u2026\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0F]+/gu, '') !== '';
+
+/**
+ * O que a pessoa colou no lugar do KMZ: URL http(s) (Google Maps longo, `maps.app.goo.gl` curto ou outro), ou coordenadas "lat, lng"
+ * (vírgula, ponto e vírgula ou espaço), com 4 casas decimais ou mais nas duas, que viram o link do Google Maps.
+ * Tolera: caracteres invisíveis e de controle; link no meio de um texto (vale o primeiro link de mapa, ou o primeiro link, sem a pontuação
+ * final); domínio de mapa sem `https://`. Texto DEPOIS do último link (ou espaço dentro do endereço, que o parte em dois) é recusado, com um link ou com vários; texto antes do link é aceito; com 2 ou mais links o texto entre eles não é conferido.
+ * Guarda `new URL(t).href` (esquema em minúsculas). Recusa usuário/senha na URL, host IP e localhost. Link com mais de 2000 caracteres
+ * (ou texto colado com mais de 16000 caracteres brutos, ou 4000 depois da limpeza) tem mensagem própria. Qualquer outra coisa é recusada com a mensagem que diz o que colar (nunca em silêncio).
  */
 export function normalizarLinkLocal(texto: unknown): { ok: true; url: string } | { ok: false; error: string } {
-  const t = typeof texto === 'string' ? texto.trim() : '';
+  if (typeof texto === 'string' && texto.length > LIMITE_TEXTO_BRUTO) return { ok: false, error: MSG_LINK_GRANDE };
+  const t = typeof texto === 'string' ? texto.replace(/[\t\r\n]+/g, ' ').replace(RE_INVISIVEIS, '').trim() : '';
   if (!t) return { ok: false, error: MSG_LINK_INVALIDO };
-  if (/^https?:\/\//i.test(t)) return urlDeLinkValida(t) ? { ok: true, url: t } : { ok: false, error: MSG_LINK_INVALIDO };
+  if (t.length > LIMITE_TEXTO_COLADO) return { ok: false, error: MSG_LINK_GRANDE };
+  const achados = [...t.matchAll(/https?:\/\/\S+/gi)];
+  let candidato: string | null = null;
+  if (achados.length) {
+    // Texto DEPOIS do último link (qualquer número de links) é recusado; o texto ENTRE links não é conferido.
+    const ult = achados[achados.length - 1];
+    if (sobraTexto(t.slice((ult.index ?? 0) + ult[0].length))) return { ok: false, error: MSG_LINK_ESPACOS };
+    const limpos = achados.map((m) => cortarPontuacao(m[0]));
+    candidato = limpos.find(ehLinkDeMapa) ?? limpos[0];
+  } else if (RE_MAPAS_SEM_ESQUEMA.test(t)) {
+    const token = t.split(/\s+/)[0];
+    if (sobraTexto(t.slice(token.length))) return { ok: false, error: MSG_LINK_ESPACOS };
+    candidato = `https://${cortarPontuacao(token)}`;
+  }
+  if (candidato) {
+    const a = analisarUrl(candidato);
+    if (a.ok) return { ok: true, url: a.href };
+    return { ok: false, error: a.grande ? MSG_LINK_GRANDE : MSG_LINK_INVALIDO };
+  }
   if (t.length > 80) return { ok: false, error: MSG_LINK_INVALIDO };
   // Coordenadas: as duas com ao menos 4 casas decimais (ponto ou vírgula decimal).
   const numeros = t.match(/[+-]?\d{1,3}(?:[.,]\d+)?/g) ?? [];

@@ -35486,6 +35486,7 @@ function vdcPintar(st) {
     const nm = document.createElement('span'); nm.className = 'vdc-doc-n'; nm.textContent = s.rot;
     const q = document.createElement('span'); q.className = 'vdc-doc-q';
     const lk = s.link && st.docs && st.docs.links ? (st.docs.links[s.chave] || null) : null;
+    if (s.link && st.docs && !lk && st.lk[s.chave] && st.lk[s.chave].modo === 'apagar') delete st.lk[s.chave];   // confirmação de apagar sem link salvo (outra aba apagou): descarta, senão o desenho quebra
     const lkEd = s.link ? (st.lk[s.chave] || null) : null;
     q.textContent = sub ? ((sub.fase === 'numero' ? 'Dando o número da obra' : sub.fase === 'enviando' ? 'Enviando' : 'Preparando') + (sub.n > 1 ? ' ' + (sub.i + 1) + ' de ' + sub.n : '') + '…')
       : (qtd == null ? '' : lk ? (qtd === 0 ? 'Link salvo' : (qtd === 1 ? '1 arquivo' : qtd + ' arquivos') + ' e o link') : qtd === 0 ? 'Nenhum arquivo' : qtd === 1 ? '1 arquivo' : qtd + ' arquivos');
@@ -36800,8 +36801,11 @@ async function vdcTrocarEnviar(st, a, f) {
 /** "maps.app.goo.gl/AbC12" ou "google.com/maps/place/Rua Goiás, 845…": host e começo do caminho. */
 function vdcUrlCurta(u) {
   const s0 = String(u || '').trim(); let t = s0;
-  try { const x = new URL(s0); let cam = x.pathname || ''; try { cam = decodeURIComponent(cam); } catch (e) {} t = x.host.replace(/^www\./, '') + (cam && cam !== '/' ? cam.replace(/\+/g, ' ') : ''); } catch (e) {}
-  return t.length > 44 ? t.slice(0, 43).replace(/\s+$/, '') + '…' : t;
+  let q = '';
+  try { const x = new URL(s0); let cam = x.pathname || ''; try { cam = decodeURIComponent(cam); } catch (e) {} t = x.host.replace(/^www\./, '') + (cam && cam !== '/' ? cam.replace(/\+/g, ' ') : ''); q = (x.searchParams.get('q') || '').trim(); } catch (e) {}
+  t = t.length > 44 ? t.slice(0, 43).replace(/\s+$/, '') + '…' : t;
+  // Link de coordenadas (google.com/maps?q=-18.9186,-48.2772): o valor de q diz onde é.
+  return q ? t + ' · ' + (q.length > 24 ? q.slice(0, 23).replace(/\s+$/, '') + '…' : q) : t;
 }
 function vdcMsgLink(r, padrao) {
   const j = (r && r.json) || {};
