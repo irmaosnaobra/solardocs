@@ -245,7 +245,14 @@ p{margin:0}
           (function () {
             try {
               var v = (new URLSearchParams(location.search).get('utm_content') || '').split('|')[0].replace(/\s+/g, '').toLowerCase();
-              var t = { ad8: 'O cliente visualizou e sumiu. A mensagem certa está na página certa.', ad9: 'O cliente achou mais barato. A resposta está na página certa.' }[v];
+              var titulos = {
+                ad8: 'O cliente visualizou e sumiu. A mensagem certa está na página certa.',
+                ad9: 'O cliente achou mais barato. A resposta está na página certa.',
+                ad11: 'O cliente precisa falar com a esposa. A resposta está na página certa.',
+                ad12: 'O cliente concordou e ficou quieto. A resposta está na página certa.',
+                ad13: 'O cliente disse “fora do orçamento”. A resposta está na página certa.'
+              };
+              var t = Object.prototype.hasOwnProperty.call(titulos, v) ? titulos[v] : '';
               if (t) document.getElementById('t-hero').textContent = t;
             } catch (e) {}
           })();
