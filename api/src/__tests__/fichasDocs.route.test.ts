@@ -171,7 +171,7 @@ import { mountClientesEletroposto } from '../routes/geradorEletropostoClientes';
 import { mountClientesDocs } from '../routes/geradorClientesDocs';
 import { limparCacheBucketDocs } from '../services/gerador/docsClienteBanco';
 import { mountSolar, limparCachesSolar } from '../routes/geradorSolar';
-import { lerCaminho, nomesParecidos, lerRegistroDocs, CATALOGO, codigoDeRota, LIMITES, limiteDoItem } from '../services/gerador/docsCliente';
+import { lerCaminho, nomesParecidos, lerRegistroDocs, CATALOGO, codigoDeRota, LIMITES, limiteDoItem, LIMITE_BYTES } from '../services/gerador/docsCliente';
 import { logger } from '../utils/logger';
 import { supabaseGerador } from '../utils/supabaseGerador';
 
@@ -271,7 +271,7 @@ beforeEach(() => {
     ['pos_venda:101', { value: PV_101, updated_at: 'v1' }],
     ['pos_venda:102', { value: PV_102, updated_at: 'v2' }],
   ]);
-  h.objetos = new Map(); h.bucket = { public: false, file_size_limit: 10485760, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] };
+  h.objetos = new Map(); h.bucket = { public: false, file_size_limit: LIMITE_BYTES, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] };
   h.ranges = []; h.falhaBytes = false; h.erroRemove = false; h.erroUpdateBucket = false; h.erroInfo = false; h.chamadas = []; h.validades = []; h.noMeio = null; h.tique = 0; h.sig = 0;
   delete process.env.SOLAR_SOCIOS;
   limparCacheClientes(); limparCachesSolar(); limparCacheBucketDocs();
@@ -410,7 +410,7 @@ describe('posse: 404 igual, antes de qualquer outra recusa', () => {
 describe('GET docs', () => {
   it('devolve o catálogo, a lista, limite e pode_remover; sem vínculo no eletroposto', async () => {
     const s = await get('/clientes/solar/57/docs');
-    expect(s.body).toMatchObject({ ok: true, arquivos: [], vinculo: null, pode_remover: true, limite_bytes: 10485760 });
+    expect(s.body).toMatchObject({ ok: true, arquivos: [], vinculo: null, pode_remover: true, limite_bytes: LIMITE_BYTES });
     expect(s.body.slots).toHaveLength(12);
     expect(s.body.slots[0]).toEqual({ chave: 'documento', rotulo: 'CNH ou identidade', aceita: 'ambos', obrigatorio: true, varios: false });
     const e = await get('/clientes/eletroposto/101/docs');
@@ -427,7 +427,7 @@ describe('upload-url', () => {
       { slot: 'fachada', mime: 'image/gif', bytes: 10 },
       { slot: 'fachada', mime: 'application/pdf', bytes: 10 },   // fachada é só foto
       { slot: 'documento', mime: 'video/mp4', bytes: 10 },
-      { slot: 'documento', mime: 'application/pdf', bytes: 10 * 1024 * 1024 + 1 },
+      { slot: 'documento', mime: 'application/pdf', bytes: LIMITE_BYTES + 1 },
       { slot: 'documento', mime: 'application/pdf', bytes: 0 },
       { slot: 'documento', mime: 'application/pdf', bytes: '10' },
       { slot: 'documento', mime: 'application/pdf', bytes: 1.5 },
@@ -449,11 +449,11 @@ describe('upload-url', () => {
     const e = await post('/clientes/eletroposto/101/docs/upload-url', { slot: 'foto_local', mime: 'image/webp', bytes: 100 });
     expect(e.body.caminho).toMatch(/^eletroposto\/101\/[0-9a-f-]{36}\.webp$/);
   });
-  it('bucket novo nasce PRIVADO, com 10 MB e os 4 tipos de sempre mais KMZ e KML', async () => {
+  it('bucket novo nasce PRIVADO, com 50 MB e os 4 tipos de sempre mais KMZ e KML', async () => {
     h.bucket = null;
     expect((await post(url, { slot: 'documento', mime: 'application/pdf', bytes: 5 })).status).toBe(200);
     const c = h.chamadas.find((x) => x.op === 'createBucket')!.arg as any;
-    expect(c).toEqual({ public: false, fileSizeLimit: 10485760, allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/vnd.google-earth.kmz', 'application/vnd.google-earth.kml+xml'] });
+    expect(c).toEqual({ public: false, fileSizeLimit: LIMITE_BYTES, allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/vnd.google-earth.kmz', 'application/vnd.google-earth.kml+xml'] });
   });
   it('item de um arquivo só já ocupado dá 409; item "vários" aceita', async () => {
     sobe(caminhoDe('solar', '0057'));
@@ -596,7 +596,7 @@ describe('envio de anexos: teto por IP antes do login', () => {
 
 describe('bucket', () => {
   it('PÚBLICO é recusado com 502 em todas as rotas que tocam o Storage', async () => {
-    h.bucket = { public: true, file_size_limit: 10485760, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] };
+    h.bucket = { public: true, file_size_limit: LIMITE_BYTES, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] };
     expect((await get('/clientes/solar/57/docs')).status).toBe(502);
     expect((await post('/clientes/solar/57/docs/upload-url', { slot: 'documento', mime: 'application/pdf', bytes: 5 })).status).toBe(502);
     sobe(caminhoDe('solar', '0057'));
@@ -606,18 +606,18 @@ describe('bucket', () => {
   });
   it('depósito com os 6 tipos E MAIS algum vale (não alterna com instância antiga); com só 4 tipos é atualizado', async () => {
     const seis = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/vnd.google-earth.kmz', 'application/vnd.google-earth.kml+xml'];
-    h.bucket = { public: false, file_size_limit: 10485760, allowed_mime_types: [...seis, 'image/heic'] };
+    h.bucket = { public: false, file_size_limit: LIMITE_BYTES, allowed_mime_types: [...seis, 'image/heic'] };
     expect((await get('/clientes/solar/57/docs')).status).toBe(200);
     expect(h.chamadas.some((c) => c.op === 'updateBucket')).toBe(false);
     limparCacheBucketDocs();
-    h.bucket = { public: false, file_size_limit: 10485760, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] };
+    h.bucket = { public: false, file_size_limit: LIMITE_BYTES, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] };
     expect((await get('/clientes/solar/57/docs')).status).toBe(200);
     expect(h.chamadas.some((c) => c.op === 'updateBucket')).toBe(true);
   });
-  it('sem limites: atualiza para privado + 10 MB + os 6 tipos (4 de sempre, KMZ e KML); se não conseguir, 502', async () => {
+  it('sem limites: atualiza para privado + 50 MB + os 6 tipos (4 de sempre, KMZ e KML); se não conseguir, 502', async () => {
     h.bucket = { public: false, file_size_limit: null, allowed_mime_types: null };
     expect((await get('/clientes/solar/57/docs')).status).toBe(200);
-    expect(h.chamadas.find((c) => c.op === 'updateBucket')!.arg).toEqual({ public: false, fileSizeLimit: 10485760, allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/vnd.google-earth.kmz', 'application/vnd.google-earth.kml+xml'] });
+    expect(h.chamadas.find((c) => c.op === 'updateBucket')!.arg).toEqual({ public: false, fileSizeLimit: LIMITE_BYTES, allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/vnd.google-earth.kmz', 'application/vnd.google-earth.kml+xml'] });
     h.bucket = { public: false, file_size_limit: 99999999, allowed_mime_types: ['image/jpeg'] };
     h.erroUpdateBucket = true; limparCacheBucketDocs();
     expect((await get('/clientes/solar/57/docs')).status).toBe(502);
@@ -665,8 +665,8 @@ describe('registrar', () => {
     expect(x.status).toBe(400);
     expect(h.linhas.has('docs_cliente:solar:0057')).toBe(false);
   });
-  it('tamanho acima de 10 MB ou tipo que não serve ao item: 400 e o objeto é removido', async () => {
-    sobe(caminhoDe('solar', '0057', UUID), 10 * 1024 * 1024 + 1);
+  it('tamanho acima de LIMITE_BYTES (50 MB) ou tipo que não serve ao item: 400 e o objeto é removido', async () => {
+    sobe(caminhoDe('solar', '0057', UUID), LIMITE_BYTES + 1);
     expect((await registra(url, 'fachada', caminhoDe('solar', '0057', UUID))).status).toBe(400);
     expect(h.objetos.has(caminhoDe('solar', '0057', UUID))).toBe(false);
     sobe(caminhoDe('solar', '0057', UUID2, 'pdf'), 100, 'application/pdf');
@@ -1077,7 +1077,7 @@ describe('bucket público nas 6 rotas', () => {
     sobe(c);
     const reg = await registra('/clientes/solar/57/docs', 'fachada', c);
     const id = reg.body.arquivo.id;
-    h.bucket = { public: true, file_size_limit: 10485760, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] };
+    h.bucket = { public: true, file_size_limit: LIMITE_BYTES, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] };
     limparCacheBucketDocs();
     expect((await get('/clientes/solar/57/relatorio')).status).toBe(502);
     limparCacheBucketDocs();

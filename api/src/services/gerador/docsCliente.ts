@@ -34,7 +34,9 @@ export type Linha = 'solar' | 'eletroposto' | 'vendasolar';
 export const LINHAS: readonly Linha[] = ['solar', 'eletroposto', 'vendasolar'];
 export const ehLinha = (x: unknown): x is Linha => x === 'solar' || x === 'eletroposto' || x === 'vendasolar';
 
-export const LIMITE_BYTES = 10 * 1024 * 1024;
+export const LIMITE_BYTES = 50 * 1024 * 1024;
+/** O teto em texto ("50 MB"), derivado de LIMITE_BYTES, para as mensagens não repetirem o número à mão. */
+export const LIMITE_TEXTO = `${LIMITE_BYTES / (1024 * 1024)} MB`;
 export const BUCKET_DOCS = 'fichas-docs';
 export const MIMES_ACEITOS: readonly string[] = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 /**

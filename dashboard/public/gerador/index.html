@@ -35124,7 +35124,8 @@ const VDC_CFG = {
 /** O nome do campo para a tela: o da lista, ou (solar) o próprio nome em palavras. */
 const vdcRotDe = (st, k) => { const c = st.cfg.rot(k); return c || (st.cfg.linha === 'vendasolar' ? vdcRotuloLivre(k) : ''); };
 
-const VDC_MAX_ARQ = 10 * 1024 * 1024;
+const VDC_MAX_ARQ = 50 * 1024 * 1024;
+const VDC_MAX_ARQ_TXT = `${VDC_MAX_ARQ / (1024 * 1024)} MB`;
 const VDC_LADO_MAX = 2560;
 let vdcEst = null;     // o card aberto agora: { id, no, cad, docs, ... }. Nulo = nada aberto.
 
@@ -37061,16 +37062,16 @@ function vdcMimeDireto(f) {
 /**
  * Uma foto por vez (o chamador é sequencial). Decodifica respeitando a orientação EXIF e:
  *  - JPEG e WebP são SEMPRE recodificados para JPEG 0,85 (lado maior até 2560 px), mesmo pequenos e mesmo se ficarem maiores: isso tira o EXIF
- *    (a localização da casa do cliente). Se passar de 10 MB, tenta 0,7; se ainda passar, vai o original.
+ *    (a localização da casa do cliente). Se passar de VDC_MAX_ARQ (50 MB), tenta 0,7; se ainda passar, vai o original.
  *  - PNG até 1,5 MB e 2560 px vai como está; PNG maior é reduzido e, se ficar maior que o original, vai o original.
- *  - Se a decodificação falhar (bitmap, canvas ou toBlob), jpeg/png/webp de até 10 MB sobem como estão. Só o HEIC que o navegador não lê é recusado.
+ *  - Se a decodificação falhar (bitmap, canvas ou toBlob), jpeg/png/webp de até VDC_MAX_ARQ (50 MB) sobem como estão. Só o HEIC que o navegador não lê é recusado.
  * O bitmap e o canvas são soltos no fim, mesmo em erro.
  */
 async function vdcReduzir(f) {
   const heic = vdcEhHeic(f);
   const direto = vdcMimeDireto(f);
   const ilegivel = () => heic ? vdcInvalido(VDC_MSG_HEIC) : vdcInvalido('Não consegui ler esta imagem. Tente outra foto.', 'imagem ilegível');
-  const grande = () => vdcInvalido('A imagem passa de 10 MB. Tire a foto de novo.', 'acima de 10 MB');
+  const grande = () => vdcInvalido(`A imagem passa de ${VDC_MAX_ARQ_TXT}. Tire a foto de novo.`, `acima de ${VDC_MAX_ARQ_TXT}`);
   const original = () => {
     if (!f.size) throw vdcInvalido('O arquivo está vazio.', 'arquivo vazio');
     if (f.size > VDC_MAX_ARQ) throw grande();
@@ -37123,7 +37124,7 @@ async function vdcPreparar(f, slot) {
   const img = /^image\//.test(tipo) || (!tipo && /\.(jpe?g|png|webp|gif|heic|heif)$/.test(nome));
   if (pdf) {
     if (slot.aceita === 'imagem') throw vdcInvalido('Este item aceita só imagem.', 'tipo não aceito');
-    if (f.size > VDC_MAX_ARQ) throw vdcInvalido('O PDF passa de 10 MB.', 'acima de 10 MB');
+    if (f.size > VDC_MAX_ARQ) throw vdcInvalido(`O PDF passa de ${VDC_MAX_ARQ_TXT}.`, `acima de ${VDC_MAX_ARQ_TXT}`);
     if (!f.size) throw vdcInvalido('O arquivo está vazio.', 'arquivo vazio');
     return { blob: f, mime: 'application/pdf' };
   }

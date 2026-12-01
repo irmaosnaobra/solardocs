@@ -38,7 +38,7 @@ let bucketOkAte = 0;
 export function limparCacheBucketDocs(): void { bucketOkAte = 0; }
 
 /**
- * Garante o bucket PRIVADO, com 10 MB e só jpeg, png, webp e pdf. Confere por `getBucket` (o `list()` mente sobre
+ * Garante o bucket PRIVADO, com o teto de LIMITE_BYTES (50 MB) e só jpeg, png, webp e pdf. Confere por `getBucket` (o `list()` mente sobre
  * bucket que não existe) e só cria quando o erro é claro de "não existe". Bucket PÚBLICO dá 502 (o arquivo ficaria
  * aberto a quem soubesse o caminho). Existindo SEM os limites, é atualizado; se a atualização falhar, 502.
  * O resultado bom vale 60 s: as rotas chamam isto a cada pedido.
@@ -106,7 +106,7 @@ export async function lerPrimeirosBytes(caminho: string, quantos = 16): Promise<
     try { r = await fetch(data.signedUrl, { headers: { Range: `bytes=0-${quantos - 1}` }, signal: ctrl.signal }); } finally { clearTimeout(t); }
   } catch { throw new ErroDocs('ler_bytes'); }
   if (!r.ok) throw new ErroDocs('ler_bytes');
-  // Servidor que ignora o Range devolve o arquivo inteiro (no máximo 10 MB): só os 16 primeiros bytes interessam.
+  // Servidor que ignora o Range devolve o arquivo inteiro (no máximo LIMITE_BYTES, 50 MB): só os 16 primeiros bytes interessam.
   return new Uint8Array(await r.arrayBuffer()).subarray(0, quantos);
 }
 

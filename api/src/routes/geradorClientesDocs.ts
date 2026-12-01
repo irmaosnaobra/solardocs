@@ -21,7 +21,7 @@ import {
 } from '../services/gerador/fichaEletropostoBanco';
 import { docsEnvioLimiter, docsEnvioIpLimiter } from '../middleware/rateLimiter';
 import {
-  CATALOGO, SLOTS_FORA_DO_RELATORIO, SLOTS_DO_TRELLO_AUTO, extDoArquivo, mimeDoKmz, LIMITE_BYTES, LIMITES, ehLinha, codigoDeRota, itemDoCatalogo, mimeServeAoItem, normalizarMime, novoCaminho,
+  CATALOGO, SLOTS_FORA_DO_RELATORIO, SLOTS_DO_TRELLO_AUTO, extDoArquivo, mimeDoKmz, LIMITE_BYTES, LIMITE_TEXTO, LIMITES, ehLinha, codigoDeRota, itemDoCatalogo, mimeServeAoItem, normalizarMime, novoCaminho,
   lerCaminho, comArquivo, semArquivo, comVinculo, motivoSemEspaco, nomesParecidos, dadosSolarPlanilha, dadosVendaSolar, dadosEletroposto,
   equipamentoDaPlanilha, montarRelatorio, assinaturaBate, assinaturaPedeArquivoInteiro, comArquivoMovido, motivoSemEspacoParaMover, TIPOS_FORA_DA_HOMOLOGACAO,
   limiteDoItem, tetoDaVenda, SLOT_DO_DOSSIE_NA_VENDASOLAR, comArquivosTrocados, SLOTS_COM_DINHEIRO, type ArquivoDoc, type Linha, type RegistroDocs, type DocBruto, type DadosHomologacao, type ItemDoc,
@@ -432,7 +432,7 @@ export function mountClientesDocs(router: Router): void {
     }
     const bytes = b.bytes;
     if (typeof bytes !== 'number' || !Number.isInteger(bytes) || bytes <= 0) { res.status(400).json({ ok: false, error: 'Diga o tamanho do arquivo.' }); return; }
-    if (bytes > LIMITE_BYTES) { res.status(400).json({ ok: false, error: 'O arquivo passa de 10 MB.' }); return; }
+    if (bytes > LIMITE_BYTES) { res.status(400).json({ ok: false, error: `O arquivo passa de ${LIMITE_TEXTO}.` }); return; }
     const subId = substituiDe(b);
     if (subId === null) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
     if (subId && !podeRemover(ctx)) { res.status(404).json({ ok: false, error: MSG_NAO_ACHEI }); return; }
@@ -483,7 +483,7 @@ export function mountClientesDocs(router: Router): void {
       // Tamanho e tipo vêm do Storage, nunca do corpo. A extensão do caminho também tem que bater com o tipo guardado.
       if (sonda.bytes <= 0 || sonda.bytes > LIMITE_BYTES || sonda.mime !== c.mime || !mimeServeAoItem(item, sonda.mime)) {
         await removerObjeto(caminho).catch((e) => logErro('limpeza falhou', e));
-        res.status(400).json({ ok: false, error: sonda.bytes > LIMITE_BYTES ? 'O arquivo passa de 10 MB.' : 'Tipo de arquivo não aceito neste item.' });
+        res.status(400).json({ ok: false, error: sonda.bytes > LIMITE_BYTES ? `O arquivo passa de ${LIMITE_TEXTO}.` : 'Tipo de arquivo não aceito neste item.' });
         return;
       }
       // O tipo que o Storage guarda é o que o navegador declarou: a assinatura do arquivo tem que bater com ele.
