@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { slotsDoRegistro } from '../services/gerador/docsCliente';
 import { rotaTrelloDaVenda, type DonoDoCard } from './geradorVendaSolarTrello';
 import { lerLigacao } from '../services/gerador/vendaSolarHub';
 import { lerDocsComVersao } from '../services/gerador/docsClienteBanco';
@@ -204,7 +205,7 @@ async function umaTentativa(card: CardVendido, quem: { nome: string; socio: bool
       ]);
       const existe = !!estado?.etapas[3].trello || !!lig.trello_card;
       if (existe && estado?.etapas[3].trello?.completado_em) return { acao: 'ja_tem' };
-      const slots = new Set(reg.arquivos.map((a) => a.slot));
+      const slots = slotsDoRegistro(reg);
       const st = estadoTrelloAuto({ lig, slots, cad, privado, estado }, !!lig.venda, { ignorarParada: true });
       if (!st.pronto) return { acao: 'nao_pronto', falta: st.falta };
       if (await obraFinalizada(card.id)) return { acao: 'nao_pronto', falta: ['Venda finalizada'] };

@@ -2964,6 +2964,20 @@ html.pv-aberto body{overflow:hidden}
 .vdc-doc-resl{margin:0;font-weight:700}
 .vdc-doc-res ul{margin:4px 0 0;padding-left:18px;color:var(--io-er-tx,#FCA5A5)}
 .vdc-doc-res li{overflow-wrap:anywhere}
+.vdc-doc-bts{display:flex;flex-wrap:wrap;gap:6px}
+.vdc-lk{flex:1 1 100%}
+.vdc-lk-ed{flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;padding:8px 10px;border-radius:9px;border:1px dashed var(--n-bd2,#475569);background:var(--n-sf2,#182338)}
+.vdc-lk-rot{font-size:12.5px;font-weight:700;color:var(--n-tx2,#B4C0D1)}
+.vdc-lk-ed .vdc-in[aria-invalid="true"]{border-color:var(--io-er-tx,#FCA5A5)}
+.vdc-lk-bts{display:flex;flex-wrap:wrap;gap:6px 8px}
+.vdc-lk-bts .vdc-btn{flex:1 1 120px;min-height:40px;padding:6px 12px;font-size:13px}
+.vdc-lk-gira{flex:0 0 14px;width:14px;height:14px;margin-right:8px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:vdc-lk-gira .8s linear infinite}
+@keyframes vdc-lk-gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.vdc-lk-gira{animation:none}}
+.vdc-lk .vdc-arq-n{color:var(--io-ok-tx,#86EFAC)}
+.vdc-lk-url{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--n-tx3,#94A3B8)}
+.vdc-lk-cf{grid-column:1 / -1;margin:0;font-size:13px;font-weight:700}
+@media (max-width:600px){.vdc-doc-bts .vdc-btn,.vdc-lk .vdc-btn,.vdc-lk .vdc-arq-ab,.vdc-lk-ed .vdc-in,.vdc-lk-bts .vdc-btn{min-height:44px}}
 .vdc-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .vdc-acoes .vdc-btn{flex:1 1 180px}
 .vdc-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border-radius:9px;border:1.5px solid var(--io-borda-campo,#7384A0);background:transparent;color:var(--n-tx,#E5E7EB);font-family:inherit;font-size:14px;font-weight:800;line-height:1.2;text-align:center;cursor:pointer}
@@ -35091,7 +35105,7 @@ const VDC_SOL_SECOES = [
   { t: 'Avalista', chaves: ['documento_avalista', 'comprovante_endereco_avalista'] },
   { t: 'Contas de luz', chaves: ['conta_luz', 'conta_luz_beneficiaria'] },
   { t: 'Fotos de homologação', chaves: ['fachada', 'padrao', 'disjuntor', 'medidor'] },
-  { t: 'Equipamento', chaves: ['datasheet_modulo', 'datasheet_inversor'] },
+  { t: 'Equipamento', chaves: ['datasheet_modulo', 'datasheet_inversor', 'kmz'] },
   { t: 'Imóvel e outras pessoas', chaves: ['documento_imovel', 'documento_outra_pessoa'] },
   { t: 'Outros', chaves: ['contrato_assinado', 'procuracao', 'outros'] },
 ];
@@ -35199,7 +35213,7 @@ async function vdcFetch(rota, metodo, corpo, ms, opc) {
 /** Fase 1 da Jornada: o quadro montado dentro da obra avisa a etapa a cada gravação, para o "Para concluir" não ficar velho. Nunca derruba o quadro. */
 function vdcAvisarMudanca(st) { try { if (st && st.op && typeof st.op.aoMudar === 'function') st.op.aoMudar(); } catch (e) {} }
 (function () {
-  ['vdcAnexar', 'vdcTrocarEnviar', 'vdcExcluir', 'vdcExcluirJa', 'vdcEmailGravar', 'vdcCampoGravar', 'vdcCamposGravar', 'vdcMover', 'vdcMesmo', 'vdcEmailSalvar', 'vdcRatSalvar', 'vdcPesSalvar', 'vdcConfirmar', 'vdcLigar', 'vdcTrEnviar'].forEach(function (nome) {
+  ['vdcAnexar', 'vdcTrocarEnviar', 'vdcExcluir', 'vdcExcluirJa', 'vdcEmailGravar', 'vdcCampoGravar', 'vdcCamposGravar', 'vdcMover', 'vdcMesmo', 'vdcEmailSalvar', 'vdcRatSalvar', 'vdcPesSalvar', 'vdcConfirmar', 'vdcLigar', 'vdcTrEnviar', 'vdcLinkSalvar', 'vdcLinkApagar'].forEach(function (nome) {
     const orig = window[nome];
     if (typeof orig !== 'function') return;
     window[nome] = async function (st) { const r = await orig.apply(this, arguments); vdcAvisarMudanca(st); return r; };
@@ -35223,7 +35237,7 @@ function vdcDetalhe(rec, op) {
   // O "Tentar de novo" do Pós-venda repinta o detalhe do MESMO card: com painel de conferência aberto, leitura ou anexo em andamento,
   // o bloco não é remontado (o que a pessoa conferiu e o envio em curso ficam).
   const ativo = vdcEst && vale && vdcEst.id === rec.id && vdcEst.cfg.linha === linha && vdcEst.no && vdcEst.no.sec.isConnected
-    && (!vdcEst.no.pn.hidden || (vdcEst.tre && (vdcEst.tre.ocupado || vdcEst.tre.fase)) || vdcEst.lendo ||vdcEst.gravando || vdcEst.vincOcupado || vdcEst.ratGravando || vdcEst.emailGravando || (vdcEst.cli && vdcEst.cli.ocupado) || vdcEst.mesmoOcupado || Object.keys(vdcEst.sub).length > 0 || !!vdcEst.edit || !!vdcEst.pesEdit || Object.keys(vdcEst.lin).some(k => vdcEst.lin[k].ocupado));
+    && (!vdcEst.no.pn.hidden || (vdcEst.tre && (vdcEst.tre.ocupado || vdcEst.tre.fase)) || vdcEst.lendo ||vdcEst.gravando || vdcEst.vincOcupado || vdcEst.ratGravando || vdcEst.emailGravando || (vdcEst.cli && vdcEst.cli.ocupado) || vdcEst.mesmoOcupado || Object.keys(vdcEst.sub).length > 0 || !!vdcEst.edit || !!vdcEst.pesEdit || Object.keys(vdcEst.lk || {}).length > 0 || Object.keys(vdcEst.lin).some(k => vdcEst.lin[k].ocupado));
   if (ativo) return;
   vdcEst = null;   // resposta que ainda estava voando de outro card fica velha
   if (!vale) { el.hidden = true; el.replaceChildren(); return; }
@@ -35231,7 +35245,7 @@ function vdcDetalhe(rec, op) {
     vinc: null, vincErroCarga: '', vincOcupado: '', vincMsg: '', analise: null, rat: null, ratMsg: '', ratGravando: false,
     // Fase 2: "Criar cliente na planilha" (portão de telefone) e o campo de e-mail. Nascem aqui, no literal comum, porque o card de eletroposto repinta com o mesmo `st`.
     cli: { ocupado: '', confirmar: false, ocultas: 0, semPlanilha: false, texto: '', cands: [] }, email: null, sugEmail: '', emailGravando: false,
-    pesEdit: null, pesForcar: false, avisoDocs: false, op: op || {},
+    pesEdit: null, pesForcar: false, avisoDocs: false, op: op || {}, lk: {},
     negociador: '', mesmoOcupado: '', mesmoMsg: null, aviso: '', tre: VDC_CFG[linha].trello ? vdcTrNovo() : null };
   vdcEst = st;
   const sec = document.createElement('section');
@@ -35365,6 +35379,7 @@ function vdcDocsDe(j) {
     slots: Array.isArray(j.slots) ? j.slots : [],
     arquivos: Array.isArray(j.arquivos) ? j.arquivos.filter(a => a && typeof a === 'object' && a.id != null && typeof a.slot === 'string') : [],
     pode: j.pode_remover === true, rotulosFora: j.rotulos_indisponivel === true, t: Date.now(),
+    links: vdcLinksDe(j.links),
   };
   if (j.dossie && typeof j.dossie === 'object') {
     d.dossie = {
@@ -35376,11 +35391,18 @@ function vdcDocsDe(j) {
   return d;
 }
 
-/** O item como o servidor o descreve: rótulo, formato aceito e se aceita vários. `s` é um item do catálogo (ou só { chave }). */
+/** Links salvos no lugar do arquivo (01/12/2026): { kmz: { url, em, por } }. O que não tem url fica de fora. */
+function vdcLinksDe(x) {
+  const o = {};
+  if (x && typeof x === 'object') Object.keys(x).forEach((k) => { const v = x[k]; if (v && typeof v === 'object' && typeof v.url === 'string' && v.url.trim()) o[k] = { url: v.url.trim(), em: v.em || '', por: v.por || '' }; });
+  return o;
+}
+/** O item como o servidor o descreve: rótulo, formato aceito, se aceita vários e se aceita link. `s` é um item do catálogo (ou só { chave }). */
 function vdcSlotInfo(st, s) {
   const srv = ((st.docs && st.docs.slots) || []).find(x => x && x.chave === s.chave) || s;
   return { chave: s.chave, rot: (typeof srv.rotulo === 'string' && srv.rotulo) ? srv.rotulo : vdcRotuloSlot(st, s.chave),
-    aceita: srv.aceita === 'imagem' || srv.aceita === 'pdf' ? srv.aceita : (srv.aceita === 'kmz' || s.chave === 'kmz') ? 'kmz' : 'ambos', varios: srv.varios === true };
+    aceita: srv.aceita === 'imagem' || srv.aceita === 'pdf' ? srv.aceita : (srv.aceita === 'kmz' || s.chave === 'kmz') ? 'kmz' : 'ambos', varios: srv.varios === true,
+    link: srv.link === true || s.chave === 'kmz' };
 }
 /** O seletor de arquivo do item, criado na primeira vez que se clica em Anexar. */
 function vdcInputDe(st, s) {
@@ -35431,7 +35453,8 @@ function vdcPintar(st) {
   if (N.vinc) vdcPintarVinc(st);
   if (N.email) vdcPintarEmail(st);
   if (N.rat) vdcPintarRat(st);
-  // anexos
+  // anexos. O campo do link que estava com o foco volta a ter o foco depois do redesenho.
+  const lkFoco = document.activeElement && N.docs.contains(document.activeElement) ? document.activeElement.getAttribute('data-vdc-lk-in') : null;
   N.docs.replaceChildren();
   if (!st.docs && !st.carregando) {
     // Sem o catálogo do servidor não há item para anexar.
@@ -35462,15 +35485,25 @@ function vdcPintar(st) {
     const t = document.createElement('div'); t.className = 'vdc-doc-t';
     const nm = document.createElement('span'); nm.className = 'vdc-doc-n'; nm.textContent = s.rot;
     const q = document.createElement('span'); q.className = 'vdc-doc-q';
+    const lk = s.link && st.docs && st.docs.links ? (st.docs.links[s.chave] || null) : null;
+    const lkEd = s.link ? (st.lk[s.chave] || null) : null;
     q.textContent = sub ? ((sub.fase === 'numero' ? 'Dando o número da obra' : sub.fase === 'enviando' ? 'Enviando' : 'Preparando') + (sub.n > 1 ? ' ' + (sub.i + 1) + ' de ' + sub.n : '') + '…')
-      : (qtd == null ? '' : qtd === 0 ? 'Nenhum arquivo' : qtd === 1 ? '1 arquivo' : qtd + ' arquivos');
+      : (qtd == null ? '' : lk ? (qtd === 0 ? 'Link salvo' : (qtd === 1 ? '1 arquivo' : qtd + ' arquivos') + ' e o link') : qtd === 0 ? 'Nenhum arquivo' : qtd === 1 ? '1 arquivo' : qtd + ' arquivos');
     t.append(nm, q);
     // "Adicionar vários documentos" é só do item Outros (a IA organiza). Imóvel e outra pessoa também aceitam vários, mas são itens de pessoa: Anexar.
     const mix = s.chave === 'outros';
     const b = document.createElement('button'); b.type = 'button'; b.className = 'vdc-btn vdc-btn-mini'; b.textContent = mix ? 'Adicionar vários documentos' : 'Anexar';
     b.disabled = !!sub; b.setAttribute('aria-label', (mix ? 'Adicionar vários documentos em ' : 'Anexar ') + s.rot.toLowerCase());
     b.addEventListener('click', () => { vdcInputDe(st, s).click(); });
-    row.append(t, b);
+    // Item que aceita link (KMZ do local): "Colar link" ao lado do Anexar enquanto não há link salvo.
+    if (s.link && !lk && !lkEd) {   // colar o link = a mesma permissão do Anexar (o link substitui o envio do arquivo)
+      const bx = document.createElement('div'); bx.className = 'vdc-doc-bts';
+      const bl = document.createElement('button'); bl.type = 'button'; bl.className = 'vdc-btn vdc-btn-mini'; bl.textContent = 'Colar link';
+      bl.setAttribute('data-vdc-lk', 'colar'); bl.setAttribute('aria-label', 'Colar o link do Google Maps em ' + s.rot.toLowerCase());
+      bl.disabled = !!sub || !st.docs;
+      bl.addEventListener('click', () => vdcLinkAbrir(st, s.chave, '', 'colar'));
+      bx.append(b, bl); row.append(t, bx);
+    } else row.append(t, b);
     const rd = st.resDoc[s.chave];
     if (rd) {
       const box = document.createElement('div'); box.className = 'vdc-doc-res'; box.setAttribute('role', 'status');
@@ -35481,10 +35514,17 @@ function vdcPintar(st) {
       row.appendChild(box);
     }
     if (st.msgDoc[s.chave]) { const m = document.createElement('p'); m.className = 'vdc-doc-m'; m.textContent = st.msgDoc[s.chave]; row.appendChild(m); }
+    if (s.link && (lk || lkEd)) row.appendChild(vdcLinhaLink(st, s, lk, lkEd));
     N.docs.appendChild(row);
     });
     if (doDossie.length) N.docs.appendChild(vdcPintarDossie(st, doDossie));
   });
+  if (lkFoco) { const i = N.docs.querySelector('[data-vdc-lk-in="' + lkFoco + '"]'); if (i) i.focus(); }
+  if (st.lkFocoVolta) {
+    const fv = st.lkFocoVolta; st.lkFocoVolta = null;
+    const x = N.docs.querySelector('[data-vdc-doc="' + fv.slot + '"] [data-vdc-lk="' + fv.alvo + '"]') || N.docs.querySelector('[data-vdc-doc="' + fv.slot + '"] button');
+    if (x) setTimeout(() => { if (x.isConnected) x.focus(); }, 0);
+  }
   if (st.docs && st.docs.dossieFora) {
     const av = document.createElement('p'); av.className = 'vdc-lst-av'; av.setAttribute('data-vdc-dossie-fora', '1');
     av.textContent = 'Os arquivos do dossiê da proposta estão fora do ar agora.';
@@ -36754,6 +36794,140 @@ async function vdcTrocarEnviar(st, a, f) {
   vdcRedesenhar(st);
   showToast('Arquivo trocado.');
   return { ok: true };
+}
+
+// ── Link no lugar do arquivo (KMZ do local, 01/12/2026) ─────────────────────
+/** "maps.app.goo.gl/AbC12" ou "google.com/maps/place/Rua Goiás, 845…": host e começo do caminho. */
+function vdcUrlCurta(u) {
+  const s0 = String(u || '').trim(); let t = s0;
+  try { const x = new URL(s0); let cam = x.pathname || ''; try { cam = decodeURIComponent(cam); } catch (e) {} t = x.host.replace(/^www\./, '') + (cam && cam !== '/' ? cam.replace(/\+/g, ' ') : ''); } catch (e) {}
+  return t.length > 44 ? t.slice(0, 43).replace(/\s+$/, '') + '…' : t;
+}
+function vdcMsgLink(r, padrao) {
+  const j = (r && r.json) || {};
+  if (r && r.status === 401) return 'Sua sessão terminou. Entre de novo no Gerador.';
+  if (r && r.status === 403) return 'Você não tem acesso a este cadastro.';
+  if (r && r.status === 0) return 'Sem conexão. Tente de novo.';
+  if (typeof j.error === 'string' && j.error) return j.error;
+  return padrao;
+}
+/** Salva o link do item. Devolve { ok, link } ou { ok: false, erro } (a Jornada mostra o erro na própria caixa). */
+async function vdcLinkSalvar(st, slot, url) {
+  const TELA_MUDOU = { ok: false, erro: 'A tela mudou no meio do envio. Confira o item e tente de novo.' };
+  if (vdcEst !== st) return TELA_MUDOU;
+  const r = await vdcChamar(st, 'PUT', '/docs/link', { slot, url: String(url || '').trim() });
+  if (vdcEst !== st) return TELA_MUDOU;
+  const j = r.json || {};
+  if (r.status === 200 && j.ok !== false && j.link && typeof j.link.url === 'string') {
+    if (st.docs) st.docs.links = Object.assign({}, st.docs.links, vdcLinksDe({ [slot]: j.link }));
+    delete st.lk[slot];
+    st.lkFocoVolta = { slot, alvo: 'trocar' };
+    vdcPintar(st);
+    showToast('Link salvo.');
+    return { ok: true, link: j.link };
+  }
+  return { ok: false, erro: vdcMsgLink(r, 'Não consegui salvar o link agora. Tente de novo.') };
+}
+/** Apaga o link do item (o arquivo, se houver, fica). Devolve { ok } ou { ok: false, erro }. */
+async function vdcLinkApagar(st, slot) {
+  const TELA_MUDOU = { ok: false, erro: 'A tela mudou no meio do pedido. Confira o item e tente de novo.' };
+  if (vdcEst !== st) return TELA_MUDOU;
+  const r = await vdcChamar(st, 'DELETE', '/docs/link/' + encodeURIComponent(slot));
+  if (vdcEst !== st) return TELA_MUDOU;
+  const j = r.json || {};
+  if (r.status === 200 && j.ok !== false) {
+    if (st.docs && st.docs.links) { const o = Object.assign({}, st.docs.links); delete o[slot]; st.docs.links = o; }
+    delete st.lk[slot];
+    st.lkFocoVolta = { slot, alvo: 'colar' };
+    vdcPintar(st);
+    showToast('Link apagado.');
+    return { ok: true };
+  }
+  return { ok: false, erro: vdcMsgLink(r, 'Não consegui apagar o link agora. Tente de novo.') };
+}
+function vdcLinkAbrir(st, slot, valor, volta) {
+  if (vdcEst !== st) return;
+  st.lk[slot] = { modo: 'editar', valor: valor || '', erro: '', enviando: false, volta };
+  vdcPintar(st);
+  const i = st.no.docs.querySelector('[data-vdc-lk-in="' + slot + '"]'); if (i) i.focus();
+}
+function vdcLinkFechar(st, slot) {
+  const e = st.lk[slot]; if (!e || e.enviando) return;
+  delete st.lk[slot];
+  st.lkFocoVolta = { slot, alvo: e.volta || 'colar' };
+  vdcPintar(st);
+}
+async function vdcLinkEnviar(st, slot) {
+  const e = st.lk[slot]; if (!e || e.enviando) return;
+  const v = String(e.valor || '').trim();
+  if (e.modo !== 'apagar' && !v) { e.erro = 'Cole o link do Google Maps antes de salvar.'; vdcPintar(st); return; }
+  e.enviando = true; e.erro = ''; vdcPintar(st);
+  const r = e.modo === 'apagar' ? await vdcLinkApagar(st, slot) : await vdcLinkSalvar(st, slot, v);
+  if (vdcEst !== st || r.ok || st.lk[slot] !== e) return;
+  e.enviando = false; e.erro = r.erro; vdcPintar(st);
+}
+/** A linha do link dentro do item: o link salvo (Abrir, Trocar, Apagar), o campo para colar ou a confirmação de apagar. */
+function vdcLinhaLink(st, s, lk, e) {
+  const slot = s.chave;
+  if (e && e.modo === 'editar') {
+    const f = document.createElement('form'); f.className = 'vdc-lk-ed'; f.noValidate = true;
+    const idIn = 'vdc-lk-in-' + slot, idEr = idIn + '-er';
+    const lb = document.createElement('label'); lb.className = 'vdc-lk-rot'; lb.htmlFor = idIn; lb.textContent = 'Link do Google Maps';
+    const inp = document.createElement('input'); inp.className = 'vdc-in'; inp.id = idIn; inp.type = 'url'; inp.name = 'link'; inp.inputMode = 'url'; inp.autocomplete = 'off'; inp.spellcheck = false;
+    inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('enterkeyhint', 'done'); inp.setAttribute('data-vdc-lk-in', slot);
+    inp.placeholder = 'Cole o link do Google Maps…'; inp.value = e.valor || ''; inp.readOnly = !!e.enviando;
+    const er = document.createElement('p'); er.className = 'vdc-arq-er'; er.id = idEr; er.setAttribute('role', 'alert'); er.textContent = e.erro || ''; er.hidden = !e.erro;
+    if (e.erro) { inp.setAttribute('aria-invalid', 'true'); inp.setAttribute('aria-describedby', idEr); }
+    inp.addEventListener('input', () => { e.valor = inp.value; if (e.erro) { e.erro = ''; er.textContent = ''; er.hidden = true; inp.removeAttribute('aria-invalid'); inp.removeAttribute('aria-describedby'); } });
+    inp.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); vdcLinkFechar(st, slot); } });
+    const bts = document.createElement('div'); bts.className = 'vdc-lk-bts';
+    const sv = document.createElement('button'); sv.type = 'submit'; sv.className = 'vdc-btn vdc-btn-pri';
+    if (e.enviando) { sv.disabled = true; sv.setAttribute('aria-busy', 'true'); const g = document.createElement('i'); g.className = 'vdc-lk-gira'; sv.append(g, document.createTextNode('Salvando…')); }
+    else sv.textContent = 'Salvar';
+    const cc = document.createElement('button'); cc.type = 'button'; cc.className = 'vdc-btn'; cc.textContent = 'Cancelar'; cc.disabled = !!e.enviando;
+    cc.addEventListener('click', () => vdcLinkFechar(st, slot));
+    bts.append(sv, cc);
+    f.addEventListener('submit', (ev) => { ev.preventDefault(); e.valor = inp.value; vdcLinkEnviar(st, slot); });
+    f.append(lb, inp, bts, er);
+    return f;
+  }
+  const box = document.createElement('div'); box.className = 'vdc-arq vdc-lk'; box.setAttribute('data-vdc-link', slot);
+  const ic = document.createElement('span'); ic.className = 'vdc-arq-ic'; ic.setAttribute('aria-hidden', 'true');
+  ic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0113 0c0 5.3-6.5 11-6.5 11z"/><circle cx="12" cy="10.2" r="2.3"/></svg>';
+  const c = document.createElement('div'); c.className = 'vdc-arq-c';
+  const n = document.createElement('span'); n.className = 'vdc-arq-n'; n.textContent = 'Link do local';
+  const u = document.createElement('span'); u.className = 'vdc-lk-url'; u.textContent = vdcUrlCurta(lk.url); u.title = lk.url;
+  c.append(n, u);
+  box.append(ic, c);
+  const ac = document.createElement('div'); ac.className = 'vdc-arq-ac';
+  if (e && e.modo === 'apagar') {
+    const p = document.createElement('p'); p.className = 'vdc-lk-cf'; p.textContent = 'Apagar o link do local? Dá para colar outro depois.';
+    const sim = document.createElement('button'); sim.type = 'button'; sim.className = 'vdc-btn vdc-btn-ex'; sim.setAttribute('data-vdc-lk', 'confirma');
+    if (e.enviando) { sim.disabled = true; sim.setAttribute('aria-busy', 'true'); const g = document.createElement('i'); g.className = 'vdc-lk-gira'; sim.append(g, document.createTextNode('Apagando…')); }
+    else sim.textContent = 'Apagar link';
+    sim.addEventListener('click', () => vdcLinkEnviar(st, slot));
+    const nao = document.createElement('button'); nao.type = 'button'; nao.className = 'vdc-btn'; nao.textContent = 'Cancelar'; nao.disabled = !!e.enviando;
+    nao.addEventListener('click', () => vdcLinkFechar(st, slot));
+    ac.append(sim, nao);
+    box.append(p, ac);
+    if (e.erro) { const er = document.createElement('p'); er.className = 'vdc-arq-er'; er.setAttribute('role', 'alert'); er.textContent = e.erro; box.appendChild(er); }
+    return box;
+  }
+  if (/^https?:\/\//i.test(lk.url)) {
+    const a = document.createElement('a'); a.className = 'vdc-arq-ab'; a.href = lk.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Abrir';
+    a.setAttribute('aria-label', 'Abrir o link do local em nova aba');
+    ac.appendChild(a);
+  }
+  const tr = document.createElement('button'); tr.type = 'button'; tr.className = 'vdc-btn'; tr.textContent = 'Trocar'; tr.setAttribute('data-vdc-lk', 'trocar');
+  tr.setAttribute('aria-label', 'Trocar o link de ' + s.rot.toLowerCase());
+  tr.addEventListener('click', () => vdcLinkAbrir(st, slot, lk.url, 'trocar'));
+  const ap = document.createElement('button'); ap.type = 'button'; ap.className = 'vdc-btn vdc-btn-ex'; ap.textContent = 'Apagar'; ap.setAttribute('data-vdc-lk', 'apagar');
+  ap.setAttribute('aria-label', 'Apagar o link de ' + s.rot.toLowerCase());
+  ap.addEventListener('click', () => { st.lk[slot] = { modo: 'apagar', valor: '', erro: '', enviando: false, volta: 'apagar' }; vdcPintar(st); const x = st.no.docs.querySelector('[data-vdc-doc="' + slot + '"] [data-vdc-lk="confirma"]'); if (x) x.focus(); });
+  if (st.docs) ac.append(tr);   // trocar o link = a permissão de anexar
+  if (st.docs && st.docs.pode) ac.append(ap);   // apagar o link = a de apagar arquivo (pode_remover)
+  box.appendChild(ac);
+  return box;
 }
 
 /** "Excluir": pede confirmação e apaga o arquivo (o servidor tira o registro e o objeto). */

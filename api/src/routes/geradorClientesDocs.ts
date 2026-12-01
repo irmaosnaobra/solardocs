@@ -24,7 +24,7 @@ import {
   CATALOGO, SLOTS_FORA_DO_RELATORIO, SLOTS_DO_TRELLO_AUTO, extDoArquivo, mimeDoKmz, LIMITE_BYTES, LIMITE_TEXTO, LIMITES, ehLinha, codigoDeRota, itemDoCatalogo, mimeServeAoItem, normalizarMime, novoCaminho,
   lerCaminho, comArquivo, semArquivo, comVinculo, motivoSemEspaco, nomesParecidos, dadosSolarPlanilha, dadosVendaSolar, dadosEletroposto,
   equipamentoDaPlanilha, montarRelatorio, assinaturaBate, assinaturaPedeArquivoInteiro, comArquivoMovido, motivoSemEspacoParaMover, TIPOS_FORA_DA_HOMOLOGACAO,
-  limiteDoItem, tetoDaVenda, SLOT_DO_DOSSIE_NA_VENDASOLAR, comArquivosTrocados, SLOTS_COM_DINHEIRO, type ArquivoDoc, type Linha, type RegistroDocs, type DocBruto, type DadosHomologacao, type ItemDoc,
+  limiteDoItem, tetoDaVenda, SLOT_DO_DOSSIE_NA_VENDASOLAR, comArquivosTrocados, SLOTS_COM_DINHEIRO, normalizarLinkLocal, comLink, semLink, type ArquivoDoc, type Linha, type RegistroDocs, type DocBruto, type DadosHomologacao, type ItemDoc,
 } from '../services/gerador/docsCliente';
 import {
   ErroDocs, garantirBucketDocs, lerPrimeirosBytes, assinarEnvio, sondarObjeto, removerObjeto, assinarVarios, lerDocsComVersao, gravarDocs,
@@ -44,6 +44,8 @@ import { paresDoGerador } from '../services/gerador/linhasGerador';
 //   POST   /clientes/:linha/:codigo/docs/upload-url         { slot, mime, bytes } -> URL assinada de envio e caminho
 //   POST   /clientes/:linha/:codigo/docs                    { slot, caminho } registra o que foi enviado
 //   DELETE /clientes/:linha/:codigo/docs/:id                remove o arquivo e o metadado
+//   PUT    /clientes/:linha/:codigo/docs/link               { slot, url } grava o link do endereço (só item com `link: true`, o `kmz`)
+//   DELETE /clientes/:linha/:codigo/docs/link/:slot         tira o link (idempotente)
 //   PATCH  /clientes/:linha/:codigo/docs/:id                { rotulo?: string, slot?: string, trocar?: true } renomeia e/ou move de item;
 //          `trocar` com o destino de 1 arquivo só ocupado troca os dois de lugar numa gravação só (resposta traz `trocado`)
 //   POST   .../docs/upload-url e .../docs                   aceitam `substitui: <id>` ("Trocar arquivo"): o novo toma o lugar do antigo
@@ -402,6 +404,8 @@ export function mountClientesDocs(router: Router): void {
         slots: veDinheiro ? CATALOGO[ctx.linha] : CATALOGO[ctx.linha].filter((i) => !SLOTS_COM_DINHEIRO.includes(i.chave)),
         limite_bytes: LIMITE_BYTES,
         arquivos: arquivos.map((a) => lerNaTela(a, urls, rot)),
+        // Link do endereço no lugar do arquivo (hoje só o `kmz`): slot -> { url, em, por }. Vazio quando não há.
+        links: reg.links ?? {},
         ...(indisponivel ? { rotulos_indisponivel: true } : {}),
         vinculo: ctx.linha === 'solar' ? await blocoVinculo(ctx, reg, SEG_URL_DOCS) : null,
         // Venda solar pelo card: o dossiê da proposta ligada, só leitura, já nos itens da `vendasolar`.
@@ -567,6 +571,61 @@ export function mountClientesDocs(router: Router): void {
       if (err instanceof ErroDocs) { falhou(res, 'registrar falhou', err); return; }
       logErro('registrar falhou', err);
       res.status(500).json({ ok: false, error: MSG_GRAVAR });
+    }
+  });
+
+  // ── Link do endereço no lugar do arquivo (01/12/2026; hoje só o `kmz`) ─────
+  // Registradas ANTES de `/docs/:id`: `/docs/link/:slot` tem um segmento a mais e nunca casaria lá, mas a ordem deixa isso explícito.
+  router.put('/clientes/:linha/:codigo/docs/link', ...envio, async (req: Request, res: Response) => {
+    const ctx = await contexto(req, res);
+    if (!ctx) return;
+    if (await recusaSolarDoAlocador(ctx, res)) return;
+    const b = corpoDe(req);
+    const item = b ? itemDoCatalogo(ctx.linha, b.slot) : null;
+    if (!b || !item) { res.status(400).json({ ok: false, error: 'Item não encontrado.' }); return; }
+    if (item.link !== true) { res.status(400).json({ ok: false, error: 'Este item não aceita link.' }); return; }
+    const n = normalizarLinkLocal(b.url);
+    if (!n.ok) { res.status(400).json({ ok: false, error: n.error }); return; }
+    // Colar ou trocar o link = a MESMA permissão do POST docs (o link substitui o envio do arquivo): a posse e as recusas acima, sem `podeRemover`.
+    // Apagar o link (DELETE abaixo) segue a permissão de apagar arquivo.
+    try {
+      for (let t = 0; t < TENTATIVAS; t++) {
+        const { reg, versao } = await lerDocs(ctx);
+        const agora = new Date().toISOString();
+        if (!(await gravarDocs(ctx.linha, ctx.codigo, comLink(reg, item.chave, n.url, ctx.nome, agora), versao, agora))) continue;   // perdeu a corrida: lê de novo
+        // O mesmo gatilho do anexo: o link do KMZ pode ter fechado o bloco equipamento da etapa 3 (Trello automático em segundo plano).
+        if (ctx.linha === 'vendasolar' && ctx.card && SLOTS_DO_TRELLO_AUTO.includes(item.chave)) {
+          const dono = { nome: ctx.nome, socio: ctx.socio };
+          const card = ctx.card;
+          waitUntil(import('./geradorJornadaTrelloAuto').then((m) => m.tentarTrelloAutomatico(card, dono)).then(() => undefined).catch((e) => logErro('trello automático', e)));
+        }
+        res.json({ ok: true, link: { url: n.url, em: agora, por: ctx.nome } });
+        return;
+      }
+      res.status(409).json({ ok: false, conflito: true, tentarDeNovo: true, error: 'Outra pessoa estava gravando esta ficha agora. Tente de novo.' });
+    } catch (err) {
+      falhou(res, 'gravar link falhou', err);
+    }
+  });
+
+  router.delete('/clientes/:linha/:codigo/docs/link/:slot', ...base, async (req: Request, res: Response) => {
+    const ctx = await contexto(req, res);
+    if (!ctx) return;
+    const item = itemDoCatalogo(ctx.linha, req.params.slot);
+    if (!item || item.link !== true) { res.status(400).json({ ok: false, error: 'Este item não aceita link.' }); return; }
+    if (!podeRemover(ctx)) { res.status(404).json({ ok: false, error: MSG_NAO_ACHEI }); return; }
+    try {
+      for (let t = 0; t < TENTATIVAS; t++) {
+        const { reg, versao } = await lerDocs(ctx);
+        if (!reg.links?.[item.chave]) { res.json({ ok: true }); return; }   // idempotente: já não havia link
+        const agora = new Date().toISOString();
+        if (!(await gravarDocs(ctx.linha, ctx.codigo, semLink(reg, item.chave, ctx.nome, agora), versao, agora))) continue;
+        res.json({ ok: true });
+        return;
+      }
+      res.status(409).json({ ok: false, conflito: true, tentarDeNovo: true, error: 'Outra pessoa estava gravando esta ficha agora. Tente de novo.' });
+    } catch (err) {
+      falhou(res, 'remover link falhou', err);
     }
   });
 

@@ -902,6 +902,20 @@ describe('fases 1 a 3 (18/11/2026): permissões e o Trello automático', () => {
     expect(r.body.etapas[1].curto).toBe('Assinaturas');
     expect(r.body.etapas[2].itens.slice(0, 3).map((i: any) => i.chave)).toEqual(['datasheet_modulo', 'datasheet_inversor', 'kmz']);
   });
+  it('KMZ feito só com o LINK do endereço (01/12): slots.kmz true, `links.kmz` no payload e o KMZ sai do que falta no Trello automático', async () => {
+    semear(304, na3); cadastroBase();
+    anexos(304, ['datasheet_modulo', 'datasheet_inversor']);
+    const antes = await obra(304, GIOVANNA);
+    expect(antes.body.slots.kmz).toBe(false);
+    expect(antes.body.links).toEqual({});
+    expect(antes.body.trello_auto.falta).toContain('KMZ do local');
+    const linha = h.linhas.get('docs_cliente:vendasolar:304')!;
+    h.linhas.set('docs_cliente:vendasolar:304', { ...linha, value: { ...linha.value, links: { kmz: { url: 'https://maps.app.goo.gl/AbC123xyz', em: AGORA, por: 'nilce' } } } });
+    const r = await obra(304, GIOVANNA);
+    expect(r.body.slots.kmz).toBe(true);
+    expect(r.body.links).toEqual({ kmz: { url: 'https://maps.app.goo.gl/AbC123xyz', em: AGORA } });
+    expect(r.body.trello_auto.falta).not.toContain('KMZ do local');
+  });
   it('blocoVendaCompleto sem o kit: com proposta, valor e prazo, ligar a proposta já conta como venda completa', async () => {
     semear(304); cadastroBase();
     const { lerJornadaComVersao } = await import('../services/gerador/jornadaSolarBanco');

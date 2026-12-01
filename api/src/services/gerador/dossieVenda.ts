@@ -484,6 +484,48 @@ export async function anexarNoTrello(
   }
 }
 
+/**
+ * Anexa um LINK ao cartão (`url=`), sem bytes. Só para link público e permanente (o do Google Maps que a pessoa colou no lugar do
+ * KMZ, 01/12/2026); arquivo do bucket continua indo em multipart pelo `anexarNoTrello`, porque a signed url venceria.
+ */
+export async function anexarLinkNoTrello(
+  cred: CredenciaisTrello,
+  cardId: string,
+  link: string,
+  nome: string,
+): Promise<{ ok: true; id: string } | { ok: false; motivo: string }> {
+  const qs = `key=${cred.key}&token=${cred.token}&url=${encodeURIComponent(link)}&name=${encodeURIComponent(nome)}`;
+  const url = `https://api.trello.com/1/cards/${encodeURIComponent(cardId)}/attachments?${qs}`;
+  try {
+    const r = await trelloFetch(url, { method: 'POST' });
+    const txt = await r.text();
+    if (!r.ok) {
+      return { ok: false, motivo: `Trello respondeu ${r.status}${r.status === 401 ? ' — key/token sem permissão de escrita' : ''}: ${txt.slice(0, 180)}` };
+    }
+    const j = JSON.parse(txt) as { id?: string };
+    return j.id ? { ok: true, id: j.id } : { ok: false, motivo: 'Trello aceitou mas não devolveu id' };
+  } catch (err: unknown) {
+    return { ok: false, motivo: String((err as Error)?.message || err) };
+  }
+}
+
+/** Tira UM anexo do cartão (o link anterior do local, trocado por um novo). 404 = já não está lá: conta como feito. */
+export async function removerAnexoDoTrello(
+  cred: CredenciaisTrello,
+  cardId: string,
+  anexoId: string,
+): Promise<{ ok: true } | { ok: false; motivo: string }> {
+  const url = `https://api.trello.com/1/cards/${encodeURIComponent(cardId)}/attachments/${encodeURIComponent(anexoId)}?key=${cred.key}&token=${cred.token}`;
+  try {
+    const r = await trelloFetch(url, { method: 'DELETE' });
+    if (r.ok || r.status === 404) return { ok: true };
+    const txt = await r.text();
+    return { ok: false, motivo: `Trello respondeu ${r.status}: ${txt.slice(0, 180)}` };
+  } catch (err: unknown) {
+    return { ok: false, motivo: String((err as Error)?.message || err) };
+  }
+}
+
 /** Cria ou EDITA o comentário da ficha técnica. Editar é o que impede o cartão
  *  de virar uma pilha de fichas iguais quando o consultor reenvia. */
 export async function comentarNoTrello(

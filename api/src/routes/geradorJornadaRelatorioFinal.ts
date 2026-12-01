@@ -11,7 +11,7 @@ import { lerJornadaComVersao } from '../services/gerador/jornadaSolarBanco';
 import { lerObraPrivada } from '../services/gerador/jornadaObraBanco';
 import { rateioDoCadastro } from '../services/gerador/jornadaSolar';
 import { equipamentoDaProposta } from '../services/gerador/trelloVendaSolar';
-import { CATALOGO, SLOTS_FORA_DO_RELATORIO, dadosVendaSolar, montarRelatorio } from '../services/gerador/docsCliente';
+import { CATALOGO, SLOTS_FORA_DO_RELATORIO, dadosVendaSolar, montarRelatorio, slotsDoRegistro } from '../services/gerador/docsCliente';
 import {
   TETO_RELATORIO_BYTES, caminhoRelatorioJson, caminhoRelatorioPdf, kitVendido, relatorioFinalHtml, resumoDaVistoria,
   type EntradaRelatorio, type MetaRelatorio,
@@ -53,8 +53,14 @@ export async function entradaDoRelatorio(g: QuemGera, larguraFoto: '31%' | '15%'
     const item = CATALOGO.vendasolar.find((x) => x.chave === a.slot);
     return !!item && item.etapa === undefined && !SLOTS_FORA_DO_FINAL.has(a.slot) && (a.slot === 'kmz' || !SLOTS_FORA_DO_RELATORIO.has(a.slot));
   });
-  const documentos = arquivos.map((a) => ({ rotulo: CATALOGO.vendasolar.find((x) => x.chave === a.slot)!.rotulo, data: ddmmaaaa(a.em) }));
-  const slotsNoCard = new Set(reg.arquivos.map((a) => a.slot));
+  const documentos: EntradaRelatorio['documentos'] = arquivos.map((a) => ({ rotulo: CATALOGO.vendasolar.find((x) => x.chave === a.slot)!.rotulo, data: ddmmaaaa(a.em) }));
+  // Link do endereço no lugar do KMZ (01/12/2026): a linha mostra o link no lugar do arquivo.
+  for (const [slot, l] of Object.entries(reg.links ?? {})) {
+    if (slot !== 'kmz' || arquivos.some((a) => a.slot === slot)) continue;
+    const item = CATALOGO.vendasolar.find((x) => x.chave === slot);
+    if (item) documentos.push({ rotulo: `${item.rotulo}: ${l.url}`, data: ddmmaaaa(l.em), link: true });
+  }
+  const slotsNoCard = slotsDoRegistro(reg);
   for (const a of dv?.arquivos ?? []) {
     if (slotsNoCard.has(a.slot) || SLOTS_FORA_DO_FINAL.has(a.slot) || SLOTS_FORA_DO_RELATORIO.has(a.slot)) continue;
     const item = CATALOGO.vendasolar.find((x) => x.chave === a.slot);

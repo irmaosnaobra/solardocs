@@ -80,7 +80,12 @@ export const tetoDaVenda = (linha?: string): number => (linha === 'vendasolar' ?
 // ── Catálogo ─────────────────────────────────────────────────────────────────
 
 export type Aceita = 'imagem' | 'pdf' | 'ambos' | 'kmz';
-export interface ItemDoc { chave: string; rotulo: string; aceita: Aceita; obrigatorio: boolean; varios: boolean; /** Jornada, fase 2: a etapa (4 a 8) a que o item pertence; a tela do quadro `vdc` só mostra os de etapa menor que 4. */ etapa?: number }
+export interface ItemDoc {
+  chave: string; rotulo: string; aceita: Aceita; obrigatorio: boolean; varios: boolean;
+  /** Jornada, fase 2: a etapa (4 a 8) a que o item pertence; a tela do quadro `vdc` só mostra os de etapa menor que 4. */ etapa?: number;
+  /** O item aceita, no lugar do arquivo, um LINK do endereço (Google Maps ou coordenadas; 01/12/2026). Só o `kmz`. O link conta como item feito. */
+  link?: true;
+}
 
 const it = (chave: string, rotulo: string, aceita: Aceita, obrigatorio: boolean, varios = false, etapa?: number): ItemDoc =>
   (etapa === undefined ? { chave, rotulo, aceita, obrigatorio, varios } : { chave, rotulo, aceita, obrigatorio, varios, etapa });
@@ -158,7 +163,8 @@ export const CATALOGO: Record<Linha, readonly ItemDoc[]> = {
     it('datasheet_modulo', 'Datasheet dos módulos', 'ambos', true, true),
     it('datasheet_inversor', 'Datasheet do inversor', 'ambos', true, true),
     // KMZ do local (18/11/2026): um arquivo .kmz ou .kml do Google Earth. Fora do relatório e da leitura por IA; sobe ao Trello.
-    it('kmz', 'KMZ do local', 'kmz', false),
+    // Link do endereço (01/12/2026): no lugar do arquivo, aceita o link do Google Maps ou as coordenadas (`RegistroDocs.links`). Conta como feito.
+    { ...it('kmz', 'KMZ do local', 'kmz', false), link: true },
     it('contrato_assinado', 'Contrato assinado', 'ambos', true),
     it('procuracao', 'Procuração assinada', 'ambos', true),
     // Orçamento ou proposta (19/11/2026): opcional. Tem valor em dinheiro: fora do relatório e do Trello; a IA lê dele o kit, o valor e o prazo.
@@ -284,7 +290,10 @@ export interface ArquivoDoc { id: string; slot: string; caminho: string; mime: s
 export interface VinculoDoc { proposta: string; por: string; em: string }
 export interface TrilhaDoc { em: string; por: string; acao: 'anexou' | 'removeu' | 'vinculou' | 'moveu'; slot?: string; proposta?: string }
 /** `apagados`: caminhos já removidos. O token de envio vale 2 h, então o mesmo caminho poderia ser reenviado e registrado depois do DELETE. */
-export interface RegistroDocs { arquivos: ArquivoDoc[]; vinculo?: VinculoDoc; alteracoes: TrilhaDoc[]; apagados: string[] }
+/** Link do endereço guardado no lugar do arquivo (só item com `link: true`): a URL como veio, ou a do Google Maps montada das coordenadas. */
+export interface LinkDoc { url: string; em: string; por?: string }
+/** `links`: slot -> link (01/12/2026). Só slots cujo item aceita link; o slot com link conta como preenchido (`slotsDoRegistro`). */
+export interface RegistroDocs { arquivos: ArquivoDoc[]; vinculo?: VinculoDoc; alteracoes: TrilhaDoc[]; apagados: string[]; links?: Record<string, LinkDoc> }
 
 const MAX_APAGADOS = 200;
 export const registroDocsVazio = (): RegistroDocs => ({ arquivos: [], alteracoes: [], apagados: [] });
@@ -323,7 +332,84 @@ export function lerRegistroDocs(value: unknown): RegistroDocs {
       r.alteracoes.push(t);
     }
   }
+  // Links: só slot de item que aceita link (em qualquer linha) e URL http(s) válida. Entrada torta é descartada.
+  if (v.links && typeof v.links === 'object' && !Array.isArray(v.links)) {
+    const links: Record<string, LinkDoc> = {};
+    for (const [slot, l] of Object.entries(v.links as Record<string, unknown>)) {
+      if (!slotAceitaLink(slot) || !l || typeof l !== 'object' || Array.isArray(l)) continue;
+      const x = l as Record<string, unknown>;
+      if (typeof x.url !== 'string' || !urlDeLinkValida(x.url)) continue;
+      const doc: LinkDoc = { url: x.url, em: txt(x.em) };
+      if (typeof x.por === 'string' && x.por) doc.por = x.por;
+      links[slot] = doc;
+    }
+    if (Object.keys(links).length) r.links = links;
+  }
   return r;
+}
+
+// ── Link do endereço (01/12/2026) ────────────────────────────────────────────
+
+/** O slot é de um item (de qualquer linha) que aceita link no lugar do arquivo. */
+export const slotAceitaLink = (slot: string): boolean =>
+  (Object.values(CATALOGO) as Array<readonly ItemDoc[]>).some((l) => l.some((i) => i.chave === slot && i.link === true));
+
+/** Slots preenchidos do registro: os que têm arquivo e os que têm link. É o que conta como "item feito". */
+export function slotsDoRegistro(reg: Pick<RegistroDocs, 'arquivos' | 'links'>): Set<string> {
+  const s = new Set(reg.arquivos.map((a) => a.slot));
+  for (const k of Object.keys(reg.links ?? {})) s.add(k);
+  return s;
+}
+
+const LIMITE_LINK = 2000;
+export const MSG_LINK_INVALIDO = 'Cole o link do Google Maps ou as coordenadas (ex.: -18.9186, -48.2772).';
+
+function urlDeLinkValida(t: string): boolean {
+  if (!t || t.length > LIMITE_LINK || /\s/.test(t)) return false;
+  try {
+    const u = new URL(t);
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.') && !u.hostname.startsWith('.') && !u.hostname.endsWith('.');
+  } catch { return false; }
+}
+
+/**
+ * O que a pessoa colou no lugar do KMZ: URL http(s) (Google Maps longo, `maps.app.goo.gl` curto ou outro), guardada como veio; ou
+ * coordenadas "lat, lng" (vírgula, ponto e vírgula ou espaço), com 4 casas decimais ou mais nas duas, que viram o link do Google Maps.
+ * Qualquer outra coisa é recusada com a mensagem que diz o que colar (nunca em silêncio).
+ */
+export function normalizarLinkLocal(texto: unknown): { ok: true; url: string } | { ok: false; error: string } {
+  const t = typeof texto === 'string' ? texto.trim() : '';
+  if (!t) return { ok: false, error: MSG_LINK_INVALIDO };
+  if (/^https?:\/\//i.test(t)) return urlDeLinkValida(t) ? { ok: true, url: t } : { ok: false, error: MSG_LINK_INVALIDO };
+  if (t.length > 80) return { ok: false, error: MSG_LINK_INVALIDO };
+  // Coordenadas: as duas com ao menos 4 casas decimais (ponto ou vírgula decimal).
+  const numeros = t.match(/[+-]?\d{1,3}(?:[.,]\d+)?/g) ?? [];
+  if (numeros.length !== 2 || numeros.some((n) => !/[.,]\d{4,}$/.test(n))) return { ok: false, error: MSG_LINK_INVALIDO };
+  const c = lerCoordenadas(t);
+  if (!c.ok) return { ok: false, error: MSG_LINK_INVALIDO };
+  const f = (n: number): string => String(Math.round(n * 1e6) / 1e6);
+  return { ok: true, url: `https://www.google.com/maps?q=${f(c.lat)},${f(c.lon)}` };
+}
+
+/** Grava (ou troca) o link do slot. A trilha registra "anexou" com o slot, como o arquivo. */
+export function comLink(reg: RegistroDocs, slot: string, url: string, por: string, em: string): RegistroDocs {
+  return {
+    ...reg,
+    links: { ...(reg.links ?? {}), [slot]: { url, em, ...(por ? { por } : {}) } },
+    alteracoes: cortaTrilha([...reg.alteracoes, { em, por, acao: 'anexou', slot }]),
+  };
+}
+/** Tira o link do slot (sem link: devolve o mesmo registro). */
+export function semLink(reg: RegistroDocs, slot: string, por: string, em: string): RegistroDocs {
+  if (!reg.links?.[slot]) return reg;
+  const links = { ...reg.links };
+  delete links[slot];
+  const { links: _antigo, ...resto } = reg;
+  return {
+    ...resto,
+    ...(Object.keys(links).length ? { links } : {}),
+    alteracoes: cortaTrilha([...reg.alteracoes, { em, por, acao: 'removeu', slot }]),
+  };
 }
 
 const cortaTrilha = (t: TrilhaDoc[]): TrilhaDoc[] => t.slice(-MAX_TRILHA);

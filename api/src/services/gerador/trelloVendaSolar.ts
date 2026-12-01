@@ -422,10 +422,11 @@ export function comentarioDaFicha(a: { titulo: string; descricao: string }): str
 // ── Anexos ───────────────────────────────────────────────────────────────────
 
 export interface AnexoPlano {
-  /** Chave estável do arquivo (id do documento do card, ou `dossie:<caminho>`): é o que o registro guarda. */
+  /** Chave estável do arquivo (id do documento do card, `dossie:<caminho>`, ou `link:<slot>:<url>` para o link do endereço): é o que o registro guarda. */
   chave: string;
   slot: string;
-  de: 'card' | 'dossie';
+  /** `link` (01/12/2026): o link do endereço colado no lugar do KMZ; sobe por `url=`, sem bytes (`caminho` é a própria URL, `mime` vazio). */
+  de: 'card' | 'dossie' | 'link';
   caminho: string;
   mime: string;
   /** Nome no cartão: o rótulo do item, com número quando o item tem mais de um arquivo. Sem extensão. */
@@ -665,6 +666,12 @@ export async function marcarItem(cred: CredenciaisTrello, cardId: string, idItem
 export async function idsDosAnexos(cred: CredenciaisTrello, cardId: string): Promise<Res<Set<string>>> {
   const r = await chamar<Array<{ id?: string }>>(cred, 'GET', `/cards/${encodeURIComponent(cardId)}/attachments`, { fields: 'id' });
   return r.ok ? { ok: true, dados: new Set((r.dados ?? []).map((a) => String(a.id))) } : r;
+}
+
+/** Os nomes dos anexos do cartão (para achar um link do local já anexado por um registro antigo, sem o id guardado). */
+export async function nomesDosAnexos(cred: CredenciaisTrello, cardId: string): Promise<Res<string[]>> {
+  const r = await chamar<Array<{ name?: string }>>(cred, 'GET', `/cards/${encodeURIComponent(cardId)}/attachments`, { fields: 'id,name' });
+  return r.ok ? { ok: true, dados: (r.dados ?? []).map((a) => String(a.name ?? '')) } : r;
 }
 
 export { comentarNoTrello };

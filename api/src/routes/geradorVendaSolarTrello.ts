@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router, Request, Response, RequestHandler } from 'express';
 import { lerDocs, dossieDaVendaSolar, type Ctx } from './geradorClientesDocs';
 import { guardarTrelloNaJornada } from './geradorJornadaNumero';
@@ -11,7 +12,7 @@ import { CATALOGO, SLOTS_FORA_DO_RELATORIO, itemDoCatalogo } from '../services/g
 import type { CardVendido } from '../services/gerador/fichaEletroposto';
 import { TRELLO_BOARD_ID } from '../services/insightsService';
 import {
-  credenciaisTrello, trelloQuadroPublico, anexarNoTrello, baixarArquivo, normalizarNome, lerProposta,
+  credenciaisTrello, trelloQuadroPublico, anexarNoTrello, anexarLinkNoTrello, removerAnexoDoTrello, baixarArquivo, normalizarNome, lerProposta,
   LISTA_CARTAO_NOVO, MSG_QUADRO_PUBLICO,
 } from '../services/gerador/dossieVenda';
 import {
@@ -20,7 +21,7 @@ import {
 import {
   acharCartao, acharCartaoCriado, cartoesParecidos, codigoDoTitulo, localDoCartao, tituloDoCartao, titularDaVenda, etiquetasAutomaticas, validarEtiquetasExtra, planoDeEtiquetas, planoDeChecklists,
   passosDeChecklist, descricaoDoCartao, comentarioDaFicha, equipamentoDaProposta, nomearAnexos, extDoMime,
-  lerQuadro, criarCartaoCompleto, adicionarEtiqueta, listarChecklists, criarChecklist, marcarItem, idsDosAnexos,
+  lerQuadro, criarCartaoCompleto, adicionarEtiqueta, listarChecklists, criarChecklist, marcarItem, idsDosAnexos, nomesDosAnexos,
   lerRegistroTrello, gravarRegistroTrello, registroTrelloVazio, comentarNoTrello,
   type CartaoDoQuadro, type Quadro, type AnexoPlano, type RegistroTrello,
 } from '../services/gerador/trelloVendaSolar';
@@ -106,6 +107,17 @@ export type GuardaDoCard = (req: Request, res: Response) => Promise<DonoDoCard |
 const slugValor = (cad: Cadastro, k: string): string =>
   String((cad.campos as Record<string, { valor?: string } | undefined>)[k]?.valor ?? '').trim();
 
+/** Nome do anexo por URL do link do endereço colado no lugar do KMZ. */
+export const NOME_ANEXO_LINK = 'Localização do local (link)';
+/**
+ * Chave do link no registro do envio (`anexados`): `link:<slot>:<sha1 da url>`. A URL inteira (até 2000 caracteres) passaria do teto de 200
+ * de `lerRegistroBruto`, a chave sumiria e cada envio anexaria o link de novo. Trocar o link muda a chave (o novo sobe, o anterior sai).
+ */
+export const chaveDoLink = (slot: string, url: string): string => `link:${slot}:${crypto.createHash('sha1').update(url).digest('hex')}`;
+const prefixoDoLink = (slot: string): string => `link:${slot}:`;
+/** dd/mm/aaaa de hoje em Brasília (nome do anexo novo quando o anterior não pode ser tirado do cartão). */
+const hojeBr = (): string => new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
+
 /** Os slots do catálogo da venda solar, na ordem em que a tela os mostra (para os anexos saírem sempre na mesma ordem). */
 const ORDEM_SLOTS = CATALOGO.vendasolar.map((i) => i.chave);
 
@@ -188,6 +200,14 @@ async function preparar(g: DonoDoCard, publico: boolean): Promise<Preparo> {
     if (naoVaiAoTrello(a.slot)) continue;
     brutos.push({ chave: a.id, slot: a.slot, de: 'card', caminho: a.caminho, mime: a.mime });
   }
+  // Link do endereço no lugar do KMZ (01/12/2026): conta como item feito (checklist KMZ) e sobe como anexo por URL. A chave leva a URL:
+  // o mesmo link nunca sobe duas vezes; trocar o link sobe o novo.
+  const links: AnexoPlano[] = [];
+  for (const [slot, l] of Object.entries(docs.reg.links ?? {})) {
+    slots.add(slot);
+    if (naoVaiAoTrello(slot)) continue;
+    links.push({ chave: chaveDoLink(slot, l.url), slot, de: 'link', caminho: l.url, mime: '', nome: NOME_ANEXO_LINK });
+  }
   const antigos = new Map<string, string>();
   for (const lista of Object.values(proposta?.dossie.arquivos ?? {})) {
     for (const a of lista) if (a.trello_anexo_id) antigos.set(a.path, a.trello_anexo_id);
@@ -202,7 +222,7 @@ async function preparar(g: DonoDoCard, publico: boolean): Promise<Preparo> {
 
   return {
     titulo, nome, local, titular, codigoVenda: lig.venda, lig, cad, descricao, comentario: comentarioDaFicha({ titulo, descricao }), ligacao, temTelefone,
-    slots, anexos: nomearAnexos(brutos, rotulo),
+    slots, anexos: [...nomearAnexos(brutos, rotulo), ...links],
     dossieAntigo: { cartao: proposta?.dossie.trello.card_id ?? null, anexos: antigos },
     desejadas: etiquetasAutomaticas(cad),
   };
@@ -506,6 +526,18 @@ export async function rotaTrelloDaVenda(req: Request, res: Response, guarda: Gua
           continue;
         }
         if (Date.now() > limite) { anexos.pendentes++; continue; }
+        if (a.de === 'link') {
+          // Link trocado: o anterior sai do cartão logo abaixo (o id dele está no registro). Sem esse id (registro antigo) e com um anexo
+          // de link já no cartão, o novo leva a data no nome para o backoffice saber qual vale.
+          let nome = a.nome;
+          if (!Object.keys(reg.anexados).some((k) => k.startsWith(prefixoDoLink(a.slot)) && k !== a.chave)) {
+            const nomes = await nomesDosAnexos(cred, cardId);
+            if (nomes.ok && nomes.dados.some((n) => n.startsWith(NOME_ANEXO_LINK))) nome = `${a.nome} ${hojeBr()}`;
+          }
+          const r = await anexarLinkNoTrello(cred, cardId, a.caminho, nome);
+          if (r.ok) { reg.anexados[a.chave] = r.id; anexos.enviados++; } else { anexos.falhas++; erros.push(`${a.nome}: ${r.motivo}`); }
+          continue;
+        }
         let bytes: Buffer | null = null;
         try { bytes = a.de === 'card' ? await baixarObjeto(a.caminho) : await baixarArquivo(a.caminho); } catch { bytes = null; }
         if (!bytes) { anexos.falhas++; erros.push(`${a.nome}: não consegui ler o arquivo`); continue; }
@@ -513,6 +545,15 @@ export async function rotaTrelloDaVenda(req: Request, res: Response, guarda: Gua
         if (r.ok) { reg.anexados[a.chave] = r.id; anexos.enviados++; } else { anexos.falhas++; erros.push(`${a.nome}: ${r.motivo}`); }
       }
       if (anexos.pendentes) avisos.push(`${anexos.pendentes} arquivo(s) ficaram para o próximo envio.`);
+      // O link anterior do mesmo item sai do cartão (e do registro) quando o atual já está lá. Falha fica para o próximo envio.
+      for (const a of p.anexos) {
+        if (a.de !== 'link' || !reg.anexados[a.chave]) continue;
+        for (const [k, id] of Object.entries(reg.anexados)) {
+          if (!k.startsWith(prefixoDoLink(a.slot)) || k === a.chave) continue;
+          const d = await removerAnexoDoTrello(cred, cardId, id);
+          if (d.ok) delete reg.anexados[k]; else avisos.push(`Não consegui tirar do cartão o link anterior (${a.nome}); tento de novo no próximo envio.`);
+        }
+      }
     }
 
     try { await gravarRegistroTrello(g.id, reg); } catch (err) {

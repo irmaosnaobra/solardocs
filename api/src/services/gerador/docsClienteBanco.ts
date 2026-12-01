@@ -8,7 +8,7 @@
 import { supabase } from '../../utils/supabase';
 import { supabaseGerador } from '../../utils/supabaseGerador';
 import {
-  BUCKET_DOCS, LIMITE_BYTES, MIMES_DO_BUCKET, chaveDocs, lerRegistroDocs, normalizarMime,
+  BUCKET_DOCS, LIMITE_BYTES, MIMES_DO_BUCKET, chaveDocs, lerRegistroDocs, normalizarMime, slotsDoRegistro,
   type Linha, type RegistroDocs,
 } from './docsCliente';
 
@@ -266,7 +266,7 @@ export async function lerSlotsDosCards(ids: number[]): Promise<Map<number, Set<s
       if (!k.startsWith(prefixo)) continue;
       const id = Number(k.slice(prefixo.length));
       if (!Number.isInteger(id) || id <= 0) continue;
-      mapa.set(id, new Set(lerRegistroDocs(l.value).arquivos.map((a) => a.slot)));
+      mapa.set(id, slotsDoRegistro(lerRegistroDocs(l.value)));
     }
   }
   return mapa;

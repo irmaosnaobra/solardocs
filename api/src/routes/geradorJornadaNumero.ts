@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { slotsDoRegistro } from '../services/gerador/docsCliente';
 import { leituraAtualDaPlanilha, leituraDaPlanilhaDoCache } from './geradorClientes';
 import { credenciaisTrello } from '../services/gerador/dossieVenda';
 import { TRELLO_BOARD_ID } from '../services/insightsService';
@@ -82,7 +83,7 @@ export async function tentarNumeroDaJornada(
   if (estado?.cancelada) return { ok: false, motivo: 'cancelada' };
   // 3. O par de papéis assinados.
   const { reg } = await lerDocsComVersao('vendasolar', String(card.id));
-  const slots = new Set(reg.arquivos.map((a) => a.slot));
+  const slots = slotsDoRegistro(reg);
   if (!(slots.has('contrato_assinado') && slots.has('procuracao'))) return { ok: false, motivo: 'assinatura' };
   // 4. Venda nascida no servidor numera como nova; venda antiga passa pelo portão de telefone. `novo` de quem não é ADM vira false.
   const novo = estado?.origem === 'vendido' || (op.novo === true && ehAdm(quem.nome));
@@ -111,7 +112,7 @@ export async function guardarTrelloNaJornada(cardId: number, url: string, nome: 
   if (await obraFinalizada(cardId)) return;   // venda finalizada: nenhum estado novo, nem do Trello
   const limpa = url.trim().replace(/^(https:\/\/trello\.com\/c\/[A-Za-z0-9]{6,12}).*$/, '$1');
   const { reg } = await lerDocsComVersao('vendasolar', String(cardId));
-  const slots = new Set(reg.arquivos.map((a) => a.slot));
+  const slots = slotsDoRegistro(reg);
   const { lig } = await lerLigacao(cardId);
   const agora = new Date().toISOString();
   const r = await mudarJornada(cardId, baseDaJornada(card, slots, lig), (e) => {
