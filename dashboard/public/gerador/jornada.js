@@ -10,7 +10,7 @@
 
   var L = { dados: null, aba: 'ativas', filtro: 'todas', busca: '', consultor: '', carregando: false, erro: '', menu: null, ajuda: false };
   var O = { card: null, dados: null, fase2: null, fase3: null, dinheiro: null, ficha: null, fase2Erro: false, dinErro: false, ocupado: '', msg: '', painel: null, vdcChave: '', vdcNo: null, vdcDet: null, vdcPainel: 0, obraNo: null, debounce: 0, seq: 0, erroSlot: {}, ocupSlot: {},
-    lendo: null, lendoFalhou: '', lendoT: 0, leit: null, novos: null, novosT: 0, edita: {}, rascunho: {}, confirmando: {}, erroSec: {}, vendaEdita: false, aba: null, abaVista: '', organizar: false, outroTipo: '', ratEdita: false };
+    lendo: null, lendoFalhou: '', lendoT: 0, leit: null, novos: null, novosT: 0, edita: {}, rascunho: {}, confirmando: {}, erroSec: {}, vendaEdita: false, aba: null, abaVista: '', organizar: false, outroTipo: '', ratEdita: false, linkEd: {}, linkReg: {}, linkFoco: null };
 
   // ── Rede ───────────────────────────────────────────────────────────────────
   function api(rota, metodo, corpo, ms) {
@@ -43,7 +43,7 @@
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '14'); s.setAttribute('height', '14'); s.setAttribute('aria-hidden', 'true');
     s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2.4'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
     var p = document.createElementNS(SVG, 'path');
-    p.setAttribute('d', tipo === 'ok' ? 'M5 12.5l4.5 4.5L19 7.5' : tipo === 'doc' ? 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5' : tipo === 'baixo' ? 'M12 5v13M6.5 12.5L12 18l5.5-5.5' : 'M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z');
+    p.setAttribute('d', tipo === 'ok' ? 'M5 12.5l4.5 4.5L19 7.5' : tipo === 'doc' ? 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5' : tipo === 'baixo' ? 'M12 5v13M6.5 12.5L12 18l5.5-5.5' : tipo === 'pin' ? 'M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0113 0c0 5.3-6.5 11-6.5 11zM12 12.5a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6' : 'M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z');
     s.appendChild(p);
     return s;
   }
@@ -200,6 +200,20 @@
       '.jor-anexo-acoes{display:flex;align-items:center;gap:2px;margin-left:auto}',
       '.jor-anexo-apagar{color:var(--io-er-tx)}',
       '.jor-anexo-msg{margin:0;font-size:13px}',
+      // Link do endereço no lugar do arquivo (KMZ do local): o campo abre na própria caixa tracejada.
+      'button.jor-anexo-bt{font-family:inherit}',
+      'a.jor-anexo-trocar{text-decoration:none}',
+      '.jor-anexo-bt:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:1px}',
+      '.jor-lk-ed{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px dashed var(--n-bd2);border-radius:10px;background:var(--n-sf2)}',
+      '.jor-lk-rot{font-size:13px;font-weight:600;color:var(--n-tx2)}',
+      '.jor-lk-ed .jor-in{min-height:44px}',
+      '.jor-lk-ed .jor-in[aria-invalid=true]{border-color:var(--io-er-tx)}',
+      '.jor-lk-ed .jor-in:read-only{color:var(--n-tx2)}',
+      '.jor-lk-bts{display:flex;flex-wrap:wrap;gap:8px}',
+      '.jor-lk-bts .jor-btn{flex:1 1 0;min-height:44px}',
+      '.jor-lk-gira{flex:0 0 14px;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:jor-gira .8s linear infinite}',
+      '@media (prefers-reduced-motion:reduce){.jor-lk-gira{animation:none}}',
+      '.jor-anexo-leg small.jor-lk-url{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.jor-email-lin{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
       '.jor-email-lin .jor-in,.jor-email-lin .jor-campo-lei{flex:1 1 220px;width:auto}',
       // Portao: lista, barra com a frase e o botao.
@@ -1013,7 +1027,7 @@
   // ── A obra ──────────────────────────────────────────────────────────────────
   function sairDaObra() {
     if (O.vdcNo && typeof vdcFechar === 'function') { try { vdcFechar(O.vdcNo); } catch (e) { /* já fechado */ } }
-    O.vdcChave = ''; O.vdcNo = null; O.vdcDet = null; O.obraNo = null; O.fase2 = null; O.dinheiro = null; O.ficha = null; O.erroSlot = {}; O.ocupSlot = {};
+    O.vdcChave = ''; O.vdcNo = null; O.vdcDet = null; O.obraNo = null; O.fase2 = null; O.dinheiro = null; O.ficha = null; O.erroSlot = {}; O.ocupSlot = {}; O.linkEd = {}; O.linkReg = {}; O.linkFoco = null;
     O.lendo = null; O.lendoFalhou = ''; if (O.lendoT) { clearTimeout(O.lendoT); O.lendoT = 0; } if (O.leit) { if (O.leit.t) clearTimeout(O.leit.t); O.leit = null; } O.novos = null; if (O.novosT) { clearTimeout(O.novosT); O.novosT = 0; } O.edita = {}; O.rascunho = {}; O.confirmando = {}; O.erroSec = {}; O.vendaEdita = false; O.aba = null; O.abaVista = ''; O.organizar = false; O.outroTipo = ''; O.ratEdita = false;
     if (O.debounce) { clearTimeout(O.debounce); O.debounce = 0; }
   }
@@ -1305,7 +1319,8 @@
   var ACEITA_KMZ = '.kmz,.kml,application/vnd.google-earth.kmz,application/vnd.google-earth.kml+xml';
 
   /** Anexo: o mesmo componente em todo lugar. Usa o quadro de documentos montado. Vazio: caixa tracejada com Foto, Arquivo e Print. Preenchido: bloco verde com miniatura, data, Trocar e Apagar.
-   *  opts: compacto; id (um arquivo de um item com vários); ck (chave do estado); aceita (só o botão Arquivo, com este filtro: o KMZ). */
+   *  opts: compacto; id (um arquivo de um item com vários); ck (chave do estado); aceita (só o botão Arquivo, com este filtro: o KMZ).
+   *  link (01/12/2026): o item também aceita o link do endereço (Google Maps) no lugar do arquivo; lk = { url, em } salvo; aoMudar redesenha o cartão em volta. */
   function anexo(chave, rotulo, tem, opts) {
     opts = opts || {};
     // nivel: 'ob' (padrão: a api exige) ou 'op' (não trava: diz "Opcional"). semContorno: quem contorna é o cartão em volta.
@@ -1316,6 +1331,8 @@
     function entrada(rot, aceita, camera, cls, troca) {
       return seletor(rot, aceita, camera, cls, rotulo, function (arqs) { enviarArquivo(chave, arqs, !!troca, montar, { id: opts.id, ck: ck }); });
     }
+    var esperouQuadro = false;
+    if (opts.link) O.linkReg[ck] = { montar: montar, aoMudar: opts.aoMudar || null };
     function montar() {
       linha.replaceChildren();
       if (!opts.compacto) {
@@ -1324,7 +1341,15 @@
         if (!opts.semContorno) marcaFalta(linha, tem ? '' : nivel);
       }
       if (O.ocupSlot[ck]) { var oc = el('p', 'jor-nota', O.ocupSlot[ck]); oc.setAttribute('role', 'status'); linha.appendChild(oc); return; }
-      if (tem) {
+      var lk = opts.link && opts.lk && opts.lk.url ? opts.lk : null;
+      var ed = opts.link ? (O.linkEd[ck] || null) : null;
+      // Com link salvo, o "tem" pode ser só o link: o arquivo é quem o quadro de documentos conhece. Antes de ele carregar, mostra só o link e redesenha quando chegar.
+      var temArq = tem;
+      if (tem && lk) {
+        temArq = !!arquivoDoSlot(chave, opts.id);
+        if (!temArq && podeMexer() === null && !esperouQuadro) { esperouQuadro = true; quadroPronto(linha).then(function (st2) { if (st2 && linha.isConnected) montar(); }); }
+      }
+      if (temArq) {
         var fora = arquivoDoSlot(chave, opts.id);
         if (fora && fora.fora) {
           // Já existe em outro depósito: mostra, só leitura. Ninguém sobe de novo nem apaga.
@@ -1364,16 +1389,184 @@
           if (acoes.firstChild || pode === null) ok.appendChild(acoes);
           linha.appendChild(ok);
         }
-      } else {
+      }
+      if (ed) linha.appendChild(editorLink(chave, ck, ed));
+      else if (lk) linha.appendChild(blocoLink(chave, ck, rotulo, lk));
+      else if (!temArq) {
         var bts = el('div', 'jor-anexo-bts');
         if (opts.aceita) add(bts, entrada('Arquivo', aceitaTudo, false, 'jor-anexo-bt'));
         else add(bts, entrada('Foto', 'image/*', true, 'jor-anexo-bt'), entrada('Arquivo', aceitaTudo, false, 'jor-anexo-bt'), entrada('Print', 'image/*', false, 'jor-anexo-bt'));
+        if (opts.link) {   // colar o link = a mesma permissão do botão Arquivo (o link substitui o envio)
+          var cl = el('button', 'jor-anexo-bt', 'Colar link'); cl.type = 'button'; cl.setAttribute('data-lk', 'colar'); cl.setAttribute('aria-label', 'Colar o link do Google Maps: ' + rotulo);
+          cl.addEventListener('click', function () { abrirEditorLink(ck, '', 'colar'); });
+          bts.appendChild(cl);
+        }
         linha.appendChild(bts);
       }
       if (O.erroSlot[ck]) { var er = el('p', 'jor-erro jor-anexo-msg', O.erroSlot[ck]); er.setAttribute('role', 'alert'); linha.appendChild(er); }
+      // Depois de salvar, apagar ou cancelar, o foco volta para o botão certo (o redesenho troca os nós).
+      // Vale por uns segundos: o recarregar da obra logo depois redesenha tudo de novo, e o foco perdido volta para o mesmo botão.
+      if (O.linkFoco && O.linkFoco.ck === ck) {
+        if (Date.now() > O.linkFoco.ate) O.linkFoco = null;
+        else {
+          var alvo = O.linkFoco.alvo;
+          setTimeout(function () {
+            var ae = document.activeElement; if (ae && ae !== document.body && ae.isConnected) return;   // a pessoa já foi para outro lugar
+            var x = linha.querySelector('[data-lk="' + alvo + '"]') || linha.querySelector('[data-lk]'); if (x && x.isConnected) x.focus();
+          }, 0);
+        }
+      }
     }
     montar();
     return linha;
+  }
+
+  // ── Link do endereço no lugar do arquivo (KMZ do local, 01/12/2026) ─────────────
+  /** O item aceita link? A api marca `link: true` no item (da etapa ou do catálogo do quadro). Sem a marca, só o KMZ. */
+  function aceitaLink(chave, et) {
+    var it = et && Array.isArray(et.itens) ? et.itens.filter(function (i) { return i && i.chave === chave; })[0] : null;
+    if (it && it.link === true) return true;
+    var st = quadroDoCard(); var s = st && st.docs && Array.isArray(st.docs.slots) ? st.docs.slots.filter(function (x) { return x && x.chave === chave; })[0] : null;
+    if (s && s.link === true) return true;
+    return chave === 'kmz';
+  }
+  /** "maps.app.goo.gl/AbC12" ou "google.com/maps/place/Rua Goiás, 845…": host e começo do caminho, curto. */
+  function urlCurta(u) {
+    var s0 = String(u || '').trim(); var t = s0;
+    try {
+      var x = new URL(s0); var cam = x.pathname || '';
+      try { cam = decodeURIComponent(cam); } catch (e) {}
+      t = x.host.replace(/^www\./, '') + (cam && cam !== '/' ? cam.replace(/\+/g, ' ') : '');
+    } catch (e) {}
+    return t.length > 38 ? t.slice(0, 37).replace(/\s+$/, '') + '…' : t;
+  }
+  /** Redesenha o anexo do item (o último desenhado). `cartao`: redesenha o cartão inteiro (selo e contorno mudam junto). */
+  function repintaLink(ck, cartao) {
+    var r = O.linkReg[ck]; if (!r) return;
+    if (cartao && r.aoMudar) r.aoMudar(); else r.montar();
+  }
+  function abrirEditorLink(ck, valor, volta) {
+    O.linkFoco = null; O.linkEd[ck] = { valor: valor || '', erro: '', enviando: false, foco: true, volta: volta };
+    repintaLink(ck);
+  }
+  function fecharEditorLink(ck) {
+    var ed = O.linkEd[ck]; if (!ed || ed.enviando) return;
+    delete O.linkEd[ck]; O.linkFoco = { ck: ck, ate: Date.now() + 6000, alvo: ed.volta || 'colar' };
+    repintaLink(ck);
+  }
+  /** O campo do link, dentro da própria caixa: Enter salva, Esc cancela, erro da api embaixo. */
+  function editorLink(chave, ck, ed) {
+    var f = el('form', 'jor-lk-ed'); f.noValidate = true;
+    var idIn = 'jor-lk-' + String(ck).replace(/[^a-z0-9_-]/gi, '_'); var idEr = idIn + '-er';
+    var lb = el('label', 'jor-lk-rot', 'Link do Google Maps'); lb.htmlFor = idIn;
+    var inp = el('input', 'jor-in'); inp.id = idIn; inp.type = 'url'; inp.name = 'link'; inp.inputMode = 'url'; inp.autocomplete = 'off'; inp.spellcheck = false;
+    inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('enterkeyhint', 'done');
+    inp.placeholder = 'Cole o link do Google Maps…'; inp.value = ed.valor || ''; inp.readOnly = !!ed.enviando;
+    var er = el('p', 'jor-erro jor-anexo-msg', ed.erro || ''); er.id = idEr; er.setAttribute('role', 'alert'); if (!ed.erro) er.hidden = true;
+    if (ed.erro) { inp.setAttribute('aria-invalid', 'true'); inp.setAttribute('aria-describedby', idEr); }
+    inp.addEventListener('input', function () {
+      ed.valor = inp.value;
+      if (ed.erro) { ed.erro = ''; er.textContent = ''; er.hidden = true; inp.removeAttribute('aria-invalid'); inp.removeAttribute('aria-describedby'); }
+    });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharEditorLink(ck); } });
+    inp.addEventListener('focus', function () { ed.foco = true; });
+    // Se o redesenho tirou o campo da tela, o foco continua "nele": o campo novo pega o foco de volta.
+    inp.addEventListener('blur', function () { setTimeout(function () { if (inp.isConnected) ed.foco = document.activeElement === inp; }, 0); });
+    var bts = el('div', 'jor-lk-bts');
+    var sv = el('button', 'jor-btn jor-btn-pri'); sv.type = 'submit';
+    if (ed.enviando) { sv.disabled = true; sv.setAttribute('aria-busy', 'true'); sv.appendChild(el('i', 'jor-lk-gira')); sv.appendChild(document.createTextNode('Salvando…')); }
+    else sv.textContent = 'Salvar';
+    var cc = btn('Cancelar', '', function () { fecharEditorLink(ck); }); cc.disabled = !!ed.enviando;
+    add(bts, sv, cc);
+    f.addEventListener('submit', function (e) { e.preventDefault(); salvarLink(chave, ck, inp.value); });
+    add(f, lb, inp, bts, er);
+    if (ed.foco) setTimeout(function () { if (inp.isConnected && document.activeElement !== inp) inp.focus(); }, 0);
+    return f;
+  }
+  /** O link salvo: o mesmo bloco verde do arquivo anexado, com Abrir, Trocar e Apagar. */
+  function blocoLink(chave, ck, rotulo, lk) {
+    var ok = el('div', 'jor-anexo-ok jor-lk-ok');
+    var mini = el('span', 'jor-anexo-mini'); mini.appendChild(icone('pin')); ok.appendChild(mini);
+    var leg = el('span', 'jor-anexo-leg'); leg.appendChild(el('b', '', 'Link do local'));
+    var sm = el('small', 'jor-lk-url', urlCurta(lk.url)); sm.title = lk.url; leg.appendChild(sm); ok.appendChild(leg);
+    var acoes = el('span', 'jor-anexo-acoes');
+    if (/^https?:\/\//i.test(lk.url)) {
+      var ab = el('a', 'jor-anexo-trocar', 'Abrir'); ab.href = lk.url; ab.target = '_blank'; ab.rel = 'noopener noreferrer'; ab.setAttribute('aria-label', 'Abrir o link do local em nova aba');
+      acoes.appendChild(ab);
+    }
+    // Trocar o link = a permissão de anexar (sempre aparece, como o Arquivo). Apagar = a de apagar arquivo (pode_remover), na mesma regra do Apagar do arquivo.
+    var pode = podeMexer();
+    var tr = el('button', 'jor-anexo-trocar', 'Trocar'); tr.type = 'button'; tr.setAttribute('data-lk', 'trocar'); tr.setAttribute('aria-label', 'Trocar o link: ' + rotulo);
+    tr.addEventListener('click', function () { abrirEditorLink(ck, lk.url, 'trocar'); });
+    acoes.appendChild(tr);
+    var apagar = function () {
+      var ap = el('button', 'jor-anexo-trocar jor-anexo-apagar', 'Apagar'); ap.type = 'button'; ap.setAttribute('data-lk', 'apagar'); ap.setAttribute('aria-label', 'Apagar o link: ' + rotulo);
+      ap.addEventListener('click', function () { pedirApagarLink(chave, ck); });
+      return ap;
+    };
+    if (pode === true) acoes.appendChild(apagar());
+    else if (pode === null) quadroPronto(acoes).then(function (st2) { if (st2 && acoes.isConnected && st2.docs && st2.docs.pode) acoes.appendChild(apagar()); });
+    ok.appendChild(acoes);
+    return ok;
+  }
+  /** Marca o item na obra que está na tela (a api confirma no recarregar logo depois). */
+  function itemLocal(chave, feito) {
+    var d = O.dados; if (!d || !Array.isArray(d.etapas)) return;
+    d.etapas.forEach(function (e) { (e.itens || []).forEach(function (i) { if (i && i.chave === chave) i.feito = feito; }); });
+  }
+  function salvarLink(chave, ck, valor) {
+    var ed = O.linkEd[ck]; if (!ed || ed.enviando) return;
+    var v = String(valor || '').trim(); ed.valor = v; ed.foco = true;
+    if (!v) { ed.erro = 'Cole o link do Google Maps antes de salvar.'; repintaLink(ck); return; }
+    var card = String(O.card);
+    ed.enviando = true; ed.erro = ''; repintaLink(ck);
+    garantirQuadro().then(function (st) {
+      if (!st) return { ok: false, erro: 'Não consegui abrir os documentos agora. Tente de novo.' };
+      if (typeof window.vdcLinkSalvar !== 'function') return { ok: false, erro: 'Não consegui salvar agora. Atualize a página.' };
+      return window.vdcLinkSalvar(st, chave, v);
+    }).catch(function () { return { ok: false, erro: 'Não consegui salvar o link agora. Tente de novo.' }; }).then(function (r) {
+      if (String(O.card) !== card || O.linkEd[ck] !== ed) return;
+      if (r && r.ok) {
+        delete O.linkEd[ck];
+        var d = O.dados;
+        if (d) { d.links = d.links || {}; d.links[chave] = (r.link && r.link.url) ? r.link : { url: v }; d.slots = d.slots || {}; d.slots[chave] = true; itemLocal(chave, true); }
+        O.linkFoco = { ck: ck, ate: Date.now() + 6000, alvo: 'trocar' };
+        repintaLink(ck, true);
+        return;
+      }
+      ed.enviando = false; ed.erro = (r && r.erro) || 'Não consegui salvar o link agora. Tente de novo.';
+      repintaLink(ck);
+    });
+  }
+  /** Apagar o link: confirma no diálogo da Jornada, como o arquivo. O arquivo do item (se houver) fica. */
+  function pedirApagarLink(chave, ck) {
+    var card = String(O.card); var dlgEl = null;
+    dialogo('Apagar link', function (c) {
+      c.appendChild(el('p', 'jor-nota', 'Apagar o link do local? Dá para colar outro depois.'));
+      var info = el('p', 'jor-erro'); info.setAttribute('role', 'alert'); c.appendChild(info);
+      return {};
+    }, 'Apagar', function (b, c) {
+      var info = c.querySelector('.jor-erro'); info.textContent = '';
+      b.disabled = true; b.textContent = 'Apagando…';
+      garantirQuadro().then(function (st) {
+        if (!st) return { ok: false, erro: 'Não consegui abrir os documentos agora. Tente de novo.' };
+        if (typeof window.vdcLinkApagar !== 'function') return { ok: false, erro: 'Não consegui apagar agora. Atualize a página.' };
+        return window.vdcLinkApagar(st, chave);
+      }).catch(function () { return { ok: false, erro: 'Não consegui apagar o link agora. Tente de novo.' }; }).then(function (r) {
+        if (r && r.ok) {
+          if (dlgEl && dlgEl.isConnected) fecharDlg();
+          if (String(O.card) !== card) return;
+          var d = O.dados; var temArq = !!arquivoDoSlot(chave);
+          if (d) { if (d.links) delete d.links[chave]; if (d.slots && !temArq) d.slots[chave] = false; if (!temArq) itemLocal(chave, false); }
+          O.linkFoco = { ck: ck, ate: Date.now() + 6000, alvo: temArq ? 'trocar' : 'colar' };
+          repintaLink(ck, true);
+          return;
+        }
+        if (!b.isConnected) return;
+        b.disabled = false; b.textContent = 'Apagar'; info.textContent = (r && r.erro) || 'Não consegui apagar o link agora. Tente de novo.';
+      });
+    });
+    dlgEl = document.querySelector('.jor-dlg');
   }
 
   function blocoTitulo(t, itens) {
@@ -3346,11 +3539,21 @@
 
   // ── Etapa 2: um cartão de anexo (com Trocar e Apagar) ───────────────────────────
   function cartaoAnexo(d, et, slot, rot, item, aceita) {
-    var tem = (item && itemFeito(et, item)) || !!d.slots[slot];
-    var nv = item && exigido(item) ? 'ob' : 'op';
-    var cf = el('div', 'jor-foto'); var tp = el('div', 'jor-foto-topo'); tp.appendChild(el('span', '', rot)); tp.appendChild(tem ? etq('Anexado', 'ok') : etqFalta(nv === 'op' ? 'Opcional' : 'Falta', nv)); cf.appendChild(tp);
-    marcaFalta(cf, tem ? '' : nv);
-    cf.appendChild(anexo(slot, rot, tem, aceita ? { compacto: true, aceita: aceita } : { compacto: true }));
+    var cf = el('div', 'jor-foto');
+    var link = aceitaLink(slot, et);
+    // Desenha o cartão com o estado de agora. O link salvo ou apagado redesenha só este cartão (o selo e o contorno mudam junto).
+    function pinta() {
+      var lk = link && d.links && d.links[slot] && d.links[slot].url ? d.links[slot] : null;
+      var tem = (item && itemFeito(et, item)) || !!d.slots[slot] || !!lk;
+      var nv = item && exigido(item) ? 'ob' : 'op';
+      cf.replaceChildren();
+      var tp = el('div', 'jor-foto-topo'); tp.appendChild(el('span', '', rot)); tp.appendChild(tem ? etq('Anexado', 'ok') : etqFalta(nv === 'op' ? 'Opcional' : 'Falta', nv)); cf.appendChild(tp);
+      marcaFalta(cf, tem ? '' : nv);
+      var o = { compacto: true }; if (aceita) o.aceita = aceita;
+      if (link) { o.link = true; o.lk = lk; o.aoMudar = pinta; }
+      cf.appendChild(anexo(slot, rot, tem, o));
+    }
+    pinta();
     return cf;
   }
 

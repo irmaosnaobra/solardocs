@@ -1,4 +1,5 @@
 import type { CardVendido } from '../services/gerador/fichaEletroposto';
+import { slotsDoRegistro } from '../services/gerador/docsCliente';
 import { credenciaisTrello } from '../services/gerador/dossieVenda';
 import { ErroCadastro, comTrava } from '../services/gerador/cadastroVendaBanco';
 import { lerDocsComVersao } from '../services/gerador/docsClienteBanco';
@@ -63,7 +64,7 @@ function depsReais(card: CardVendido, js: EstadoJornada): DepsHomolog {
     lerCartao: lerCartaoHomologacao,
     baixar: baixarAnexoDoTrello,
     lerPorIa: (a) => lerAnexoPorIa(a),
-    slotsComArquivo: async () => new Set((await lerDocsComVersao('vendasolar', codigo)).reg.arquivos.map((a) => a.slot)),
+    slotsComArquivo: async () => slotsDoRegistro((await lerDocsComVersao('vendasolar', codigo)).reg),
     anexosEnviados: async () => new Set(Object.values((await lerRegistroTrello(card.id)).anexados)),
     registrar: (e) => registrarArquivoNoSlot({ codigo, slot: e.slot, mime: e.mime, bytes: e.bytes, por: 'trello', antes: e.antes }),
     // Marca o arquivo no registro do envio ao Trello (a chave é o id do documento): o cartão não recebe de volta o que ele mesmo mandou. Mesma trava do

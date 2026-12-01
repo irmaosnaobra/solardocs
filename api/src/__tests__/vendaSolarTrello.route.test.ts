@@ -379,10 +379,17 @@ async function trelloFalso(url: string, init?: RequestInit): Promise<Response> {
   m = /^\/cards\/([^/]+)\/attachments$/.exec(caminho);
   if (metodo === 'GET' && m) return json(t.anexos.get(m[1]) ?? []);
   if (metodo === 'POST' && m) {
-    const a = { id: novoId(), name: nome ?? '' };
+    const a = { id: novoId(), name: nome ?? params.name ?? '', ...(params.url ? { url: params.url } : {}) };
     if (nome === 'Relatório final.pdf') rel.travasNoAnexo = [...h.linhas.keys()].filter((k) => k.startsWith('cadastro_trava:'));
     t.anexos.set(m[1], [...(t.anexos.get(m[1]) ?? []), a]);
     return json({ id: a.id });
+  }
+  m = /^\/cards\/([^/]+)\/attachments\/([^/]+)$/.exec(caminho);
+  if (metodo === 'DELETE' && m) {
+    const antes = t.anexos.get(m[1]) ?? [];
+    if (!antes.some((x: any) => x.id === m![2])) return new Response('not found', { status: 404 });
+    t.anexos.set(m[1], antes.filter((x: any) => x.id !== m![2]));
+    return json({});
   }
   if (/^\/cards\/[^/]+\/actions(\/[^/]+)?\/comments$/.test(caminho)) return json({ id: novoId() });
   return new Response('not found', { status: 404 });
@@ -1504,6 +1511,84 @@ describe('Trello automático da Jornada (o caminho de verdade, não o botão sim
     t.chamadas = [];
     expect(await tentarTrelloAutomatico(cartao201(), { nome: 'giovanna', socio: false })).toEqual({ acao: 'ja_tem' });
     expect(t.chamadas).toEqual([]);
+  });
+  it('KMZ como LINK do endereço (01/12): o automático cria o cartão, anexa o link por url (sem bytes), marca o item KMZ, e reenviar não duplica', async () => {
+    venda201(); await semear();
+    anexa(201, [
+      { slot: 'padrao', mime: 'image/jpeg', ext: 'jpg' }, { slot: 'contrato_assinado', mime: 'application/pdf', ext: 'pdf' }, { slot: 'procuracao', mime: 'application/pdf', ext: 'pdf' },
+      { slot: 'datasheet_modulo', mime: 'application/pdf', ext: 'pdf' }, { slot: 'datasheet_inversor', mime: 'application/pdf', ext: 'pdf' },
+    ]);
+    const LINK = 'https://maps.app.goo.gl/AbC123xyz';
+    const linha = h.linhas.get('docs_cliente:vendasolar:201')!;
+    h.linhas.set('docs_cliente:vendasolar:201', { ...linha, value: { ...(linha.value as object), links: { kmz: { url: LINK, em: '2026-10-20T11:00:00.000Z', por: 'nilce' } } } });
+    rel.htmls = [];
+    const { tentarTrelloAutomatico } = await import('../routes/geradorJornadaTrelloAuto');
+    expect(await tentarTrelloAutomatico(cartao201(), { nome: 'giovanna', socio: false })).toEqual({ acao: 'criou' });
+    // o relatório final mostra o link no lugar do nome do arquivo
+    expect(rel.htmls[rel.htmls.length - 1]).toContain(`KMZ do local: ${LINK}`);
+    expect(rel.htmls[rel.htmls.length - 1]).toContain(`<td style="overflow-wrap:anywhere;word-break:break-all">KMZ do local: ${LINK}</td>`);
+    expect((rel.htmls[rel.htmls.length - 1].match(/overflow-wrap:anywhere/g) ?? []).length).toBe(1);   // só a célula do link
+    const porUrl = anexosEnviados().filter((a) => a.params.url);
+    expect(porUrl).toHaveLength(1);
+    expect(porUrl[0].params).toMatchObject({ url: LINK, name: 'Localização do local (link)' });
+    expect(anexosEnviados().map((a) => a.nome)).not.toContain('KMZ do local.kmz');
+    const cartao = t.quadro.cards.filter((c: any) => /Ana Souza/.test(c.name));
+    expect(cartao).toHaveLength(1);
+    const back = t.checklists.get(cartao[0].id)![0];
+    expect(Object.fromEntries(back.checkItems.map((i: any) => [i.name, i.state])).KMZ).toBe('complete');
+    // reenviar pelo botão: o link já está no cartão, não sobe de novo
+    t.chamadas = [];
+    const de2 = await trello(201, {});
+    expect(de2.status).toBe(200);
+    // (o botão pode subir arquivos do dossiê da proposta que o automático não leu; o link, não)
+    expect(anexosEnviados().filter((a) => a.params.url || /Localiza/.test(String(a.params.name ?? a.nome ?? "")))).toEqual([]);
+    // a prévia mostra o link como já enviado
+    const previa = await trello(201, { previa: true });
+    expect(previa.body.anexos.find((a: any) => a.slot === 'kmz')).toEqual({ nome: 'Localização do local (link)', slot: 'kmz', de: 'link', ja_enviado: true });
+  });
+  const comLinkKmz = (url: string) => {
+    const linha = h.linhas.get('docs_cliente:vendasolar:201')!;
+    h.linhas.set('docs_cliente:vendasolar:201', { ...linha, updated_at: linha.updated_at + 'x', value: { ...(linha.value as object), links: { kmz: { url, em: '2026-10-20T11:00:00.000Z', por: 'nilce' } } } });
+  };
+  const anexosDeLink = (cardId: string) => (t.anexos.get(cardId) ?? []).filter((x: any) => x.url);
+  it('link LONGO do Google Maps (mais de 300 caracteres): a chave do registro é o sha1 e dois envios seguidos anexam uma vez só; a prévia mostra enviado', async () => {
+    venda201(); await semear(); anexa(201, [{ slot: 'padrao', mime: 'image/jpeg', ext: 'jpg' }]);
+    const LONGO = 'https://www.google.com/maps/place/Rua+Goi%C3%A1s,+845+-+Centro,+Uberl%C3%A2ndia+-+MG,+38400-000/@-18.9186,-48.2772,17z/data=!3m1!4b1!4m6!3m5!1s0x94a445a2c3e4f5a7:0x1b2c3d4e5f6a7b8c!8m2!3d-18.9186!4d-48.2772!16s%2Fg%2F11c4d5e6f7?entry=ttu&g_ep=EgoyMDI2MTEyOS4wIKXMDSoASAFQAw%3D%3D&extra=' + 'a'.repeat(60);
+    expect(LONGO.length).toBeGreaterThan(300);
+    comLinkKmz(LONGO);
+    const r1 = await trello(201, {});
+    expect(r1.status).toBe(200);
+    const cardId = r1.body.cartao.id;
+    expect(anexosDeLink(cardId)).toHaveLength(1);
+    const chaves = Object.keys(registroGravado(201)!.anexados).filter((k) => k.startsWith('link:'));
+    expect(chaves).toEqual([expect.stringMatching(/^link:kmz:[0-9a-f]{40}$/)]);
+    const r2 = await trello(201, {});
+    expect(r2.status).toBe(200);
+    expect(anexosDeLink(cardId)).toHaveLength(1);
+    const previa = await trello(201, { previa: true });
+    expect(previa.body.anexos.find((a: any) => a.slot === 'kmz')).toMatchObject({ de: 'link', ja_enviado: true });
+  });
+  it('trocar o link: o novo sobe, o anterior sai do cartão e do registro (fica 1 anexo de link); sem o id do anterior, o novo leva a data no nome', async () => {
+    venda201(); await semear(); anexa(201, [{ slot: 'padrao', mime: 'image/jpeg', ext: 'jpg' }]);
+    comLinkKmz('https://maps.app.goo.gl/Primeiro1');
+    const r1 = await trello(201, {});
+    const cardId = r1.body.cartao.id;
+    expect(anexosDeLink(cardId).map((x: any) => x.url)).toEqual(['https://maps.app.goo.gl/Primeiro1']);
+    comLinkKmz('https://maps.app.goo.gl/Segundo2');
+    const r2 = await trello(201, {});
+    expect(r2.status).toBe(200);
+    expect(anexosDeLink(cardId)).toEqual([expect.objectContaining({ url: 'https://maps.app.goo.gl/Segundo2', name: 'Localização do local (link)' })]);
+    expect(t.chamadas.filter((c) => c.metodo === 'DELETE' && /\/attachments\//.test(c.caminho))).toHaveLength(1);
+    expect(Object.keys(registroGravado(201)!.anexados).filter((k) => k.startsWith('link:'))).toHaveLength(1);
+    // registro antigo sem o id do link anterior: nada a apagar; o novo vai com a data no nome
+    const reg = registroGravado(201)!;
+    for (const k of Object.keys(reg.anexados)) if (k.startsWith('link:')) delete reg.anexados[k];
+    comLinkKmz('https://maps.app.goo.gl/Terceiro3');
+    const r3 = await trello(201, {});
+    expect(r3.status).toBe(200);
+    const nomes = anexosDeLink(cardId).map((x: any) => x.name);
+    expect(nomes).toHaveLength(2);
+    expect(nomes[1]).toMatch(/^Localização do local \(link\) \d{2}\/\d{2}\/\d{4}$/);
   });
   it('cartão que JÁ existe (criado cedo pelo botão): completa uma vez só: anexa o que faltava (sem repetir e sem o contrato), marca o KMZ, atualiza a ficha e grava completado_em', async () => {
     venda201(); await semear();

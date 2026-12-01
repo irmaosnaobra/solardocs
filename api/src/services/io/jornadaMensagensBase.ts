@@ -6,6 +6,7 @@
 // Nada pessoal em chave, valor ou log: só o id do card e o código do erro.
 // ─────────────────────────────────────────────────────────────────────────────
 import { supabase } from '../../utils/supabase';
+import { slotsDoRegistro } from '../gerador/docsCliente';
 import { linhaEmCooldown } from '../agents/zapiClient';
 import { chavesExistentes, liberarChave, reservarChave } from '../agentes5040/cota';
 import { CHAVE_LINHA_PAUSA } from '../agentes5040/vivoEnvio';
@@ -225,7 +226,7 @@ export async function faltaDaObra(o: ObraFila, ligs: ReadonlyMap<number, Ligacao
     const [cad, privado] = await Promise.all([lerCadastroVisto(o.card, 'vendasolar'), lerPrivadoJornada(o.card)]);
     const lig = ligs.get(o.card) ?? { proposta: null, venda: null, por: '', em: '' };
     const homolog = n === 3 ? await lerRegistroHomolog(o.card).catch(() => null) : null;   // o item "parecer aprovado" vem do espelho do Trello
-    const itens = itensDaEtapa(n, { lig, slots: new Set(reg.arquivos.map((a) => a.slot)), cad, privado, estado: o.js, homolog });
+    const itens = itensDaEtapa(n, { lig, slots: slotsDoRegistro(reg), cad, privado, estado: o.js, homolog });
     // Na etapa 1 só entram os itens que não dependem de arquivo nem de leitura extra (kit da proposta, vistoria, proposta de banco, pedidos).
     const semArquivo = new Set(['nome', 'telefone', 'endereco', 'endereco_usina', 'email', 'proposta', 'prazo', 'valor', 'pagamento', 'financiamento', 'papel_contrato', 'papel_procuracao', 'excedente']);
     // A vistoria (etapa 2) mora na obra privada, que esta leitura não carrega: fica fora da lista, como o kit e a proposta de banco da etapa 1.

@@ -14,7 +14,7 @@ import { AUTOR_TRELLO, homologDaTela, type RegistroHomolog } from '../services/g
 import { supabaseGerador } from '../utils/supabaseGerador';
 import { generateFromTemplate } from '../services/templateService';
 import { limparHtmlPapel } from '../services/gerador/htmlPapelSeguro';
-import { codigoDeRota, nomesParecidos, SLOT_DO_DOSSIE_NA_VENDASOLAR, type ArquivoDoc } from '../services/gerador/docsCliente';
+import { codigoDeRota, nomesParecidos, SLOT_DO_DOSSIE_NA_VENDASOLAR, slotsDoRegistro, type ArquivoDoc, type LinkDoc } from '../services/gerador/docsCliente';
 import { formaDoEspelho, trelloDaFicha } from '../services/gerador/jornadaFicha';
 import { lerCadastroVisto, tipoDoCadastro, type Cadastro } from '../services/gerador/cadastroVenda';
 import { ErroCadastro, comTrava } from '../services/gerador/cadastroVendaBanco';
@@ -160,6 +160,8 @@ interface Leitura {
   slotsDoCard: Set<string>;
   /** Os arquivos do próprio card (a leitura por IA dos pendentes olha por id). */
   arquivos: ArquivoDoc[];
+  /** Os links do endereço do próprio card (no lugar do arquivo; hoje só o `kmz`). O slot com link já está em `slots` e `slotsDoCard`. */
+  links: Record<string, LinkDoc>;
   /** Preencher: o depósito de cada slot que não está no card. */
   origem: Map<string, 'dossie' | 'planilha'>;
   tem_cartao: boolean;
@@ -177,7 +179,7 @@ async function ler(g: Guarda, comProposta = true): Promise<Leitura> {
     lerCadastroVisto(g.id, 'vendasolar'), lerDocs(g.ctx), dossieDaVendaSolar(g.ctx, 0, false).catch((e) => { logErro('dossiê', e); return null; }),
     lerObraComVersao(g.id), lerRegistroHomolog(g.id).catch((e) => { logErro('homologação do Trello', e); return null; }),
   ]);
-  const slotsDoCard = new Set(docs.reg.arquivos.map((a) => a.slot));
+  const slotsDoCard = slotsDoRegistro(docs.reg);
   const slots = new Set(slotsDoCard);
   for (const a of dv?.arquivos ?? []) slots.add(a.slot);
   // Preencher: de onde veio cada slot que NÃO está no card (a etapa 1 mostra "Veio de" já no primeiro desenho, sem esperar o quadro).
@@ -188,7 +190,7 @@ async function ler(g: Guarda, comProposta = true): Promise<Leitura> {
   const proposta = comProposta && lig.proposta ? await lerProposta(lig.proposta).catch((e) => { logErro('proposta', e); return null; }) : null;
   const equip = proposta ? equipamentoDaProposta({ qtd_placas: proposta.qtd_placas, inversor: proposta.inversor, qtd_inversor: proposta.qtd_inversor, dados: proposta.dados }) : null;
   const op = comProposta ? await lerObraPrivada(g.id).catch((e) => { logErro('obra privada', e); return null; }) : null;
-  return { lig, estado, obraEstado, privado, cad, slots, slotsDoCard, arquivos: docs.reg.arquivos, origem, tem_cartao: !!lig.trello_card, homolog, proposta, equip, obra: op ? { vistoria: op.vistoria, banco: op.banco, versoes: op.versoes, itens: op.compra.itens, documentos: op.compra.documentos, serie: op.entrega.monitoramento.serie } : null };
+  return { lig, estado, obraEstado, privado, cad, slots, slotsDoCard, arquivos: docs.reg.arquivos, links: docs.reg.links ?? {}, origem, tem_cartao: !!lig.trello_card, homolog, proposta, equip, obra: op ? { vistoria: op.vistoria, banco: op.banco, versoes: op.versoes, itens: op.compra.itens, documentos: op.compra.documentos, serie: op.entrega.monitoramento.serie } : null };
 }
 
 /**
@@ -744,6 +746,8 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
       rateio_conferido: l.estado?.etapas[3].rateio ?? null,
       slots: Object.fromEntries(['fachada', 'padrao', 'disjuntor', 'medidor', 'conta_luz', 'documento_titular', 'documento_titular_uc', 'contrato_assinado', 'procuracao',
         'conta_luz_beneficiaria', 'datasheet_modulo', 'datasheet_inversor', 'kmz', 'art', 'art_comprovante', 'projeto_comprovante', 'protocolo', 'parecer_acesso'].map((s) => [s === 'documento_titular' ? 'documento' : s, l.slots.has(s)])),
+      // Link do endereço no lugar do KMZ (01/12/2026): `slots.kmz` já vem true com ele.
+      links: Object.fromEntries(Object.entries(l.links).map(([k, v]) => [k, { url: v.url, em: v.em }])),
       origem_slots: Object.fromEntries(origemSlots),
       cancelamento: l.privado?.cancelamento ?? null,
       aviso: pos.trilho === 'sem_trilho' ? 'Não deu para saber a etapa desta venda pelo que existe hoje.' : null,

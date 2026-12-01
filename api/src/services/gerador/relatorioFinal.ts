@@ -84,13 +84,14 @@ export interface EntradaRelatorio {
   kit: KitVendido | null;
   excedente: { tem: boolean | null; linhas: Array<{ papel: string; uc: string; titular: string; pct: number | null }> };
   vistoria: Array<{ grupo: string; campos: Array<[string, string]> }>;
-  documentos: Array<{ rotulo: string; data: string }>;
+  /** `link`: a linha traz uma URL (o link do local no lugar do KMZ): só a célula dela quebra em qualquer ponto, para não vazar da página. */
+  documentos: Array<{ rotulo: string; data: string; link?: boolean }>;
   fotos: Array<{ legenda: string; url: string }>;
   larguraFoto: '31%' | '15%';
 }
 
-const tabela = (linhas: Array<[string, string]>): string =>
-  linhas.length ? `<table>${linhas.map((x) => `<tr><td>${esc(x[0])}</td><td>${esc(x[1])}</td></tr>`).join('')}</table>` : '<p class="v">Nada preenchido.</p>';
+const tabela = (linhas: Array<[string, string]>, quebra: ReadonlySet<number> = new Set()): string =>
+  linhas.length ? `<table>${linhas.map((x, i) => `<tr><td${quebra.has(i) ? ' style="overflow-wrap:anywhere;word-break:break-all"' : ''}>${esc(x[0])}</td><td>${esc(x[1])}</td></tr>`).join('')}</table>` : '<p class="v">Nada preenchido.</p>';
 
 export function relatorioFinalHtml(e: EntradaRelatorio): string {
   const estilo = '<style>@page{size:A4;margin:14mm}body{font:12px/1.45 Georgia,serif;color:#111}h1{font-size:21px;margin:0 0 2px}h2{font-size:14px;margin:16px 0 5px;border-bottom:1px solid #111}'
@@ -110,7 +111,7 @@ export function relatorioFinalHtml(e: EntradaRelatorio): string {
     + (e.vistoria.length ? e.vistoria.map((g) => `<h3>${esc(g.grupo)}</h3>${tabela(g.campos)}`).join('') : '<p class="v">Relatório de vistoria não preenchido.</p>')
     + (fotos.length ? `<h2>Fotos da vistoria</h2><div class="g">${fotos.map((f) => `<figure><img src="${esc(f.url)}" alt=""><figcaption>${esc(f.legenda)}</figcaption></figure>`).join('')}</div>` : '')
     + '<h2>Documentos e arquivos</h2>'
-    + (e.documentos.length ? tabela(e.documentos.map((d) => [d.rotulo, d.data] as [string, string])) : '<p class="v">Nenhum arquivo anexado.</p>')
+    + (e.documentos.length ? tabela(e.documentos.map((d) => [d.rotulo, d.data] as [string, string]), new Set(e.documentos.flatMap((d, i) => (d.link ? [i] : [])))) : '<p class="v">Nenhum arquivo anexado.</p>')
     + '</body></html>';
 }
 

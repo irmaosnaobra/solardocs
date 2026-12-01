@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { slotsDoRegistro } from '../services/gerador/docsCliente';
 import { exigeConsultor } from './geradorDossie';
 import { exigeAdm } from './geradorAdm';
 import { semCache, lerDocs } from './geradorClientesDocs';
@@ -153,7 +154,7 @@ async function etapaMaxima(g: GuardaObra, js: EstadoJornada | null, jo: EstadoOb
   let deduzida: number | null = null;
   if (!js && !jo) {
     const { reg } = await lerDocs(g.ctx);
-    const slots = new Set(reg.arquivos.map((a) => a.slot));
+    const slots = slotsDoRegistro(reg);
     let planilha: string | undefined; let fora = false;
     if (lig.venda) { const pl = await etapaDaPlanilha(lig.venda); planilha = pl.etapaPlanilha; fora = pl.fora; }
     deduzida = deduzirEtapa({ temNumero: !!lig.venda, slots, planilha, planilhaFora: fora }).etapa;

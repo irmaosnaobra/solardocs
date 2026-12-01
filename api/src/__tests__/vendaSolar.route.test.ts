@@ -558,6 +558,67 @@ describe('catálogo e envio', () => {
     expect(h.disparos).toEqual([]);
     expect(h.downloads).toEqual([u.body.caminho]);   // a foto continua com o link normal
   });
+  it('link do endereço no KMZ (01/12): PUT grava e pede o Trello automático, GET devolve `links`, arquivos ficam; slot sem link e texto torto: 400; DELETE idempotente', async () => {
+    h.disparos = [];
+    // um arquivo já anexado em outro item: o link não pode apagá-lo
+    const f = await post('/clientes/vendasolar/201/docs/upload-url', { slot: 'fachada', mime: 'image/jpeg', bytes: JPG.length });
+    h.objetos.set(f.body.caminho, JPG);
+    expect((await post('/clientes/vendasolar/201/docs', { slot: 'fachada', caminho: f.body.caminho })).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 30));
+    h.disparos = [];
+    const cat = (await docs(201)).body.slots as Array<{ chave: string; link?: boolean }>;
+    expect(cat.find((i) => i.chave === 'kmz')?.link).toBe(true);
+    expect(cat.filter((i) => i.link).map((i) => i.chave)).toEqual(['kmz']);
+    // recusas
+    expect((await put('/clientes/vendasolar/201/docs/link', { slot: 'fachada', url: 'https://maps.app.goo.gl/abc123' })).status).toBe(400);
+    const torto = await put('/clientes/vendasolar/201/docs/link', { slot: 'kmz', url: 'rua das flores 10' });
+    expect(torto.status).toBe(400);
+    expect(torto.body.error).toBe('Cole o link do Google Maps ou as coordenadas (ex.: -18.9186, -48.2772).');
+    expect((await put('/clientes/vendasolar/201/docs/link', { slot: 'kmz', url: 'https://maps.app.goo.gl/abc123' }, CARLA)).status).toBe(404);
+    // coordenadas viram link do Google Maps
+    const ok = await put('/clientes/vendasolar/201/docs/link', { slot: 'kmz', url: '  -18.9186, -48.2772 ' });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ ok: true, link: { url: 'https://www.google.com/maps?q=-18.9186,-48.2772', por: 'nilce' } });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(h.disparos).toEqual([201]);
+    // trocar o link
+    expect((await put('/clientes/vendasolar/201/docs/link', { slot: 'kmz', url: 'https://maps.app.goo.gl/abc123' })).status).toBe(200);
+    const l = await docs(201);
+    expect(l.body.links).toEqual({ kmz: expect.objectContaining({ url: 'https://maps.app.goo.gl/abc123', por: 'nilce' }) });
+    expect(l.body.arquivos.map((a: { slot: string }) => a.slot)).toEqual(['fachada']);
+    // um arquivo novo depois do link não apaga o link
+    const f2 = await post('/clientes/vendasolar/201/docs/upload-url', { slot: 'medidor', mime: 'image/jpeg', bytes: JPG.length });
+    h.objetos.set(f2.body.caminho, JPG);
+    expect((await post('/clientes/vendasolar/201/docs', { slot: 'medidor', caminho: f2.body.caminho })).status).toBe(200);
+    expect((await docs(201)).body.links.kmz.url).toBe('https://maps.app.goo.gl/abc123');
+    // remover: some o link, os arquivos ficam; repetir dá ok
+    expect((await del('/clientes/vendasolar/201/docs/link/kmz')).body).toEqual({ ok: true });
+    expect((await del('/clientes/vendasolar/201/docs/link/kmz')).body).toEqual({ ok: true });
+    expect((await del('/clientes/vendasolar/201/docs/link/fachada')).status).toBe(400);
+    const depois = await docs(201);
+    expect(depois.body.links).toEqual({});
+    expect(depois.body.arquivos.map((a: { slot: string }) => a.slot).sort()).toEqual(['fachada', 'medidor']);
+  });
+  it('permissão do link (01/12): colar/trocar = a do envio de arquivo; apagar = a do DELETE de arquivo (mesmo código e corpo)', async () => {
+    // quem pode subir arquivo pode colar e trocar o link (dono e sócio), e quem não pode subir recebe a mesma recusa do envio
+    for (const quem of [NILCE, THIAGO, CARLA]) {
+      const envio = await post('/clientes/vendasolar/201/docs/upload-url', { slot: 'kmz', mime: 'application/vnd.google-earth.kmz', bytes: 30 }, quem);
+      const link = await put('/clientes/vendasolar/201/docs/link', { slot: 'kmz', url: 'https://maps.app.goo.gl/AbC123xyz' }, quem);
+      expect(link.status, quem).toBe(envio.status);
+      if (envio.status !== 200) expect(link.body, quem).toEqual(envio.body);
+    }
+    // apagar o link recusa igual ao apagar arquivo
+    const f = await post('/clientes/vendasolar/201/docs/upload-url', { slot: 'fachada', mime: 'image/jpeg', bytes: JPG.length });
+    h.objetos.set(f.body.caminho, JPG);
+    const arq = await post('/clientes/vendasolar/201/docs', { slot: 'fachada', caminho: f.body.caminho });
+    const apArq = await del(`/clientes/vendasolar/201/docs/${arq.body.arquivo.id}`, CARLA);
+    const apLink = await del('/clientes/vendasolar/201/docs/link/kmz', CARLA);
+    expect(apArq.status).toBe(404);
+    expect(apLink.status).toBe(apArq.status);
+    expect(apLink.body).toEqual(apArq.body);
+    expect((await docs(201)).body.links.kmz.url).toBe('https://maps.app.goo.gl/AbC123xyz');
+    expect((await del('/clientes/vendasolar/201/docs/link/kmz', THIAGO)).status).toBe(200);
+  });
 });
 
 describe('cadastro da vendasolar', () => {
