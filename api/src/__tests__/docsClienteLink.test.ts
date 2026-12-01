@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  MSG_LINK_GRANDE, normalizarLinkLocal, lerRegistroDocs, slotsDoRegistro, comLink, semLink, comArquivo, semArquivo, registroDocsVazio, CATALOGO, MSG_LINK_INVALIDO,
+  MSG_LINK_ESPACOS, MSG_LINK_GRANDE, normalizarLinkLocal, lerRegistroDocs, slotsDoRegistro, comLink, semLink, comArquivo, semArquivo, registroDocsVazio, CATALOGO, MSG_LINK_INVALIDO,
 } from '../services/gerador/docsCliente';
 
 // Link do endereço no lugar do KMZ (01/12/2026): o que a pessoa cola, como o registro guarda e o que conta como item feito. Dados inventados.
@@ -78,7 +78,65 @@ describe('normalizarLinkLocal: tolerâncias e endurecimento (01/12)', () => {
   });
 });
 
+describe('normalizarLinkLocal: revisão do #176 (B a F)', () => {
+  const ok = (url: string) => ({ ok: true, url });
+  it('B: ")" e "]" finais só saem quando sobram fechamentos; os outros sinais finais saem sempre', () => {
+    expect(normalizarLinkLocal('https://www.google.com/maps/place/Foo+(Loja)')).toEqual(ok('https://www.google.com/maps/place/Foo+(Loja)'));
+    expect(normalizarLinkLocal('https://pt.wikipedia.org/wiki/Foo_(bar)')).toEqual(ok('https://pt.wikipedia.org/wiki/Foo_(bar)'));
+    expect(normalizarLinkLocal('(veja https://maps.app.goo.gl/x)')).toEqual(ok('https://maps.app.goo.gl/x'));
+    expect(normalizarLinkLocal('(veja https://pt.wikipedia.org/wiki/Foo_(bar))')).toEqual(ok('https://pt.wikipedia.org/wiki/Foo_(bar)'));
+    expect(normalizarLinkLocal('[https://maps.app.goo.gl/x]')).toEqual(ok('https://maps.app.goo.gl/x'));
+    expect(normalizarLinkLocal('olha https://maps.app.goo.gl/x?!.')).toEqual(ok('https://maps.app.goo.gl/x'));
+  });
+  it('C: texto que começa pelo link e continua (espaço no meio do endereço) é recusado; texto antes do link segue aceito', () => {
+    const esp = { ok: false, error: MSG_LINK_ESPACOS };
+    expect(normalizarLinkLocal('https://www.google.com/maps?q=Rua Goiás 845')).toEqual(esp);
+    expect(normalizarLinkLocal('www.google.com/maps/place/Rua+X, 123')).toEqual(esp);
+    expect(normalizarLinkLocal('https://maps.app.goo.gl/AbC obrigado')).toEqual(esp);
+    expect(MSG_LINK_ESPACOS).toBe('O link tem espaços. Cole o link curto do Google Maps (Compartilhar > Copiar link).');
+    expect(normalizarLinkLocal('Rua X, 123 https://maps.app.goo.gl/AbC')).toEqual(ok('https://maps.app.goo.gl/AbC'));
+    expect(normalizarLinkLocal('  https://maps.app.goo.gl/AbC  .')).toEqual(ok('https://maps.app.goo.gl/AbC'));
+    expect(normalizarLinkLocal('https://maps.app.goo.gl/AbC https://outro.com/x')).toEqual(ok('https://maps.app.goo.gl/AbC'));
+  });
+  it('D: invisíveis de direção, U+2060, hífen suave e BOM saem', () => {
+    const c = (...n: number[]) => String.fromCharCode(...n);
+    expect(normalizarLinkLocal(`https://maps.app.goo.gl/AbC${c(0x200E)}`)).toEqual(ok('https://maps.app.goo.gl/AbC'));
+    expect(normalizarLinkLocal(`${c(0x202A)}https://maps.app.goo.gl/${c(0x200F)}A${c(0x00AD)}b${c(0x2060)}C${c(0x202C)}${c(0x2066)}${c(0x2069)}${c(0xFEFF)}`)).toEqual(ok('https://maps.app.goo.gl/AbC'));
+    expect(normalizarLinkLocal(`https://maps.app.goo.gl/AbC${c(0x0007)}`)).toEqual(ok('https://maps.app.goo.gl/AbC'));
+  });
+  it('E: com dois links vale o primeiro de mapa; sem nenhum de mapa, o primeiro', () => {
+    expect(normalizarLinkLocal('texto http://a.b/c https://maps.app.goo.gl/real')).toEqual(ok('https://maps.app.goo.gl/real'));
+    expect(normalizarLinkLocal('texto https://a.b/c https://d.e/f')).toEqual(ok('https://a.b/c'));
+    expect(normalizarLinkLocal('x https://a.b/c https://www.google.com/maps/place/X y https://maps.app.goo.gl/z')).toEqual(ok('https://www.google.com/maps/place/X'));
+    expect(normalizarLinkLocal('x https://www.google.com/search?q=maps https://waze.com/ul?q=1')).toEqual(ok('https://waze.com/ul?q=1'));
+  });
+  it('F: sem esquema aceita também g.co/kgs, maps.google.com.br, waze e apple maps', () => {
+    expect(normalizarLinkLocal('g.co/kgs/AbC123')).toEqual(ok('https://g.co/kgs/AbC123'));
+    expect(normalizarLinkLocal('maps.google.com.br/maps?q=x')).toEqual(ok('https://maps.google.com.br/maps?q=x'));
+    expect(normalizarLinkLocal('waze.com/ul?ll=1,2')).toEqual(ok('https://waze.com/ul?ll=1,2'));
+    expect(normalizarLinkLocal('ul.waze.com/ul?q=x')).toEqual(ok('https://ul.waze.com/ul?q=x'));
+    expect(normalizarLinkLocal('maps.apple.com/?q=x')).toEqual(ok('https://maps.apple.com/?q=x'));
+  });
+});
+
 describe('registro com link', () => {
+  it('A: link que o #175 já gravou sobrevive à leitura (as regras novas valem só na gravação)', () => {
+    const longo = `https://www.google.com/maps/place/${'ã'.repeat(990)}`;
+    expect(longo.length).toBeLessThanOrEqual(2000);
+    expect(normalizarLinkLocal(longo).ok).toBe(false);   // gravar hoje recusa (href codificado passa de 2000)...
+    const links = {
+      kmz: { url: longo, em: '2026-12-01T10:00:00.000Z' },
+    };
+    expect(lerRegistroDocs({ arquivos: [], links }).links).toEqual(links);   // ...mas ler o que já estava gravado, não descarta
+    for (const url of ['https://user@maps.app.goo.gl/x', 'https://192.168.0.1/maps', 'https://app.localhost/x']) {
+      expect(normalizarLinkLocal(url).ok, url).toBe(false);
+      expect(lerRegistroDocs({ arquivos: [], links: { kmz: { url, em: '' } } }).links?.kmz.url, url).toBe(url);
+    }
+    // o que nunca foi link continua descartado
+    for (const url of ['javascript:alert(1)', 'ftp://maps.google.com/x', 'https://semponto/x', 'https://a b.com/x', `https://maps.google.com/${'a'.repeat(2000)}`]) {
+      expect(lerRegistroDocs({ arquivos: [], links: { kmz: { url, em: '' } } }).links, url).toBeUndefined();
+    }
+  });
   it('só o kmz aceita link no catálogo', () => {
     expect(CATALOGO.vendasolar.filter((i) => i.link).map((i) => i.chave)).toEqual(['kmz']);
     expect(CATALOGO.eletroposto.some((i) => i.link) || CATALOGO.solar.some((i) => i.link)).toBe(false);

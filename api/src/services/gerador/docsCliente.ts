@@ -338,7 +338,7 @@ export function lerRegistroDocs(value: unknown): RegistroDocs {
     for (const [slot, l] of Object.entries(v.links as Record<string, unknown>)) {
       if (!slotAceitaLink(slot) || !l || typeof l !== 'object' || Array.isArray(l)) continue;
       const x = l as Record<string, unknown>;
-      if (typeof x.url !== 'string' || !urlDeLinkValida(x.url)) continue;
+      if (typeof x.url !== 'string' || !linkLegivel(x.url)) continue;
       const doc: LinkDoc = { url: x.url, em: txt(x.em) };
       if (typeof x.por === 'string' && x.por) doc.por = x.por;
       links[slot] = doc;
@@ -384,31 +384,79 @@ function analisarUrl(t: string): { ok: true; href: string } | { ok: false; grand
   } catch { return { ok: false, grande: false }; }
 }
 
-/** O registro só guarda URL que a normalização aceitaria. */
-const urlDeLinkValida = (t: string): boolean => analisarUrl(t).ok;
+/**
+ * LEITURA do registro (`lerRegistroDocs`): o critério frouxo do #175 (http/https, host com ponto, o tamanho do texto como foi gravado, sem espaço).
+ * As regras mais duras (IP, localhost, usuário/senha, href normalizado e seu tamanho) valem só na GRAVAÇÃO (`normalizarLinkLocal`): link que o
+ * #175 já gravou nunca some do cliente por regra nova.
+ */
+function linkLegivel(t: string): boolean {
+  if (!t || t.length > LIMITE_LINK || /\s/.test(t)) return false;
+  try {
+    const u = new URL(t);
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.') && !u.hostname.startsWith('.') && !u.hostname.endsWith('.');
+  } catch { return false; }
+}
 
 /** Domínios de mapa que a pessoa costuma colar sem o `https://`. */
-const RE_MAPAS_SEM_ESQUEMA = /^(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|maps\.google\.com\/|(www\.)?google\.com(\.br)?\/maps)/i;
-/** Pontuação que cola no fim do link quando ele vem no meio de uma frase. */
-const RE_PONTUACAO_FINAL = /[)\]>.,;:!?'"]+$/;
+const RE_MAPAS_SEM_ESQUEMA = new RegExp('^(maps\.app\.goo\.gl/|goo\.gl/maps/|g\.co/kgs/|maps\.google\.[a-z]{2,3}(\.[a-z]{2})?/|(www\.)?google\.com(\.br)?/maps|waze\.com/ul|ul\.waze\.com/|maps\.apple\.com/)', 'i');
+export const MSG_LINK_ESPACOS = 'O link tem espaços. Cole o link curto do Google Maps (Compartilhar > Copiar link).';
+
+/** Caracteres invisíveis e de controle que vêm junto de um link copiado: hífen suave, largura zero, marcas de direção, U+2060 a U+2064, U+2066 a U+2069, BOM e controles. */
+const RE_INVISIVEIS = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u0000-\u001F\u007F]/g;
+
+/**
+ * Tira a pontuação que cola no fim do link quando ele vem numa frase: . , ; : ! ? ' " > sempre; `)` e `]` só quando há mais fechamentos
+ * do que aberturas daquele tipo no próprio link (assim `.../Foo_(bar)` e `.../Foo+(Loja)` ficam intactos e `(veja https://x.y/z)` perde o `)`).
+ */
+function cortarPontuacao(c: string): string {
+  let r = c;
+  for (;;) {
+    const ult = r[r.length - 1];
+    if (ult && '.,;:!?\'">'.includes(ult)) { r = r.slice(0, -1); continue; }
+    if (ult === ')' || ult === ']') {
+      const [ab, fe] = ult === ')' ? ['(', ')'] : ['[', ']'];
+      if (r.split(fe).length - 1 > r.split(ab).length - 1) { r = r.slice(0, -1); continue; }
+    }
+    return r;
+  }
+}
+
+/** O link é de mapa (Google Maps, curto do Google, Waze, Apple Maps)? Quando o texto traz dois links, vale o primeiro que for. */
+function ehLinkDeMapa(c: string): boolean {
+  try {
+    const u = new URL(c); const h = u.hostname.toLowerCase(); const p = u.pathname.toLowerCase();
+    return h === 'maps.app.goo.gl' || (h === 'goo.gl' && p.startsWith('/maps')) || (/^(www\.)?google\.[a-z.]+$/.test(h) && p.startsWith('/maps'))
+      || /^maps\.google\.[a-z.]+$/.test(h) || (h === 'g.co' && p.startsWith('/kgs')) || h === 'waze.com' || h.endsWith('.waze.com') || h === 'maps.apple.com';
+  } catch { return false; }
+}
+
+/** Sobrou, depois do link, algo além de pontuação e espaço? */
+const sobraTexto = (resto: string): boolean => resto.replace(/[\s.,;:!?)\]>'"]+/g, '') !== '';
 
 /**
  * O que a pessoa colou no lugar do KMZ: URL http(s) (Google Maps longo, `maps.app.goo.gl` curto ou outro), ou coordenadas "lat, lng"
  * (vírgula, ponto e vírgula ou espaço), com 4 casas decimais ou mais nas duas, que viram o link do Google Maps.
- * Tolera: caracteres de largura zero e de controle; link no meio de um texto (vale o primeiro `http(s)://`, sem a pontuação final);
- * domínio de mapa sem `https://`. Guarda `new URL(t).href` (esquema em minúsculas). Recusa usuário/senha na URL, host IP e localhost.
- * Link com mais de 2000 caracteres tem mensagem própria. Qualquer outra coisa é recusada com a mensagem que diz o que colar (nunca em silêncio).
+ * Tolera: caracteres invisíveis e de controle; link no meio de um texto (vale o primeiro link de mapa, ou o primeiro link, sem a pontuação
+ * final); domínio de mapa sem `https://`. Texto que COMEÇA pelo link e traz mais texto depois (espaço dentro do endereço) é recusado.
+ * Guarda `new URL(t).href` (esquema em minúsculas). Recusa usuário/senha na URL, host IP e localhost. Link com mais de 2000 caracteres
+ * tem mensagem própria. Qualquer outra coisa é recusada com a mensagem que diz o que colar (nunca em silêncio).
  */
 export function normalizarLinkLocal(texto: unknown): { ok: true; url: string } | { ok: false; error: string } {
-  const t = typeof texto === 'string'
-    ? texto.replace(/[\t\r\n]+/g, ' ').replace(/[\u200B-\u200D\uFEFF\u0000-\u001F\u007F]/g, '').trim()
-    : '';
+  const t = typeof texto === 'string' ? texto.replace(/[\t\r\n]+/g, ' ').replace(RE_INVISIVEIS, '').trim() : '';
   if (!t) return { ok: false, error: MSG_LINK_INVALIDO };
-  const noMeio = /https?:\/\/\S+/i.exec(t)?.[0];
-  const semEsquema = !noMeio && RE_MAPAS_SEM_ESQUEMA.test(t) ? `https://${t.split(/\s+/)[0]}` : null;
-  const candidato = noMeio ?? semEsquema;
+  const achados = [...t.matchAll(/https?:\/\/\S+/gi)];
+  let candidato: string | null = null;
+  if (achados.length) {
+    if (achados[0].index === 0 && !achados.slice(1).length && sobraTexto(t.slice(achados[0][0].length))) return { ok: false, error: MSG_LINK_ESPACOS };
+    const limpos = achados.map((m) => cortarPontuacao(m[0]));
+    candidato = limpos.find(ehLinkDeMapa) ?? limpos[0];
+  } else if (RE_MAPAS_SEM_ESQUEMA.test(t)) {
+    const token = t.split(/\s+/)[0];
+    if (sobraTexto(t.slice(token.length))) return { ok: false, error: MSG_LINK_ESPACOS };
+    candidato = `https://${cortarPontuacao(token)}`;
+  }
   if (candidato) {
-    const a = analisarUrl(candidato.replace(RE_PONTUACAO_FINAL, ''));
+    const a = analisarUrl(candidato);
     if (a.ok) return { ok: true, url: a.href };
     return { ok: false, error: a.grande ? MSG_LINK_GRANDE : MSG_LINK_INVALIDO };
   }
