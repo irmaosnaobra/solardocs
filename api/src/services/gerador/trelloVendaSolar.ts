@@ -422,7 +422,7 @@ export function comentarioDaFicha(a: { titulo: string; descricao: string }): str
 // ── Anexos ───────────────────────────────────────────────────────────────────
 
 export interface AnexoPlano {
-  /** Chave estável do arquivo (id do documento do card, `dossie:<caminho>`, ou `link:<slot>:<url>` para o link do endereço): é o que o registro guarda. */
+  /** Chave estável do arquivo (id do documento do card, `dossie:<caminho>`, ou `link:<slot>:<sha1 da url>` para o link do endereço): é o que o registro guarda. */
   chave: string;
   slot: string;
   /** `link` (01/12/2026): o link do endereço colado no lugar do KMZ; sobe por `url=`, sem bytes (`caminho` é a própria URL, `mime` vazio). */

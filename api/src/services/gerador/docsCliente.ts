@@ -363,24 +363,55 @@ export function slotsDoRegistro(reg: Pick<RegistroDocs, 'arquivos' | 'links'>): 
 
 const LIMITE_LINK = 2000;
 export const MSG_LINK_INVALIDO = 'Cole o link do Google Maps ou as coordenadas (ex.: -18.9186, -48.2772).';
+export const MSG_LINK_GRANDE = 'O link é grande demais (máximo 2000 caracteres). Cole o link curto do Google Maps (Compartilhar > Copiar link).';
 
-function urlDeLinkValida(t: string): boolean {
-  if (!t || t.length > LIMITE_LINK || /\s/.test(t)) return false;
+/** Host que é IP (v4 ou v6) ou localhost: nunca é link de mapa. (`new URL` já converte hosts numéricos como 2130706433 em IPv4 com pontos.) */
+const hostEhIpOuLocal = (h: string): boolean =>
+  h.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h === 'localhost' || h.endsWith('.localhost');
+
+/** Analisa uma URL já isolada: devolve o `href` (esquema em minúsculas) ou o motivo da recusa. */
+function analisarUrl(t: string): { ok: true; href: string } | { ok: false; grande: boolean } {
+  if (!t || /\s/.test(t)) return { ok: false, grande: false };
+  if (t.length > LIMITE_LINK) return { ok: false, grande: true };
   try {
     const u = new URL(t);
-    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.') && !u.hostname.startsWith('.') && !u.hostname.endsWith('.');
-  } catch { return false; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, grande: false };
+    if (u.username || u.password) return { ok: false, grande: false };
+    const h = u.hostname;
+    if (!h.includes('.') || h.startsWith('.') || h.endsWith('.') || hostEhIpOuLocal(h)) return { ok: false, grande: false };
+    if (u.href.length > LIMITE_LINK) return { ok: false, grande: true };
+    return { ok: true, href: u.href };
+  } catch { return { ok: false, grande: false }; }
 }
 
+/** O registro só guarda URL que a normalização aceitaria. */
+const urlDeLinkValida = (t: string): boolean => analisarUrl(t).ok;
+
+/** Domínios de mapa que a pessoa costuma colar sem o `https://`. */
+const RE_MAPAS_SEM_ESQUEMA = /^(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|maps\.google\.com\/|(www\.)?google\.com(\.br)?\/maps)/i;
+/** Pontuação que cola no fim do link quando ele vem no meio de uma frase. */
+const RE_PONTUACAO_FINAL = /[)\]>.,;:!?'"]+$/;
+
 /**
- * O que a pessoa colou no lugar do KMZ: URL http(s) (Google Maps longo, `maps.app.goo.gl` curto ou outro), guardada como veio; ou
- * coordenadas "lat, lng" (vírgula, ponto e vírgula ou espaço), com 4 casas decimais ou mais nas duas, que viram o link do Google Maps.
- * Qualquer outra coisa é recusada com a mensagem que diz o que colar (nunca em silêncio).
+ * O que a pessoa colou no lugar do KMZ: URL http(s) (Google Maps longo, `maps.app.goo.gl` curto ou outro), ou coordenadas "lat, lng"
+ * (vírgula, ponto e vírgula ou espaço), com 4 casas decimais ou mais nas duas, que viram o link do Google Maps.
+ * Tolera: caracteres de largura zero e de controle; link no meio de um texto (vale o primeiro `http(s)://`, sem a pontuação final);
+ * domínio de mapa sem `https://`. Guarda `new URL(t).href` (esquema em minúsculas). Recusa usuário/senha na URL, host IP e localhost.
+ * Link com mais de 2000 caracteres tem mensagem própria. Qualquer outra coisa é recusada com a mensagem que diz o que colar (nunca em silêncio).
  */
 export function normalizarLinkLocal(texto: unknown): { ok: true; url: string } | { ok: false; error: string } {
-  const t = typeof texto === 'string' ? texto.trim() : '';
+  const t = typeof texto === 'string'
+    ? texto.replace(/[\t\r\n]+/g, ' ').replace(/[\u200B-\u200D\uFEFF\u0000-\u001F\u007F]/g, '').trim()
+    : '';
   if (!t) return { ok: false, error: MSG_LINK_INVALIDO };
-  if (/^https?:\/\//i.test(t)) return urlDeLinkValida(t) ? { ok: true, url: t } : { ok: false, error: MSG_LINK_INVALIDO };
+  const noMeio = /https?:\/\/\S+/i.exec(t)?.[0];
+  const semEsquema = !noMeio && RE_MAPAS_SEM_ESQUEMA.test(t) ? `https://${t.split(/\s+/)[0]}` : null;
+  const candidato = noMeio ?? semEsquema;
+  if (candidato) {
+    const a = analisarUrl(candidato.replace(RE_PONTUACAO_FINAL, ''));
+    if (a.ok) return { ok: true, url: a.href };
+    return { ok: false, error: a.grande ? MSG_LINK_GRANDE : MSG_LINK_INVALIDO };
+  }
   if (t.length > 80) return { ok: false, error: MSG_LINK_INVALIDO };
   // Coordenadas: as duas com ao menos 4 casas decimais (ponto ou vírgula decimal).
   const numeros = t.match(/[+-]?\d{1,3}(?:[.,]\d+)?/g) ?? [];

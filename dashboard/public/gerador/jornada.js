@@ -1432,13 +1432,16 @@
   }
   /** "maps.app.goo.gl/AbC12" ou "google.com/maps/place/Rua Goiás, 845…": host e começo do caminho, curto. */
   function urlCurta(u) {
-    var s0 = String(u || '').trim(); var t = s0;
+    var s0 = String(u || '').trim(); var t = s0; var q = '';
     try {
       var x = new URL(s0); var cam = x.pathname || '';
       try { cam = decodeURIComponent(cam); } catch (e) {}
       t = x.host.replace(/^www\./, '') + (cam && cam !== '/' ? cam.replace(/\+/g, ' ') : '');
+      q = (x.searchParams.get('q') || '').trim();
     } catch (e) {}
-    return t.length > 38 ? t.slice(0, 37).replace(/\s+$/, '') + '…' : t;
+    t = t.length > 38 ? t.slice(0, 37).replace(/\s+$/, '') + '…' : t;
+    // Link de coordenadas (google.com/maps?q=-18.9186,-48.2772): o valor de q diz onde é.
+    return q ? t + ' · ' + (q.length > 24 ? q.slice(0, 23).replace(/\s+$/, '') + '…' : q) : t;
   }
   /** Redesenha o anexo do item (o último desenhado). `cartao`: redesenha o cartão inteiro (selo e contorno mudam junto). */
   function repintaLink(ck, cartao) {

@@ -28,6 +28,7 @@ const t = vi.hoisted(() => ({
   anexos: new Map<string, Array<{ id: string; name: string }>>(),
   chamadas: [] as Array<{ metodo: string; caminho: string; params: Record<string, string>; nome?: string; semChave: boolean }>,
   falhaAoCriar: false,
+  deleteFalhas: 0,                    // quantos DELETE de anexo seguidos o Trello recusa (500)
   semLabelsNoQuadro: false,
   labelsCaem: false,
   atrasoCriarMs: 0,
@@ -386,6 +387,7 @@ async function trelloFalso(url: string, init?: RequestInit): Promise<Response> {
   }
   m = /^\/cards\/([^/]+)\/attachments\/([^/]+)$/.exec(caminho);
   if (metodo === 'DELETE' && m) {
+    if (t.deleteFalhas > 0) { t.deleteFalhas--; return new Response('boom', { status: 500 }); }
     const antes = t.anexos.get(m[1]) ?? [];
     if (!antes.some((x: any) => x.id === m![2])) return new Response('not found', { status: 404 });
     t.anexos.set(m[1], antes.filter((x: any) => x.id !== m![2]));
@@ -435,7 +437,7 @@ beforeEach(() => {
   t.arquivados = []; t.codigosPlanilha = []; t.vendasPlanilha = null; t.numeracaoCai = false; t.criaMasFalha = false;
   t.travaVinculosAoCriar = false;
   t.planilhaVelha = false; t.avancaQuadroMs = 0; t.avancaRelogioMs = 0; t.criaTarde = false; t.pendentes = []; t.demoraAparecer = 0; t.ocultosNaNumeracao = []; t.registroCai = false;
-  t.chamadas = []; t.checklists = new Map(); t.anexos = new Map();
+  t.chamadas = []; t.checklists = new Map(); t.anexos = new Map(); t.deleteFalhas = 0;
   t.quadro = {
     name: 'Quadro de teste',
     lists: [{ id: LISTA_NOVOS, name: 'BASE DE CLIENTES' }, { id: idFixo(901), name: 'DAR ENTRADA' }],
@@ -1589,6 +1591,54 @@ describe('Trello automático da Jornada (o caminho de verdade, não o botão sim
     const nomes = anexosDeLink(cardId).map((x: any) => x.name);
     expect(nomes).toHaveLength(2);
     expect(nomes[1]).toMatch(/^Localização do local \(link\) \d{2}\/\d{2}\/\d{4}$/);
+  });
+  it('trocar o link e o Trello recusar tirar o anterior: 207/ok=false, o antigo fica, a chave antiga continua; a prévia avisa; o próximo envio tira e fica 1 anexo de link', async () => {
+    venda201(); await semear(); anexa(201, [{ slot: 'padrao', mime: 'image/jpeg', ext: 'jpg' }]);
+    comLinkKmz('https://maps.app.goo.gl/Primeiro1');
+    const cardId = (await trello(201, {})).body.cartao.id;
+    expect(anexosDeLink(cardId)).toHaveLength(1);
+    comLinkKmz('https://maps.app.goo.gl/Segundo2');
+    // a prévia já avisa (fora da lista de anexos, que não muda de forma)
+    const previa = await trello(201, { previa: true });
+    expect(previa.body.avisos).toContain('link anterior a tirar do cartão');
+    expect(previa.body.anexos.find((a: any) => a.slot === 'kmz')).toEqual({ nome: 'Localização do local (link)', slot: 'kmz', de: 'link', ja_enviado: false });
+    t.deleteFalhas = 1;
+    const r1 = await trello(201, {});
+    expect(r1.status).toBe(207);
+    expect(r1.body.ok).toBe(false);
+    expect(r1.body.erros.join(' ')).toMatch(/link anterior/);
+    expect(anexosDeLink(cardId).map((x: any) => x.url).sort()).toEqual(['https://maps.app.goo.gl/Primeiro1', 'https://maps.app.goo.gl/Segundo2']);
+    expect(Object.keys(registroGravado(201)!.anexados).filter((k) => k.startsWith('link:'))).toHaveLength(2);
+    const r2 = await trello(201, {});
+    expect(r2.status).toBe(200);
+    expect(r2.body.ok).toBe(true);
+    expect(anexosDeLink(cardId).map((x: any) => x.url)).toEqual(['https://maps.app.goo.gl/Segundo2']);
+    expect(Object.keys(registroGravado(201)!.anexados).filter((k) => k.startsWith('link:'))).toHaveLength(1);
+    const depois = await trello(201, { previa: true });
+    expect(depois.body.avisos ?? []).not.toContain('link anterior a tirar do cartão');
+  });
+  it('automático: troca de link com falha ao tirar o anterior NÃO grava completado_em; a chamada seguinte completa e deixa 1 anexo de link', async () => {
+    venda201(); await semear();
+    anexa(201, [{ slot: 'padrao', mime: 'image/jpeg', ext: 'jpg' }, { slot: 'medidor', mime: 'image/jpeg', ext: 'jpg' }, { slot: 'contrato_assinado', mime: 'application/pdf', ext: 'pdf' }]);
+    comLinkKmz('https://maps.app.goo.gl/Primeiro1');
+    const { tentarTrelloAutomatico } = await import('../routes/geradorJornadaTrelloAuto');
+    const { lerJornadaComVersao } = await import('../services/gerador/jornadaSolarBanco');
+    const cedo = await trello(201, {});   // o cartão nasce cedo, com o link antigo
+    const cardId = cedo.body.cartao.id;
+    expect(anexosDeLink(cardId)).toHaveLength(1);
+    // chegam os datasheets e a procuração, e a pessoa troca o link
+    anexa(201, [
+      { slot: 'padrao', mime: 'image/jpeg', ext: 'jpg' }, { slot: 'contrato_assinado', mime: 'application/pdf', ext: 'pdf' }, { slot: 'procuracao', mime: 'application/pdf', ext: 'pdf' },
+      { slot: 'datasheet_modulo', mime: 'application/pdf', ext: 'pdf' }, { slot: 'datasheet_inversor', mime: 'application/pdf', ext: 'pdf' },
+    ]);
+    comLinkKmz('https://maps.app.goo.gl/Segundo2');
+    t.deleteFalhas = 1;
+    await tentarTrelloAutomatico(cartao201(), { nome: 'giovanna', socio: false });
+    expect((await lerJornadaComVersao(201)).estado!.etapas[3].trello!.completado_em).toBeUndefined();
+    expect(anexosDeLink(cardId)).toHaveLength(2);
+    expect(await tentarTrelloAutomatico(cartao201(), { nome: 'giovanna', socio: false })).toEqual({ acao: 'completou' });
+    expect((await lerJornadaComVersao(201)).estado!.etapas[3].trello!.completado_em).toEqual(expect.any(String));
+    expect(anexosDeLink(cardId).map((x: any) => x.url)).toEqual(['https://maps.app.goo.gl/Segundo2']);
   });
   it('cartão que JÁ existe (criado cedo pelo botão): completa uma vez só: anexa o que faltava (sem repetir e sem o contrato), marca o KMZ, atualiza a ficha e grava completado_em', async () => {
     venda201(); await semear();

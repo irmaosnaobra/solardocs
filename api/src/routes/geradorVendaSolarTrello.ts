@@ -200,8 +200,8 @@ async function preparar(g: DonoDoCard, publico: boolean): Promise<Preparo> {
     if (naoVaiAoTrello(a.slot)) continue;
     brutos.push({ chave: a.id, slot: a.slot, de: 'card', caminho: a.caminho, mime: a.mime });
   }
-  // Link do endereço no lugar do KMZ (01/12/2026): conta como item feito (checklist KMZ) e sobe como anexo por URL. A chave leva a URL:
-  // o mesmo link nunca sobe duas vezes; trocar o link sobe o novo.
+  // Link do endereço no lugar do KMZ (01/12/2026): conta como item feito (checklist KMZ) e sobe como anexo por URL. A chave leva o sha1 da URL
+  // (`link:<slot>:<sha1>`): o mesmo link nunca sobe duas vezes; trocar o link sobe o novo e tira o anterior.
   const links: AnexoPlano[] = [];
   for (const [slot, l] of Object.entries(docs.reg.links ?? {})) {
     slots.add(slot);
@@ -381,6 +381,8 @@ export async function rotaTrelloDaVenda(req: Request, res: Response, guarda: Gua
     // ── Prévia: o que faria, sem escrever em lugar nenhum ──
     // Anexo só conta como pendente se ainda precisa subir: quadro público com tudo já enviado não bloqueia nada.
     const faltamAnexos = p.anexos.filter((a) => !jaEnviado(a, reg, p.dossieAntigo, existente?.id ?? null));
+    // Link trocado: o anterior ainda está no registro do cartão e sai no envio.
+    if (p.anexos.some((a) => a.de === 'link' && Object.keys(reg.anexados).some((k) => k.startsWith(prefixoDoLink(a.slot)) && k !== a.chave))) avisosPrevia.push('link anterior a tirar do cartão');
 
     if (previa) {
       let passos: ReturnType<typeof passosDeChecklist> = passosDeChecklist(plano, []);
@@ -545,13 +547,14 @@ export async function rotaTrelloDaVenda(req: Request, res: Response, guarda: Gua
         if (r.ok) { reg.anexados[a.chave] = r.id; anexos.enviados++; } else { anexos.falhas++; erros.push(`${a.nome}: ${r.motivo}`); }
       }
       if (anexos.pendentes) avisos.push(`${anexos.pendentes} arquivo(s) ficaram para o próximo envio.`);
-      // O link anterior do mesmo item sai do cartão (e do registro) quando o atual já está lá. Falha fica para o próximo envio.
+      // O link anterior do mesmo item sai do cartão (e do registro) quando o atual já está lá. A falha é ERRO (207, ok=false): o automático não grava
+      // completado_em, a chave antiga continua em `anexados` e o próximo envio tenta tirar de novo (senão o cartão ficaria com dois links).
       for (const a of p.anexos) {
         if (a.de !== 'link' || !reg.anexados[a.chave]) continue;
         for (const [k, id] of Object.entries(reg.anexados)) {
           if (!k.startsWith(prefixoDoLink(a.slot)) || k === a.chave) continue;
           const d = await removerAnexoDoTrello(cred, cardId, id);
-          if (d.ok) delete reg.anexados[k]; else avisos.push(`Não consegui tirar do cartão o link anterior (${a.nome}); tento de novo no próximo envio.`);
+          if (d.ok) delete reg.anexados[k]; else erros.push(`${a.nome}: não consegui tirar do cartão o link anterior (tento de novo no próximo envio)`);
         }
       }
     }
