@@ -8,6 +8,7 @@ vi.mock('../utils/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), inf
 
 import { baixarAnexoDoTrello, lerCartaoHomologacao, lerCorpoLimitado } from '../services/gerador/trelloHomologTrello';
 import type { AnexoTrello } from '../services/gerador/trelloHomologPuro';
+import { LIMITE_BYTES } from '../services/gerador/docsCliente';
 
 const CRED = { key: 'chave-falsa-123', token: 'token-falso-456' };
 const ID = 'a'.repeat(24);
@@ -80,13 +81,13 @@ describe('baixar o anexo: o token só vai ao Trello', () => {
 });
 
 describe('baixar o anexo: tamanho, tipo e assinatura', () => {
-  it('mais de 10 MB: pelo tamanho do Trello (nem baixa), pelo content-length e pelos bytes', async () => {
+  it('acima de LIMITE_BYTES (50 MB): pelo tamanho do Trello (nem baixa), pelo content-length e pelos bytes', async () => {
     simular(resp(pdf()));
-    expect(await baixarAnexoDoTrello(CRED, anexo({ bytes: 10 * 1024 * 1024 + 1 }))).toEqual({ ok: false, motivo: 'grande', definitivo: true });
+    expect(await baixarAnexoDoTrello(CRED, anexo({ bytes: LIMITE_BYTES + 1 }))).toEqual({ ok: false, motivo: 'grande', definitivo: true });
     expect(chamadas).toHaveLength(0);
-    simular(resp(pdf(), { headers: { 'content-length': String(11 * 1024 * 1024) } }));
+    simular(resp(pdf(), { headers: { 'content-length': String(LIMITE_BYTES + 1024 * 1024) } }));
     expect(await baixarAnexoDoTrello(CRED, anexo({ bytes: 0 }))).toMatchObject({ ok: false, motivo: 'grande' });
-    simular(resp(Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(10 * 1024 * 1024)])));
+    simular(resp(Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(LIMITE_BYTES)])));
     expect(await baixarAnexoDoTrello(CRED, anexo({ bytes: 0 }))).toMatchObject({ ok: false, motivo: 'grande' });
   });
   it('assinatura que não é jpeg, png, webp nem pdf: recusa; tipo declarado diferente da assinatura: recusa', async () => {
@@ -152,9 +153,9 @@ describe('ler o corpo com tempo limite e teto de memória', () => {
     expect(await lerCorpoLimitado(fluxo([Buffer.from('%PDF')], true), 100, 40)).toBe('tempo');
     expect(Date.now() - t0).toBeLessThan(2000);
   });
-  it('baixarAnexoDoTrello: 11 MB em pedaços e sem content-length vira "grande" (definitivo)', async () => {
+  it('baixarAnexoDoTrello: 1 MB acima de LIMITE_BYTES em pedaços e sem content-length vira "grande" (definitivo)', async () => {
     const pedaco = Buffer.alloc(1024 * 1024, 1);
-    simular(fluxo(Array.from({ length: 11 }, () => pedaco)));
+    simular(fluxo(Array.from({ length: LIMITE_BYTES / (1024 * 1024) + 1 }, () => pedaco)));
     expect(await baixarAnexoDoTrello(CRED, anexo({ bytes: 0 }))).toEqual({ ok: false, motivo: 'grande', definitivo: true });
   });
 });

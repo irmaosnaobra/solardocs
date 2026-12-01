@@ -1359,7 +1359,8 @@ html.gc-ep .gd.sem-linhas .gd-top{display:none}
   var SUBIR = {};                   // envio em andamento, por cliente e item: { n, i, fase, pct }
   var DOCS_VALE = 180000;           // as URLs assinadas duram 5 min: depois de 3 min a lista é lida de novo
   var ABRIR_VALE = 240000;
-  var MAX_ARQ = 10 * 1024 * 1024;
+  var MAX_ARQ = 50 * 1024 * 1024;
+  var MAX_ARQ_TXT = (MAX_ARQ / (1024 * 1024)) + ' MB';
   var LADO_MAX = 2560;
   var COMPRIMIR_ACIMA = 1.5 * 1024 * 1024;
   var tmpInput = null;
@@ -1686,15 +1687,15 @@ html.gc-ep .gd.sem-linhas .gd-top{display:none}
   }
   // Imagem (uma por vez; a orientação EXIF é respeitada na decodificação):
   //  - JPEG e WebP são SEMPRE recodificados para JPEG 0,85, lado maior até 2560 px, mesmo pequenos e mesmo se ficarem maiores. Isso tira o EXIF
-  //    (a localização da casa do cliente). Se passar de 10 MB, tenta 0,7; se ainda passar, vai o original.
+  //    (a localização da casa do cliente). Se passar de MAX_ARQ (50 MB), tenta 0,7; se ainda passar, vai o original.
   //  - PNG até 1,5 MB e 2560 px vai como está. PNG maior é reduzido e, se ficar maior que o original, vai o original.
-  //  - Falha ao decodificar (bitmap, canvas, toBlob) em jpeg/png/webp de até 10 MB: sobe o original. Só o HEIC que o navegador não lê é recusado.
+  //  - Falha ao decodificar (bitmap, canvas, toBlob) em jpeg/png/webp de até MAX_ARQ (50 MB): sobe o original. Só o HEIC que o navegador não lê é recusado.
   // Bitmap e canvas são soltos no fim, também quando dá erro.
   function reduzirImagem(f) {
     var heic = /^image\/hei[cf]/i.test(String(f.type || '')) || /\.hei[cf]$/i.test(String(f.name || ''));
     var direto = mimeDireto(f);
     var ilegivel = function () { return invalido(heic ? MSG_HEIC : 'Não consegui ler esta imagem. Tente outra foto.'); };
-    var grande = function () { return invalido('A imagem passa de 10 MB. Tire a foto de novo.'); };
+    var grande = function () { return invalido('A imagem passa de ' + MAX_ARQ_TXT + '. Tire a foto de novo.'); };
     var original = function () {
       if (!f.size) throw invalido('O arquivo está vazio.');
       if (f.size > MAX_ARQ) throw grande();
@@ -1733,7 +1734,7 @@ html.gc-ep .gd.sem-linhas .gd-top{display:none}
     var img = /^image\//.test(tipo) || (!tipo && /\.(jpe?g|png|webp|gif|heic|heif)$/.test(nome));
     if (pdf) {
       if (s.aceita === 'imagem') return Promise.reject(invalido('Este item aceita só imagem.'));
-      if (f.size > MAX_ARQ) return Promise.reject(invalido('O PDF passa de 10 MB.'));
+      if (f.size > MAX_ARQ) return Promise.reject(invalido('O PDF passa de ' + MAX_ARQ_TXT + '.'));
       if (!f.size) return Promise.reject(invalido('O arquivo está vazio.'));
       return Promise.resolve({ blob: f, mime: 'application/pdf' });
     }
