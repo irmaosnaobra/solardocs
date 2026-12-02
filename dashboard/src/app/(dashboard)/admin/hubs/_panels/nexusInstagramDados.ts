@@ -1,7 +1,7 @@
 // NEXUS INSTAGRAM (19/11/2026): tipos e funções puras do painel.
 // Os rótulos ficam em nexusInstagramRotulos.ts (os mesmos da página solardoc.app/nexus/interesse).
 import {
-  CAMINHO, MOB, OBJ, INV, REC, WHATS, acima100, respostasDe, textoRespostas, whatsDe,
+  CAMINHO, MOB, OBJ, REC, WHATS, acima100, invDe, respostasDe, textoRespostas, whatsDe,
 } from './nexusInstagramRotulos';
 
 export interface Row {
@@ -77,7 +77,7 @@ export function baixarCsv(rows: Row[]) {
     respostasDe(r).map((x) => rot(CAMINHO, x.caminho)).join(', '),
     textoRespostas(r),
     lista(r.mobilidade).map((k) => rot(MOB, k)).join(', '),
-    r.outro, rot(OBJ, r.objetivo), rot(INV, r.investimento), rot(REC, r.recurso), r.origem,
+    r.outro, rot(OBJ, r.objetivo), invDe(r), rot(REC, r.recurso), r.origem,
     ...UTM_CHAVES.map((k) => r.utm?.[k] ?? ''),
     fmtData(r.atualizado_em), r.teste ? 'sim' : '',
   ].map(celula).join(';'));

@@ -19,12 +19,26 @@ export const MOB: Record<string, string> = {
 export const OBJ: Record<string, string> = {
   proprio: 'Para uso próprio', frota: 'Empresa ou frota', revenda: 'Revenda', investir: 'Investir',
 };
-// ate_10 e 10_50 saíram da página em 19/11; ficam aqui só para ler cadastro antigo.
+// Faixas por objetivo desde 02/12/2026 (ordem do dono): uso próprio sem faixa (grava null);
+// frota 100_200, 200_400, 400_mais; revenda 500_1000, 1000_2000, 2000_mais (as duas com naosei).
+// 50_100, 100_250, 250_500 e 500_mais (até 02/12) e ate_10 e 10_50 (até 19/11) ficam só para ler cadastro antigo.
 export const INV: Record<string, string> = {
+  '100_200': 'R$ 100 a 200 mil', '200_400': 'R$ 200 a 400 mil', '500_1000': 'R$ 500 mil a 1 milhão',
+  '1000_2000': 'R$ 1 a 2 milhões', '400_mais': 'Acima de R$ 400 mil', '2000_mais': 'Acima de R$ 2 milhões',
   '50_100': 'R$ 50 a 100 mil', '100_250': 'R$ 100 a 250 mil', '250_500': 'R$ 250 a 500 mil',
   '500_mais': 'Acima de R$ 500 mil', naosei: 'Não sabe', ate_10: 'Até R$ 10 mil', '10_50': 'R$ 10 a 50 mil',
 };
-export const INV_ATUAIS = ['50_100', '100_250', '250_500', '500_mais', 'naosei'];
+// Opções do filtro: as faixas novas primeiro, depois as antigas que ainda aparecem em cadastro.
+export const INV_ATUAIS = [
+  '100_200', '200_400', '400_mais', '500_1000', '1000_2000', '2000_mais', 'naosei',
+  '50_100', '100_250', '250_500', '500_mais',
+];
+export const SEM_FAIXA_PROPRIO = 'Sem faixa (uso próprio)';
+/** Faixa em texto. Uso próprio sem faixa (porta mobilidade) vira "Sem faixa (uso próprio)"; eletroposto fica vazio. */
+export function invDe(r: Pick<Row, 'objetivo' | 'investimento'>): string {
+  if (r.investimento) return INV[r.investimento] ?? r.investimento;
+  return r.objetivo === 'proprio' ? SEM_FAIXA_PROPRIO : '';
+}
 export const REC: Record<string, string> = {
   proprio: 'Recurso próprio', financiamento: 'Financiamento', os_dois: 'Os dois', naosei: 'Não sabe',
 };
@@ -115,7 +129,7 @@ export function textoRespostas(r: Row): string {
 }
 
 // "Acima de R$ 100 mil" soma as duas portas.
-const INV_ACIMA = new Set(['100_250', '250_500', '500_mais']);
+const INV_ACIMA = new Set(['100_250', '250_500', '500_mais', '100_200', '200_400', '400_mais', '500_1000', '1000_2000', '2000_mais']);
 const CAPITAL_ACIMA = new Set(['100', '140', '280', '500', '500_mais']);
 const VALOR_ACIMA = new Set(['140', '280', '500', '500_mais']);
 export function acima100(r: Row): boolean {

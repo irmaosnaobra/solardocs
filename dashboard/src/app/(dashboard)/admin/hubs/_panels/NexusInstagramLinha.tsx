@@ -4,7 +4,7 @@
 // No celular (até 760 px) a linha vira cartão pelo CSS: cada célula leva data-rotulo.
 import { Fragment } from 'react';
 import { UTM_CHAVES, fmtData, fmtTel, fmtCep, waLink, rot, lista, type Row } from './nexusInstagramDados';
-import { CAMINHO, MOB, OBJ, INV, REC, WHATS, par, respostasDe, whatsDe, type Whats } from './nexusInstagramRotulos';
+import { CAMINHO, MOB, OBJ, REC, WHATS, invDe, par, respostasDe, whatsDe, type Whats } from './nexusInstagramRotulos';
 import styles from './NexusInstagramPanel.module.css';
 
 const SELO_CLASSE: Record<Whats, string> = { ok: styles.seloOk, sem: styles.seloSem, nv: styles.seloNv };
@@ -65,7 +65,7 @@ export default function NexusInstagramLinha({ r, aberto, onAlternar }: { r: Row;
           {temMob && (
             <>
               <strong>{rot(OBJ, r.objetivo)}</strong>
-              <span className={styles.faixa}>{rot(INV, r.investimento)}</span>
+              <span className={styles.faixa}>{invDe(r)}</span>
               <span className={styles.sob}>{rot(REC, r.recurso)}</span>
             </>
           )}

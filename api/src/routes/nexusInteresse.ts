@@ -20,7 +20,22 @@ export const MOBILIDADE_VALIDOS = [
   'bike', 'patinete', 'triciclo', 'quadriciclo', 'golfe', 'wallbox', 'carregador_rapido', 'bateria', 'solar',
 ] as const;
 const OBJETIVOS = new Set(['proprio', 'frota', 'revenda', 'investir']);
-const INVESTIMENTOS = new Set(['50_100', '100_250', '250_500', '500_mais', 'naosei']);
+// Faixa de investimento da porta mobilidade, por objetivo (ordem do dono, 02/12/2026):
+// - proprio: sem faixa (a página não pergunta; ausente ou vazio grava null; valor válido ainda é aceito);
+// - frota: 100_200, 200_400, 400_mais, naosei;
+// - revenda: 500_1000, 1000_2000, 2000_mais, naosei;
+// - investir: saiu da página, segue com as faixas antigas (página antiga em cache).
+// As faixas antigas valem em todos os objetivos, para não quebrar página antiga em cache.
+// O banco só aceita os slugs novos depois do MIGRATION_nexus_instagram_faixas_v3.sql.
+const INVESTIMENTOS_ANTIGOS = ['50_100', '100_250', '250_500', '500_mais', 'naosei'];
+const INVESTIMENTOS_FROTA = ['100_200', '200_400', '400_mais', 'naosei'];
+const INVESTIMENTOS_REVENDA = ['500_1000', '1000_2000', '2000_mais', 'naosei'];
+const INVESTIMENTOS_POR_OBJETIVO: Record<string, Set<string>> = {
+  proprio: new Set([...INVESTIMENTOS_ANTIGOS, ...INVESTIMENTOS_FROTA, ...INVESTIMENTOS_REVENDA]),
+  frota: new Set([...INVESTIMENTOS_ANTIGOS, ...INVESTIMENTOS_FROTA]),
+  revenda: new Set([...INVESTIMENTOS_ANTIGOS, ...INVESTIMENTOS_REVENDA]),
+  investir: new Set(INVESTIMENTOS_ANTIGOS),
+};
 const RECURSOS = new Set(['proprio', 'financiamento', 'os_dois', 'naosei']);
 
 // Porta eletroposto: por caminho, as 3 perguntas (todas obrigatórias, resposta única) e os valores aceitos.
@@ -121,7 +136,7 @@ interface Porta {
 
 // LEGADO v1 (remover depois de 19/12/2026): valida como a versão antiga, aceitando `ate_10` e `10_50`
 // só aqui. Grava a lista em p_eletroposto e respostas vazias.
-const INVESTIMENTOS_V1 = new Set(['ate_10', '10_50', ...INVESTIMENTOS]);
+const INVESTIMENTOS_V1 = new Set(['ate_10', '10_50', ...INVESTIMENTOS_ANTIGOS]);
 function lerPortaV1(b: Record<string, unknown>): Porta | { frase: string } {
   const eletroposto = lista(b.eletroposto, ELETROPOSTO_VALIDOS);
   const mobilidade = lista(b.mobilidade, MOBILIDADE_VALIDOS);
@@ -174,10 +189,17 @@ function lerPorta(b: Record<string, unknown>): Porta | { frase: string } {
   const objetivo = str(b.objetivo).trim();
   if (!OBJETIVOS.has(objetivo)) return { frase: 'Diga qual é o seu objetivo.' };
   const investimento = str(b.investimento).trim();
-  if (!INVESTIMENTOS.has(investimento)) return { frase: 'Escolha a faixa de investimento.' };
+  // Uso próprio não tem faixa: ausente, null ou texto vazio grava null (número, objeto ou array segue 400).
+  const ausente = b.investimento === undefined || b.investimento === null || typeof b.investimento === 'string';
+  const semFaixa = objetivo === 'proprio' && ausente && investimento === '';
+  if (!semFaixa && !INVESTIMENTOS_POR_OBJETIVO[objetivo].has(investimento)) {
+    return { frase: 'Escolha a faixa de investimento.' };
+  }
   const recurso = str(b.recurso).trim();
   if (!RECURSOS.has(recurso)) return { frase: 'Diga como pretende pagar.' };
-  return { eletroposto: [], respostas: {}, mobilidade, outro, objetivo, investimento, recurso };
+  return {
+    eletroposto: [], respostas: {}, mobilidade, outro, objetivo, investimento: semFaixa ? null : investimento, recurso,
+  };
 }
 
 export async function cadastrarInteresse(req: Request, res: Response): Promise<void> {
