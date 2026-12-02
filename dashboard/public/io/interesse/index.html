@@ -60,7 +60,7 @@
 <meta property="og:image:alt" content="Logo da Irmãos na Obra">
 <meta name="theme-color" content="#020617">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="/io/img/icon-512.png">
+<link rel="icon" type="image/png" sizes="96x96" href="/io/img/logoio-96.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/io/img/logoio-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -643,6 +643,7 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
   var CH_RASCUNHO = 'io_interesse_rascunho_v1';
   var CH_FEITO = 'io_interesse_feito_v1';
   var CH_UTM = 'io_interesse_utm';
+  var CH_AVISO = 'io_interesse_aviso_v1'; // sessão: o envio com aviso sem WhatsApp (contato nunca vai para o localStorage)
   var CH_PORTAS = 'io_interesse_portas_v1'; // portas já enviadas neste aparelho (some o link da que já foi)
   var MOVE = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -767,6 +768,8 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
      leva outro na frente, senão vira 5555 e é recusado. */
   function telefoneBR(bruto) {
     var d = String(bruto || '').replace(/\D+/g, '');
+    /* "034 99999-9999": o 0 da ligação interurbana sai (DDD e 55 nunca começam em 0) */
+    if (d.charAt(0) === '0') d = d.slice(1);
     if (d.length === 10 || d.length === 11) d = '55' + d;
     if ((d.length === 12 || d.length === 13) && d.indexOf('55') === 0) return d;
     return '';
@@ -914,7 +917,21 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
     mostrar(t);
   }
   function seguir() { var s = seq(); ir(s[s.indexOf(tela) + 1] || 'contato'); }
-  function depoisDoToque(fn) { setTimeout(fn, MOVE ? 220 : 0); }
+  /* Toque duplo: o avanço roda uma vez por tela. Com um avanço em curso, ou logo
+     depois de a tela mudar, o segundo toque é ignorado (senão o histórico ganha
+     uma entrada a mais e o primeiro Voltar não sai do lugar). */
+  var avancando = false, trava = 0;
+  function tocou() { return !avancando && Date.now() >= trava; }
+  function depoisDoToque(fn) {
+    var de = tela;
+    avancando = true;
+    setTimeout(function () {
+      avancando = false;
+      if (tela !== de || !$('fim').hidden) return;
+      trava = Date.now() + 350;
+      fn();
+    }, MOVE ? 220 : 0);
+  }
   window.addEventListener('popstate', function (e) {
     if (!$('fim').hidden) return;
     mostrar(e.state && typeof e.state.tela === 'string' ? e.state.tela : 'porta');
@@ -938,6 +955,7 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
     /* no computador, a foto do caminho começa a baixar quando o mouse chega na porta */
     b.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'mouse') carregaPainel(b.getAttribute('data-porta')); });
     b.addEventListener('click', function () {
+      if (!tocou()) return;
       var p = b.getAttribute('data-porta');
       if (p !== estado.porta) { estado.respostas = {}; estado.caminho = ''; }
       estado.porta = p;
@@ -949,6 +967,7 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
   /* ---------- eletroposto: caminho ---------- */
   todos('.cam-btn').forEach(function (b) {
     b.addEventListener('click', function () {
+      if (!tocou()) return;
       var v = b.getAttribute('data-v');
       if (v !== estado.caminho) estado.respostas = {};
       estado.caminho = v;
@@ -970,6 +989,7 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
     }).join('');
     [].slice.call(box.querySelectorAll('.opcao')).forEach(function (b) {
       b.addEventListener('click', function () {
+        if (!tocou()) return;
         aoEscolher(b.getAttribute('data-v'));
         [].slice.call(box.querySelectorAll('.opcao')).forEach(function (o) { liga(o, o === b); });
         guardar();
@@ -1112,6 +1132,7 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
 
   var enviando = false;
   var ultimoCorpo = null;
+  var portaFeita = ''; // porta do último envio, em memória (o link da outra porta não depende do storage)
   $('f').addEventListener('submit', function (ev) {
     ev.preventDefault();
     if (enviando || tela !== 'contato') return;
@@ -1166,6 +1187,11 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
       ultimoCorpo = corpo;
       /* A API ainda devolve posicao: a página ignora, nenhum número de fila aparece. */
       var feito = { t: Date.now(), novo: j.novo !== false, porta: p, caminho: corpo.caminho || '', respostas: corpo.solar || corpo.respostas || {} };
+      /* Sem WhatsApp: o "feito" (localStorage) guarda só a marca; o envio fica na sessão,
+         para o aviso (e o Corrigir) voltar na recarga desta aba. */
+      if (j.aviso === 'sem_whatsapp') feito.aviso = 'sem_whatsapp';
+      portaFeita = p;
+      avisoSessao(j.aviso === 'sem_whatsapp' ? corpo : null, feito.t);
       try {
         localStorage.setItem(CH_FEITO, JSON.stringify(feito));
         var feitas = portasFeitas(); if (feitas.indexOf(p) < 0) feitas.push(p);
@@ -1218,7 +1244,33 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
   }
   $('telFix').addEventListener('input', function () { limpar('telFix'); });
   $('telFix').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('corrigir').click(); } });
+  /* Envio com aviso, só na sessão (some ao fechar a aba). Com corpo null, apaga. */
+  function avisoSessao(corpo, t) {
+    try {
+      if (corpo) sessionStorage.setItem(CH_AVISO, JSON.stringify({ t: t, corpo: corpo }));
+      else sessionStorage.removeItem(CH_AVISO);
+    } catch (e) {}
+  }
+  function lerAvisoSessao() {
+    try { var a = JSON.parse(sessionStorage.getItem(CH_AVISO) || 'null'); return a && a.corpo ? a : null; } catch (e) { return null; }
+  }
+  /* Atualiza (ou apaga, com corpo null) a marca do aviso: no "feito" salvo só aviso e denovo; o corpo vai para a sessão. */
+  function marcaAviso(corpo, denovo) {
+    var t = null;
+    try {
+      var f = JSON.parse(localStorage.getItem(CH_FEITO) || 'null');
+      if (f) {
+        t = f.t;
+        if (corpo) { f.aviso = 'sem_whatsapp'; f.denovo = !!denovo; }
+        else { delete f.aviso; delete f.denovo; }
+        delete f.corpo;
+        localStorage.setItem(CH_FEITO, JSON.stringify(f));
+      }
+    } catch (e) {}
+    avisoSessao(corpo, t);
+  }
   $('numCerto').addEventListener('click', function () {
+    marcaAviso(null);
     fecharAviso('');
     evt('interesse_whats_confirmado', {});
     $('seguir').focus();
@@ -1237,8 +1289,8 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
     enviar(corpo).then(function (j) {
       ultimoCorpo = corpo;
       evt('interesse_whats_corrigido', { sem_whatsapp: j.aviso === 'sem_whatsapp' });
-      if (j.aviso === 'sem_whatsapp') abrirAviso(tel, true);
-      else fecharAviso('Número corrigido. A Irmãos na Obra fala com você nele.');
+      if (j.aviso === 'sem_whatsapp') { abrirAviso(tel, true); marcaAviso(corpo, true); }
+      else { fecharAviso('Número corrigido. A Irmãos na Obra fala com você nele.'); marcaAviso(null); }
       $('tel').value = fmtTel(tel);
     }).catch(function () {
       ruim('telFix', 'Não consegui enviar agora. Tente de novo.');
@@ -1305,8 +1357,10 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
      dados de contato voltam preenchidos (rascunho da sessão). O backend só soma. */
   $('outra').addEventListener('click', function () {
     var f = null; try { f = JSON.parse(localStorage.getItem(CH_FEITO) || 'null'); } catch (e) {}
-    var alvo = OUTRA[f && f.porta] || 'eletroposto';
+    var alvo = OUTRA[portaFeita] || OUTRA[f && f.porta] || 'eletroposto';
+    portaFeita = '';
     try { localStorage.removeItem(CH_FEITO); } catch (e) {}
+    avisoSessao(null);
     var r = lerRascunho();
     if (r) CAMPOS.forEach(function (id) { if (typeof r[id] === 'string' && !$(id).value) $(id).value = r[id]; });
     aplicar({ porta: alvo, caminho: '', respostas: {} });
@@ -1320,6 +1374,8 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
   /* "Responder de novo": volta às duas portas com o contato já preenchido. */
   $('denovo').addEventListener('click', function () {
     try { localStorage.removeItem(CH_FEITO); } catch (e) {}
+    avisoSessao(null);
+    portaFeita = '';
     aplicar(vazio());
     ultimoCorpo = null;
     guardar();
@@ -1342,10 +1398,20 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
   /* O "feito" vale 24 h: quem volta pelo link fixo da bio dias depois cai nas portas, não no agradecimento. */
   var VALE_FEITO = 24 * 60 * 60 * 1000;
   if (feito && !(feito.t && Date.now() - feito.t < VALE_FEITO)) { try { localStorage.removeItem(CH_FEITO); } catch (e) {} feito = null; }
+  /* "feito" de versão anterior com o contato dentro: tira o contato do localStorage. */
+  if (feito && feito.corpo) { delete feito.corpo; try { localStorage.setItem(CH_FEITO, JSON.stringify(feito)); } catch (e) {} }
   if (feito && feito.porta && SEQ[feito.porta]) {
     /* Recarga não traz resposta nova: sem a frase de que somamos (essa é só do novo:false da API). */
     feito.novo = true;
+    portaFeita = feito.porta;
     final(feito);
+    /* O aviso só volta com o envio na sessão desta aba (mesmo "feito"); sem ele, não aparece,
+       para outra pessoa no mesmo aparelho não ver nem reenviar o contato de quem respondeu. */
+    var av = feito.aviso === 'sem_whatsapp' ? lerAvisoSessao() : null;
+    if (av && av.t === feito.t && av.corpo.telefone) {
+      ultimoCorpo = av.corpo;
+      abrirAviso(av.corpo.telefone, !!feito.denovo);
+    }
   } else {
     var r = lerRascunho();
     if (r && r.e) {
