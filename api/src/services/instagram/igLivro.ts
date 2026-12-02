@@ -12,13 +12,19 @@
 
 import { supabase } from '../../utils/supabase';
 
-/** A chave do livro para o id (item da fila, ou outro id único da mensagem). */
-export const chaveEnvioIg = (id: string): string => `ig_sent:${id}`;
+/**
+ * A chave do livro para o id (item da fila, ou outro id único da mensagem).
+ * Conta padrão (IO): `ig_sent:<id>`, como sempre. Outra conta: `ig_sent_c:<ig_user_id>:<id>`, num prefixo à parte
+ * de propósito: o teto de 180/h da IO e a caixa do /gerador contam `ig_sent:%`, e assim o volume de uma conta
+ * nunca come a folga da outra (o `_` do LIKE não casa com `:`, então os dois livros não se misturam).
+ */
+export const chaveEnvioIg = (id: string, contaIgId?: string | null): string =>
+  contaIgId ? `ig_sent_c:${contaIgId}:${id}` : `ig_sent:${id}`;
 
 /** Carimba uma mensagem enviada no livro. Devolve o erro do banco, se houver. */
-export async function carimbarEnvioIg(id: string) {
+export async function carimbarEnvioIg(id: string, contaIgId?: string | null) {
   return supabase.from('system_state').upsert(
-    { key: chaveEnvioIg(id), value: '1', updated_at: new Date().toISOString() },
+    { key: chaveEnvioIg(id, contaIgId), value: '1', updated_at: new Date().toISOString() },
     { onConflict: 'key' },
   );
 }

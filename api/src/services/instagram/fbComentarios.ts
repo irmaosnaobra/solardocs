@@ -325,6 +325,19 @@ async function temRespostaDeGente(commentId: string): Promise<boolean> {
 
 const pick = <T,>(arr: T[]): T | null => (arr && arr.length ? arr[Math.floor(Math.random() * arr.length)] : null);
 
+/**
+ * O que a private reply do Facebook leva. Linha com `quick_reply` (o fluxo novo do Instagram: DM de toque + botão
+ * "Quero o link") NÃO pede toque aqui: manda direto o card da linha apontada por `quick_reply.automacao_id` (o card
+ * com o botão de link), porque no Facebook não existe o toque que abre a janela. Sem sequência no Facebook. Linha sem
+ * `quick_reply` segue exatamente como era (welcomePayload da própria linha); se a linha apontada sumiu, também.
+ * No Facebook vale só a lista de palavras (a IA de interesse não é chamada).
+ */
+export function payloadPrivadoFacebook(a: any, autos: any[]): any {
+  const alvoId = a?.quick_reply?.rotulo ? a.quick_reply.automacao_id : null;
+  const alvo = alvoId ? (autos || []).find(x => x?.id === alvoId) : null;
+  return welcomePayload(alvo || a);
+}
+
 /** Aviso público de que a mensagem saiu. No Facebook a DM cai em Solicitações. */
 const PUBLICAS_FB = [
   'Prontinho, te mandei tudo no privado. Confere agora sua caixa de mensagens (se não achar, olha em Solicitações).',
@@ -387,7 +400,7 @@ export async function varrerComentariosFacebook(): Promise<{ respondidos: number
       //
       // Sem porteiro: no Facebook não existe "me segue" que valha o toque a
       // mais, então o destino vai junto da primeira mensagem.
-      const msg = buildMessage(welcomePayload(a));
+      const msg = buildMessage(payloadPrivadoFacebook(a, autos));
 
       try {
         const resp = await responderPrivado(c.id, msg, token);

@@ -34,7 +34,8 @@ import { ingestManychatLead } from '../agenda/manychatLeadService';
 import { sendWhatsApp } from '../agents/zapiClient';
 import {
   igEnv, getIgConfig, sendPrivateReply, sendDM, replyToComment,
-  refreshLongToken, saveIgConfig, ocultarComentario,
+  refreshLongToken, ocultarComentario, getIgConfigPorIgUserId,
+  atualizarTokenConta, contaDeConfig, pessoaSegue, listarContasComToken, chaveMidRobo, IgConta,
 } from './igClient';
 import { tratarRespostaProspeccao } from '../io/prospeccaoConversaIg';
 import {
@@ -45,6 +46,7 @@ import { carimbarEnvioIg } from './igLivro';
 import { classificarFalha } from './igFalha';
 import { classificarHostil } from './igHostil';
 import { responderComIa, conversaAtiva } from './igIa';
+import { classificarInteresse } from './igInteresse';
 
 // Lidos na hora (não no import): o teto e os tempos podem ser ajustados por env sem redeploy de código,
 // e os testes mexem neles.
@@ -94,6 +96,22 @@ interface Automation {
   // Mais de três destinos não cabem num cartão: viram carrossel, um cartão por
   // grupo. É o que faz o menu cobrir os seis produtos separados por público.
   cartoes?: { titulo: string; subtitulo?: string; botoes: { url: string; titulo: string }[] }[] | null;
+  // `match_tipo = 'interesse'`: frase sobre o que a marca vende, entra no prompt da IA que detecta interesse.
+  ia_contexto?: string | null;
+  // Várias contas (02/12/2026). Todas nulas = como sempre foi.
+  conta_ig_id?: string | null;          // ig_user_id da conta dona; nulo = conta padrão (IO)
+  intervalo_dm_horas?: number | null;   // DM só 1 vez a cada N horas por pessoa nesta automação
+  palavras_excluir?: string[] | null;   // texto com alguma destas NÃO casa
+  // Mensagens que saem DEPOIS da primeira (ex.: +5 min "já se cadastrou?", +30 min "já está seguindo?"). Ver enfileirarSequencia.
+  sequencia?: PassoSequencia[] | null;
+  // Resposta ao comentário com um botão de resposta rápida (ex.: "Quero o link"). O toque volta como DM e dispara
+  // a automação `automacao_id` (ou a que casar pelo texto do botão). É o que abre a janela de 24h pra sequência.
+  quick_reply?: { rotulo: string; automacao_id?: string | null; texto_sem_botao?: string | null } | null;
+}
+
+/** Um passo da `sequencia`: `texto` com 1ª linha de título (≤80) e o resto de subtítulo (≤80), botão ≤20 caracteres. */
+export interface PassoSequencia {
+  apos_min: number; texto: string; botao_rotulo?: string | null; link_url?: string | null; pular_se_segue?: boolean | null;
 }
 
 type Gatilho = 'comment' | 'story' | 'dm';
@@ -104,6 +122,24 @@ const pick = <T,>(arr: T[]): T | null => (arr && arr.length ? arr[Math.floor(Mat
 /** minúsculas + sem acento — "orçamento" e "orcamento" viram a mesma coisa. */
 const ACENTOS = new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g');
 const norm = (s: string): string => (s || '').toLowerCase().normalize('NFD').replace(ACENTOS, '').trim();
+
+/**
+ * A expressão aparece como palavra/expressão INTEIRA no texto (os dois já normalizados)? "valor" não casa "valorizar",
+ * "quero" não casa "querosene". Usado nas linhas `interesse` e em `palavras_excluir` (as linhas antigas seguem por trecho).
+ */
+function temExpr(t: string, expr: string): boolean {
+  const e = norm(expr);
+  if (!e) return false;
+  const re = new RegExp('(^|[^a-z0-9])' + e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + '(?![a-z0-9])');
+  return re.test(t);
+}
+const excluiu = (t: string, excluir?: string[] | null): boolean => !!excluir?.length && excluir.some(x => temExpr(t, x));
+
+/** A linha usa algum recurso novo (multiconta, 02/12/2026)? Só estas linhas passam pelas travas novas na conta padrão. */
+const fluxoNovo = (a: Automation): boolean => !!(
+  a.sequencia?.length || Number(a.intervalo_dm_horas) > 0 || a.quick_reply?.rotulo || a.match_tipo === 'interesse' || a.palavras_excluir?.length);
+/** Travas novas (card único, opt-out, hostil na DM, pessoa no payload): sempre em conta de fora; na padrão, só em linha de fluxo novo. */
+const usaNovo = (conta: IgConta, a: Automation): boolean => !conta.padrao || fluxoNovo(a);
 
 // Em ANÚNCIO não existe mais lista: todo comentário cai na rede de segurança.
 // A lista larga que ficava aqui (SINAIS_INTERESSE) deixava passar justamente o
@@ -130,10 +166,19 @@ const telefoneDe = (texto: string): string | null => {
 };
 
 /** Casou? E com que especificidade (tamanho da palavra que casou — pro desempate). */
-function matchKeyword(text: string, kws: string[], tipo: string): { ok: boolean; peso: number } {
+function matchKeyword(text: string, kws: string[], tipo: string, excluir?: string[] | null, interesseIa?: boolean): { ok: boolean; peso: number } {
   const t = norm(text);
+  // "nao quero" não pode casar a automação de "quero". Mesma normalização do match (minúsculas, sem acento).
+  if (excluiu(t, excluir)) return { ok: false, peso: 0 };
   if (tipo === 'qualquer') return { ok: true, peso: 0 };
   const lista = (kws || []).map(norm).filter(Boolean);
+  // INTERESSE: exclusão já passou (acima); palavra da lista casa sem IA (atalho barato); o resto é da IA, que o
+  // chamador já consultou UMA vez e passa o veredito em `interesseIa` (esta função continua síncrona).
+  if (tipo === 'interesse') {
+    let peso = 0;
+    for (const k of lista) if (temExpr(t, k) && k.length > peso) peso = k.length;
+    return peso > 0 ? { ok: true, peso } : { ok: !!interesseIa, peso: 0 };
+  }
   if (!lista.length) return { ok: false, peso: 0 };
   if (tipo === 'exato') return { ok: lista.includes(t), peso: t.length };
   let peso = 0;
@@ -143,9 +188,18 @@ function matchKeyword(text: string, kws: string[], tipo: string): { ok: boolean;
 
 /** As automações ativas. Exportada porque o Facebook (fbComentarios) roteia
  *  comentário pelas MESMAS regras — é o mesmo funil, só muda a rede social. */
-export async function loadAutomations(): Promise<Automation[]> {
+export async function loadAutomations(conta?: IgConta): Promise<Automation[]> {
   const { data } = await supabaseGerador.from('ig_automations').select('*').eq('ativo', true);
-  return ((data as Automation[]) || []).map(a => ({
+  // Separação por conta, em JS (a leitura do banco é a mesma de sempre). Conta padrão: linhas sem dono ou com o
+  // ig_user_id dela. Outra conta: SÓ as linhas dela. Sem conta (Facebook): só as sem dono.
+  // Sem conta (Facebook, menu frio) vale como a conta padrão: sem dono OU dono = ig_user_id da padrão.
+  let idPadrao = conta?.padrao ? conta.ig_user_id : '';
+  if (!conta) { try { idPadrao = String((await getIgConfig())?.ig_user_id || ''); } catch { idPadrao = ''; } }
+  const dono = (a: Automation): string => String(a.conta_ig_id || '').trim();
+  const daConta = (a: Automation): boolean =>
+    (!conta || conta.padrao) ? (!dono(a) || (!!idPadrao && dono(a) === idPadrao))
+    : dono(a) === conta.ig_user_id;
+  return ((data as Automation[]) || []).filter(daConta).map(a => ({
     ...a,
     prioridade: Number.isFinite(Number(a.prioridade)) ? Number(a.prioridade) : 100,
     midias: a.midias || [],
@@ -154,7 +208,7 @@ export async function loadAutomations(): Promise<Automation[]> {
 }
 
 /** Melhor automação pro texto/mídia — ver regra no cabeçalho. */
-function escolher(autos: Automation[], gatilho: Gatilho, texto: string, mediaId?: string | null, adId?: string | null): Automation | null {
+function escolher(autos: Automation[], gatilho: Gatilho, texto: string, mediaId?: string | null, adId?: string | null, interesseIa?: boolean): Automation | null {
   let melhor: Automation | null = null;
   let melhorScore = -1;
   for (const a of autos) {
@@ -163,7 +217,7 @@ function escolher(autos: Automation[], gatilho: Gatilho, texto: string, mediaId?
     const alvos = [a.post_id, ...(a.midias || [])].filter(Boolean) as string[];
     const casaAlvo = alvos.some(x => x === mediaId || x === adId);
     if (alvos.length && !casaAlvo) continue;                    // fixada em OUTRA mídia
-    const { ok, peso } = matchKeyword(texto, a.palavras_chave, a.match_tipo);
+    const { ok, peso } = matchKeyword(texto, a.palavras_chave, a.match_tipo, a.palavras_excluir, interesseIa);
     if (!ok) continue;
     const score = (casaAlvo ? 1_000_000 : 0) + (1000 - Math.min(a.prioridade, 999)) * 1000 + peso;
     if (score > melhorScore) { melhorScore = score; melhor = a; }
@@ -177,11 +231,12 @@ function escolher(autos: Automation[], gatilho: Gatilho, texto: string, mediaId?
  */
 export function decidirComentario(
   autos: Automation[],
-  c: { texto: string; mediaId?: string | null; adId?: string | null; ehAnuncio?: boolean },
+  c: { texto: string; mediaId?: string | null; adId?: string | null; ehAnuncio?: boolean; semRede?: boolean },
 ): Automation | null {
   const direto = escolher(autos, 'comment', c.texto, c.mediaId, c.adId);
   if (direto) return direto;
-  const rede = (): Automation | null => autos.find(x => x.fallback && x.gatilhos?.comment) || null;
+  // `semRede`: a rede de segurança é só da conta padrão. Outra conta sem automação que case não faz nada.
+  const rede = (): Automation | null => (c.semRede ? null : autos.find(x => x.fallback && x.gatilhos?.comment) || null);
 
   // ANÚNCIO: todo comentário cai na rede, sem exigir palavra de interesse. O
   // clique foi pago e a pessoa está falando embaixo da oferta. A lista de
@@ -200,6 +255,50 @@ export function decidirComentario(
   return null;
 }
 
+/** A reserva `ig_auto:<automação>:<pessoa>` ainda vale? Só LÊ (não reserva): serve pra não gastar IA à toa. */
+async function reservaViva(a: Automation, pessoaId: string, prazoMs: number | null): Promise<boolean> {
+  if (!prazoMs) return false;
+  try {
+    const { data } = await supabase.from('system_state').select('updated_at').eq('key', chaveRespostaPessoaIg(a.id, String(pessoaId))).maybeSingle();
+    const quando = data?.updated_at ? new Date(data.updated_at).getTime() : NaN;
+    return Number.isFinite(quando) && Date.now() - quando < prazoMs;
+  } catch { return false; }
+}
+
+/**
+ * Linhas `match_tipo = 'interesse'`: o que a lista de palavras não pegou, a IA decide. Chama o classificador no
+ * MÁXIMO UMA vez por evento, e só depois do que é barato: a linha tem que servir ao gatilho e à mídia, o texto não
+ * pode bater em `palavras_excluir`, e a pessoa não pode já estar segurada pela reserva (7 dias no comentário,
+ * `intervalo_dm_horas` na DM). Eco, mid repetido e pausa humana já saíram antes de chegar aqui. IA disse que sim →
+ * a linha casa (entre as de interesse, vale a regra de sempre: prioridade e mídia fixada). Falha da IA = false.
+ */
+async function automacaoPorInteresse(
+  autos: Automation[], gatilho: Gatilho, texto: string,
+  ctx: { mediaId?: string | null; adId?: string | null; pessoa: string; conta: IgConta; origem: 'comentario' | 'dm' },
+): Promise<Automation | null> {
+  const t = norm(texto);
+  const candidatas = autos.filter(a => {
+    if (a.match_tipo !== 'interesse' || a.fallback || !a.gatilhos?.[gatilho]) return false;
+    const alvos = [a.post_id, ...(a.midias || [])].filter(Boolean) as string[];
+    if (alvos.length && !alvos.some(x => x === ctx.mediaId || x === ctx.adId)) return false;    // fixada em OUTRA mídia
+    if (excluiu(t, a.palavras_excluir)) return false;                                            // exclusão vence a IA
+    return true;
+  });
+  if (!candidatas.length) return null;
+  const livres: Automation[] = [];
+  for (const a of candidatas) {
+    const prazo = ctx.origem === 'comentario' ? DEDUP_PESSOA_MS
+      : Number(a.intervalo_dm_horas) > 0 ? Number(a.intervalo_dm_horas) * 3600 * 1000 : null;
+    if (!(await reservaViva(a, ctx.pessoa, prazo))) livres.push(a);
+  }
+  if (!livres.length) return null;
+  const sim = await classificarInteresse({
+    texto, origem: ctx.origem, conta: ctx.conta.ig_user_id,
+    contexto: livres.map(a => a.ia_contexto).find(c => c && c.trim()) || null,
+  });
+  return sim ? escolher(livres, gatilho, texto, ctx.mediaId, ctx.adId, true) : null;
+}
+
 async function jaVisto(ref: string): Promise<boolean> {
   if (!ref) return false;
   const { data } = await supabase.from('ig_events').select('id').eq('ref', ref).limit(1);
@@ -215,11 +314,25 @@ async function upsertContact(igUserId: string, username: string | null, automati
   if (reply) patch.last_reply_at = new Date().toISOString();
   await supabase.from('ig_contacts').upsert(patch, { onConflict: 'ig_user_id' });
 }
-async function enqueue(item: { tipo: string; automation_id: string | null; recipient: string; payload: any; needs_window: boolean; enviar_apos?: string }): Promise<void> {
+/** O que vai na coluna `conta_ig_id` da fila: nulo para a conta padrão (não mexe nas linhas e consultas antigas). */
+const contaIgDaFila = (conta: IgConta): string | null => (conta.padrao ? null : conta.ig_user_id);
+
+async function enqueue(
+  item: { tipo: string; automation_id: string | null; recipient: string; payload: any; needs_window: boolean; enviar_apos?: string },
+  contaIgId: string | null = null,
+): Promise<void> {
   await supabase.from('ig_queue').insert({
     tipo: item.tipo, automation_id: item.automation_id, recipient: item.recipient,
     payload: item.payload, needs_window: item.needs_window, enviar_apos: item.enviar_apos || new Date().toISOString(),
+    // Só grava a coluna nova quando há conta de fora: a conta padrão insere exatamente o que sempre inseriu.
+    ...(contaIgId ? { conta_ig_id: contaIgId } : {}),
   });
+}
+
+/** Aceita o objeto de conta ou, como antes, só o ig_user_id (chamadas antigas e testes): vira a conta padrão. */
+function paraConta(x?: IgConta | string | null): IgConta {
+  if (x && typeof x === 'object') return x;
+  return { id: 1, ig_user_id: String(x || ''), padrao: true, pausa_humano_horas: null };
 }
 
 // ── ESTADO DO PORTEIRO (ig_contacts, projeto MAIN) ────────────────────────────
@@ -305,14 +418,15 @@ export function welcomePayload(a: Automation): any {
   // pessoa já recebeu o que pediu.
   return { text: text + '\n\n' + a.link_url };
 }
-function enqueueReminderIfAny(a: Automation, recipient: string): Promise<void> | null {
+function enqueueReminderIfAny(a: Automation, recipient: string, conta?: IgConta): Promise<void> | null {
   if (!a.lembrete_texto) return null;
   const apos = new Date(Date.now() + (Number(a.lembrete_horas) || 24) * 3600 * 1000).toISOString();
   const payload: any = { text: a.lembrete_texto };
   // O texto do lembrete costuma trazer o link cru. Quem não passou pelo porteiro
   // recebe o nudge no lugar (a troca é feita na drenagem, com o estado na mão).
-  if (gateAtivo(a)) payload.gate_nudge = nudgeGate(a);
-  return enqueue({ tipo: 'followup', automation_id: a.id, recipient, payload, needs_window: true, enviar_apos: apos });
+  // O porteiro é só da conta padrão: nas outras o lembrete sai como foi escrito.
+  if ((!conta || conta.padrao) && gateAtivo(a)) payload.gate_nudge = nudgeGate(a);
+  return enqueue({ tipo: 'followup', automation_id: a.id, recipient, payload, needs_window: true, enviar_apos: apos }, conta ? contaIgDaFila(conta) : null);
 }
 
 /**
@@ -325,7 +439,7 @@ function enqueueReminderIfAny(a: Automation, recipient: string): Promise<void> |
  * deixa passar (e loga): o dedup por comentário continua valendo, e perder a resposta ao lead é pior.
  * (O dedup do lembrete de 1h, um SELECT na fila, não serve aqui: não é atômico e não tem validade.)
  */
-export async function reservarRespostaPessoa(automationId: string, pessoaId: string): Promise<boolean> {
+export async function reservarRespostaPessoa(automationId: string, pessoaId: string, prazoMs: number = DEDUP_PESSOA_MS): Promise<boolean> {
   const chave = chaveRespostaPessoaIg(automationId, pessoaId);
   const agora = new Date();
   try {
@@ -338,7 +452,7 @@ export async function reservarRespostaPessoa(automationId: string, pessoaId: str
     const { data: atual } = await supabase.from('system_state').select('updated_at').eq('key', chave).maybeSingle();
     const quando = atual?.updated_at ? new Date(atual.updated_at).getTime() : NaN;
     if (!Number.isFinite(quando)) return false;                     // existe mas sem data legível: trata como reserva viva
-    if (agora.getTime() - quando < DEDUP_PESSOA_MS) return false;
+    if (agora.getTime() - quando < prazoMs) return false;
     // Venceu: só um concorrente retoma (o UPDATE só casa se ninguém mexeu na linha desde a leitura).
     const { data: retomada } = await supabase.from('system_state')
       .update({ value: agora.toISOString(), updated_at: agora.toISOString() })
@@ -350,8 +464,214 @@ export async function reservarRespostaPessoa(automationId: string, pessoaId: str
   }
 }
 
+/** Reserva ATÔMICA de uma chave de system_state por um prazo (mesmo mecanismo da reserva por pessoa). true = reservou. */
+async function reservarChave(chave: string, prazoMs: number): Promise<boolean> {
+  const agora = new Date();
+  try {
+    const { error } = await supabase.from('system_state').insert({ key: chave, value: agora.toISOString(), updated_at: agora.toISOString() });
+    if (!error) return true;
+    if ((error as { code?: string }).code !== '23505') { logger.error('ig', 'reserva de chave falhou (segue sem trava)', error); return true; }
+    const { data: atual } = await supabase.from('system_state').select('updated_at').eq('key', chave).maybeSingle();
+    const quando = atual?.updated_at ? new Date(atual.updated_at).getTime() : NaN;
+    if (!Number.isFinite(quando)) return false;
+    if (agora.getTime() - quando < prazoMs) return false;
+    const { data: retomada } = await supabase.from('system_state')
+      .update({ value: agora.toISOString(), updated_at: agora.toISOString() })
+      .eq('key', chave).eq('updated_at', atual!.updated_at).select('key');
+    return !!(retomada && retomada.length);
+  } catch (err) { logger.error('ig', 'reserva de chave falhou (segue sem trava)', err); return true; }
+}
+async function chaveViva(chave: string, prazoMs: number): Promise<boolean> {
+  try {
+    const { data } = await supabase.from('system_state').select('updated_at').eq('key', chave).maybeSingle();
+    const quando = data?.updated_at ? new Date(data.updated_at).getTime() : NaN;
+    return Number.isFinite(quando) && Date.now() - quando < prazoMs;
+  } catch { return false; }
+}
+async function soltarChave(chave: string | null | undefined): Promise<void> {
+  if (!chave) return;
+  try { await supabase.from('system_state').delete().eq('key', chave); } catch (err) { logger.error('ig', 'soltar chave falhou', err); }
+}
+
+/** Card de link ou sequência: UM por pessoa e conta a cada 72 h, seja qual for a automação que mandou. */
+const TRAVA_CARD_MS = 72 * 3600 * 1000;
+const chaveCard = (conta: IgConta, pessoaId: string): string => `ig_card:${conta.ig_user_id}:${pessoaId}`;
+/** Sequência: UMA por pessoa e conta a cada 7 dias (e nunca com passo pendente). */
+const chaveSeq = (conta: IgConta, pessoaId: string): string => `ig_seq:${conta.ig_user_id}:${pessoaId}`;
+/** O corpo da mensagem leva card de link (botão, botões ou carrossel)? */
+const temCard = (p: any): boolean => !!(p?.button?.url || p?.buttons?.length || p?.cards?.length);
+
+/** Saída: a pessoa pediu pra parar. 30 dias sem card nem sequência. `palavras_excluir` NÃO grava opt-out (só impede a linha de casar). */
+const OPTOUT_MS = 30 * 24 * 3600 * 1000;
+const chaveOptout = (conta: IgConta, pessoaId: string): string => `ig_optout:${conta.ig_user_id}:${pessoaId}`;
+/** A mensagem INTEIRA (normalizada) tem que ser uma destas: "Para quando chega?" ou "Chega quando?" são perguntas normais. */
+const PARAR_EXATO = new Set(['para', 'pare', 'stop', 'sair', 'chega', 'nao quero', 'nao quero mais', 'nao tenho interesse', 'sem interesse', 'cancelar', 'descadastrar']);
+/** Ou conter um destes pedidos explícitos. */
+const PARAR_CONTEM = ['de me mandar', 'de mandar mensagem', 'para de mandar', 'pare de mandar', 'nao me mande', 'nao mande mais'];
+/** minúsculas, sem acento, sem pontuação nem emoji, espaços colapsados. */
+const soPalavras = (s: string): string => norm(s).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+function pedeParar(texto: string): boolean {
+  const n = soPalavras(texto);
+  if (!n) return false;
+  return PARAR_EXATO.has(n) || PARAR_CONTEM.some(x => temExpr(n, x));
+}
+/** Detecta o pedido de parar e grava o opt-out. true = é pedido de parar (o fluxo PARA ali, sem resposta). */
+async function registrarOptout(conta: IgConta, _autos: Automation[], texto: string, pessoaId: string, mid: string | null): Promise<boolean> {
+  if (!pedeParar(texto)) return false;
+  const agora = new Date().toISOString();
+  try {
+    await supabase.from('system_state').upsert({ key: chaveOptout(conta, pessoaId), value: agora, updated_at: agora }, { onConflict: 'key' });
+    await logEvent('optout', mid, { conta: conta.ig_user_id, pessoa: pessoaId });
+  } catch (err) { logger.error('ig', 'gravar opt-out falhou', err); }
+  return true;
+}
+const optoutAtivo = (conta: IgConta, pessoaId: string): Promise<boolean> => chaveViva(chaveOptout(conta, pessoaId), OPTOUT_MS);
+
+/**
+ * Janela de 24h POR CONTA E PESSOA. Conta padrão: `ig_contacts.last_reply_at`, como sempre. Outra conta:
+ * `ig_janela:<conta>:<pessoa>` em system_state (o ig_contacts é por pessoa só; a janela da NEXUS não pode valer pra IO).
+ */
+const chaveJanela = (conta: IgConta, pessoaId: string): string => `ig_janela:${conta.ig_user_id}:${pessoaId}`;
+async function abrirJanela(conta: IgConta, pessoaId: string): Promise<void> {
+  const agora = new Date().toISOString();
+  await supabase.from('system_state').upsert({ key: chaveJanela(conta, pessoaId), value: agora, updated_at: agora }, { onConflict: 'key' });
+}
+
+/**
+ * `intervalo_dm_horas` da automação: reserva `ig_auto:<automação>:<pessoa>` pelo prazo dela, antes de enfileirar a DM.
+ * null = a automação não tem intervalo (nada é reservado, como sempre); string = reservou (a chave, pra soltar se a
+ * DM falhar); false = já respondemos dentro do prazo, não envia.
+ */
+async function reservarPorIntervalo(a: Automation, pessoaId: string): Promise<string | null | false> {
+  const horas = Number(a.intervalo_dm_horas);
+  if (!Number.isFinite(horas) || horas <= 0) return null;
+  const ok = await reservarRespostaPessoa(a.id, String(pessoaId), horas * 3600 * 1000);
+  return ok ? chaveRespostaPessoaIg(a.id, String(pessoaId)) : false;
+}
+
+/**
+ * `sequencia` da automação, parte 1: o que a PRIMEIRA mensagem leva no payload (`seq_agendar`). Os passos só entram
+ * na fila quando essa mensagem SAI (agendarSequencia, na drenagem), pelo mesmo caminho do lembrete de 1h: o relógio
+ * de "+5 min" e "+30 min" começa no envio confirmado, não no comentário. Sem `sequencia`, devolve undefined e o
+ * payload fica exatamente como era. `para` = o id da pessoa (no comentário, o `from.id` do autor, que é o destino
+ * de DM que o lembrete já usava; o destino do private_reply na fila é o comment_id).
+ */
+function payloadSequencia(a: Automation, pessoaId: string): { seq_agendar: { para: string; passos: PassoSequencia[] } } | Record<string, never> {
+  const passos = (Array.isArray(a.sequencia) ? a.sequencia : []).filter(p =>
+    String(p?.texto || '').trim() && Number.isFinite(Number(p?.apos_min)) && Number(p.apos_min) >= 0);
+  return passos.length ? { seq_agendar: { para: String(pessoaId), passos } } : {};
+}
+
+/**
+ * Parte 2 (drenagem): a primeira mensagem saiu, agora entram os passos como `followup` com `enviar_apos` e
+ * `needs_window = true`, igual ao followup_1h. Na hora de enviar, o drain confere a janela de 24h (o que já fazia),
+ * a pausa humana e, se o passo pede, se a pessoa já segue.
+ */
+async function agendarSequencia(
+  automationId: string | null,
+  seq: { para: string; passos: PassoSequencia[] },
+  conta: IgConta,
+): Promise<void> {
+  const contaIgId = contaIgDaFila(conta);
+  // Uma sequência por pessoa e conta: nada de agendar de novo com passo pendente ou reserva de 7 dias viva.
+  const { data: pend } = await supabase.from('ig_queue').select('id, payload, conta_ig_id').eq('tipo', 'followup').eq('status', 'pending').eq('recipient', seq.para);
+  if ((pend as any[] | null)?.some(r => r?.payload?.seq && (r.conta_ig_id || null) === contaIgId)) return;
+  if (!(await reservarChave(chaveSeq(conta, seq.para), DEDUP_PESSOA_MS))) return;
+  const base = Date.now();
+  for (let i = 0; i < seq.passos.length; i++) {
+    const p = seq.passos[i];
+    const link = String(p.link_url || '').trim();
+    const rotulo = String(p.botao_rotulo || '').trim();
+    await enqueue({
+      tipo: 'followup', automation_id: automationId, recipient: seq.para, needs_window: true,
+      enviar_apos: new Date(base + Number(p.apos_min) * 60 * 1000).toISOString(),
+      payload: {
+        text: String(p.texto).trim(),
+        ...(link && rotulo ? { button: { url: link, title: rotulo } } : {}),
+        seq: { passo: i, pular_se_segue: !!p.pular_se_segue },
+      },
+    }, contaIgId);
+  }
+}
+
+/** Marca do botão de resposta rápida: o toque volta como DM com `quick_reply.payload = IG_AUTO:<id da automação>`. */
+const PREFIXO_TOQUE = 'IG_AUTO:';
+
+/** A automação que o TOQUE num quick reply escolheu, pelo id no payload (null = roteamento normal, por texto). */
+function automacaoDoToque(autos: Automation[], m: any): Automation | null {
+  const pl = String(m?.message?.quick_reply?.payload || '');
+  if (!pl.startsWith(PREFIXO_TOQUE)) return null;
+  const id = pl.slice(PREFIXO_TOQUE.length);
+  return autos.find(x => x.id === id && x.gatilhos?.dm) || null;
+}
+
+/** DM do comentário: com `quick_reply` na linha sai o texto + o botão de resposta; sem, o payload de sempre. */
+function payloadDoComentario(a: Automation): any {
+  const rotulo = String(a.quick_reply?.rotulo || '').trim();
+  if (!rotulo) return welcomePayload(a);
+  const alvo = a.quick_reply?.automacao_id;
+  return {
+    text: a.dm_boas_vindas || 'Oi! Quer receber o link?',
+    quick_replies: [{ title: rotulo, payload: alvo ? PREFIXO_TOQUE + alvo : rotulo }],
+    // Se a Meta recusar o botão, sai ESTE texto (nunca "toque no botão" sem botão). A resposta digitada cai na linha de DM da conta.
+    texto_sem_botao: String(a.quick_reply?.texto_sem_botao || '').trim() || 'Responda QUERO aqui que eu te mando o link.',
+  };
+}
+
+// ── PAUSA QUANDO A EQUIPE RESPONDE À MÃO (só contas com `pausa_humano_horas`) ──────────────────────
+const chaveHumano = (conta: IgConta, pessoaId: string): string => `ig_humano:${conta.ig_user_id}:${pessoaId}`;
+const JANELA_CORRIDA_MS = 3 * 60 * 1000;
+
+/**
+ * Chegou um ECO (mensagem que saiu da nossa conta). Se não foi o robô, foi a equipe: grava `ig_humano:<conta>:<pessoa>`
+ * e o robô se cala com essa pessoa pelo prazo da conta. É do robô quando o `mid` está em ig_queue.message_id, ou
+ * quando há envio dessa conta pra essa pessoa nos últimos 3 min (o eco chega antes de o message_id ser gravado).
+ * Comentário não passa por aqui: continua respondendo.
+ */
+async function registrarEcoHumano(conta: IgConta, m: any): Promise<void> {
+  const pessoa = m?.recipient?.id ? String(m.recipient.id) : '';
+  if (!pessoa) return;
+  const mid = m?.message?.mid;
+  try {
+    if (mid) {
+      const { data } = await supabase.from('ig_queue').select('id').eq('message_id', mid).limit(1);
+      if (data && data.length) return;                                  // é do robô (item da fila)
+      // Envio direto (prospecção, resposta avulsa): todo sendMessage grava o message_id no livro curto de 1 h.
+      if (await chaveViva(chaveMidRobo(String(mid)), 3600 * 1000)) return;
+    }
+    const desde = new Date(Date.now() - JANELA_CORRIDA_MS).toISOString();
+    const contaIg = contaIgDaFila(conta);
+    const recentes = () => {
+      const q = supabase.from('ig_queue').select('id').in('status', ['sending', 'sent', 'incerto']).gte('claimed_at', desde);
+      return contaIg ? q.eq('conta_ig_id', contaIg) : q.is('conta_ig_id', null);
+    };
+    const r1 = await recentes().eq('recipient', pessoa).limit(1);
+    if (r1.data && r1.data.length) return;
+    // DM em resposta a comentário: o destino na fila é o comment_id, e a pessoa vai em payload.pessoa.
+    const r2 = await recentes().eq('payload->>pessoa', pessoa).limit(1);
+    if (r2.data && r2.data.length) return;
+    const agora = new Date().toISOString();
+    await supabase.from('system_state').upsert({ key: chaveHumano(conta, pessoa), value: agora, updated_at: agora }, { onConflict: 'key' });
+    await logEvent('humano_respondeu', null, { conta: conta.ig_user_id, pessoa, mid: mid || null });
+  } catch (err) {
+    logger.error('ig', 'registrar resposta humana falhou', err);
+  }
+}
+
+/** A equipe respondeu esta pessoa dentro do prazo da conta? Erro de leitura = não pausa (perder o lead é pior). */
+async function humanoAtivo(conta: IgConta, pessoaId: string): Promise<boolean> {
+  if (!conta.pausa_humano_horas) return false;
+  try {
+    const { data } = await supabase.from('system_state').select('updated_at').eq('key', chaveHumano(conta, pessoaId)).maybeSingle();
+    const quando = data?.updated_at ? new Date(data.updated_at).getTime() : NaN;
+    return Number.isFinite(quando) && Date.now() - quando < conta.pausa_humano_horas * 3600 * 1000;
+  } catch { return false; }
+}
+
 // ── COMENTÁRIO ────────────────────────────────────────────────────────────────
-export async function handleComment(value: any, ownIgId?: string): Promise<void> {
+export async function handleComment(value: any, contaOuId?: IgConta | string): Promise<void> {
+  const conta = paraConta(contaOuId);
+  const ownIgId = conta.ig_user_id;
   const commentId = value?.id;
   const text = value?.text || '';
   const fromId = value?.from?.id;
@@ -373,20 +693,30 @@ export async function handleComment(value: any, ownIgId?: string): Promise<void>
   // "Show! O Eletroposto é uma oportunidade…" de resposta.
   const hostil = classificarHostil(text);
   if (hostil.hostil) {
-    await tratarHostil({ canal: 'Instagram', commentId, quem: username ? '@' + username : 'sem @', texto: text, h: hostil });
+    await tratarHostil({
+      canal: conta.padrao ? 'Instagram' : `Instagram (${conta.marca || conta.ig_user_id})`,
+      commentId, quem: username ? '@' + username : 'sem @', texto: text, h: hostil,
+      // Outra conta oculta com o token DELA (o padrão de tratarHostil usaria o da IO).
+      ...(!conta.padrao && conta.token ? { ocultar: (id: string) => ocultarComentario(id, conta.token!) } : {}),
+    });
     return;
   }
 
-  const autos = await loadAutomations();
-  const tel = telefoneDe(text);
-  const a = decidirComentario(autos, { texto: text, mediaId, adId, ehAnuncio });
+  const autos = await loadAutomations(conta);
+  // Telefone vira lead no CRM (solar/eletroposto) só na conta padrão: lead da NEXUS não entra no rodízio da IO.
+  const tel = conta.padrao ? telefoneDe(text) : null;
+  // Ordem: linha direta (palavras) → interesse por IA → rede de segurança (só a conta padrão).
+  const a = escolher(autos, 'comment', text, mediaId, adId)
+    || await automacaoPorInteresse(autos, 'comment', text, { mediaId, adId, pessoa: String(fromId), conta, origem: 'comentario' })
+    || decidirComentario(autos, { texto: text, mediaId, adId, ehAnuncio, semRede: !conta.padrao });
   if (!a) return;
 
-  await upsertContact(fromId, username, a.id, false);
+  if (conta.padrao) await upsertContact(fromId, username, a.id, false);       // outra conta não grava em ig_contacts (ver abrirJanela)
 
   // Porteiro: automação com link pede pra seguir antes de entregar. Quem já
   // seguiu (gate_liberado_em) recebe direto — ninguém segue duas vezes.
-  const estadoC = await lerGate(fromId);
+  // Só na conta padrão: nas outras o botão sai direto.
+  const estadoC = conta.padrao ? await lerGate(fromId) : null;
 
   // Comentou de novo antes de responder a DM? O "me segue" já está de pé (cada
   // comentário tem id próprio, então o dedup por comentário não pega). Repetir
@@ -405,11 +735,25 @@ export async function handleComment(value: any, ownIgId?: string): Promise<void>
     return;
   }
 
-  const acao = acaoNaAbertura(a, estadoC);
+  const acao = conta.padrao ? acaoNaAbertura(a, estadoC) : 'entregar';
   // Reabrir um fluxo que já anda zeraria o gate_em e poderia devolver a etapa
   // pro começo entre o clique da pessoa e a drenagem — o mesmo texto duas vezes.
   const jaAberto = gateAberto(estadoC) && estadoC?.gate_automation_id === a.id;
   if (acao !== 'entregar' && !jaAberto) await abrirGate(fromId, a.id);
+
+  const novo = usaNovo(conta, a);
+  const corpoC = acao === 'seguir' ? payloadSeguir(a) : payloadDoComentario(a);
+  const seqC = acao === 'entregar' && !a.quick_reply?.rotulo ? payloadSequencia(a, String(fromId)) : {};
+  // UM card de link (ou sequência) por pessoa e conta a cada 72 h, seja qual for a automação.
+  let travaC: string | null = null;
+  if (novo && (temCard(corpoC) || (seqC as any).seq_agendar)) {
+    travaC = chaveCard(conta, String(fromId));
+    if (!(await reservarChave(travaC, TRAVA_CARD_MS))) {
+      await soltarChave(chaveRespostaPessoaIg(a.id, String(fromId)));        // não mandou nada: a reserva por automação não fica de pé
+      await logEvent('dedup_card', commentId, { automation_id: a.id, pessoa: String(fromId) });
+      return;
+    }
+  }
 
   // DM privada (fura a janela de 24h). A resposta PÚBLICA só é enfileirada depois
   // que a DM sair de verdade (drainIgQueue) — senão a gente anuncia "olha no
@@ -417,7 +761,7 @@ export async function handleComment(value: any, ownIgId?: string): Promise<void>
   await enqueue({
     tipo: 'private_reply', automation_id: a.id, recipient: commentId, needs_window: false,
     payload: {
-      ...(acao === 'seguir' ? payloadSeguir(a) : welcomePayload(a)),
+      ...corpoC,
       pub_ok: pick(a.respostas_publicas || []),
       pub_fail: username ? `@${username} me chama no direct que eu te mando tudo` : null,
       // Chave da reserva de 7 dias desta pessoa: se a DM falhar de vez e nada sair, a drenagem apaga a chave.
@@ -426,29 +770,87 @@ export async function handleComment(value: any, ownIgId?: string): Promise<void>
       origem: ehAnuncio ? 'anuncio' : 'organico',
       // O relógio do lembrete de 1h começa quando ESTA DM sair (a fila enfileira
       // o lembrete depois do envio confirmado, não agora).
-      l1h: lembrete1h(a, fromId),
+      l1h: conta.padrao ? lembrete1h(a, fromId) : null,
+      // Quem é a pessoa: o eco desta DM chega com o id dela, e é o que separa o robô da equipe (pausa humana).
+      ...(conta.pausa_humano_horas || novo ? { pessoa: String(fromId) } : {}),
+      ...(travaC ? { trava_card: travaC } : {}),
+      // Com quick reply, a sequência sai quando a pessoa tocar (a automação do toque agenda). Sem, vai junto da DM.
+      ...seqC,
     },
-  });
-  await enqueueReminderIfAny(a, fromId);
+  }, contaIgDaFila(conta));
+  await enqueueReminderIfAny(a, fromId, conta);
 
   // Telefone no COMENTÁRIO também vira card no CRM (antes só DM depositava lead).
   if (tel) await depositarLead(fromId, tel, a, username);
 }
 
 // ── MENSAGEM (story reply / DM) ────────────────────────────────────────────────
-export async function handleMessage(m: any, ownIgId: string): Promise<void> {
+export async function handleMessage(m: any, contaOuId: IgConta | string): Promise<void> {
+  const conta = paraConta(contaOuId);
+  const ownIgId = conta.ig_user_id;
   const senderId = m?.sender?.id;
   const mid = m?.message?.mid;
-  if (!senderId || senderId === ownIgId) return;         // ignora nossos próprios ecos
-  if (m?.message?.is_echo) return;
+  if (!senderId) return;
+  // Eco = mensagem que SAIU da nossa conta. Nunca vira resposta; mas, se a conta tem pausa por resposta humana,
+  // o eco que não é do robô é a equipe respondendo à mão (ver registrarEcoHumano).
+  if (senderId === ownIgId || m?.message?.is_echo) {
+    if (conta.pausa_humano_horas) await registrarEcoHumano(conta, m);
+    return;
+  }
   if (mid && await jaVisto(mid)) return;
   if (mid) await logEvent('message', mid, m);
 
   const text = m?.message?.text || '';
   const isStory = !!m?.message?.reply_to?.story;
 
-  // Toda mensagem recebida ABRE a janela de 24h.
-  await upsertContact(senderId, null, null, true);
+  // Toda mensagem recebida ABRE a janela de 24h (por conta e pessoa).
+  if (conta.padrao) await upsertContact(senderId, null, null, true);
+  else await abrirJanela(conta, String(senderId));
+
+  // ── A equipe respondeu esta pessoa à mão (conta com `pausa_humano_horas`)? Então o robô se cala: não cai na
+  // Luma, no menu frio nem em outra linha. Vale pra QUALQUER conta; sem o campo, nunca pausa. O telefone, se veio,
+  // continua virando lead (isso não é mensagem nossa).
+  if (await humanoAtivo(conta, senderId)) {
+    const telH = conta.padrao ? telefoneDe(text) : null;
+    if (telH) await depositarLead(senderId, telH, null, null);
+    return;
+  }
+
+  // ── OUTRA CONTA (NEXUS): só automação de DM. Sem prospecção, porteiro, Luma, menu frio, aviso de DM fria nem CRM
+  // da IO: se nenhuma automação casar, não faz nada.
+  if (!conta.padrao) {
+    const autosC = await loadAutomations(conta);
+    // Pediu pra parar (ou caiu numa palavra de exclusão da conta): grava o opt-out e fica em silêncio.
+    if (await registrarOptout(conta, autosC, text, String(senderId), mid || null)) return;
+    // Hostil não recebe card (o comentário já tinha este corte; a DM não).
+    const hostilDm = classificarHostil(text);
+    if (hostilDm.hostil) { await logEvent('hostil', mid || null, { canal: 'dm', conta: conta.ig_user_id, tipo: hostilDm.tipo }); return; }
+    const gatC: Gatilho = isStory ? 'story' : 'dm';
+    const aC = automacaoDoToque(autosC, m) || escolher(autosC, gatC, text)
+      || await automacaoPorInteresse(autosC, gatC, text, { pessoa: String(senderId), conta, origem: 'dm' });
+    if (!aC) return;
+    const reservaC = await reservarPorIntervalo(aC, senderId);
+    if (reservaC === false) { await logEvent('dedup_pessoa', mid || null, { automation_id: aC.id, pessoa: String(senderId), intervalo_h: aC.intervalo_dm_horas }); return; }
+    const corpoD = welcomePayload(aC);
+    const seqD = payloadSequencia(aC, String(senderId));
+    // UM card de link (ou sequência) por pessoa e conta a cada 72 h, seja qual for a automação (o "obrigado" depois do
+    // toque não ganha outro card).
+    let travaD: string | null = null;
+    if (temCard(corpoD) || (seqD as any).seq_agendar) {
+      travaD = chaveCard(conta, String(senderId));
+      if (!(await reservarChave(travaD, TRAVA_CARD_MS))) {
+        await soltarChave(typeof reservaC === 'string' ? reservaC : null);
+        await logEvent('dedup_card', mid || null, { automation_id: aC.id, pessoa: String(senderId) });
+        return;
+      }
+    }
+    await enqueue({
+      tipo: 'dm', automation_id: aC.id, recipient: senderId, needs_window: false,
+      payload: { ...corpoD, pessoa: String(senderId), ...(reservaC ? { reserva: reservaC } : {}), ...(travaD ? { trava_card: travaD } : {}), ...seqD },
+    }, contaIgDaFila(conta));
+    await enqueueReminderIfAny(aC, senderId, conta);
+    return;
+  }
 
   // ── PROSPECÇÃO tem prioridade ─────────────────────────────────────────────
   // Quem a prospecção abordou não passa pelo porteiro de comentário: ele foi
@@ -476,7 +878,7 @@ export async function handleMessage(m: any, ownIgId: string): Promise<void> {
   const estado = await lerGate(senderId);
   const passo = acaoNaResposta(estado);
   if (passo) {
-    const autos = await loadAutomations();
+    const autos = await loadAutomations(conta);
     const dona = autos.find(x => x.id === estado?.gate_automation_id) || null;
     if (dona) {
       if (await claimGate(senderId, estado!.gate_etapa as GateEtapa, passo)) {
@@ -492,8 +894,14 @@ export async function handleMessage(m: any, ownIgId: string): Promise<void> {
     await limparGate(senderId);
   }
 
-  const autos = await loadAutomations();
-  const a = escolher(autos, isStory ? 'story' : 'dm', text);
+  const autos = await loadAutomations(conta);
+  // Conversa viva com a Luma ganha da palavra-chave (abaixo): nesse caso nem chama a IA de interesse.
+  const lumaNaLinha = !isStory && await conversaAtiva(senderId);
+  const gat: Gatilho = isStory ? 'story' : 'dm';
+  // Conta padrão com linha de fluxo novo: pedido de parar vira opt-out (30 dias) e a conversa fica quieta.
+  if (autos.some(fluxoNovo) && await registrarOptout(conta, autos, text, String(senderId), mid || null)) return;
+  const a = automacaoDoToque(autos, m) || escolher(autos, gat, text)
+    || (lumaNaLinha ? null : await automacaoPorInteresse(autos, gat, text, { pessoa: String(senderId), conta, origem: 'dm' }));
 
   // ── QUEM ATENDE: a Luma ou o script? ────────────────────────────────────────
   // Ela tenta em dois casos:
@@ -505,13 +913,15 @@ export async function handleMessage(m: any, ownIgId: string): Promise<void> {
   //   • NADA CASOU — o buraco onde o lead morria (11 das 12 conversas de DM em
   //     7 dias sem uma linha de resposta, incluindo um "Me passa seu zap").
   // Story fica de fora: responder story é começo de conversa, não continuação.
-  const lumaNaLinha = !isStory && await conversaAtiva(senderId);
   const atendida = (lumaNaLinha || !a) && text.trim() ? await tentarLuma(senderId, text, !!tel) : false;
 
   if (atendida) {
     // O aviso de sempre continua saindo (1 por pessoa por dia), dizendo que a
     // Luma assumiu — entrar no direct e tomar a conversa na mão continua valendo.
     await avisarDmFria(senderId, text, true);
+  } else if (a && (await reservarPorIntervalo(a, senderId)) === false) {
+    // `intervalo_dm_horas`: já respondemos esta pessoa nesta automação dentro do prazo. Nulo = nunca cai aqui.
+    await logEvent('dedup_pessoa', mid || null, { automation_id: a.id, pessoa: String(senderId), intervalo_h: a.intervalo_dm_horas });
   } else if (a) {
     await upsertContact(senderId, null, a.id, false);
     // DM fria também passa pelo porteiro (o link é o mesmo, a regra é a mesma).
@@ -520,8 +930,23 @@ export async function handleMessage(m: any, ownIgId: string): Promise<void> {
     // Conversa já aberta → DM direta (não precisa de janela).
     const payload: any = acao === 'seguir' ? payloadSeguir(a) : welcomePayload(a);
     payload.l1h = lembrete1h(a, senderId);
+    // Com intervalo, a chave reservada vai junto: se a DM falhar de vez, a drenagem solta a reserva.
+    if (a.intervalo_dm_horas) payload.reserva = chaveRespostaPessoaIg(a.id, String(senderId));
+    if (acao === 'entregar') Object.assign(payload, payloadSequencia(a, String(senderId)));
+    if (fluxoNovo(a)) {
+      if (classificarHostil(text).hostil) { await soltarChave(payload.reserva); await logEvent('hostil', mid || null, { canal: 'dm', conta: conta.ig_user_id }); return; }
+      payload.pessoa = String(senderId);
+      if (temCard(payload) || payload.seq_agendar) {
+        payload.trava_card = chaveCard(conta, String(senderId));
+        if (!(await reservarChave(payload.trava_card, TRAVA_CARD_MS))) {
+          await soltarChave(payload.reserva);
+          await logEvent('dedup_card', mid || null, { automation_id: a.id, pessoa: String(senderId) });
+          return;
+        }
+      }
+    }
     await enqueue({ tipo: 'dm', automation_id: a.id, recipient: senderId, payload, needs_window: false });
-    await enqueueReminderIfAny(a, senderId);
+    await enqueueReminderIfAny(a, senderId, conta);
   } else if (text.trim()) {
     // Ninguém atendeu: sem automação e sem Luma (desligada, sem crédito, teto
     // batido ou DM hostil). Cai no caminho de sempre — aviso pro dono e, se ele
@@ -711,6 +1136,7 @@ async function depositarLead(igUserId: string, telefone: string, a: Automation |
 async function agendarLembrete1h(
   automationId: string | null,
   l1h: { to: string; text: string; gate_nudge?: string; button?: { url: string; title: string } },
+  contaIgId: string | null = null,
 ): Promise<void> {
   const { data: pendente } = await supabase.from('ig_queue').select('id')
     .eq('tipo', 'followup_1h').eq('recipient', l1h.to).eq('status', 'pending').limit(1);
@@ -725,7 +1151,7 @@ async function agendarLembrete1h(
       ...(l1h.button ? { button: l1h.button } : {}),
     },
     needs_window: true, enviar_apos: new Date(Date.now() + L1H_ATRASO_MS).toISOString(),
-  });
+  }, contaIgId);
 }
 
 // ── DRENAGEM DA FILA ────────────────────────────────────────────────────────────
@@ -739,10 +1165,14 @@ async function comRespostaDeGente(commentId: unknown): Promise<boolean> {
 
 const dormir = (ms: number): Promise<void> => (ms > 0 ? new Promise(r => setTimeout(r, ms)) : Promise.resolve());
 
-/** Quantos envios já contam na última hora (livro `ig_sent:`). null = não deu pra ler. */
-async function enviadosNaUltimaHora(): Promise<number> {
+/**
+ * Quantos envios já contam na última hora. Conta padrão: livro `ig_sent:` (a consulta de sempre). Outra conta: o
+ * livro dela, `ig_sent_c:<ig_user_id>:` (ver igLivro). Mesmo teto de 180/h para cada uma.
+ */
+async function enviadosNaUltimaHora(contaIgId: string | null = null): Promise<number> {
   const desde = new Date(Date.now() - 3600 * 1000).toISOString();
-  const { data } = await supabase.from('system_state').select('key').like('key', 'ig_sent:%').gte('updated_at', desde).limit(tetoPorHora() + 1);
+  const padrao = contaIgId ? `ig_sent_c:${contaIgId}:%` : 'ig_sent:%';
+  const { data } = await supabase.from('system_state').select('key').like('key', padrao).gte('updated_at', desde).limit(tetoPorHora() + 1);
   return data?.length || 0;
 }
 
@@ -765,13 +1195,15 @@ const TIPOS_CONVERSA = ['dm', 'followup', 'followup_1h'];
  * Só o item que carrega `payload.reserva` (a DM privada do comentário). Falha ao apagar só loga.
  */
 async function liberarReservaPessoa(item: any): Promise<void> {
-  const chave = item?.payload?.reserva;
-  if (!chave || typeof chave !== 'string') return;
-  try {
-    const { error } = await supabase.from('system_state').delete().eq('key', chave);
-    if (error) logger.error('ig', 'liberar reserva da pessoa falhou', error);
-  } catch (err) {
-    logger.error('ig', 'liberar reserva da pessoa falhou', err);
+  // A reserva por automação e a trava de card único (72 h) caem juntas: nada saiu, a pessoa pode tentar de novo.
+  for (const chave of [item?.payload?.reserva, item?.payload?.trava_card]) {
+    if (!chave || typeof chave !== 'string') continue;
+    try {
+      const { error } = await supabase.from('system_state').delete().eq('key', chave);
+      if (error) logger.error('ig', 'liberar reserva da pessoa falhou', error);
+    } catch (err) {
+      logger.error('ig', 'liberar reserva da pessoa falhou', err);
+    }
   }
 }
 
@@ -788,15 +1220,44 @@ async function adiarPorLimite(item: any, erro: string): Promise<void> {
   await logEvent('limite', item.id, { tipo: item.tipo, tentativas, erro: erro.slice(0, 300) });
 }
 
+/**
+ * Limpeza dos livros curtos, na rodada do cron de drenagem: `ig_bot_mid:*` com mais de 2 h e o livro diário da IA
+ * (`ig_ia:*`) com mais de 3 dias. Uma consulta por tipo; se falhar, só loga (a drenagem não pode cair por isso).
+ */
+async function limparLivrosCurtos(): Promise<void> {
+  const lim = (ms: number): string => new Date(Date.now() - ms).toISOString();
+  for (const [padrao, ms] of [['ig_bot_mid:%', 2 * 3600 * 1000], ['ig_ia:%', 3 * 24 * 3600 * 1000]] as const) {
+    try {
+      const { error } = await supabase.from('system_state').delete().like('key', padrao).lte('updated_at', lim(ms));
+      if (error) logger.error('ig', `limpar ${padrao} falhou`, error);
+    } catch (err) { logger.error('ig', `limpar ${padrao} falhou`, err); }
+  }
+}
+
 export async function drainIgQueue(): Promise<{ enviados: number; pulados: number; incertos?: number; adiados?: number; reason?: string }> {
   if (!ligado()) return { enviados: 0, pulados: 0, reason: 'desligado' };
+  await limparLivrosCurtos();
   const cfg = await getIgConfig();
   if (!cfg?.access_token || !cfg.ig_user_id) return { enviados: 0, pulados: 0, reason: 'sem_conta' };
-  const igId = cfg.ig_user_id, token = cfg.access_token;   // locais: o envio virou closure
+  const padrao = contaDeConfig(cfg, true);
   const inicio = Date.now();
 
-  // Teto anti-ban por hora (conferido de novo ANTES DE CADA envio, mais abaixo).
-  if (await enviadosNaUltimaHora() >= tetoPorHora()) return { enviados: 0, pulados: 0, reason: 'teto_hora' };
+  // Cada item sai com o token e o ig_user_id da conta DELE (conta_ig_id nulo = padrão). Conta que sumiu ou foi
+  // desligada: o item vira erro e nada é enviado.
+  const contas = new Map<string, IgConta | null>();
+  const contaDoItem = async (item: any): Promise<IgConta | null> => {
+    const k = item?.conta_ig_id ? String(item.conta_ig_id) : '';
+    if (!k) return padrao;
+    if (!contas.has(k)) {
+      const c = await getIgConfigPorIgUserId(k);
+      contas.set(k, c && c.access_token && c.ativo !== false ? contaDeConfig(c, c.id === 1) : null);
+    }
+    return contas.get(k) || null;
+  };
+
+  // Teto anti-ban por hora (conferido de novo ANTES DE CADA envio, mais abaixo), por conta.
+  const padraoCheio = await enviadosNaUltimaHora() >= tetoPorHora();
+  const cheias = new Set<string>(padraoCheio ? [''] : []);
 
   // Duas leituras (conversa / comentário) em ordem de chegada; a ordenação por grupo é aqui, estável.
   const nowIso = new Date().toISOString();
@@ -810,7 +1271,9 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
   const fila = [...((conv.data as any[]) || []), ...((com.data as any[]) || [])]
     .sort((a, b) => (grupoDaFila(a) - grupoDaFila(b)) || porChegada(a, b))
     .slice(0, MAX_POR_TICK);
-  if (fila.length === 0) return { enviados: 0, pulados: 0, reason: 'fila_vazia' };
+  if (fila.length === 0) return { enviados: 0, pulados: 0, reason: padraoCheio ? 'teto_hora' : 'fila_vazia' };
+  // Só a conta padrão na fila e o teto dela cheio: não envia nada (como sempre foi).
+  if (padraoCheio && fila.every(i => !i.conta_ig_id)) return { enviados: 0, pulados: 0, reason: 'teto_hora' };
 
   let enviados = 0, pulados = 0, incertos = 0, adiados = 0;
   let reason: string | undefined;
@@ -818,13 +1281,30 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
     const item = fila[i];
     // Relógio da função: depois de 200 s não inicia envio novo; o resto fica pending pra próxima rodada.
     if (Date.now() - inicio > rodadaMaxMs()) { reason = 'tempo_da_rodada'; break; }
-    // Teto por hora a CADA envio (antes: uma vez por rodada, e 15 envios passavam por cima dele).
-    if (i > 0 && await enviadosNaUltimaHora() >= tetoPorHora()) { reason = 'teto_hora'; break; }
+    // Teto por hora a CADA envio (antes: uma vez por rodada, e 15 envios passavam por cima dele). Por conta: a que
+    // encheu pula os itens dela e a outra segue.
+    const chaveConta = item.conta_ig_id ? String(item.conta_ig_id) : '';
+    // (a conta padrão já foi conferida na entrada; as outras são conferidas desde o 1º item)
+    if (!cheias.has(chaveConta) && (chaveConta || i > 0) && await enviadosNaUltimaHora(chaveConta || null) >= tetoPorHora()) cheias.add(chaveConta);
+    if (cheias.has(chaveConta)) {
+      reason = 'teto_hora';
+      if (fila.slice(i).every(x => !!x.conta_ig_id === !!chaveConta)) break;   // só sobrou item desta conta: encerra a rodada
+      continue;
+    }
     // Claim atômico.
     const { data: claimed } = await supabase.from('ig_queue')
       .update({ status: 'sending', claimed_at: new Date().toISOString(), tentativas: (item.tentativas || 0) + 1 })
       .eq('id', item.id).eq('status', 'pending').select('id');
     if (!claimed || !claimed.length) continue;
+
+    const conta = await contaDoItem(item);
+    if (!conta) {
+      await supabase.from('ig_queue').update({ status: 'failed', erro: 'conta_inativa_ou_inexistente' }).eq('id', item.id);
+      pulados++;
+      continue;
+    }
+    const igId = conta.ig_user_id, token = conta.token as string;   // locais: o envio virou closure
+    const contaIgId = conta.padrao ? null : conta.ig_user_id;
 
     // A resposta PÚBLICA do motor pula o comentário que GENTE já respondeu (caixa do /gerador). Só pula com o
     // carimbo achado; erro de leitura ou resposta vazia segue como antes. A DM do motor não passa por aqui.
@@ -837,11 +1317,38 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
     // Janela de 24h + estado do porteiro (a mesma linha serve pras duas coisas).
     let contato: any = null;
     if (item.needs_window) {
-      const { data: c } = await supabase.from('ig_contacts')
-        .select('last_reply_at, gate_etapa, gate_liberado_em').eq('ig_user_id', item.recipient).maybeSingle();
-      contato = c || null;
-      const aberta = c?.last_reply_at && (Date.now() - new Date(c.last_reply_at).getTime()) < 24 * 3600 * 1000;
+      let aberta: boolean;
+      if (conta.padrao) {
+        const { data: c } = await supabase.from('ig_contacts')
+          .select('last_reply_at, gate_etapa, gate_liberado_em').eq('ig_user_id', item.recipient).maybeSingle();
+        contato = c || null;
+        aberta = !!(c?.last_reply_at && (Date.now() - new Date(c.last_reply_at).getTime()) < 24 * 3600 * 1000);
+      } else {
+        aberta = await chaveViva(chaveJanela(conta, String(item.recipient)), 24 * 3600 * 1000);   // janela por (conta, pessoa)
+      }
       if (!aberta) { await supabase.from('ig_queue').update({ status: 'skipped', erro: 'janela_24h_fechada' }).eq('id', item.id); pulados++; continue; }
+    }
+
+    // Saída: quem pediu pra parar (ou caiu na exclusão da conta) não recebe card nem passo de sequência por 30 dias.
+    {
+      const pl = item.payload || {};
+      const pessoaItem = String(pl.pessoa || (item.tipo === 'private_reply' || item.tipo === 'public_reply' ? '' : item.recipient));
+      if (pessoaItem && (pl.seq || (temCard(pl) && (!conta.padrao || pl.trava_card))) && await optoutAtivo(conta, pessoaItem)) {
+        await supabase.from('ig_queue').update({ status: 'skipped', erro: 'optout' }).eq('id', item.id); pulados++;
+        await liberarReservaPessoa(item);
+        continue;
+      }
+    }
+
+    // Passo de SEQUÊNCIA (`ig_automations.sequencia`): além da janela (acima), a equipe não pode ter assumido a
+    // conversa e, se o passo pede, a pessoa não pode já seguir a conta. Falha na checagem de "segue" = envia.
+    if (item.payload?.seq) {
+      if (await humanoAtivo(conta, String(item.recipient))) {
+        await supabase.from('ig_queue').update({ status: 'skipped', erro: 'pausa_humana' }).eq('id', item.id); pulados++; continue;
+      }
+      if (item.payload.seq.pular_se_segue && (await pessoaSegue(String(item.recipient), token)) === true) {
+        await supabase.from('ig_queue').update({ status: 'skipped', erro: 'ja_segue' }).eq('id', item.id); pulados++; continue;
+      }
     }
 
     // Lembrete de quem parou no porteiro não pode levar o link (o texto da
@@ -866,7 +1373,7 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
           // A Meta recusou o quick reply com todas as letras. Reenvia o MESMO
           // texto sem botão — a copy já ensina a responder digitando.
           logger.error('ig', 'quick_replies recusado, reenviando texto puro', err);
-          try { resp = await enviar({ text: payload.text }); }
+          try { resp = await enviar({ text: payload.texto_sem_botao || payload.text }); }
           catch (err2: any) {
             const msg2 = String(err2?.message || err2);
             if (classificarFalha(msg2) !== 'incerto') throw err2;
@@ -903,28 +1410,30 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
         // "me chama no direct" público pra quem provavelmente JÁ recebeu).
         await supabase.from('ig_queue').update({ status: 'incerto', erro: incerto.slice(0, 300) }).eq('id', item.id);
         // Conta no teto anti-ban: pro Instagram, provavelmente saiu mesmo.
-        await carimbarEnvioIg(item.id);
+        await carimbarEnvioIg(item.id, contaIgId);
         await logEvent('incerto', item.id, { tipo: item.tipo, recipient: item.recipient, erro: incerto.slice(0, 300) });
         incertos++;
         // O lembrete continua agendado: ele exige janela de 24h aberta, então só
         // sai se a pessoa responder — e responder é a prova de que a DM chegou.
-        if (item.payload?.l1h?.to) await agendarLembrete1h(item.automation_id, item.payload.l1h);
+        if (item.payload?.l1h?.to) await agendarLembrete1h(item.automation_id, item.payload.l1h, contaIgId);
+        if (item.payload?.seq_agendar?.passos?.length) await agendarSequencia(item.automation_id, item.payload.seq_agendar, conta);
         if (i < fila.length - 1) await dormir(sorteioSpacing());
         continue;
       }
 
       // message_id é a prova de que a Meta criou a mensagem (200 sozinho não é).
       await supabase.from('ig_queue').update({ status: 'sent', message_id: resp?.message_id || resp?.id || null, resposta: resp || null }).eq('id', item.id);
-      await carimbarEnvioIg(item.id);
+      await carimbarEnvioIg(item.id, contaIgId);
       await logEvent('sent', item.id, { tipo: item.tipo, recipient: item.recipient, message_id: resp?.message_id || null });
       enviados++;
       // Só agora avisa publicamente "olha no direct" — a DM realmente saiu.
       if (item.tipo === 'private_reply' && item.payload?.pub_ok) {
-        await enqueue({ tipo: 'public_reply', automation_id: item.automation_id, recipient: item.recipient, payload: { text: item.payload.pub_ok, origem: item.payload.origem }, needs_window: false });
+        await enqueue({ tipo: 'public_reply', automation_id: item.automation_id, recipient: item.recipient, payload: { text: item.payload.pub_ok, origem: item.payload.origem }, needs_window: false }, contaIgId);
       }
       // …e agora começa a contar 1h pro lembrete. Aqui, e não no comentário,
       // porque o pedido do dono é "1h depois que a DM foi enviada".
-      if (item.payload?.l1h?.to) await agendarLembrete1h(item.automation_id, item.payload.l1h);
+      if (item.payload?.l1h?.to) await agendarLembrete1h(item.automation_id, item.payload.l1h, contaIgId);
+      if (item.payload?.seq_agendar?.passos?.length) await agendarSequencia(item.automation_id, item.payload.seq_agendar, conta);
     } catch (err: any) {
       const msgErr = String(err?.message || err);
       if (classificarFalha(msgErr) === 'limite') {
@@ -941,9 +1450,10 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
       // DM não entrou (comentário de anúncio costuma barrar): pede publicamente
       // pra pessoa chamar no direct, que aí a janela abre pelo lado dela.
       if (item.tipo === 'private_reply' && item.payload?.pub_fail) {
-        await enqueue({ tipo: 'public_reply', automation_id: item.automation_id, recipient: item.recipient, payload: { text: item.payload.pub_fail, origem: item.payload.origem }, needs_window: false });
-      } else if (item.tipo === 'private_reply') {
+        await enqueue({ tipo: 'public_reply', automation_id: item.automation_id, recipient: item.recipient, payload: { text: item.payload.pub_fail, origem: item.payload.origem }, needs_window: false }, contaIgId);
+      } else if (item.tipo === 'private_reply' || item.payload?.reserva || item.payload?.trava_card) {
         // Sem DM e sem recado público: a pessoa não recebeu nada, então a reserva de 7 dias não pode ficar de pé.
+        // (DM com `intervalo_dm_horas` também carrega a reserva.)
         await liberarReservaPessoa(item);
       }
     }
@@ -953,10 +1463,9 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
 }
 
 // ── REFRESH DO TOKEN (semanal) ──────────────────────────────────────────────────
-export async function refreshIgToken(): Promise<{ ok: boolean; reason?: string }> {
-  if (!ligado()) return { ok: false, reason: 'desligado' };
-  const cfg = await getIgConfig();
-  if (!cfg?.access_token) return { ok: false, reason: 'sem_token' };
+/** Renova UMA conta (janela de 14 dias própria). Nunca lança: a falha de uma não pode parar as outras. */
+async function renovarConta(cfg: { id?: number; access_token?: string; token_expires_at?: string }): Promise<{ ok: boolean; reason?: string }> {
+  if (!cfg.access_token) return { ok: false, reason: 'sem_token' };
   // Só renova se faltar menos de ~14 dias (token dura 60d).
   if (cfg.token_expires_at) {
     const faltam = new Date(cfg.token_expires_at).getTime() - Date.now();
@@ -964,7 +1473,20 @@ export async function refreshIgToken(): Promise<{ ok: boolean; reason?: string }
   }
   try {
     const { token, expiresIn } = await refreshLongToken(cfg.access_token);
-    await saveIgConfig({ ...cfg, access_token: token, token_expires_at: new Date(Date.now() + expiresIn * 1000).toISOString() });
+    await atualizarTokenConta(cfg.id ?? 1, token, new Date(Date.now() + expiresIn * 1000).toISOString());
     return { ok: true };
   } catch (err: any) { logger.error('ig', 'refresh token falhou', err); return { ok: false, reason: String(err?.message || err) }; }
+}
+
+export async function refreshIgToken(): Promise<{ ok: boolean; reason?: string }> {
+  if (!ligado()) return { ok: false, reason: 'desligado' };
+  // Todas as contas com token, ligadas ou não (a padrão primeiro): renovar não custa nada e evita perder o login.
+  const contas = await listarContasComToken();
+  if (!contas.length) return { ok: false, reason: 'sem_token' };
+  const resultados: { ok: boolean; reason?: string }[] = [];
+  for (const c of contas) resultados.push(await renovarConta(c));
+  if (resultados.length === 1) return resultados[0];
+  const falhas = resultados.filter(r => !r.ok).map(r => r.reason).filter(Boolean);
+  if (falhas.length) return { ok: false, reason: falhas.join(' | ') };
+  return resultados.every(r => r.reason === 'ainda_valido') ? { ok: true, reason: 'ainda_valido' } : { ok: true };
 }

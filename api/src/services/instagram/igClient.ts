@@ -10,17 +10,19 @@
 import crypto from 'crypto';
 import { supabase } from '../../utils/supabase';
 import { logger } from '../../utils/logger';
+import { contaDeConfig } from './igContas';
+import type { IgConfig } from './igContas';
+
+// Contas e config (ig_config) moraram em igContas.ts; re-exportadas pra nenhum import existente mudar.
+export { contaDeConfig, getIgConfig, getIgConfigPadrao, getIgConfigPorIgUserId, listarContasAtivas, listarContasComToken,
+  registrarEntryDesconhecido, registrarContaDesconhecida, saveIgConfig, registrarContaOAuth, atualizarTokenConta } from './igContas';
+export type { IgConfig, IgConta } from './igContas';
 
 const GRAPH = 'https://graph.instagram.com/v25.0';
 const GRAPH_ROOT = 'https://graph.instagram.com';           // token exchange/refresh
 const OAUTH_TOKEN = 'https://api.instagram.com/oauth/access_token';
 
 export const IG_SCOPES = 'instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments,instagram_business_manage_insights';
-
-export interface IgConfig {
-  ig_user_id?: string; username?: string; name?: string;
-  profile_picture_url?: string; access_token?: string; token_expires_at?: string;
-}
 
 export function igEnv() {
   return {
@@ -30,12 +32,6 @@ export function igEnv() {
     verifyToken: (process.env.IG_VERIFY_TOKEN || '').trim(),
     enabled: (process.env.IG_AUTOMACAO_ENABLED || '').trim() === 'true',
   };
-}
-
-/** Config da conta conectada (com token). Só servidor. */
-export async function getIgConfig(): Promise<IgConfig | null> {
-  const { data } = await supabase.from('ig_config').select('*').eq('id', 1).maybeSingle();
-  return (data as IgConfig) || null;
 }
 
 // ── HMAC do webhook (X-Hub-Signature-256) ───────────────────────────────────
@@ -103,11 +99,6 @@ export async function subscribeApps(igUserId: string, token: string): Promise<vo
   const r = await fetch(`${GRAPH}/${igUserId}/subscribed_apps?${p.toString()}`, { method: 'POST' });
   const j = await r.json() as any;
   if (!r.ok) logger.error('ig', 'subscribeApps falhou', j);
-}
-
-/** Salva/atualiza a config da conta (após OAuth). */
-export async function saveIgConfig(cfg: IgConfig): Promise<void> {
-  await supabase.from('ig_config').upsert({ id: 1, ...cfg, updated_at: new Date().toISOString() }, { onConflict: 'id' });
 }
 
 /** Métricas da conta: perfil (seguidores/posts) + alcance (precisa scope insights). */
@@ -220,6 +211,20 @@ export function buildMessage(p: MsgPayload): any {
   return msg;
 }
 
+/**
+ * A pessoa já segue a conta? `is_user_follow_business` do perfil dela (pelo IGSID, com o token da conta).
+ * null = não deu pra saber (erro, timeout, sem permissão): quem chama trata como "não sei" e ENVIA.
+ */
+export async function pessoaSegue(igsid: string, token: string): Promise<boolean | null> {
+  try {
+    const p = new URLSearchParams({ fields: 'is_user_follow_business', access_token: token });
+    const r = await fetch(`${GRAPH}/${igsid}?${p.toString()}`, { signal: AbortSignal.timeout(8000) });
+    const j = await r.json() as any;
+    if (!r.ok || typeof j?.is_user_follow_business !== 'boolean') return null;
+    return j.is_user_follow_business;
+  } catch { return null; }
+}
+
 /** Resposta da Meta a um envio. message_id só vem quando ela ACEITOU e criou a mensagem. */
 export interface EnvioResposta { message_id?: string; recipient_id?: string; id?: string; [k: string]: any }
 
@@ -252,7 +257,27 @@ async function sendMessageRaw(igUserId: string, recipient: Record<string, string
     throw err;
   }
   if (!r.ok) throw new Error(`sendMessage ${r.status}: ${t.slice(0, 200)}`);
-  try { return JSON.parse(t) as EnvioResposta; } catch { return {}; }
+  let resp: EnvioResposta = {};
+  try { resp = JSON.parse(t) as EnvioResposta; } catch { /* corpo sem JSON: segue sem message_id */ }
+  await registrarMidDoRobo(resp.message_id, igUserId);
+  return resp;
+}
+
+/**
+ * Livro curto de mensagens que o ROBÔ mandou (`ig_bot_mid:<message_id>`, vale 1 h). TODO envio passa por
+ * sendMessageRaw (fila, prospecção, resposta direta), então o eco de qualquer um deles é reconhecido como do robô
+ * e nunca vira "a equipe respondeu" (pausa humana). Só grava quando a conta tem pausa humana efetiva; a drenagem apaga os de mais de 2 h. Falha ao gravar não derruba o envio.
+ */
+export const chaveMidRobo = (mid: string): string => `ig_bot_mid:${mid}`;
+async function registrarMidDoRobo(mid: string | undefined, igUserId: string): Promise<void> {
+  if (!mid) return;
+  try {
+    // Só serve a quem tem pausa humana: sem prazo efetivo na conta (a IO de hoje), o eco nunca é lido e nada é gravado.
+    const { data: cfg } = await supabase.from('ig_config').select('id, ig_user_id, pausa_humano_horas').eq('ig_user_id', String(igUserId)).maybeSingle();
+    if (!cfg || !contaDeConfig(cfg as IgConfig, (cfg as IgConfig).id === 1).pausa_humano_horas) return;
+    const agora = new Date().toISOString();
+    await supabase.from('system_state').upsert({ key: chaveMidRobo(mid), value: '1', updated_at: agora }, { onConflict: 'key' });
+  } catch (err) { logger.error('ig', 'registrar mid do robô falhou', err); }
 }
 
 /**

@@ -68,3 +68,38 @@ describe('o destino mais específico ganha, não o primeiro da lista', () => {
     expect(automacaoDoDestino('', [SIMULACAO, SOLARDOC])).toBeNull();
   });
 });
+
+// ── Facebook com o fluxo novo (linha com quick_reply): manda o card direto, sem pedir toque ────────────
+import { payloadPrivadoFacebook } from '../services/instagram/fbComentarios';
+import { decidirComentario } from '../services/instagram/igEngine';
+
+describe('Facebook: private reply com a linha nova de comentário', () => {
+  const base = { ativo: true, prioridade: 100, midias: [], fallback: false, produto: null, respostas_publicas: [], botoes: null, cartoes: null };
+  const TOQUE: any = { ...base, id: 'toque', gatilhos: { dm: true }, match_tipo: 'exato', palavras_chave: ['quero o link'],
+    dm_boas_vindas: 'Obrigado pelo comentário! ⚡ Aqui são os Irmãos na Obra\nEscolha solar ou eletroposto e a equipe entra em contato com prioridade.',
+    botao_rotulo: 'Quero me cadastrar', link_url: 'https://solardoc.app/io/interesse' };
+  const COMENTARIO: any = { ...base, id: 'com', gatilhos: { comment: true }, match_tipo: 'interesse', palavras_chave: ['quero', 'preco'], palavras_excluir: ['nao quero'],
+    dm_boas_vindas: 'Obrigado pelo comentário!\nToque no botão abaixo e te mando o link para você se cadastrar.', botao_rotulo: null, link_url: null,
+    quick_reply: { rotulo: 'Quero o link', automacao_id: 'toque' } };
+  const ANTIGA: any = { ...base, id: 'antiga', gatilhos: { comment: true }, match_tipo: 'contem', palavras_chave: ['quero'],
+    dm_boas_vindas: 'Show! Aqui está o link.', botao_rotulo: 'Ver agora', link_url: 'https://solardoc.app/simular' };
+
+  it('"quero" + linha nova: a private reply leva o card com o botão de link (sem "toque no botão")', () => {
+    const autos = [TOQUE, COMENTARIO];
+    const a = decidirComentario(autos, { texto: 'quero', mediaId: 'p1', ehAnuncio: false });
+    expect(a?.id).toBe('com');
+    const payload = payloadPrivadoFacebook(a, autos);
+    expect(payload.button).toEqual({ url: 'https://solardoc.app/io/interesse', title: 'Quero me cadastrar' });
+    expect(payload.quick_replies).toBeUndefined();
+    expect(JSON.stringify(payload)).not.toMatch(/Toque no bot/i);
+  });
+
+  it('linha antiga, sem quick_reply: igual a hoje', () => {
+    const payload = payloadPrivadoFacebook(ANTIGA, [ANTIGA, TOQUE, COMENTARIO]);
+    expect(payload).toEqual({ text: 'Show! Aqui está o link.', button: { url: 'https://solardoc.app/simular', title: 'Ver agora' } });
+  });
+
+  it('linha apontada sumiu: cai no payload da própria linha (não quebra)', () => {
+    expect(payloadPrivadoFacebook(COMENTARIO, [COMENTARIO]).text).toMatch(/^Obrigado pelo comentário/);
+  });
+});
