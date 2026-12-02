@@ -137,7 +137,8 @@ describe('POST /nexus-interesse: validação', () => {
     // Faixas antigas saíram da lista.
     await recusa({ ...base, investimento: 'ate_10' });
     await recusa({ ...base, investimento: '10_50' });
-    await recusa({ ...base, investimento: undefined });
+    // Sem faixa só vale no uso próprio (bloco 'faixa por objetivo' abaixo).
+    await recusa({ ...base, objetivo: 'frota', investimento: undefined });
     await recusa({ ...base, recurso: 'cripto' });
     await recusa({ ...base, recurso: undefined });
   });
@@ -151,6 +152,65 @@ describe('POST /nexus-interesse: validação', () => {
     }
     for (const recurso of ['proprio', 'financiamento', 'os_dois', 'naosei']) {
       expect((await post({ ...base, recurso })).status).toBe(200);
+    }
+  });
+
+  // Ordem do dono (02/12/2026): uso próprio sem faixa; frota e revenda com faixas próprias; as antigas
+  // seguem aceitas para a página antiga em cache.
+  it('faixa por objetivo: proprio sem investimento grava null', async () => {
+    for (const investimento of [undefined, '', '   ']) {
+      h.rpcChamadas.length = 0;
+      const r = await post({ ...base, objetivo: 'proprio', investimento });
+      expect(r.status).toBe(200);
+      expect(h.rpcChamadas[0].args).toMatchObject({ p_objetivo: 'proprio', p_investimento: null });
+    }
+    h.rpcChamadas.length = 0;
+    const r = await post({ ...base, objetivo: 'proprio', investimento: '200_400' });
+    expect(r.status).toBe(200);
+    expect(h.rpcChamadas[0].args.p_investimento).toBe('200_400');
+  });
+
+  it('faixa por objetivo: frota e revenda aceitam as faixas novas e gravam o slug', async () => {
+    const casos: Array<[string, string]> = [
+      ['frota', '100_200'], ['frota', '200_400'], ['frota', '400_mais'], ['frota', 'naosei'],
+      ['revenda', '500_1000'], ['revenda', '1000_2000'], ['revenda', '2000_mais'], ['revenda', 'naosei'],
+    ];
+    for (const [objetivo, investimento] of casos) {
+      h.rpcChamadas.length = 0;
+      const r = await post({ ...base, objetivo, investimento });
+      expect(r.status).toBe(200);
+      expect(h.rpcChamadas[0].args).toMatchObject({ p_objetivo: objetivo, p_investimento: investimento });
+    }
+  });
+
+  it('faixa por objetivo: frota, revenda e investir sem investimento são 400', async () => {
+    for (const objetivo of ['frota', 'revenda', 'investir']) {
+      const r = await recusa({ ...base, objetivo, investimento: undefined });
+      expect(r.body.erro).toBe('Escolha a faixa de investimento.');
+      await recusa({ ...base, objetivo, investimento: '' });
+    }
+  });
+
+  it('faixa por objetivo: slug fora da lista ou de outro objetivo é 400', async () => {
+    await recusa({ ...base, objetivo: 'frota', investimento: '3000_mais' });
+    await recusa({ ...base, objetivo: 'frota', investimento: '500_1000' });
+    await recusa({ ...base, objetivo: 'frota', investimento: '2000_mais' });
+    await recusa({ ...base, objetivo: 'revenda', investimento: '3000_mais' });
+    await recusa({ ...base, objetivo: 'revenda', investimento: '400_mais' });
+    await recusa({ ...base, objetivo: 'revenda', investimento: '100_200' });
+    await recusa({ ...base, objetivo: 'investir', investimento: '100_200' });
+    await recusa({ ...base, objetivo: 'proprio', investimento: '3000_mais' });
+    await recusa({ ...base, objetivo: 'frota', investimento: 'ate_10' });
+  });
+
+  it('faixa por objetivo: payload antigo (faixas antigas) segue passando em todo objetivo', async () => {
+    for (const objetivo of ['proprio', 'frota', 'revenda', 'investir']) {
+      for (const investimento of ['50_100', '100_250', '250_500', '500_mais', 'naosei']) {
+        h.rpcChamadas.length = 0;
+        const r = await post({ ...base, objetivo, investimento });
+        expect(r.status).toBe(200);
+        expect(h.rpcChamadas[0].args.p_investimento).toBe(investimento);
+      }
     }
   });
 

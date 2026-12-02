@@ -3,40 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<!-- LISTA NEXUS (link da bio do Instagram). Lista permanente de interesse em
-     eletroposto e mobilidade elétrica. Seis telas por ramo, sem recarregar:
-     1 a porta (Eletroposto ou Mobilidade elétrica).
-     Eletroposto: 2 o caminho, 3 a 5 as três perguntas daquele caminho, 6 dados.
-     Mobilidade: 2 itens (múltipla), 3 para quê, 4 quanto investir, 5 como pagar, 6 dados.
-     Resposta única avança no toque. Tela final: "nº X da lista" e o resumo.
+<!-- INTERESSE NEXUS: página FIXA do link da bio do Instagram (@nexusimportacoes_).
+     Minicarros elétricos NEXUS e o triciclo GTS. Telas sem recarregar:
+     1 modelos (múltipla, com foto; "Ainda não sei" avança no toque),
+     2 para quê, 3 quanto investir (só frota e revenda; "Para mim" pula),
+     4 como pagar, 5 dados. Resposta única avança no toque.
+     Tela final: "Recebemos." e o botão principal Seguir @nexusimportacoes_
+     (o objetivo é a pessoa seguir e voltar ao feed). NENHUM número de fila
+     aparece: a API ainda devolve `posicao` e a página ignora.
+     Página fixa: nada de "lista", "fila", data ou campanha com prazo.
 
-     DESENHO: escuro institucional da NEXUS (#0B1A2B), raio curto, sem brilho. O
-     VERDE É SÓ DA AÇÃO (botão principal). Seleção e progresso em azul. A porta do
-     Eletroposto vem primeiro e maior. Ícones em traço, desenhados aqui.
+     PARA TROCAR: os modelos estão em MODELOS e as faixas de investimento por
+     perfil em PERFIS, os dois no começo do script. Uma edição só.
 
-     CONTRATO: POST /_api/io/eletroposto/nexus-interesse (spec nexus v2). Os slugs
-     (data-v e as chaves de PERG) são os que o backend aceita: rótulo pode mudar,
-     slug não. A resposta pode trazer aviso:'sem_whatsapp' (o cadastro grava mesmo
+     DESENHO: escuro institucional da NEXUS (#0B1A2B). No computador, uma foto real
+     grande do galpão (EV2) no painel; a escolha fica só na grade. Fotos reais dos 6 modelos
+     (as mesmas dos stories de 30/11), nome do modelo em bloco amarelo sólido como
+     nos stories. O VERDE É SÓ DA AÇÃO (botão principal). Seleção e progresso em azul.
+
+     CONTRATO: POST no ENDPOINT do script (caminho antigo da API, não muda), sempre porta "mobilidade"
+     (api/src/routes/nexusInteresse.ts). A API só aceita os slugs de
+     MOBILIDADE_VALIDOS: qualquer minicarro manda carro_compacto, o GTS manda
+     triciclo, "Ainda não sei" manda carro_compacto. Os modelos vão por nome no
+     campo outro ("Modelos: Beetle, EV5 | recado"), teto de 300 caracteres.
+     objetivo, investimento e recurso usam os slugs de OBJETIVOS, INVESTIMENTOS e
+     RECURSOS. "Para mim" (proprio) não tem faixa: o corpo vai SEM o campo investimento. A resposta pode trazer aviso:'sem_whatsapp' (o cadastro grava mesmo
      assim) e a tela final pede para conferir o número.
      Em localhost a resposta é simulada ({ok:true,posicao:42,novo:true}); com
-     ?simular=semwhats a primeira resposta vem com o aviso.
-     Pixel: conjunto "Eletroposto". Nunca track('Lead') aqui: o evento é custom.
+     ?simular=semwhats a primeira resposta vem com o aviso e com ?simular=jaestava
+     vem novo:false.
+     Pixel: o mesmo de antes (id no fim da página). Nunca track('Lead') aqui: o evento é custom.
 
      Todo asset com caminho absoluto: o servidor tira a barra final e ./ quebra. -->
-<title>Lista NEXUS | Eletroposto e mobilidade elétrica</title>
-<meta name="description" content="Eletroposto, carros, motos, bikes e carregadores elétricos. Escolha o seu caminho, responda poucas perguntas e a equipe NEXUS fala com você.">
+<title>Minicarros elétricos NEXUS | Escolha o seu modelo</title>
+<meta name="description" content="Beetle, EV5, Yoyo, EV2, ZHI e o triciclo GTS. Escolha os minicarros elétricos NEXUS que quer conhecer, responda poucas perguntas e a equipe fala com você pelo WhatsApp.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://solardoc.app/nexus/interesse">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="NEXUS">
 <meta property="og:url" content="https://solardoc.app/nexus/interesse">
-<meta property="og:title" content="Lista NEXUS: eletroposto e mobilidade elétrica">
-<meta property="og:description" content="Eletroposto, carros, motos, bikes e carregadores. Diga o que você procura e entre na lista.">
+<meta property="og:title" content="Minicarros elétricos NEXUS: escolha o seu modelo">
+<meta property="og:description" content="Seis modelos: Beetle, EV5, Yoyo, EV2, ZHI e o triciclo GTS. Escolha os que quer conhecer.">
 <meta property="og:image" content="https://solardoc.app/nexus/interesse/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Lista NEXUS de eletroposto e mobilidade elétrica, com carregadores NEXUS no galpão.">
+<meta property="og:image:alt" content="Minicarros elétricos NEXUS: Yoyo, Beetle, EV5 e ZHI em fotos reais.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://solardoc.app/nexus/interesse/og.jpg">
 <meta name="theme-color" content="#0B1A2B">
@@ -46,7 +58,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/nexus/img/icone-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
 <link rel="preload" as="image" href="/nexus/interesse/logo-nexus.webp">
 
 <style>
@@ -56,6 +68,7 @@
   --texto:#EAEEF3; --suave:#9BAEC4; --fraco:#8296AE;
   --acao:#39FF14; --acao-tinta:#06121F; --acao-hover:#5BFF3D;
   --azul:#0085FF; --azul-fundo:rgba(0,133,255,.12); --azul-texto:#5CB0FF; --azul-borda:rgba(0,133,255,.5);
+  --placa:#FFD400; --placa-tinta:#0B1A2B;
   --erro:#FF8A80; --erro-fundo:rgba(255,99,88,.10);
   --alerta:#FFD27A; --alerta-fundo:rgba(255,196,77,.09); --alerta-borda:rgba(255,196,77,.45);
   --sans:"Montserrat","Helvetica Neue",Arial,sans-serif;
@@ -71,8 +84,10 @@ body{
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
   -webkit-tap-highlight-color:transparent;overflow-x:hidden;
 }
+::selection{background:rgba(0,133,255,.45);color:#fff}
 img,svg{display:block}
 button,input,select,textarea{font:inherit;color:inherit}
+input,textarea{caret-color:var(--azul-texto)}
 button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--azul);outline-offset:3px;border-radius:6px}
@@ -81,7 +96,7 @@ fieldset{border:0;min-width:0}
 .sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .num{font-variant-numeric:tabular-nums}
 
-/* ---------- casca: uma coluna no celular, painel + coluna no computador ---------- */
+/* ---------- casca: uma coluna no celular, painel de fotos + coluna no computador ---------- */
 .casca{min-height:100vh;min-height:100dvh;display:grid}
 .painel{display:none}
 .col{
@@ -90,14 +105,14 @@ fieldset{border:0;min-width:0}
 }
 
 /* ---------- topo ---------- */
-.topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 10px}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 6px}
 .marca{display:block;width:100px;height:15px}
 .topo-tag{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
 
 /* ---------- progresso ---------- */
-.trilho{margin:6px 0 8px}
+.trilho{margin:8px 0 6px}
 .trilho-linha{display:flex;align-items:center;justify-content:space-between;height:44px}
-.trilho .olho{margin:0}
+.trilho-rot{font-size:12.5px;font-weight:700;color:var(--suave)}
 .voltar{
   display:inline-flex;align-items:center;gap:4px;height:44px;margin-left:-10px;padding:0 10px;
   border-radius:8px;font-size:13.5px;font-weight:600;color:var(--suave);
@@ -115,115 +130,65 @@ form{flex:1;display:flex;flex-direction:column}
 .passo{flex:1;display:flex;flex-direction:column}
 .entra{animation:entra .38s var(--ease) both}
 @keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.olho{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--azul-texto)}
-.olho-q{margin-bottom:10px}
 h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balance}
-.tit{font-size:30px;outline:none}
-.sub{margin-top:10px;font-size:15px;color:var(--suave);line-height:1.5;text-wrap:pretty;max-width:42ch}
+.tit{font-size:29px;outline:none}
+.sub{margin-top:8px;font-size:15px;color:var(--suave);line-height:1.5;text-wrap:pretty;max-width:42ch}
 
-/* (?) */
-.q{
-  position:relative;display:inline-grid;place-items:center;width:24px;height:24px;flex:none;
-  border:1px solid var(--linha-2);border-radius:50%;font-size:12px;font-weight:700;color:var(--suave);
-  transition:color .15s,border-color .15s,background-color .15s;
+/* ---------- tela 1: os modelos ---------- */
+.modelos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.mod{position:relative;display:block;cursor:pointer;border-radius:12px;-webkit-user-select:none;user-select:none}
+.mod input{position:absolute;opacity:0;width:1px;height:1px}
+.mod-cx{
+  position:relative;display:flex;flex-direction:column;height:100%;overflow:hidden;border-radius:12px;
+  background:var(--tinta-2);box-shadow:0 0 0 1px var(--linha);
+  transition:box-shadow .18s,transform .18s var(--ease);
 }
-.q::before{content:"";position:absolute;inset:-10px}
-.q:hover,.q[aria-expanded="true"]{color:var(--texto);border-color:var(--azul)}
-.q[aria-expanded="true"]{background:var(--azul-fundo)}
+.mod:hover .mod-cx{box-shadow:0 0 0 1px var(--linha-2),0 6px 18px rgba(0,0,0,.25)}
+.mod:active .mod-cx{transform:scale(.985)}
+.mod input:focus-visible+.mod-cx{outline:2px solid var(--texto);outline-offset:3px}
+.mod.on .mod-cx{box-shadow:0 0 0 3px var(--azul),0 6px 18px rgba(0,60,140,.35)}
+.mod-foto{display:block;aspect-ratio:4/3;background:#D9DEE4}
+.mod-foto img{width:100%;height:100%;object-fit:cover}
+.mod-placa{
+  display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:7px 10px 8px;
+  background:var(--placa);color:var(--placa-tinta);
+}
+.mod-nome{font-size:22px;font-weight:900;letter-spacing:-.02em;line-height:1;text-transform:uppercase}
+.mod-tipo{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+.mod-ck{
+  position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(11,26,43,.55);box-shadow:inset 0 0 0 2px rgba(255,255,255,.9);
+  transition:background-color .18s,box-shadow .18s;
+}
+.mod-ck svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.4);transition:opacity .18s,transform .25s var(--ease)}
+.mod.on .mod-ck{background:var(--azul);box-shadow:inset 0 0 0 2px var(--azul),0 2px 8px rgba(0,0,0,.3)}
+.mod.on .mod-ck svg{opacity:1;transform:none}
 
-/* ---------- tela 1: as duas portas ---------- */
-.portas{display:grid;gap:12px;margin-top:24px}
-.porta{
-  position:relative;display:flex;width:100%;text-align:left;border-radius:14px;
-  border:1px solid var(--linha);background:var(--tinta-2);
+.todos{
+  display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin-top:10px;padding:10px 16px 10px 12px;text-align:left;
+  border:1px solid var(--linha);border-radius:12px;background:var(--tinta-2);
   transition:border-color .18s,background-color .18s,transform .18s var(--ease);
 }
-.porta:active{transform:scale(.99)}
-.porta:hover{border-color:var(--linha-2)}
-.porta-ep{
-  align-items:stretch;gap:14px;padding:18px 16px 16px 18px;min-height:208px;
-  border-color:var(--azul-borda);background:linear-gradient(180deg,#12304F 0%,var(--tinta-2) 72%);
-  box-shadow:0 0 0 4px rgba(0,133,255,.06);
-}
-.porta-ep:hover{border-color:var(--azul)}
-.porta.on{border-color:var(--azul)}
-.porta-txt{flex:1;min-width:0;display:flex;flex-direction:column}
-.selo{
-  align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;
-  background:rgba(0,133,255,.18);border:1px solid var(--azul-borda);
-  font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9FD0FF;white-space:nowrap;
-}
-.selo svg{width:12px;height:12px;fill:currentColor}
-.porta-nome{display:block;font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1.08}
-.porta-ep .porta-nome{margin-top:12px}
-.porta-sub{display:block;margin-top:6px;font-size:14px;line-height:1.45;color:#C9D5E2;text-wrap:pretty}
-.porta-cta{
-  margin-top:auto;padding-top:14px;display:inline-flex;align-items:center;gap:6px;
-  font-size:14px;font-weight:700;color:var(--azul-texto);
-}
-.porta-cta svg,.porta-mob .seta{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s var(--ease)}
-.porta:hover .porta-cta svg,.porta:hover .seta{transform:translateX(3px)}
-.porta-foto{
-  flex:none;width:96px;align-self:center;height:150px;border-radius:10px;background:#F3F5F8;
-  display:grid;place-items:center;overflow:hidden;
-}
-.porta-foto img{width:86px;height:105px;object-fit:contain}
-.porta-mob{align-items:center;gap:14px;padding:14px 16px 14px 14px;min-height:96px}
-.porta-mob .porta-nome{font-size:19px}
-.porta-mob .porta-sub{margin-top:3px;font-size:13.5px;color:var(--suave)}
-.porta-mob .seta{flex:none;stroke:var(--suave)}
-.icones4{
-  flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;width:68px;height:68px;padding:8px;
-  border-radius:10px;background:rgba(255,255,255,.05);color:var(--suave);
-}
-.icones4 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.todos:hover{border-color:var(--linha-2)}
+.todos:active{transform:scale(.985)}
+.todos.on{border-color:var(--azul);background:var(--azul-fundo)}
+.todos .rot{flex:1;font-size:15.5px;font-weight:700;line-height:1.25}
+.todos .rot small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:var(--suave)}
 
-/* ---------- tela 2 do eletroposto: o caminho ---------- */
-.cams{display:flex;flex-direction:column;gap:8px;margin-top:22px}
-.cam{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
-  border:1px solid var(--linha);border-radius:var(--r);background:var(--tinta-2);
-  transition:border-color .18s,background-color .18s;
-}
-.cam:hover{border-color:var(--linha-2)}
-.cam.on{border-color:var(--azul);background:var(--azul-fundo)}
-.cam-btn{
-  display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 8px 10px 12px;text-align:left;
-  border-radius:var(--r);transition:transform .18s var(--ease);
-}
-.cam-btn:active{transform:scale(.985)}
-.cam-btn .rot{flex:1;font-size:15.5px;font-weight:700;line-height:1.25}
-.cam .q{margin:0 16px 0 4px}
-.cam .expl{grid-column:1/-1;padding:0 16px 14px 66px;font-size:13px;line-height:1.45;color:#C9D5E2}
-.cam.on .quadro{color:var(--texto);background:rgba(0,133,255,.22)}
+.fatos{display:grid;gap:0;margin-top:22px;border-top:1px solid var(--linha)}
+.fatos li{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--linha);font-size:14px;line-height:1.4;color:#C9D5E2}
+.fatos b{color:var(--texto);font-weight:700}
+.fatos svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--azul-texto);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.fatos-fonte{margin-top:8px;font-size:12px;color:var(--fraco)}
 
-/* ---------- mobilidade: itens ---------- */
-.grupo{margin-top:20px}
-.grupo-tit{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);margin-bottom:8px}
-.grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.item{position:relative;display:block;cursor:pointer}
-.item input{position:absolute;opacity:0;width:1px;height:1px}
-.item .caixa{
-  display:flex;align-items:center;gap:10px;height:100%;min-height:56px;padding:8px 10px 8px 12px;
-  border:1px solid var(--linha);border-radius:var(--r);background:var(--tinta-2);
-  transition:border-color .18s,background-color .18s,transform .18s var(--ease);
-}
-.item:hover .caixa{border-color:var(--linha-2)}
-.item:active .caixa{transform:scale(.98)}
-.item input:focus-visible+.caixa{outline:2px solid var(--azul);outline-offset:2px}
-.item input:checked+.caixa{border-color:var(--azul);background:var(--azul-fundo)}
-.ico{width:24px;height:24px;flex:none;color:var(--suave);transition:color .18s}
-.ico svg,.quadro svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.item input:checked+.caixa .ico{color:var(--texto)}
-.item .rot{flex:1;min-width:0;font-size:14px;font-weight:600;line-height:1.25}
-.quad{
-  width:18px;height:18px;flex:none;border-radius:50%;border:1.5px solid var(--linha-2);
-  display:grid;place-items:center;transition:background-color .18s,border-color .18s;
-}
-.quad svg{width:10px;height:10px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.4);transition:opacity .18s,transform .25s var(--ease)}
-.item input:checked+.caixa .quad{background:var(--azul);border-color:var(--azul)}
-.item input:checked+.caixa .quad svg{opacity:1;transform:none}
-.naoachou{margin-top:24px;padding-top:20px;border-top:1px solid var(--linha)}
+/* modelos escolhidos (topo das telas 2 a 4, resumo e tela final) */
+.escolha{display:flex;align-items:center;gap:12px;margin:2px 0 16px;min-height:45px}
+.miniaturas{display:flex;gap:4px;flex:none}
+.miniaturas img{width:60px;height:45px;border-radius:6px;object-fit:cover;background:#D9DEE4}
+.resumo .escolha{min-height:33px}
+.resumo .miniaturas img{width:44px;height:33px;border-radius:5px}
+.escolha-txt{min-width:0;font-size:13.5px;font-weight:700;color:var(--texto);line-height:1.3}
+.escolha-txt small{display:block;font-size:12px;font-weight:500;color:var(--suave)}
 
 /* ---------- campos ---------- */
 .campo{display:flex;flex-direction:column;gap:7px;min-width:0}
@@ -259,12 +224,12 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
 
 /* resumo do que respondeu (tela de dados) */
 .resumo{
-  display:flex;align-items:flex-start;gap:10px;margin-top:18px;padding:12px 14px;
+  display:flex;align-items:center;gap:12px;margin-top:18px;padding:10px 12px;
   border:1px solid var(--linha);border-radius:var(--r);background:var(--tinta-2);
   font-size:13.5px;color:var(--suave);line-height:1.45;
 }
-.resumo b{color:var(--texto);font-weight:600}
-.resumo button{flex:none;min-height:44px;font-size:13px;font-weight:700;color:var(--azul-texto);padding:0 8px;margin:-12px -8px -12px auto}
+.resumo .escolha{flex:1;min-width:0;margin:0}
+.resumo button{flex:none;min-height:44px;font-size:13px;font-weight:700;color:var(--azul-texto);padding:0 8px;margin:-8px -6px -8px 0}
 .resumo button:hover{text-decoration:underline;text-underline-offset:3px}
 
 /* ---------- resposta única ---------- */
@@ -278,19 +243,15 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
 .opcao:active{transform:scale(.985)}
 .opcao.on{border-color:var(--azul);background:var(--azul-fundo)}
 .quadro{width:44px;height:44px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.05);flex:none;color:var(--suave)}
-.opcao.on .quadro{color:var(--texto);background:rgba(0,133,255,.22)}
+.quadro svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.opcao.on .quadro,.todos.on .quadro{color:var(--texto);background:rgba(0,133,255,.22)}
 .opcao .rot{flex:1;font-size:15.5px;font-weight:700;line-height:1.25}
 .opcao .rot small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:var(--suave);line-height:1.35}
 .opcoes.faixas{gap:8px}
 .faixas .opcao{min-height:56px;padding:10px 16px}
 .faixas .opcao .rot{font-size:16px}
-.opcoes.duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.duas .opcao{min-height:58px;padding:10px 14px}
-.duas .opcao .rot{font-size:15px}
-.duas .opcao .seta{display:none}
-.duas .opcao:last-child:nth-child(odd){grid-column:1/-1}
 .seta{width:18px;height:18px;fill:none;stroke:var(--suave);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;transition:transform .2s var(--ease)}
-.opcao:hover .seta{transform:translateX(3px)}
+.opcao:hover .seta,.todos:hover .seta{transform:translateX(3px)}
 
 /* ---------- ação fixa no pé ---------- */
 .pe{
@@ -303,20 +264,16 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
   transition:background-color .15s,transform .15s var(--ease),opacity .2s;
 }
 .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.btn-acao{background:var(--acao);color:var(--acao-tinta)}
+.btn-acao{background:var(--acao);color:var(--acao-tinta);box-shadow:0 6px 20px rgba(57,255,20,.18)}
 .btn-acao:hover{background:var(--acao-hover)}
 .btn-acao:active{transform:scale(.985)}
 .btn-acao:focus-visible{outline:2px solid var(--texto);outline-offset:3px}
 .btn-acao[disabled]{opacity:.7;cursor:progress}
-.aparece{transition:opacity .25s var(--ease),transform .3s var(--ease)}
-.aparece.fora{opacity:0;transform:translateY(12px);pointer-events:none;visibility:hidden}
-.vaga{display:grid}
-.vaga>*{grid-area:1/1}
-.dica{
-  display:flex;align-items:center;justify-content:center;height:54px;border-radius:var(--r);padding:0 12px;text-align:center;
-  border:1px dashed var(--linha-2);background:var(--tinta);font-size:14px;font-weight:600;color:var(--suave);transition:opacity .2s;
-}
-.dica.fora{opacity:0;visibility:hidden}
+/* O pé da tela 1 fica logo depois dos cartões: com escolha, ele gruda no fundo da
+   tela enquanto os cartões rolam e, quando a pessoa chega ao fim, volta ao lugar
+   dele, acima de "Ainda não sei". Assim nunca tampa esse botão. Vazio, não ocupa espaço. */
+.pe-mod{margin-top:0;transition:opacity .25s var(--ease),transform .3s var(--ease),visibility 0s}
+.pe-mod.vazio{opacity:0;transform:translateY(16px);visibility:hidden;pointer-events:none;max-height:0;padding-top:0;padding-bottom:0;overflow:hidden;transition:opacity .2s,transform .2s,visibility 0s .2s}
 .erroEnvio{
   display:none;margin-bottom:10px;padding:10px 12px;border-radius:var(--r-s);
   background:var(--erro-fundo);border:1px solid rgba(255,138,128,.4);color:var(--erro);font-size:13.5px;font-weight:600;line-height:1.45;
@@ -324,42 +281,42 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
 .erroEnvio.on{display:block}
 .aceite{margin-top:12px;font-size:12px;line-height:1.5;color:var(--suave);text-align:center;text-wrap:balance}
 .aceite a{color:var(--texto);text-underline-offset:3px;text-decoration-color:rgba(234,238,243,.4)}
+/* alvo de toque de 44 px no link do meio do texto, sem mexer na linha */
+.aceite a,.rodape a{display:inline-block;padding:10px 6px 19px;margin:-10px -6px -19px}
 .aceite a:hover{text-decoration-color:var(--texto)}
 .gira{width:18px;height:18px;border-radius:50%;border:2.2px solid rgba(6,18,31,.25);border-top-color:var(--acao-tinta);animation:gira .7s linear infinite}
 @keyframes gira{to{transform:rotate(360deg)}}
 
 /* ---------- tela final ---------- */
-.fim{flex:1;display:flex;flex-direction:column;padding-top:8px}
-.fim-selo{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--azul-fundo);border:1px solid var(--azul-borda);margin-bottom:22px}
-.fim-selo svg{width:22px;height:22px;fill:none;stroke:var(--azul-texto);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.fim{flex:1;display:flex;flex-direction:column;padding-top:18px}
+.fim-selo{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--azul-fundo);border:1px solid var(--azul-borda);margin-bottom:20px}
+.fim-selo svg{width:24px;height:24px;fill:none;stroke:var(--azul-texto);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .fim-selo path{stroke-dasharray:24;stroke-dashoffset:24;animation:traco .5s .15s var(--ease) forwards}
 @keyframes traco{to{stroke-dashoffset:0}}
-.fim-tit{outline:none;font-weight:800;letter-spacing:-.025em}
-.fim-tit span{display:block}
-.fim-pre,.fim-pos{font-size:22px;line-height:1.2;color:var(--texto)}
-.fim-num{font-size:88px;line-height:1;margin:6px 0 8px;letter-spacing:-.045em}
-.fim-num i{font-style:normal;font-size:.42em;font-weight:700;color:var(--suave);letter-spacing:-.01em;margin-right:.12em;vertical-align:.62em}
-.fim-txt{margin-top:18px;font-size:15px;line-height:1.55;color:var(--suave);max-width:40ch;text-wrap:pretty}
+.fim-tit{outline:none;font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.fim-txt{margin-top:12px;font-size:15.5px;line-height:1.55;color:var(--suave);max-width:40ch;text-wrap:pretty}
 .fim-txt b{color:var(--texto);font-weight:600}
 .fim-ok{margin-top:14px;font-size:13.5px;font-weight:600;color:var(--azul-texto)}
 .fim-ok:empty{margin:0}
-.chips-tit{margin-top:24px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.chips li{list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 12px;border-radius:999px;border:1px solid var(--linha-2);font-size:13px;font-weight:600;color:var(--texto);line-height:1.3}
-.chips li.ep-chip{border-color:var(--azul);background:rgba(0,133,255,.16)}
-.chips li.ep-chip svg{width:12px;height:12px;fill:var(--azul-texto)}
-.chips li.leve{color:var(--suave);border-color:var(--linha)}
-.resp{margin-top:10px;border:1px solid var(--linha);border-radius:var(--r);background:var(--tinta-2)}
-.resp div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:11px 14px;border-top:1px solid var(--linha)}
-.resp div:first-child{border-top:0}
+/* seguir: o botão principal da tela final (o objetivo é seguir e voltar ao feed) */
+.seguir{margin-top:28px}
+.btn-seguir{height:58px;font-size:17px;text-decoration:none}
+.btn-seguir svg{width:22px;height:22px;stroke-width:2}
+.seguir-txt{margin-top:10px;text-align:center;font-size:14px;color:var(--suave);text-wrap:balance}
+/* resumo compacto do que escolheu, abaixo do Seguir */
+.resp-tit{margin-top:36px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
+.resp-box{margin-top:10px;border:1px solid var(--linha);border-radius:var(--r);background:var(--tinta-2)}
+.resp-box .escolha{margin:0;padding:10px 14px;min-height:0}
+.resp-box .miniaturas img{width:44px;height:33px;border-radius:5px}
+.resp div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 14px;border-top:1px solid var(--linha)}
 .resp dt{flex:none;max-width:46%;font-size:13px;color:var(--suave);line-height:1.4}
 .resp dd{font-size:14px;font-weight:600;line-height:1.4;text-align:right;text-wrap:pretty}
-.resp .ep-dd{color:var(--azul-texto)}
-.fim-share{margin-top:auto;padding:28px 0 calc(16px + env(safe-area-inset-bottom))}
-.fim-share p{font-size:13.5px;color:var(--suave);margin-bottom:10px;text-wrap:balance}
-.fim-mudar{display:block;margin:10px auto 0;height:44px;padding:0 12px;font-size:13.5px;font-weight:600;color:var(--suave);border-radius:8px}
-.fim-mudar:hover{color:var(--texto)}
-.copiado{min-height:18px;margin-top:8px;text-align:center;font-size:13px;font-weight:600;color:var(--azul-texto)}
+.fim-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin-top:auto;padding:22px 0 calc(8px + env(safe-area-inset-bottom))}
+.fim-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;font-size:13.5px;font-weight:600;color:var(--suave);text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(155,174,196,.4)}
+.fim-link:hover{color:var(--texto);text-decoration-color:var(--texto)}
+.fim-link svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.copiado{min-height:18px;text-align:center;font-size:13px;font-weight:600;color:var(--azul-texto)}
+.copiado:empty{min-height:0}
 
 /* cartão "esse número não aparece no WhatsApp" */
 .aviso{margin-top:20px;padding:16px;border-radius:12px;border:1px solid var(--alerta-borda);background:var(--alerta-fundo)}
@@ -380,61 +337,45 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
 .btn-fant:hover{color:var(--texto);background:rgba(255,255,255,.05)}
 
 .rodape{padding:6px 0 18px;font-size:12px;color:var(--fraco);display:flex;gap:6px;justify-content:center}
-.rodape a{color:var(--suave);text-underline-offset:3px;padding:13px 6px;margin:-13px -6px}
+.rodape a{color:var(--suave);text-underline-offset:3px}
 
 /* ---------- computador ---------- */
 @media (min-width:960px){
-  :root{--pad:48px;--col:520px}
-  .casca{grid-template-columns:minmax(0,1fr) minmax(600px,680px)}
+  :root{--pad:56px;--col:600px}
+  .casca{grid-template-columns:minmax(0,1fr) minmax(640px,720px)}
   .painel{
-    display:block;position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;
-    border-right:1px solid var(--linha);
+    display:flex;flex-direction:column;position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;
+    background:var(--tinta);border-right:1px solid var(--linha);
   }
-  .painel>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:30% 50%}
-  .painel::after{
-    content:"";position:absolute;inset:0;
-    background:linear-gradient(180deg,rgba(11,26,43,.55) 0%,rgba(11,26,43,.12) 26%,rgba(11,26,43,.8) 50%,rgba(11,26,43,.97) 72%);
+  /* foto em 5:4 (os dois carros inteiros); em tela baixa ela encolhe e corta o teto, nunca os carros */
+  .painel-foto{position:relative;flex:0 1 auto;min-height:0;aspect-ratio:5/4;overflow:hidden;background:#2A3542}
+  .painel-foto img{width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+  .painel-foto figcaption{
+    position:absolute;left:24px;top:24px;padding:6px 12px 7px;background:var(--placa);color:var(--placa-tinta);
+    font-size:15px;font-weight:900;letter-spacing:.01em;text-transform:uppercase;line-height:1;border-radius:4px;
   }
-  .painel-topo,.painel-pe{position:absolute;left:48px;right:48px;z-index:1}
-  .painel-topo{top:36px}
-  .painel-topo .marca{width:120px;height:18px}
-  .painel-pe{bottom:44px}
-  .painel-olho{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--azul-texto)}
-  .painel-h{margin-top:14px;font-size:48px;font-weight:800;letter-spacing:-.035em;line-height:1.04;max-width:13ch}
-  .painel-txt{margin-top:18px;max-width:44ch;font-size:16px;line-height:1.55;color:#C9D5E2;text-wrap:pretty}
-  .painel-lista{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
-  .painel-lista li{list-style:none;height:30px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;border:1px solid var(--linha-2);background:rgba(11,26,43,.6);font-size:13px;font-weight:600;color:var(--texto)}
-  .painel-lista li:first-child{border-color:var(--azul);background:rgba(0,133,255,.2)}
-  .painel-leg{margin-top:26px;padding-top:14px;border-top:1px solid var(--linha);font-size:12px;color:var(--suave)}
-  .col{max-width:none;margin:0;padding:0 64px}
+  .painel-pe{flex:none;margin-top:auto;padding:26px 40px 34px}
+  .painel-pe .marca{width:116px;height:17px}
+  .painel-h{margin-top:16px;font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1.06;max-width:16ch;text-wrap:balance}
+  .painel-fatos{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .painel-fatos li{list-style:none;min-height:30px;display:inline-flex;align-items:center;padding:4px 12px;border-radius:999px;border:1px solid var(--linha-2);font-size:13px;font-weight:600;color:var(--texto)}
+  .painel-leg{margin-top:12px;font-size:12px;color:var(--suave)}
+  .col{max-width:none;margin:0;padding:0 var(--pad)}
   .col>*{width:100%;max-width:var(--col);margin-left:auto;margin-right:auto}
   .topo{display:none}
   .tit{font-size:36px}
-  .trilho{margin-top:30px;margin-bottom:12px}
+  .trilho{margin-top:30px;margin-bottom:10px}
   .fim{padding-top:72px}
-  .grade{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .porta-ep{min-height:232px;padding:22px 20px 20px 22px}
-  .porta-ep .porta-nome{font-size:32px}
-  .porta-foto{width:124px;height:180px}
-  .porta-foto img{width:112px;height:137px}
-}
-@media (max-width:374px){
-  .porta-ep{gap:12px;padding-right:14px}
-  .porta-foto{width:84px}
-  .porta-foto img{width:76px;height:93px}
-  .selo{font-size:10.5px;letter-spacing:.03em;padding:0 8px;gap:5px}
+  .modelos{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+  .fatos,.fatos-fonte{display:none}
 }
 @media (max-width:359px){
   :root{--pad:16px}
-  .tit{font-size:26px}
-  .dica{font-size:13px}
-  .fim-num{font-size:72px}
-  .item .rot{font-size:13px}
+  .tit{font-size:25px}
+  .mod-nome{font-size:19px}
   .linha-cep{grid-template-columns:1fr}
   .linha-cep .cep-st{padding-bottom:0}
-  .porta-foto{width:80px}
-  .porta-foto img{width:72px;height:88px}
-  .porta-nome{font-size:24px}
+  .fim-tit{font-size:28px}
 }
 /* tela baixa (Android pequeno ou teclado aberto): o pé fixo encolhe para não tampar o campo */
 @media (max-height:520px){
@@ -451,37 +392,36 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
 <body>
 <div class="casca">
 
-  <!-- Painel do computador: foto real do galpão -->
-  <aside class="painel" aria-label="Lista NEXUS">
-    <img src="/nexus/img/estoque-fila-1200.webp" width="1200" height="900" alt="Fila de carregadores rápidos NEXUS sobre paletes no galpão" loading="lazy" decoding="async">
-    <div class="painel-topo">
-      <img class="marca" src="/nexus/interesse/logo-nexus.webp" width="320" height="48" alt="NEXUS">
-    </div>
+  <!-- Painel do computador: UMA foto real grande (a escolha fica só na grade ao lado).
+       EV2 branco e preto no galpão, mesmo galpão da foto do cartão do EV2. -->
+  <aside class="painel" aria-label="Minicarros elétricos NEXUS">
+    <figure class="painel-foto">
+      <img src="/nexus/interesse/galpao-ev2-800.webp" srcset="/nexus/interesse/galpao-ev2-800.webp 800w, /nexus/interesse/galpao-ev2-1400.webp 1400w" sizes="(min-width:960px) calc(100vw - 720px), 1px" width="800" height="640" loading="lazy" alt="Dois minicarros EV2, um branco e um preto, lado a lado num galpão" decoding="async">
+      <figcaption translate="no">EV2</figcaption>
+    </figure>
     <div class="painel-pe">
-      <p class="painel-olho">Lista NEXUS</p>
-      <p class="painel-h">Eletroposto e mobilidade elétrica</p>
-      <p class="painel-txt">Escolha o que você procura e responda poucas perguntas, cada uma com um toque. A equipe NEXUS fala com você pelo WhatsApp.</p>
-      <ul class="painel-lista" aria-label="O que tem na lista">
-        <li>Eletroposto</li><li>Carros</li><li>Motos e scooters</li><li>Bikes</li><li>Carregadores</li>
+      <img class="marca" src="/nexus/interesse/logo-nexus.webp" width="320" height="48" alt="NEXUS">
+      <p class="painel-h">Minicarros elétricos NEXUS</p>
+      <ul class="painel-fatos" aria-label="Sobre os modelos">
+        <li><span data-qtd>6</span>&nbsp;modelos</li><li>Até 200 km por carga</li><li>Bateria com 7 anos de garantia</li><li>Recarga de 4 a 6 horas</li>
       </ul>
-      <p class="painel-leg">Na foto, carregadores NEXUS no galpão, prontos para embarque.</p>
+      <p class="painel-leg">Autonomia segundo o fornecedor. Tempo de recarga conforme o modelo.</p>
     </div>
   </aside>
 
   <main class="col">
     <header class="topo">
       <img class="marca" src="/nexus/interesse/logo-nexus.webp" width="320" height="48" alt="NEXUS">
-      <span class="topo-tag">Lista NEXUS</span>
     </header>
 
     <div class="trilho" id="trilho">
       <div class="barras" id="barras" aria-hidden="true"></div>
       <div class="trilho-linha">
-        <p class="olho" id="olho">Lista de interesse</p>
+        <p class="trilho-rot" id="trilhoRot">Minicarros elétricos</p>
         <button type="button" class="voltar" id="voltar" hidden>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Voltar
         </button>
-        <p class="passoN num" id="passoN">Passo 1 de 6</p>
+        <p class="passoN num" id="passoN">Passo 1 de 5</p>
       </div>
     </div>
 
@@ -492,71 +432,32 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
         <input id="site" name="site" type="text" tabindex="-1" autocomplete="off" value="">
       </div>
 
-      <!-- TELA 1: a porta -->
-      <section class="passo" data-tela="porta" aria-labelledby="t-porta">
-        <h1 class="tit" id="t-porta" tabindex="-1">O que você procura?</h1>
-        <p class="sub">Toque em uma opção.</p>
-        <div class="portas" role="group" aria-labelledby="t-porta">
-          <button type="button" class="porta porta-ep" data-porta="eletroposto">
-            <span class="porta-txt">
-              <span class="selo"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7 .8 2.2 7h3.1L4.6 11.2 9.8 4.8H6.6Z"/></svg>Carro-chefe da NEXUS</span>
-              <span class="porta-nome">Eletroposto</span>
-              <span class="porta-sub">Investir, ceder o local, instalar ou comprar o carregador.</span>
-              <span class="porta-cta">Escolher o caminho<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-            </span>
-            <span class="porta-foto"><img src="/nexus/img/dc-3q-dir.webp" width="660" height="807" alt="" decoding="async"></span>
-          </button>
-          <button type="button" class="porta porta-mob" data-porta="mobilidade">
-            <span class="icones4" id="icones4" aria-hidden="true"></span>
-            <span class="porta-txt">
-              <span class="porta-nome">Mobilidade elétrica</span>
-              <span class="porta-sub">Carros, motos, bikes e carregadores. Para usar, para a frota ou para revender.</span>
-            </span>
-            <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-          </button>
+      <!-- TELA 1: os modelos (múltipla) -->
+      <section class="passo" data-tela="modelos" aria-labelledby="t-modelos">
+        <h1 class="tit" id="t-modelos" tabindex="-1">Qual modelo você quer conhecer?</h1>
+        <p class="sub">Toque em um ou mais.</p>
+        <!-- cartões montados pelo script a partir de MODELOS -->
+        <fieldset class="modelos" id="modelos" aria-labelledby="t-modelos"></fieldset>
+        <!-- O pé vem ANTES de "Ainda não sei": grudado no fundo, só passa por cima dos
+             cartões (que rolam); no fim da rolagem volta ao lugar e nada fica atrás dele. -->
+        <div class="pe pe-mod vazio" id="peMod">
+          <button type="button" class="btn btn-acao" id="seguirMod"><span id="seguirModTxt">Continuar</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </div>
+        <button type="button" class="todos" id="todos" aria-pressed="false">
+          <span class="quadro" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7.5" height="7" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="7" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7" rx="1.5"/></svg></span>
+          <span class="rot">Ainda não sei, quero ver todos<small>A equipe mostra os <span data-qtd>6</span> modelos</small></span>
+          <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <ul class="fatos" aria-label="Sobre os modelos">
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/></svg><span><b>Até 200 km</b> por carga, segundo o fornecedor</span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M21.5 10.5v3"/><path d="M11.8 9.4 9.8 12.2h3l-2 2.8"/></svg><span>Bateria com <b>7 anos de garantia</b></span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Recarga de <b>4 a 6 horas</b>, conforme o modelo</span></li>
+        </ul>
       </section>
 
-      <!-- ELETROPOSTO, TELA 2: o caminho -->
-      <section class="passo" data-tela="caminho" aria-labelledby="t-caminho" hidden>
-        <p class="olho olho-q">Eletroposto</p>
-        <h2 class="tit" id="t-caminho" tabindex="-1">Qual é o seu caminho?</h2>
-        <p class="sub">Toque em um. O (?) explica cada caminho.</p>
-        <div class="cams" id="cams" role="group" aria-labelledby="t-caminho"></div>
-      </section>
-
-      <!-- ELETROPOSTO, TELAS 3 a 5: as três perguntas do caminho (montadas pelo script) -->
-      <section class="passo" data-tela="q" aria-labelledby="t-q" hidden>
-        <p class="olho olho-q" id="qOlho"></p>
-        <h2 class="tit" id="t-q" tabindex="-1"></h2>
-        <p class="sub">Toque em uma opção.</p>
-        <div class="opcoes faixas" id="qOpcoes" role="group" aria-labelledby="t-q"></div>
-      </section>
-
-      <!-- MOBILIDADE, TELA 2: itens (múltipla) -->
-      <section class="passo" data-tela="itens" aria-labelledby="t-itens" hidden>
-        <p class="olho olho-q">Mobilidade elétrica</p>
-        <h2 class="tit" id="t-itens" tabindex="-1">O que te interessa?</h2>
-        <p class="sub">Marque quantos quiser. Se não estiver aqui, escreva no fim.</p>
-        <div id="grupos"></div>
-        <div class="naoachou">
-          <div class="campo">
-            <label for="outro">Não achou? Escreva o que você procura</label>
-            <textarea id="outro" name="outro" maxlength="300" rows="3" placeholder="Ex.: Ônibus elétrico, barco elétrico, peças" autocomplete="off" aria-describedby="contaOutro"></textarea>
-            <span class="conta num" id="contaOutro" aria-live="polite">0 de 300</span>
-          </div>
-        </div>
-        <div class="pe">
-          <div class="vaga">
-            <p class="dica" id="dicaItens">Marque uma opção ou escreva o que procura</p>
-            <button type="button" class="btn btn-acao aparece fora" id="seguirItens"><span id="seguirItensTxt">Continuar</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-          </div>
-        </div>
-      </section>
-
-      <!-- MOBILIDADE, TELA 3: para quê -->
+      <!-- TELA 2: para quê -->
       <section class="passo" data-tela="objetivo" aria-labelledby="t-objetivo" hidden>
-        <p class="olho olho-q">Mobilidade elétrica</p>
+        <div class="escolha" data-escolha></div>
         <h2 class="tit" id="t-objetivo" tabindex="-1">Para quê?</h2>
         <p class="sub">Toque em uma opção.</p>
         <div class="opcoes" role="group" aria-labelledby="t-objetivo" data-campo="objetivo">
@@ -572,34 +473,24 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
           </button>
           <button type="button" class="opcao" data-v="revenda">
             <span class="quadro" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 12.6V5c0-.8.7-1.5 1.5-1.5h7.6l7.9 7.9c.6.6.6 1.5 0 2.1l-7 7c-.6.6-1.5.6-2.1 0Z"/><circle cx="8" cy="8" r="1.5"/></svg></span>
-            <span class="rot">Quero revender<small>Loja, revenda ou representação</small></span>
-            <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-          </button>
-          <button type="button" class="opcao" data-v="investir">
-            <span class="quadro" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17.5l6-6 4 4 7.5-7.5"/><path d="M15 8h5.5v5.5"/><path d="M3 21h18"/></svg></span>
-            <span class="rot">Quero investir<small>Num negócio de mobilidade elétrica</small></span>
+            <span class="rot">Quero revender<small>Quero algumas unidades</small></span>
             <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </button>
         </div>
       </section>
 
-      <!-- MOBILIDADE, TELA 4: quanto investir -->
+      <!-- TELA 3: quanto investir -->
       <section class="passo" data-tela="investimento" aria-labelledby="t-investimento" hidden>
-        <p class="olho olho-q">Mobilidade elétrica</p>
+        <div class="escolha" data-escolha></div>
+        <!-- pergunta e faixas vêm de PERFIS, conforme o "Para quê?" -->
         <h2 class="tit" id="t-investimento" tabindex="-1">Quanto pretende investir?</h2>
         <p class="sub">Uma ideia já ajuda. Toque em uma faixa.</p>
-        <div class="opcoes faixas" role="group" aria-labelledby="t-investimento" data-campo="investimento">
-          <button type="button" class="opcao" data-v="50_100"><span class="rot num">R$ 50 a 100 mil</span><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-          <button type="button" class="opcao" data-v="100_250"><span class="rot num">R$ 100 a 250 mil</span><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-          <button type="button" class="opcao" data-v="250_500"><span class="rot num">R$ 250 a 500 mil</span><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-          <button type="button" class="opcao" data-v="500_mais"><span class="rot num">Acima de R$ 500 mil</span><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-          <button type="button" class="opcao" data-v="naosei"><span class="rot">Ainda não sei</span><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        </div>
+        <div class="opcoes faixas" role="group" aria-labelledby="t-investimento" data-campo="investimento" id="faixas"></div>
       </section>
 
-      <!-- MOBILIDADE, TELA 5: como pagar -->
+      <!-- TELA 4: como pagar -->
       <section class="passo" data-tela="recurso" aria-labelledby="t-recurso" hidden>
-        <p class="olho olho-q">Mobilidade elétrica</p>
+        <div class="escolha" data-escolha></div>
         <h2 class="tit" id="t-recurso" tabindex="-1">Como pretende pagar?</h2>
         <p class="sub">Toque em uma opção.</p>
         <div class="opcoes" role="group" aria-labelledby="t-recurso" data-campo="recurso">
@@ -626,13 +517,13 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
         </div>
       </section>
 
-      <!-- TELA 6 (as duas portas): dados -->
+      <!-- TELA 5: dados -->
       <section class="passo" data-tela="contato" aria-labelledby="t-contato" hidden>
         <h2 class="tit" id="t-contato" tabindex="-1">Seus dados</h2>
         <p class="sub">A equipe NEXUS fala com você pelo WhatsApp.</p>
 
         <div class="resumo" id="resumo">
-          <p id="resumoTxt"></p>
+          <div class="escolha" data-escolha></div>
           <button type="button" id="alterar">Alterar</button>
         </div>
 
@@ -641,10 +532,6 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
             <label for="nome">Nome</label>
             <input id="nome" name="nome" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Seu nome" maxlength="80" aria-describedby="m-nome">
             <p class="msg" id="m-nome" role="alert"></p>
-          </div>
-          <div class="campo" id="w-empresa" hidden>
-            <label for="empresa">Empresa <small>(opcional)</small></label>
-            <input id="empresa" name="empresa" type="text" autocomplete="organization" autocapitalize="words" enterkeyhint="next" placeholder="Nome da sua empresa" maxlength="80">
           </div>
           <div class="campo" id="w-tel">
             <label for="tel">WhatsApp com DDD</label>
@@ -657,7 +544,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
             <p class="msg" id="m-email" role="alert"></p>
           </div>
 
-          <p class="bloco-tit" id="blocoOnde">Onde você está</p>
+          <p class="bloco-tit">Onde você está</p>
           <div class="linha-cep">
             <div class="campo" id="w-cep">
               <label for="cep">CEP</label>
@@ -667,7 +554,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
           </div>
           <p class="msg" id="m-cep" role="alert" style="margin-top:-8px"></p>
           <div class="campo" id="w-endereco">
-            <label for="endereco"><span id="endRot">Endereço</span> <small>(rua e número)</small></label>
+            <label for="endereco">Endereço <small>(rua e número)</small></label>
             <input id="endereco" name="endereco" type="text" autocomplete="address-line1" enterkeyhint="next" placeholder="Rua das Flores, 120" maxlength="160">
           </div>
           <div class="campo" id="w-bairro">
@@ -696,12 +583,18 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
             </div>
             <p class="msg" id="m-cidade" role="alert" style="margin-top:7px"></p>
           </div>
+
+          <div class="campo">
+            <label for="nota">Quer contar mais alguma coisa? <small>(opcional)</small></label>
+            <textarea id="nota" name="nota" maxlength="250" rows="3" placeholder="Ex.: uma dúvida sobre o modelo ou a recarga" autocomplete="off" aria-describedby="contaNota"></textarea>
+            <span class="conta num" id="contaNota" aria-live="polite">0 de 250</span>
+          </div>
         </div>
 
         <div class="pe">
           <p class="erroEnvio" id="erroEnvio" role="alert"></p>
-          <button type="submit" class="btn btn-acao" id="entrar"><span>Entrar na lista</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-          <p class="aceite">Ao entrar, você aceita receber contato da NEXUS por WhatsApp e e-mail. <a href="/privacidade">Privacidade</a></p>
+          <button type="submit" class="btn btn-acao" id="entrar"><span>Enviar</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <p class="aceite">Ao enviar, você aceita receber contato da NEXUS por WhatsApp e e-mail. <a href="/privacidade">Privacidade</a></p>
         </div>
       </section>
     </form>
@@ -709,15 +602,12 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
     <!-- TELA FINAL -->
     <section class="fim" id="fim" aria-labelledby="tFim" hidden>
       <div class="fim-selo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-      <h2 class="fim-tit" id="tFim" tabindex="-1">
-        <span class="fim-pre" id="fimPre">Você é o</span>
-        <span class="fim-num num"><i>nº</i><b id="pos" style="font-weight:800">0</b></span>
-        <span class="fim-pos">da lista</span>
-      </h2>
+      <h2 class="fim-tit" id="tFim" tabindex="-1">Recebemos.</h2>
+      <p class="fim-txt" id="fimTxt"></p>
 
       <!-- Só aparece quando a API responde aviso:'sem_whatsapp'. O cadastro já gravou. -->
       <div class="aviso" id="aviso" hidden>
-        <p class="aviso-tit" id="avisoTit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19Z"/><path d="M12 10v4.5M12 17.2v.01"/></svg><span id="avisoTitTxt">Esse número não aparece no WhatsApp. Confere?</span></p>
+        <p class="aviso-tit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19Z"/><path d="M12 10v4.5M12 17.2v.01"/></svg><span id="avisoTitTxt">Esse número não aparece no WhatsApp. Confere?</span></p>
         <p class="aviso-sub">A equipe NEXUS fala com você por lá.</p>
         <div class="campo" id="w-telFix">
           <label for="telFix">WhatsApp com DDD</label>
@@ -731,16 +621,23 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
       </div>
 
       <p class="fim-ok" id="fimOk" role="status"></p>
-      <p class="fim-txt" id="fimTxt"></p>
-      <p class="chips-tit" id="respTit">O que você respondeu</p>
-      <dl class="resp" id="resp" aria-labelledby="respTit"></dl>
-      <ul class="chips" id="chips" aria-labelledby="respTit"></ul>
-      <div class="fim-share">
-        <p>Conhece alguém de olho em eletroposto ou elétrico? Mande o link.</p>
-        <button type="button" class="btn btn-acao" id="compartilhar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg><span>Compartilhar a lista</span></button>
-        <p class="copiado" id="copiado" aria-live="polite"></p>
-        <button type="button" class="fim-mudar" id="mudar">Marcar mais coisas</button>
+
+      <!-- O objetivo da tela: seguir o perfil e voltar ao feed -->
+      <div class="seguir">
+        <a class="btn btn-acao btn-seguir" id="seguir" href="https://www.instagram.com/nexusimportacoes_/" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.2"/><circle cx="12" cy="12" r="4.2"/><path d="M17.4 6.6v.01"/></svg><span>Seguir <span translate="no">@nexusimportacoes_</span></span></a>
+        <p class="seguir-txt">Siga e veja os vídeos no nosso perfil.</p>
       </div>
+
+      <p class="resp-tit" id="respTit">O que você escolheu</p>
+      <div class="resp-box">
+        <div class="escolha" id="fimEscolha"></div>
+        <dl class="resp" id="resp" aria-labelledby="respTit"></dl>
+      </div>
+      <div class="fim-links">
+        <button type="button" class="fim-link" id="compartilhar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg><span>Mandar o link para alguém</span></button>
+        <button type="button" class="fim-link" id="mudar">Escolher outros modelos</button>
+      </div>
+      <p class="copiado" id="copiado" aria-live="polite"></p>
     </section>
 
     <footer class="rodape"><span translate="no">NEXUS</span><span aria-hidden="true">·</span><a href="/privacidade">Privacidade</a></footer>
@@ -753,151 +650,73 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
 
   var LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   var SIMULA_SEM_WHATS = LOCAL && /[?&]simular=semwhats\b/.test(location.search);
+  var SIMULA_JA_ESTAVA = LOCAL && /[?&]simular=jaestava\b/.test(location.search);
   var ENDPOINT = '/_api/io/eletroposto/nexus-interesse';
   var LINK = 'https://solardoc.app/nexus/interesse';
-  var CH_RASCUNHO = 'nexus_interesse_rascunho_v3';
-  var CH_FEITO = 'nexus_interesse_feito_v3';
+  var CH_RASCUNHO = 'nexus_interesse_rascunho_v5';
+  var CH_FEITO = 'nexus_interesse_feito_v4';
   var CH_UTM = 'nexus_interesse_utm';
   var MOVE = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  /* ---------- ícones de traço ---------- */
-  var I = {
-    carro: '<path d="M4.6 16.5H3.6a.6.6 0 0 1-.6-.6v-2.6c0-.5.3-.9.8-1.1L6 11.3 8 8c.3-.6.9-.9 1.5-.9h4.7c.6 0 1.1.2 1.5.7l2.9 3.5 1.8.6c.6.2 1 .7 1 1.3v2.7c0 .3-.3.6-.6.6h-1.1"/><path d="M9.2 16.5h5.6"/><circle cx="7" cy="16.6" r="2.1"/><circle cx="17" cy="16.6" r="2.1"/><path d="M6 11.3h12.6M12 7.2v4.1"/>',
-    suv: '<path d="M4.6 17.2H3.5a.5.5 0 0 1-.5-.5v-4.2c0-.4.2-.8.6-1L5 10.6l1.5-4c.2-.6.8-1 1.4-1h8.3c.6 0 1.1.3 1.3.8l1.8 4.2 1.4.8c.4.2.6.5.6.9v4.4a.5.5 0 0 1-.5.5h-1.2"/><path d="M9.4 17.2h5.2"/><circle cx="7" cy="17.2" r="2.3"/><circle cx="17" cy="17.2" r="2.3"/><path d="M5 10.6h14.3M12 5.6v5"/>',
-    sedan: '<path d="M4.9 16H3.4a.5.5 0 0 1-.5-.5v-2c0-.6.4-1.1 1-1.3l3.1-.9 2.6-2.6c.4-.4.9-.6 1.4-.6h3.7c.6 0 1.1.3 1.5.7l2.4 2.5 2.1.5c.6.2 1 .7 1 1.3v1.9a.5.5 0 0 1-.5.5h-1.4"/><path d="M9.3 16h5.4"/><circle cx="7.1" cy="16" r="2.1"/><circle cx="16.9" cy="16" r="2.1"/><path d="M7 11.3h11.6"/>',
-    picape: '<path d="M4.7 16.5H3.5a.5.5 0 0 1-.5-.5v-3.3c0-.5.3-.9.8-1l2.4-.6 1.7-3.4c.2-.4.6-.7 1.1-.7h3.4c.6 0 1 .4 1 1V12h6.6c.4 0 .9.4.9.9v3.1a.5.5 0 0 1-.5.5h-1.2"/><path d="M9.3 16.5h5.4"/><circle cx="7" cy="16.6" r="2.1"/><circle cx="17" cy="16.6" r="2.1"/><path d="M6.2 11.1h7.2"/>',
-    van: '<path d="M4.8 16.8H3.5a.5.5 0 0 1-.5-.5V6.5c0-.6.4-1 1-1h9.5c.6 0 1 .4 1 1v10.3H9.2"/><path d="M14.5 9h3.4c.4 0 .8.2 1 .5l2 2.8c.1.2.1.4.1.6v3.4a.5.5 0 0 1-.5.5h-1.3"/><path d="M14.5 16.8h1.2M14.5 12.6H21"/><circle cx="7" cy="16.9" r="2.1"/><circle cx="17.6" cy="16.9" r="2.1"/>',
-    caminhao: '<rect x="2.5" y="5" width="11.5" height="11" rx="1"/><path d="M14 8.5h3.6c.4 0 .7.2.9.5l2.3 3.3c.1.2.2.4.2.6v2.6a.5.5 0 0 1-.5.5H19"/><path d="M14 12.5h6.8"/><circle cx="6.5" cy="17.5" r="1.9"/><circle cx="17" cy="17.5" r="1.9"/><path d="M8.4 17.5h6.7"/>',
-    moto: '<circle cx="5.5" cy="16.5" r="2.7"/><circle cx="18.5" cy="16.5" r="2.7"/><path d="M8.2 16.5h5.6l2.6-6.3"/><path d="M15.4 6h2.1l1 4.2"/><path d="M5.5 16.5l2.8-4.6h5.3"/><path d="M16.4 10.2l2.1 6.3"/>',
-    scooter: '<circle cx="5.5" cy="17" r="2.4"/><circle cx="18.5" cy="17" r="2.4"/><path d="M7.9 17h7.4a3.6 3.6 0 0 1 3.2-3.6"/><path d="M17.4 13.4 15.6 5H13"/><path d="M4.5 12.5h6.5l1.2 4.5"/>',
-    bike: '<circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="M5.5 16 9 9h6.5l3 7M9 9l3.5 7h-7M12.5 16 15.5 9"/><path d="M7.5 7h3M14.5 6.5H17"/>',
-    patinete: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 18h10"/><path d="M17.2 17.6 15 4.5"/><path d="M12.8 4.5h4.4"/>',
-    triciclo: '<rect x="2.5" y="7" width="9" height="7" rx="1"/><circle cx="5" cy="17.5" r="2"/><circle cx="18.5" cy="17.5" r="2"/><path d="M7 17.5h4.5l3-5.5h2.5"/><path d="M11.5 12H14l-1.2-4.5h-1.5"/><path d="M14.5 12l4 5.5"/>',
-    quadriciclo: '<circle cx="6" cy="16.5" r="2.8"/><circle cx="18" cy="16.5" r="2.8"/><path d="M8.8 16.5h6.4"/><path d="M3.5 13.5 5.5 10h12l3 3.5"/><path d="M10.5 10V7.5h3.5"/>',
-    golfe: '<path d="M4 5h15"/><path d="M6 5v8.5M17 5v8.5"/><path d="M3.5 13.5h17v2.5h-17z"/><path d="M9 13.5V11h5.5v2.5"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
-    wallbox: '<rect x="5" y="3" width="10" height="13" rx="2"/><path d="M10.6 6.5 9 9.4h2.4L9.8 12.4"/><path d="M10 16v2.2c0 1.5 1.2 2.8 2.8 2.8h2.7c1.5 0 2.5-1.1 2.5-2.5v-4.7"/><path d="M16.5 13.8h3M17 11.2v2.6M19 11.2v2.6"/>',
-    rapido: '<path d="M4.5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h13"/><rect x="7" y="5.6" width="5" height="3.6" rx=".6"/><path d="M10.2 11.6 8.8 14h2.4l-1.4 2.6"/><path d="M14.5 9.5h1.3c.8 0 1.4.6 1.4 1.4v4.8a1.4 1.4 0 0 0 2.8 0V8.4l-1.6-2"/>',
-    bateria: '<rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M21.5 10.5v3"/><path d="M11.8 9.4 9.8 12.2h3l-2 2.8"/>',
-    solar: '<path d="M5 4h14l2 10H3z"/><path d="M4 9h16M9.7 4l-.7 10M14.3 4l.7 10"/><path d="M12 14v5M8 20h8"/>',
-    cota: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 6"/>',
-    meio: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M15 9.5h2.5M15 14.5h2.5"/>',
-    loja: '<path d="M4.5 10.5V20h15v-9.5"/><path d="M3 10l1.6-5h14.8L21 10"/><path d="M3 10c0 1.4 1.3 2.5 3 2.5S9 11.4 9 10c0 1.4 1.3 2.5 3 2.5s3-1.1 3-2.5c0 1.4 1.3 2.5 3 2.5s3-1.1 3-2.5"/><path d="M10 20v-4.5h4V20"/>',
-    chave: '<circle cx="8" cy="15" r="4.5"/><path d="M11.3 11.7 20 3M16.5 6.5 19 9M14 9l2 2"/>',
-    capacete: '<path d="M3 17.5h18v2.5H3z"/><path d="M5 17.5V15a7 7 0 0 1 14 0v2.5"/><path d="M10 8.2V12M14 8.2V12"/>'
-  };
-
-  /* ---------- eletroposto: caminhos e perguntas (slugs da spec v2) ---------- */
-  var CAMINHOS = [
-    ['cotista', 'Cotista', I.cota, 'Compra uma cota de um eletroposto e recebe a sua parte do faturamento.'],
-    ['investidor', 'Investidor', I.meio, 'Investe em sociedade com a NEXUS, meio a meio, num ou mais postos.'],
-    ['arrendamento', 'Arrendamento', I.loja, 'Você cede o espaço, a NEXUS investe 100% e você recebe pelo uso do local.'],
-    ['chave_na_mao', 'Chave na mão', I.chave, 'Você investe e o posto é seu. A NEXUS entrega projeto, obra, equipamento e software.'],
-    ['parceiro', 'Parceiro instalador', I.capacete, 'Empresa de instalação que revende e instala carregadores NEXUS.'],
-    ['so_carregador', 'Só o carregador', I.rapido, 'Carregador NEXUS para o seu negócio, com garantia de 2 anos.']
+  /* ================= DADOS QUE O DONO TROCA (uma edição só) =================
+     MODELOS: um item por modelo, na ordem da grade.
+       k      chave (nome dos arquivos em /nexus/interesse/carros/: k-360.webp
+              e k-640.webp, foto 4:3)
+       nome   como aparece na placa amarela e no campo outro ("Modelos: ...")
+       tipo   etiqueta pequena na placa (só o GTS usa)
+       slug   o que vai em mobilidade (só os de MOBILIDADE_VALIDOS da API)
+     Entrou ou saiu modelo: mexa só aqui (e ponha as fotos na pasta carros/). */
+  var MODELOS = [
+    { k: 'beetle', nome: 'Beetle', tipo: '', slug: 'carro_compacto' },
+    { k: 'ev5', nome: 'EV5', tipo: '', slug: 'carro_compacto' },
+    { k: 'yoyo', nome: 'Yoyo', tipo: '', slug: 'carro_compacto' },
+    { k: 'ev2', nome: 'EV2', tipo: '', slug: 'carro_compacto' },
+    { k: 'zhi', nome: 'ZHI', tipo: '', slug: 'carro_compacto' },
+    { k: 'gts', nome: 'GTS', tipo: 'Triciclo', slug: 'triciclo' }
   ];
-  var CAMINHO = {};
-  CAMINHOS.forEach(function (c) { CAMINHO[c[0]] = c[1]; });
 
-  // k = chave no payload; t = pergunta na tela; c = rótulo curto (resumo e painel)
-  var Q_RECURSO = { k: 'recurso', t: 'Como pretende investir?', c: 'Como investir', o: [
-    ['proprio', 'Recurso próprio'], ['proprio_credito', 'Próprio mais financiamento'],
-    ['financiamento', 'Financiamento'], ['naosei', 'Ainda não sei']] };
-  var Q_LOCAL = { k: 'local', t: 'E o local, você já tem?', c: 'Local', o: [
-    ['meu', 'Tenho um local meu ou que eu administro'], ['em_vista', 'Tenho um lugar em vista'], ['nao', 'Não tenho local']] };
-  var Q_CAPITAL = { k: 'capital', t: 'Quanto você pensa em investir?', c: 'Quanto investir', o: [
-    ['50', 'R$ 50 mil'], ['70', 'R$ 70 mil'], ['100', 'R$ 100 mil'], ['140', 'R$ 140 mil'],
-    ['280', 'R$ 280 mil'], ['500', 'R$ 500 mil'], ['500_mais', 'Mais de R$ 500 mil'], ['naosei', 'Ainda não sei']] };
-  var PERG = {
-    cotista: [Q_LOCAL, Q_CAPITAL, Q_RECURSO],
-    investidor: [Q_LOCAL, Q_CAPITAL, Q_RECURSO],
-    arrendamento: [
-      { k: 'ponto_tipo', t: 'Que tipo de local é?', c: 'Tipo de local', o: [
-        ['posto', 'Posto de combustível'], ['mercado', 'Mercado ou atacarejo'], ['restaurante', 'Restaurante'],
-        ['academia', 'Academia'], ['farmacia', 'Farmácia'], ['hotel', 'Hotel ou pousada'],
-        ['estacionamento', 'Estacionamento'], ['condominio', 'Condomínio'], ['outro', 'Outro']] },
-      { k: 'relacao', t: 'O local é seu?', c: 'O local é seu?', o: [
-        ['proprietario', 'Sou o dono'], ['administro', 'Eu administro'], ['represento', 'Represento o dono'], ['inquilino', 'Sou inquilino']] },
-      { k: 'vagas', t: 'Quantas vagas dá para usar?', c: 'Vagas', o: [
-        ['1_2', '1 ou 2'], ['3_5', '3 a 5'], ['6_10', '6 a 10'], ['10_mais', 'Mais de 10']] }
-    ],
-    chave_na_mao: [
-      { k: 'ponto', t: 'Você já tem o local?', c: 'Local', o: [
-        ['definido', 'Sim, já está definido'], ['negociando', 'Estou negociando'], ['em_vista', 'Tenho um em vista'], ['sem_ideia', 'Ainda não']] },
-      { k: 'valor', t: 'Quanto pretende investir?', c: 'Quanto investir', o: [
-        ['70', 'R$ 70 mil'], ['140', 'R$ 140 mil'], ['280', 'R$ 280 mil'], ['500', 'R$ 500 mil'],
-        ['500_mais', 'Mais de R$ 500 mil'], ['naosei', 'Ainda não sei']] },
-      Q_RECURSO
-    ],
-    parceiro: [
-      { k: 'atuacao', t: 'O que você faz hoje?', c: 'O que faz', o: [
-        ['integrador_solar', 'Integrador solar'], ['eletricista', 'Eletricista ou instalador'], ['engenheiro', 'Engenheiro eletricista'],
-        ['empresa_instalacao', 'Empresa de instalação ou construtora'], ['vendedor', 'Vendedor ou representante técnico'], ['nao_atuo', 'Ainda não atuo na área']] },
-      { k: 'experiencia', t: 'Já instalou carregador?', c: 'Já instalou?', o: [
-        ['nunca', 'Nunca instalei'], ['1_3', '1 a 3'], ['mais_3', 'Mais de 3'], ['certificado', 'Sou certificado por fabricante']] },
-      { k: 'interesse', t: 'Como quer trabalhar com eletroposto?', c: 'Como quer trabalhar', o: [
-        ['vender', 'Vendo e a NEXUS executa'], ['executar', 'Executo a obra na minha região'], ['vender_executar', 'Vendo e executo'],
-        ['comprar_equipamento', 'Compro o equipamento e faço por conta'], ['naosei', 'Ainda não sei']] }
-    ],
-    so_carregador: [
-      { k: 'potencia', t: 'Qual potência você precisa?', c: 'Potência', o: [
-        ['80', '80 kW'], ['120', '120 kW'], ['outra', 'Outra ou não sei']] },
-      { k: 'qtd', t: 'Quantas unidades?', c: 'Unidades', o: [
-        ['1', '1'], ['2_5', '2 a 5'], ['6_10', '6 a 10'], ['mais_10', 'Mais de 10']] },
-      { k: 'instala', t: 'Quem instala?', c: 'Quem instala', o: [
-        ['voces_montam', 'A NEXUS instala'], ['obra_minha_projeto_voces', 'Faço a obra, a NEXUS faz o projeto'],
-        ['obra_e_projeto_meus', 'Obra e projeto por minha conta'], ['eu_monto', 'Eu mesmo monto'], ['nao_sei', 'Ainda não sei']] }
-    ]
+  /* PERFIS: o "Para quê?". Cada perfil tem a própria faixa de investimento.
+       faixas null  = não pergunta valor (o fluxo pula para "Como pretende pagar?"
+                      e o corpo vai sem investimento)
+       faixas [...] = [slug que a API aceita, rótulo na tela]
+     Perfil que sai daqui some da tela sozinho. */
+  var PERFIS = {
+    proprio: { nome: 'Para mim', faixas: null },
+    frota: {
+      nome: 'Para empresa ou frota',
+      pergunta: 'Quanto investir na frota?',
+      faixas: [['100_200', 'R$ 100 a 200 mil'], ['200_400', 'R$ 200 a 400 mil'], ['400_mais', 'Acima de R$ 400 mil'], ['naosei', 'Ainda não sei']]
+    },
+    revenda: {
+      nome: 'Para revender',
+      pergunta: 'Quanto investir no primeiro estoque?',
+      faixas: [['500_1000', 'R$ 500 mil a 1 milhão'], ['1000_2000', 'R$ 1 a 2 milhões'], ['2000_mais', 'Acima de R$ 2 milhões'], ['naosei', 'Ainda não sei']]
+    }
   };
+  /* ========================================================================= */
 
-  /* ---------- mobilidade ---------- */
-  var GRUPOS = [
-    { tit: 'Carros', itens: [['carro_compacto', 'Carro compacto', I.carro], ['carro_suv', 'SUV', I.suv], ['carro_sedan', 'Sedã', I.sedan], ['picape', 'Picape', I.picape], ['van', 'Van e utilitário', I.van], ['caminhao', 'Caminhão leve', I.caminhao]] },
-    { tit: 'Duas rodas', itens: [['moto', 'Moto', I.moto], ['scooter', 'Scooter', I.scooter], ['bike', 'Bike elétrica', I.bike], ['patinete', 'Patinete', I.patinete]] },
-    { tit: 'Trabalho e lazer', itens: [['triciclo', 'Triciclo e cargo', I.triciclo], ['quadriciclo', 'Quadriciclo e UTV', I.quadriciclo], ['golfe', 'Carrinho de golfe', I.golfe]] },
-    { tit: 'Energia', itens: [['wallbox', 'Carregador para casa', I.wallbox], ['carregador_rapido', 'Carregador rápido', I.rapido], ['bateria', 'Baterias', I.bateria], ['solar', 'Energia solar', I.solar]] }
-  ];
-  var MOB = {};
-  GRUPOS.forEach(function (g) { g.itens.forEach(function (it) { MOB[it[0]] = it[1]; }); });
-  var OBJ = { proprio: 'Para mim', frota: 'Para empresa ou frota', revenda: 'Para revender', investir: 'Para investir' };
-  var INV = { '50_100': 'R$ 50 a 100 mil', '100_250': 'R$ 100 a 250 mil', '250_500': 'R$ 250 a 500 mil', '500_mais': 'Acima de R$ 500 mil', naosei: 'Investimento a definir' };
-  var REC = { proprio: 'Recurso próprio', financiamento: 'Financiamento', os_dois: 'Próprio e financiamento', naosei: 'Pagamento a definir' };
-  var CHECK = '<span class="quad" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>';
-  var SETA = '<svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  var NOME = {}, SLUG = {};
+  MODELOS.forEach(function (m) { NOME[m.k] = m.nome; SLUG[m.k] = m.slug; });
+  var FOTO = function (k) { return '/nexus/interesse/carros/' + k + '-360.webp'; };
 
-  var SEQ = {
-    eletroposto: ['porta', 'caminho', 'q0', 'q1', 'q2', 'contato'],
-    mobilidade: ['porta', 'itens', 'objetivo', 'investimento', 'recurso', 'contato']
-  };
+  var REC = { proprio: 'Recurso próprio', financiamento: 'Financiamento', os_dois: 'Próprio e financiamento', naosei: 'Ainda não sei' };
+  function faixasDe(obj) { var p = PERFIS[obj]; return p && p.faixas ? p.faixas : null; }
+  function rotFaixa(obj, v) {
+    var f = faixasDe(obj) || [];
+    for (var i = 0; i < f.length; i++) if (f[i][0] === v) return f[i][1];
+    return '';
+  }
+  /* Os passos reais do perfil: sem faixa, a tela de investimento não existe.
+     Antes de escolher o perfil, conta com ela (o número só pode diminuir). */
+  function seq() {
+    var s = ['modelos', 'objetivo'];
+    if (!PERFIS[estado.objetivo] || faixasDe(estado.objetivo)) s.push('investimento');
+    s.push('recurso', 'contato');
+    return s;
+  }
 
   function $(id) { return document.getElementById(id); }
   function todos(sel) { return [].slice.call(document.querySelectorAll(sel)); }
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-
-  /* ---------- monta o que é repetido ---------- */
-  (function () {
-    $('icones4').innerHTML = [I.carro, I.moto, I.bike, I.wallbox].map(function (p) { return '<svg viewBox="0 0 24 24">' + p + '</svg>'; }).join('');
-    var h = '';
-    CAMINHOS.forEach(function (c) {
-      h += '<div class="cam" data-c="' + c[0] + '">' +
-        '<button type="button" class="cam-btn" data-v="' + c[0] + '" aria-pressed="false">' +
-        '<span class="quadro" aria-hidden="true"><svg viewBox="0 0 24 24">' + c[2] + '</svg></span>' +
-        '<span class="rot">' + c[1] + '</span></button>' +
-        '<button type="button" class="q" aria-expanded="false" aria-controls="x-' + c[0] + '" aria-label="O que é ' + c[1] + '">?</button>' +
-        '<p class="expl" id="x-' + c[0] + '" hidden>' + c[3] + '</p></div>';
-    });
-    $('cams').innerHTML = h;
-    var g = '';
-    GRUPOS.forEach(function (gr) {
-      g += '<fieldset class="grupo"><legend class="grupo-tit">' + gr.tit + '</legend><div class="grade">';
-      gr.itens.forEach(function (it) {
-        g += '<label class="item"><input type="checkbox" name="mobilidade" value="' + it[0] + '"><span class="caixa">' +
-          '<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24">' + it[2] + '</svg></span>' +
-          '<span class="rot">' + it[1] + '</span>' + CHECK + '</span></label>';
-      });
-      g += '</div></fieldset>';
-    });
-    $('grupos').innerHTML = g;
-  })();
 
   /* ---------- telefone e origem (mesma regra do /nexusev) ---------- */
   /* A API exige 12 ou 13 dígitos começando em 55. Número que já vem com 55 não
@@ -926,7 +745,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
   }
   utm(); // grava a campanha já na chegada, antes de a pessoa navegar
 
-  /* ---------- funil no banco (mesmo beacon do /io/eletroposto) ---------- */
+  /* ---------- funil no banco (mesmo beacon das outras páginas IO) ---------- */
   var evt = function () {};
   if (!LOCAL) {
     (function () {
@@ -950,11 +769,11 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
 
   /* ---------- estado ---------- */
   function vazio() {
-    return { porta: '', caminho: '', respostas: {}, mobilidade: [], outro: '', objetivo: '', investimento: '', recurso: '' };
+    return { modelos: [], naoSei: false, nota: '', objetivo: '', investimento: '', recurso: '' };
   }
   var estado = vazio();
-  var CAMPOS = ['nome', 'empresa', 'tel', 'email', 'cep', 'endereco', 'bairro', 'cidade', 'uf'];
-  var tela = 'porta';
+  var CAMPOS = ['nome', 'tel', 'email', 'cep', 'endereco', 'bairro', 'cidade', 'uf'];
+  var tela = 'modelos';
   function guardar() {
     try {
       var r = { e: estado };
@@ -965,214 +784,234 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
   function lerRascunho() {
     try { var s = sessionStorage.getItem(CH_RASCUNHO); return s ? JSON.parse(s) : null; } catch (e) { return null; }
   }
-  function seq() { return SEQ[estado.porta] || SEQ.eletroposto; }
-  function perguntas() { return PERG[estado.caminho] || []; }
-  function rotulo(q, v) { for (var i = 0; i < q.o.length; i++) if (q.o[i][0] === v) return q.o[i][1]; return v; }
-  function par(c, v) { return /\?$/.test(c) ? c + ' ' + v : c + ': ' + v; }
+  function temModelo() { return estado.naoSei || estado.modelos.length > 0; }
+
+  /* O que vai para a API: só slugs de MOBILIDADE_VALIDOS; os nomes vão no outro. */
+  function mobilidadeDe(e) {
+    if (e.naoSei || !e.modelos.length) return ['carro_compacto'];
+    var out = [];
+    e.modelos.forEach(function (k) { var s = SLUG[k]; if (s && out.indexOf(s) < 0) out.push(s); });
+    return out.length ? out : ['carro_compacto'];
+  }
+  function outroDe(e) {
+    var base = e.naoSei || !e.modelos.length
+      ? 'Modelos: ainda não sabe'
+      : 'Modelos: ' + e.modelos.map(function (k) { return NOME[k]; }).join(', ');
+    var nota = String(e.nota || '').trim().replace(/\s+/g, ' ');
+    return (nota ? base + ' | ' + nota : base).slice(0, 300);
+  }
 
   /* ---------- navegação ---------- */
   var secoes = todos('.passo');
+  /* Volta para o primeiro passo que falta. Faixa que não é do perfil atual
+     (trocou o perfil, rascunho velho) conta como não respondida. */
+  function respondeu(campo) {
+    if (campo === 'objetivo') return !!PERFIS[estado.objetivo];
+    if (campo === 'investimento') return !!rotFaixa(estado.objetivo, estado.investimento);
+    return !!estado[campo];
+  }
   function valida(t) {
-    if (t === 'porta') return t;
-    if (!estado.porta) return 'porta';
-    var s = seq();
-    if (s.indexOf(t) < 0) return 'porta';
-    if (estado.porta === 'eletroposto') {
-      if (t !== 'caminho' && !PERG[estado.caminho]) return 'caminho';
-      var ate = t === 'contato' ? 3 : (/^q\d$/.test(t) ? Number(t.slice(1)) : 0);
-      for (var i = 0; i < ate; i++) if (!estado.respostas[perguntas()[i].k]) return 'q' + i;
-    } else {
-      var ordem = ['itens', 'objetivo', 'investimento', 'recurso', 'contato'];
-      var temItem = estado.mobilidade.length || estado.outro.trim();
-      if (ordem.indexOf(t) > 0 && !temItem) return 'itens';
-      for (var j = 1; j < ordem.indexOf(t); j++) if (!estado[ordem[j]]) return ordem[j];
-    }
-    return t;
+    var S = seq(), i = S.indexOf(t);
+    if (i < 0) i = t === 'investimento' ? S.indexOf('recurso') : 0; // perfil sem faixa
+    if (i <= 0) return 'modelos';
+    if (!temModelo()) return 'modelos';
+    for (var j = 1; j < i; j++) if (!respondeu(S[j])) return S[j];
+    return S[i];
   }
   function mostrar(t, opts) {
     opts = opts || {};
     t = valida(t);
     tela = t;
-    var sec = /^q\d$/.test(t) ? 'q' : t;
     $('f').hidden = false; $('fim').hidden = true; $('trilho').hidden = false;
-    if (sec === 'q') pintaPergunta(Number(t.slice(1)));
     secoes.forEach(function (s) {
-      var eu = s.getAttribute('data-tela') === sec;
+      var eu = s.getAttribute('data-tela') === t;
       s.hidden = !eu;
       s.classList.remove('entra');
       if (eu && MOVE && !opts.semAnim) { void s.offsetWidth; s.classList.add('entra'); }
     });
-    var s = seq(), n = s.indexOf(t) + 1;
+    var S = seq(), n = S.indexOf(t) + 1;
     var barras = $('barras');
-    if (barras.children.length !== s.length) barras.innerHTML = new Array(s.length + 1).join('<span></span>');
+    if (barras.children.length !== S.length) barras.innerHTML = new Array(S.length + 1).join('<span></span>');
     [].slice.call(barras.children).forEach(function (b, i) { b.classList.toggle('on', i < n); });
-    $('passoN').textContent = 'Passo ' + n + ' de ' + s.length;
-    $('voltar').hidden = t === 'porta';
-    $('olho').hidden = t !== 'porta';
-    if (t === 'contato') prepararContato();
+    $('passoN').textContent = 'Passo ' + n + ' de ' + S.length;
+    if (t === 'investimento') pintaFaixas();
+    $('voltar').hidden = t === 'modelos';
+    $('trilhoRot').hidden = t !== 'modelos';
+    if (t !== 'modelos') pintaEscolha();
     marcar();
     if (!opts.semFoco) {
-      var tit = sec === 'q' ? $('t-q') : $('t-' + sec);
+      var tit = $('t-' + t);
       if (tit) tit.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
-    evt('interesse_passo', { passo: n, tela: t, porta: estado.porta, caminho: estado.caminho });
+    evt('interesse_passo', { passo: n, tela: t, porta: 'mobilidade', caminho: '' });
   }
   function ir(t) {
     try { history.pushState({ tela: t }, '', location.search ? location.pathname + location.search : location.pathname); } catch (e) {}
     mostrar(t);
   }
-  function seguir() { var s = seq(); ir(s[s.indexOf(tela) + 1] || 'contato'); }
+  function seguir() { var S = seq(); ir(S[S.indexOf(tela) + 1] || 'contato'); }
   function depoisDoToque(fn) { setTimeout(fn, MOVE ? 220 : 0); }
   window.addEventListener('popstate', function (e) {
     if (!$('fim').hidden) return;
-    mostrar(e.state && typeof e.state.tela === 'string' ? e.state.tela : 'porta');
+    mostrar(e.state && typeof e.state.tela === 'string' ? e.state.tela : 'modelos');
   });
-  try { history.replaceState({ tela: 'porta' }, ''); } catch (e) {}
-  $('voltar').addEventListener('click', function () { if (tela !== 'porta') history.back(); });
+  try { history.replaceState({ tela: 'modelos' }, ''); } catch (e) {}
+  $('voltar').addEventListener('click', function () { if (tela !== 'modelos') history.back(); });
 
   /* marca o que já foi escolhido em cada tela (aria-pressed + .on) */
   function liga(el, on) { el.classList.toggle('on', on); el.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   function marcar() {
-    todos('.porta').forEach(function (b) { liga(b, b.getAttribute('data-porta') === estado.porta); });
-    todos('.cam').forEach(function (c) {
-      var on = c.getAttribute('data-c') === estado.caminho;
-      c.classList.toggle('on', on);
-      c.querySelector('.cam-btn').setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
     todos('.opcoes[data-campo]').forEach(function (g) {
       var campo = g.getAttribute('data-campo');
       [].slice.call(g.querySelectorAll('.opcao')).forEach(function (o) { liga(o, o.getAttribute('data-v') === estado[campo]); });
     });
+    liga($('todos'), estado.naoSei);
   }
 
-  /* ---------- tela 1: a porta ---------- */
-  todos('.porta').forEach(function (b) {
-    b.addEventListener('click', function () {
-      estado.porta = b.getAttribute('data-porta');
-      marcar(); guardar();
-      depoisDoToque(seguir);
+  /* miniaturas + nomes do que escolheu (telas 2 a 5) */
+  function escolhaHTML(e) {
+    var box = document.createElement('div');
+    var mini = document.createElement('span'); mini.className = 'miniaturas'; mini.setAttribute('aria-hidden', 'true');
+    var txt = document.createElement('span'); txt.className = 'escolha-txt';
+    var ks = e.naoSei || !e.modelos.length ? [] : e.modelos;
+    (ks.length ? ks.slice(0, 3) : MODELOS.slice(0, 3).map(function (m) { return m.k; })).forEach(function (k) {
+      var im = document.createElement('img'); im.src = FOTO(k); im.width = 44; im.height = 33; im.alt = ''; im.decoding = 'async';
+      mini.appendChild(im);
     });
-  });
-
-  /* ---------- eletroposto: caminho ---------- */
-  todos('.cam-btn').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var v = b.getAttribute('data-v');
-      if (v !== estado.caminho) estado.respostas = {};
-      estado.caminho = v;
-      marcar(); guardar();
-      depoisDoToque(seguir);
-    });
-  });
-  todos('.cam .q').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var abre = b.getAttribute('aria-expanded') !== 'true';
-      todos('.cam .q').forEach(function (o) {
-        o.setAttribute('aria-expanded', 'false');
-        $(o.getAttribute('aria-controls')).hidden = true;
-      });
-      if (abre) { b.setAttribute('aria-expanded', 'true'); $(b.getAttribute('aria-controls')).hidden = false; }
-    });
-  });
-
-  /* ---------- eletroposto: as três perguntas do caminho ---------- */
-  function pintaPergunta(i) {
-    var q = perguntas()[i]; if (!q) return;
-    $('qOlho').textContent = CAMINHO[estado.caminho];
-    $('t-q').textContent = q.t;
-    var box = $('qOpcoes');
-    box.className = 'opcoes ' + (q.o.length >= 7 ? 'duas' : 'faixas');
-    box.innerHTML = q.o.map(function (o) {
-      var on = estado.respostas[q.k] === o[0];
-      return '<button type="button" class="opcao' + (on ? ' on' : '') + '" data-v="' + o[0] + '" aria-pressed="' + on + '"><span class="rot num">' + esc(o[1]) + '</span>' + SETA + '</button>';
-    }).join('');
-    [].slice.call(box.querySelectorAll('.opcao')).forEach(function (b) {
-      b.addEventListener('click', function () {
-        estado.respostas[q.k] = b.getAttribute('data-v');
-        [].slice.call(box.querySelectorAll('.opcao')).forEach(function (o) { liga(o, o === b); });
-        guardar();
-        depoisDoToque(seguir);
-      });
+    if (ks.length) {
+      txt.appendChild(document.createTextNode(ks.map(function (k) { return NOME[k]; }).join(', ')));
+      var s = document.createElement('small'); s.textContent = ks.length > 1 ? ks.length + ' modelos escolhidos' : 'Modelo escolhido';
+      txt.appendChild(s);
+    } else {
+      txt.appendChild(document.createTextNode('Todos os modelos'));
+      var s2 = document.createElement('small'); s2.textContent = 'A equipe mostra os ' + MODELOS.length; txt.appendChild(s2);
+    }
+    box.appendChild(mini); box.appendChild(txt);
+    return box;
+  }
+  function pintaEscolha() {
+    todos('[data-escolha]').forEach(function (el) {
+      el.textContent = '';
+      var b = escolhaHTML(estado);
+      while (b.firstChild) el.appendChild(b.firstChild);
     });
   }
 
-  /* ---------- mobilidade: itens ---------- */
-  var caixasMob = todos('input[name="mobilidade"]');
-  function lerItens() {
-    estado.mobilidade = caixasMob.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
-    estado.outro = $('outro').value;
-    var n = estado.mobilidade.length;
-    var tem = n > 0 || estado.outro.trim().length > 0;
-    var b = $('seguirItens');
-    b.classList.toggle('fora', !tem);
-    b.tabIndex = tem ? 0 : -1;
-    b.setAttribute('aria-hidden', tem ? 'false' : 'true');
-    $('dicaItens').classList.toggle('fora', tem);
-    $('seguirItensTxt').textContent = n > 1 ? 'Continuar com ' + n : 'Continuar';
+  /* ---------- tela 1: modelos ---------- */
+  /* cartões da tela 1, de MODELOS */
+  (function () {
+    var CK = '<span class="mod-ck" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>';
+    var fs = $('modelos'), base = '/nexus/interesse/carros/';
+    MODELOS.forEach(function (m, i) {
+      var lb = document.createElement('label'); lb.className = 'mod'; lb.setAttribute('data-m', m.k);
+      var inp = document.createElement('input'); inp.type = 'checkbox'; inp.name = 'modelo'; inp.value = m.k;
+      inp.setAttribute('aria-label', m.nome + (m.tipo ? ', ' + m.tipo.toLowerCase() : ''));
+      var cx = document.createElement('span'); cx.className = 'mod-cx';
+      var ft = document.createElement('span'); ft.className = 'mod-foto';
+      var im = document.createElement('img');
+      im.src = base + m.k + '-360.webp';
+      im.srcset = base + m.k + '-360.webp 360w, ' + base + m.k + '-640.webp 640w';
+      im.sizes = '(min-width:960px) 200px, calc(50vw - 25px)';
+      im.width = 360; im.height = 270; im.alt = ''; im.decoding = 'async';
+      if (i < 2) im.setAttribute('fetchpriority', 'high');
+      ft.appendChild(im);
+      var pl = document.createElement('span'); pl.className = 'mod-placa';
+      var nm = document.createElement('span'); nm.className = 'mod-nome'; nm.setAttribute('translate', 'no'); nm.textContent = m.nome;
+      pl.appendChild(nm);
+      if (m.tipo) { var tp = document.createElement('span'); tp.className = 'mod-tipo'; tp.textContent = m.tipo; pl.appendChild(tp); }
+      cx.appendChild(ft); cx.appendChild(pl); cx.insertAdjacentHTML('beforeend', CK);
+      lb.appendChild(inp); lb.appendChild(cx); fs.appendChild(lb);
+    });
+    todos('[data-qtd]').forEach(function (el) { el.textContent = MODELOS.length; });
+  })();
+  var caixasMod = todos('input[name="modelo"]');
+  function lerModelos() {
+    estado.modelos = caixasMod.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+    if (estado.modelos.length) estado.naoSei = false;
+    caixasMod.forEach(function (c) { c.closest('.mod').classList.toggle('on', c.checked); });
+    var n = estado.modelos.length;
+    /* Sem escolha, o pé some: nada tampa os cartões. Com escolha, o botão sobe. */
+    $('peMod').classList.toggle('vazio', !n);
+    $('seguirModTxt').textContent = n > 1 ? 'Continuar com ' + n + ' modelos' : 'Continuar';
+    marcar();
     guardar();
   }
-  caixasMob.forEach(function (c) { c.addEventListener('change', lerItens); });
-  $('outro').addEventListener('input', function () {
-    $('contaOutro').textContent = this.value.length + ' de 300';
-    lerItens();
-  });
-  $('seguirItens').addEventListener('click', function () {
-    lerItens();
-    if (!estado.mobilidade.length && !estado.outro.trim()) return;
+  caixasMod.forEach(function (c) { c.addEventListener('change', lerModelos); });
+  $('seguirMod').addEventListener('click', function () {
+    lerModelos();
+    if (!estado.modelos.length) return;
     ir('objetivo');
   });
+  /* "Ainda não sei": resposta única, desmarca os modelos e avança no toque */
+  $('todos').addEventListener('click', function () {
+    caixasMod.forEach(function (c) { c.checked = false; });
+    lerModelos();
+    estado.naoSei = true;
+    marcar(); guardar();
+    depoisDoToque(function () { ir('objetivo'); });
+  });
 
-  /* ---------- mobilidade: para quê, quanto, como pagar (um toque avança) ---------- */
+  /* ---------- para quê, quanto, como pagar (um toque avança) ---------- */
+  /* Perfil fora de PERFIS não aparece. */
+  todos('[data-campo="objetivo"] .opcao').forEach(function (o) { if (!PERFIS[o.getAttribute('data-v')]) o.remove(); });
+  /* As faixas mudam com o perfil: a tela é montada de PERFIS a cada visita. */
+  var SETA = '<svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  function pintaFaixas() {
+    var p = PERFIS[estado.objetivo], g = $('faixas');
+    if (!p || !p.faixas) return;
+    $('t-investimento').textContent = p.pergunta || 'Quanto pretende investir?';
+    if (g.getAttribute('data-perfil') === estado.objetivo) return;
+    g.setAttribute('data-perfil', estado.objetivo);
+    g.textContent = '';
+    p.faixas.forEach(function (f) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'opcao'; b.setAttribute('data-v', f[0]); b.setAttribute('aria-pressed', 'false');
+      var r = document.createElement('span'); r.className = 'rot' + (f[0] === 'naosei' ? '' : ' num'); r.textContent = f[1];
+      b.appendChild(r); b.insertAdjacentHTML('beforeend', SETA);
+      g.appendChild(b);
+    });
+    marcar();
+  }
   todos('.opcoes[data-campo]').forEach(function (g) {
     var campo = g.getAttribute('data-campo');
-    [].slice.call(g.querySelectorAll('.opcao')).forEach(function (o) {
-      o.addEventListener('click', function () {
-        estado[campo] = o.getAttribute('data-v');
-        marcar(); guardar();
-        depoisDoToque(seguir);
-      });
+    g.addEventListener('click', function (ev) {
+      var o = ev.target.closest('.opcao');
+      if (!o || !g.contains(o)) return;
+      var v = o.getAttribute('data-v');
+      /* trocou o perfil: a faixa de antes é de outra régua e sai */
+      if (campo === 'objetivo' && v !== estado.objetivo) estado.investimento = '';
+      estado[campo] = v;
+      marcar(); guardar();
+      depoisDoToque(seguir);
     });
   });
 
   /* ---------- tela de dados ---------- */
-  function linhasEp(e) {
-    var ps = PERG[e.caminho] || [], out = [];
-    ps.forEach(function (q) { var v = e.respostas && e.respostas[q.k]; if (v) out.push([q.c, rotulo(q, v)]); });
-    if (e.caminho === 'parceiro' && e.respostas && e.respostas.empresa) out.push(['Empresa', e.respostas.empresa]);
-    return out;
-  }
-  function nomesMob(e) {
-    var out = (e.mobilidade || []).map(function (k) { return MOB[k] || k; });
-    var o = (e.outro || '').trim();
-    if (o) out.push('“' + o.slice(0, 40) + (o.length > 40 ? '…' : '') + '”');
-    return out;
-  }
-  function prepararContato() {
-    var arr = estado.porta === 'eletroposto' && estado.caminho === 'arrendamento';
-    $('blocoOnde').textContent = arr ? 'Onde fica o local' : 'Onde você está';
-    $('endRot').textContent = arr ? 'Endereço do local' : 'Endereço';
-    $('w-empresa').hidden = !(estado.porta === 'eletroposto' && estado.caminho === 'parceiro');
-    var t = $('resumoTxt'); t.textContent = '';
-    var b = document.createElement('b');
-    if (estado.porta === 'eletroposto') {
-      b.textContent = 'Eletroposto, ' + (CAMINHO[estado.caminho] || '').toLowerCase();
-      t.appendChild(b);
-      var ls = linhasEp(estado).map(function (l) { return par(l[0], l[1]); });
-      if (ls.length) t.appendChild(document.createTextNode('. ' + ls.join('. ') + '.'));
-    } else {
-      b.textContent = nomesMob(estado).join(', ');
-      t.appendChild(b);
-      var resto = [OBJ[estado.objetivo], INV[estado.investimento], REC[estado.recurso]].filter(Boolean);
-      if (resto.length) t.appendChild(document.createTextNode('. ' + resto.join(', ') + '.'));
-    }
-  }
-  $('alterar').addEventListener('click', function () { ir('porta'); });
+  /* O pé do Enviar é fixo no fundo: campo que recebe foco atrás dele sobe até
+     ficar inteiro acima do pé (o scroll-padding só vale quando a página rola). */
+  $('f').addEventListener('focusin', function (ev) {
+    var el = ev.target;
+    if (!el.matches || !el.matches('input:not([type=hidden]),select,textarea') || el.id === 'site') return;
+    var sec = el.closest('.passo'), pe = sec && sec.querySelector('.pe:not(.pe-mod)');
+    if (!pe) return;
+    setTimeout(function () {
+      var r = el.getBoundingClientRect(), topoPe = pe.getBoundingClientRect().top;
+      var extra = el.id === 'nota' ? 24 : 12; // a contagem embaixo da caixa também aparece
+      if (r.bottom + extra > topoPe) window.scrollBy({ top: r.bottom + extra - topoPe, behavior: MOVE ? 'smooth' : 'auto' });
+    }, 60);
+  });
+  $('alterar').addEventListener('click', function () { ir('modelos'); });
+  $('nota').addEventListener('input', function () {
+    estado.nota = this.value;
+    $('contaNota').textContent = this.value.length + ' de 250';
+    guardar();
+  });
   /* Enter (ou "Próximo" do teclado do celular) leva ao campo seguinte; no último, envia. */
   $('f').addEventListener('keydown', function (e) {
     var el = e.target;
     if (e.key !== 'Enter' || tela !== 'contato' || el.tagName !== 'INPUT') return;
-    var ordem = ['nome', 'empresa', 'tel', 'email', 'cep', 'endereco', 'bairro', 'cidade'].filter(function (id) { return !$(id).closest('[hidden]'); });
+    var ordem = ['nome', 'tel', 'email', 'cep', 'endereco', 'bairro', 'cidade'];
     var i = ordem.indexOf(el.id);
     if (i < 0 || i === ordem.length - 1) return; // cidade: deixa o Enter enviar o formulário
     e.preventDefault();
@@ -1244,8 +1083,9 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
   function enviar(corpo) {
     if (LOCAL) {
       simulados++;
-      var r = { ok: true, posicao: 42, novo: simulados === 1 };
+      var r = { ok: true, posicao: 42, novo: !SIMULA_JA_ESTAVA && simulados === 1 };
       if (SIMULA_SEM_WHATS && simulados === 1) r.aviso = 'sem_whatsapp';
+      try { window.__ultimoCorpo = JSON.parse(JSON.stringify(corpo)); } catch (e) {}
       return new Promise(function (ok) { setTimeout(function () { ok(r); }, 700); });
     }
     var ctrl = window.AbortController ? new AbortController() : null;
@@ -1284,28 +1124,21 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
     else if (!uf) primeiro = primeiro || ruim('cidade', 'Escolha o estado.', 'uf');
     if (primeiro) { $(primeiro).focus(); return; }
 
+    estado.nota = $('nota').value;
     var u = utm();
     var corpo = {
-      porta: estado.porta,
+      porta: 'mobilidade',
+      mobilidade: mobilidadeDe(estado),
+      outro: outroDe(estado),
+      objetivo: estado.objetivo,
+      recurso: estado.recurso,
       nome: nome, telefone: tel, email: email, cidade: cidade, uf: uf,
       origem: u.utm_source || 'link_direto',
       utm: { source: u.utm_source || '', medium: u.utm_medium || '', campaign: u.utm_campaign || '', content: u.utm_content || '', term: u.utm_term || '' },
       site: $('site').value
     };
-    if (estado.porta === 'eletroposto') {
-      corpo.caminho = estado.caminho;
-      corpo.respostas = {};
-      perguntas().forEach(function (q) { corpo.respostas[q.k] = estado.respostas[q.k]; });
-      var emp = $('empresa').value.trim().replace(/\s+/g, ' ');
-      if (estado.caminho === 'parceiro' && emp) corpo.respostas.empresa = emp.slice(0, 80);
-    } else {
-      corpo.mobilidade = estado.mobilidade.slice();
-      var outro = estado.outro.trim();
-      if (outro) corpo.outro = outro.slice(0, 300);
-      corpo.objetivo = estado.objetivo;
-      corpo.investimento = estado.investimento;
-      corpo.recurso = estado.recurso;
-    }
+    /* só frota e revenda têm faixa; "Para mim" vai sem o campo */
+    if (rotFaixa(estado.objetivo, estado.investimento)) corpo.investimento = estado.investimento;
     if (cep) corpo.cep = cep;
     var end = $('endereco').value.trim().replace(/[\s,]+$/, '');
     if (end) corpo.endereco = end.slice(0, 160);
@@ -1316,17 +1149,19 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
     carregando(true);
     enviar(corpo).then(function (j) {
       ultimoCorpo = corpo;
+      // A API devolve `posicao`; a página não guarda nem mostra.
       var feito = {
-        posicao: Number(j.posicao) || 0, novo: j.novo !== false,
-        porta: corpo.porta, caminho: corpo.caminho || '', respostas: corpo.respostas || {},
-        mobilidade: corpo.mobilidade || [], outro: corpo.outro || '',
-        objetivo: corpo.objetivo || '', investimento: corpo.investimento || '', recurso: corpo.recurso || ''
+        ok: true, novo: j.novo !== false,
+        modelos: estado.naoSei ? [] : estado.modelos.slice(), naoSei: !!estado.naoSei,
+        objetivo: corpo.objetivo, investimento: corpo.investimento || '', recurso: corpo.recurso
       };
       try { localStorage.setItem(CH_FEITO, JSON.stringify(feito)); sessionStorage.removeItem(CH_RASCUNHO); } catch (e) {}
-      var px = { porta: corpo.porta, caminho: corpo.caminho || '' };
-      if (corpo.porta === 'mobilidade') {
-        px.mobilidade = corpo.mobilidade.join(','); px.objetivo = corpo.objetivo; px.investimento = corpo.investimento; px.recurso = corpo.recurso;
-      }
+      var px = {
+        porta: 'mobilidade', caminho: '', mobilidade: corpo.mobilidade.join(','),
+        modelos: feito.naoSei ? 'nao_sei' : feito.modelos.join(','),
+        objetivo: corpo.objetivo, recurso: corpo.recurso
+      };
+      if (corpo.investimento) px.investimento = corpo.investimento;
       if (window.fbq) window.fbq('trackCustom', 'NexusInteresse', px);
       px.novo = feito.novo; px.sem_whatsapp = j.aviso === 'sem_whatsapp';
       evt('interesse_concluido', px);
@@ -1350,8 +1185,8 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
     b.disabled = sim;
     b.setAttribute('aria-busy', sim ? 'true' : 'false');
     b.innerHTML = sim
-      ? GIRA + '<span>Entrando na lista…</span>'
-      : '<span>Entrar na lista</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+      ? GIRA + '<span>Enviando…</span>'
+      : '<span>Enviar</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   }
 
   /* ---------- aviso: o número não aparece no WhatsApp ----------
@@ -1375,7 +1210,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
   $('numCerto').addEventListener('click', function () {
     fecharAviso('');
     evt('interesse_whats_confirmado', {});
-    $('compartilhar').focus();
+    $('seguir').focus();
   });
   var corrigindo = false;
   $('corrigir').addEventListener('click', function () {
@@ -1390,7 +1225,6 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
     corrigindo = true; b.disabled = true; b.setAttribute('aria-busy', 'true'); b.innerHTML = GIRA + 'Corrigindo…';
     enviar(corpo).then(function (j) {
       ultimoCorpo = corpo;
-      if (Number(j.posicao)) $('pos').textContent = String(Number(j.posicao));
       evt('interesse_whats_corrigido', { sem_whatsapp: j.aviso === 'sem_whatsapp' });
       if (j.aviso === 'sem_whatsapp') abrirAviso(tel, true);
       else fecharAviso('Número corrigido. A equipe NEXUS fala com você nele.');
@@ -1403,63 +1237,49 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
   });
 
   /* ---------- tela final ---------- */
-  var RAIO = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7 .8 2.2 7h3.1L4.6 11.2 9.8 4.8H6.6Z"/></svg>';
-  function chip(ul, txt, cls) {
-    var li = document.createElement('li');
-    if (cls) li.className = cls;
-    li.appendChild(document.createTextNode(txt));
-    ul.appendChild(li);
-  }
-  function linhaResp(dl, dt, dd, cls) {
+  function linhaResp(dl, dt, dd) {
     var d = document.createElement('div');
     var a = document.createElement('dt'); a.textContent = dt;
-    var b = document.createElement('dd'); b.textContent = dd; if (cls) b.className = cls;
+    var b = document.createElement('dd'); b.textContent = dd;
     d.appendChild(a); d.appendChild(b); dl.appendChild(d);
   }
+  /* agora = acabou de enviar (a API respondeu). Na volta à página (agora false)
+     a tela mostra só a confirmação, sem repetir o "Somamos...". */
   function final(feito, agora) {
     $('f').hidden = true; $('trilho').hidden = true;
     var fim = $('fim'); fim.hidden = false;
-    fim.classList.remove('entra'); if (MOVE) { void fim.offsetWidth; fim.classList.add('entra'); }
+    fim.classList.remove('entra'); if (agora && MOVE) { void fim.offsetWidth; fim.classList.add('entra'); }
     $('aviso').hidden = true; $('fimOk').textContent = '';
     try { history.replaceState({ tela: 'fim' }, ''); } catch (e) {}
-    var pre = feito.novo ? 'Você é o' : 'Você já está na lista. É o';
-    $('fimPre').textContent = pre;
-    $('tFim').setAttribute('aria-label', pre + ' número ' + feito.posicao + ' da lista');
+    $('tFim').textContent = 'Recebemos.';
     var txt = $('fimTxt'); txt.textContent = '';
-    if (!feito.novo) txt.appendChild(document.createTextNode('Somamos o que você respondeu agora ao que já estava lá. '));
+    if (agora && !feito.novo) txt.appendChild(document.createTextNode('Somamos o que você respondeu agora ao que já estava lá. '));
     txt.appendChild(document.createTextNode('A equipe NEXUS fala com você '));
     var b = document.createElement('b'); b.textContent = 'pelo WhatsApp'; txt.appendChild(b);
     txt.appendChild(document.createTextNode(' sobre o que você respondeu.'));
 
-    var dl = $('resp'), ul = $('chips');
-    dl.textContent = ''; ul.textContent = '';
-    if (feito.porta === 'eletroposto') {
-      linhaResp(dl, 'Eletroposto', CAMINHO[feito.caminho] || feito.caminho, 'ep-dd');
-      linhasEp(feito).forEach(function (l) { linhaResp(dl, l[0], l[1]); });
-    } else {
-      (feito.mobilidade || []).forEach(function (k) { chip(ul, MOB[k] || k); });
-      if (feito.outro) chip(ul, '“' + feito.outro.slice(0, 60) + (feito.outro.length > 60 ? '…' : '') + '”');
-      [OBJ[feito.objetivo], INV[feito.investimento], REC[feito.recurso]].forEach(function (t) { if (t) chip(ul, t, 'leve'); });
-    }
+    var ks = feito.naoSei ? [] : (feito.modelos || []).filter(function (k) { return NOME[k]; });
+    var box = $('fimEscolha'); box.textContent = '';
+    var e = escolhaHTML({ modelos: ks, naoSei: !ks.length });
+    while (e.firstChild) box.appendChild(e.firstChild);
+    var dl = $('resp'); dl.textContent = '';
+    var perfil = PERFIS[feito.objetivo];
+    if (perfil) linhaResp(dl, 'Para quê', perfil.nome);
+    var fx = rotFaixa(feito.objetivo, feito.investimento);
+    if (fx) linhaResp(dl, 'Quanto investir', fx);
+    if (REC[feito.recurso]) linhaResp(dl, 'Como pagar', REC[feito.recurso]);
     dl.hidden = !dl.children.length;
-    ul.hidden = !ul.children.length;
-    contar($('pos'), feito.posicao, agora && MOVE);
     window.scrollTo(0, 0);
     $('tFim').focus({ preventScroll: true });
   }
-  function contar(el, alvo, anima) {
-    if (!anima || alvo < 2) { el.textContent = String(alvo); return; }
-    var t0 = performance.now(), dur = Math.min(900, 400 + alvo * 4);
-    (function quadro(t) {
-      var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
-      el.textContent = String(Math.round(alvo * e));
-      if (p < 1) requestAnimationFrame(quadro);
-    })(t0);
-  }
 
+
+  $('seguir').addEventListener('click', function () { evt('interesse_seguir', {}); });
   $('compartilhar').addEventListener('click', function () {
     var url = LINK + '?utm_source=compartilhamento';
-    var dados = { title: 'Lista NEXUS', text: 'Lista NEXUS de eletroposto e mobilidade elétrica: carros, motos, bikes e carregadores. Entre na lista.', url: url };
+    var nomes = MODELOS.map(function (m) { return m.tipo ? 'o ' + m.tipo.toLowerCase() + ' ' + m.nome : m.nome; });
+    var lista = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes.join('');
+    var dados = { title: 'Minicarros elétricos NEXUS', text: 'Minicarros elétricos NEXUS: ' + lista + '. Escolha o seu.', url: url };
     evt('interesse_compartilhar', {});
     if (navigator.share) { navigator.share(dados).catch(function () {}); return; }
     copiar(url);
@@ -1476,46 +1296,50 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
       var r = document.execCommand('copy'); document.body.removeChild(t); return r;
     } catch (e) { return false; }
   }
-  if (!navigator.share) $('compartilhar').querySelector('span').textContent = 'Copiar o link da lista';
+  if (!navigator.share) $('compartilhar').querySelector('span').textContent = 'Copiar o link';
 
-  /* "Marcar mais coisas": volta para a tela 1 com as respostas limpas. Os dados
-     de contato ficam na tela. O backend só soma: nada do que já estava se perde. */
+  /* "Escolher outros modelos": volta para a tela 1 com as respostas limpas. Os
+     dados de contato ficam na tela. O backend só soma: nada do que já estava se perde. */
   function aplicar(e) {
     estado = vazio();
     Object.keys(estado).forEach(function (k) { if (e && e[k] != null) estado[k] = e[k]; });
-    if (typeof estado.respostas !== 'object' || !estado.respostas) estado.respostas = {};
-    caixasMob.forEach(function (c) { c.checked = estado.mobilidade.indexOf(c.value) >= 0; });
-    $('outro').value = estado.outro; $('contaOutro').textContent = estado.outro.length + ' de 300';
+    if (!Array.isArray(estado.modelos)) estado.modelos = [];
+    estado.modelos = estado.modelos.filter(function (k) { return NOME[k]; });
+    caixasMod.forEach(function (c) { c.checked = estado.modelos.indexOf(c.value) >= 0; });
+    $('nota').value = estado.nota || ''; $('contaNota').textContent = ($('nota').value.length) + ' de 250';
   }
   $('mudar').addEventListener('click', function () {
     try { localStorage.removeItem(CH_FEITO); } catch (e) {}
     aplicar(null);
     ultimoCorpo = null;
-    lerItens();
-    try { history.replaceState({ tela: 'porta' }, ''); } catch (e) {}
-    mostrar('porta');
+    lerModelos();
+    try { history.replaceState({ tela: 'modelos' }, ''); } catch (e) {}
+    mostrar('modelos');
   });
 
   /* ---------- volta de onde parou ---------- */
   var feito = null;
   try { feito = JSON.parse(localStorage.getItem(CH_FEITO) || 'null'); } catch (e) {}
-  if (feito && feito.posicao && feito.porta) {
+  if (feito && feito.ok) {
     feito.novo = false;
     final(feito, false);
   } else {
     var r = lerRascunho();
+    var naoSei = false;
     if (r && r.e) {
       aplicar(r.e);
+      naoSei = !!r.e.naoSei;
       CAMPOS.forEach(function (id) { if (typeof r[id] === 'string') $(id).value = r[id]; });
     }
-    lerItens();
-    mostrar('porta', { semAnim: true, semFoco: true });
+    lerModelos();
+    if (naoSei && !estado.modelos.length) { estado.naoSei = true; marcar(); }
+    mostrar('modelos', { semAnim: true, semFoco: true });
   }
 })();
 </script>
 
 <script>
-/* Pixel do conjunto "Eletroposto" (o mesmo do /io/eletroposto). Fora do
+/* Pixel (o mesmo de antes; o dono decide se troca de conjunto). Fora do
    localhost só. Aqui NUNCA track('Lead'): a conclusão sai como trackCustom. */
 if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
