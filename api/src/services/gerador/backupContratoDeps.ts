@@ -11,6 +11,9 @@ import { lerRotulos } from './docsRotulos';
 import { lerDocsComVersao, assinarVarios } from './docsClienteBanco';
 import { lerProposta, assinar, ARQUIVOS_SOLAR } from './dossieVenda';
 import { equipamentoDaProposta } from './trelloVendaSolar';
+import { COLUNAS_PROPOSTA as COLUNAS_DA_LINHA, type PropostaDaLinha } from './linhasGerador';
+import { trelloReal } from './backupContratoTrelloDeps';
+import { etiquetaDeLead } from '../agenda/origemEtiqueta';
 import type { DepsBackup, PropostaBackup, ArquivoDossieBackup } from './backupContrato';
 
 const LOTE = 150;
@@ -49,6 +52,30 @@ export const depsReais: DepsBackup = {
           qtd_inversor: eq?.qtdInversor ?? null, inversor: textoOuNull(eq?.inversor),
         });
       }
+    }
+    return mapa;
+  },
+
+  async propostasLinha(codigos) {
+    // O formato que `montarDerivada` lê (a mesma lista de colunas da linha do /gerador).
+    const mapa = new Map<string, PropostaDaLinha>();
+    for (let i = 0; i < codigos.length; i += LOTE) {
+      const { data, error } = await supabaseGerador.from('propostas').select(COLUNAS_DA_LINHA).in('codigo', codigos.slice(i, i + LOTE));
+      if (error) throw new Error(`propostas:${String((error as { code?: unknown }).code ?? 'desconhecido')}`);
+      for (const p of (data ?? []) as unknown as PropostaDaLinha[]) if (p && p.codigo) mapa.set(p.codigo, p);
+    }
+    return mapa;
+  },
+  trello: trelloReal,
+  async origens(ids) {
+    // `created_by` e `src` do card, pela MESMA regra da etiqueta de origem do dashboard. Sem lista de consultores: um nome de consultor sai como
+    // etiqueta própria (nunca "Solar Tráfego"), então não vira texto na coluna E.
+    const mapa = new Map<number, string>();
+    const unicos = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))];
+    for (let i = 0; i < unicos.length; i += LOTE) {
+      const { data, error } = await supabaseGerador.from('agendamentos').select('id, created_by, src').in('id', unicos.slice(i, i + LOTE));
+      if (error) throw new Error('origens');
+      for (const r of (data ?? []) as unknown as Array<{ id: number; created_by: unknown; src: unknown }>) mapa.set(r.id, etiquetaDeLead(r.created_by, r.src, new Set()));
     }
     return mapa;
   },
