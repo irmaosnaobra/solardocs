@@ -8,11 +8,44 @@ import { Router, Request, Response } from 'express';
 import { logger } from '../utils/logger';
 import {
   igEnv, verifyHmac, authorizeUrl, exchangeCode, exchangeLongToken, getMe,
-  saveIgConfig, subscribeApps, getIgConfig, getMedia, getInsights,
+  registrarContaOAuth, subscribeApps, getIgConfig, getMedia, getInsights,
+  getIgConfigPorIgUserId, contaDeConfig, registrarContaDesconhecida, registrarEntryDesconhecido, IgConta,
 } from '../services/instagram/igClient';
 import { handleComment, handleMessage, drainIgQueue } from '../services/instagram/igEngine';
 
 const router = Router();
+
+/**
+ * De qual conta é este evento do webhook? A IO nunca pode ficar muda, então a regra é "conta conhecida de fora ganha;
+ * o resto é da conta padrão":
+ *   1. algum id candidato casa com uma conta CONHECIDA do ig_config que NÃO é a padrão → é dela. Se ela está
+ *      desligada (ativo=false) o evento é ignorado e fica um `conta_desconhecida` (motivo `desligada`): ele NÃO cai na IO;
+ *   2. casa com a padrão → a padrão;
+ *   3. não casa com nenhuma conta conhecida → a padrão (o comportamento de sempre) e o id fica registrado em
+ *      `entry_id_desconhecido` (uma vez por id por hora).
+ * Candidatos: `entry.id`; em DM, também `recipient.id` (a nossa conta); em eco, `sender.id` (a nossa conta).
+ * (O `entry.id` do webhook nunca foi medido nos eventos da IO; o `recipient.id` das DMs dela é o ig_user_id da linha 1.)
+ */
+async function contaDoEvento(
+  candidatos: unknown[], padrao: Awaited<ReturnType<typeof getIgConfig>>, onde: string,
+): Promise<IgConta | null> {
+  const ids = [...new Set(candidatos.map(x => (x == null ? '' : String(x).trim())).filter(Boolean))];
+  const idPadrao = padrao?.ig_user_id ? String(padrao.ig_user_id) : '';
+  let casouPadrao = !ids.length;                      // evento sem nenhum id: compatibilidade, vai pra padrão
+  const desconhecidos: string[] = [];
+  for (const id of ids) {
+    if (idPadrao && id === idPadrao) { casouPadrao = true; continue; }
+    const outra = await getIgConfigPorIgUserId(id);
+    if (!outra) { desconhecidos.push(id); continue; }
+    if (outra.id === 1 || outra.id == null) { casouPadrao = true; continue; }          // a linha 1 é sempre a padrão
+    if (outra.ativo === false) { await registrarContaDesconhecida(id, 'desligada'); return null; }
+    return contaDeConfig(outra, false);
+  }
+  if (!casouPadrao) for (const id of desconhecidos) await registrarEntryDesconhecido(id, onde);
+  if (padrao && padrao.ativo === false) { await registrarContaDesconhecida(idPadrao, 'conta_padrao_desligada'); return null; }
+  // Sem config da padrão no banco: segue como antes, com ig_user_id vazio.
+  return padrao ? contaDeConfig(padrao, true) : { id: 1, ig_user_id: '', padrao: true, pausa_humano_horas: null };
+}
 
 // Handshake de verificação do webhook (GET).
 router.get('/webhook', (req: Request, res: Response): void => {
@@ -47,14 +80,18 @@ router.post('/webhook', async (req: Request, res: Response): Promise<void> => {
 
   // Responde já; mas enfileira ANTES de encerrar (serverless congela após a resposta).
   try {
-    const cfg = await getIgConfig();
-    const ownIgId = cfg?.ig_user_id || '';
+    const padrao = await getIgConfig();
     for (const entry of body.entry || []) {
-      for (const change of entry.changes || []) {
-        if (change.field === 'comments' && change.value) await handleComment(change.value, ownIgId);
+      const comentarios = (entry.changes || []).filter((c: any) => c?.field === 'comments' && c.value);
+      if (comentarios.length) {
+        const contaEntry = await contaDoEvento([entry?.id], padrao, 'entry');
+        if (contaEntry) for (const change of comentarios) await handleComment(change.value, contaEntry);
       }
       for (const msg of entry.messaging || []) {
-        await handleMessage(msg, ownIgId);
+        // Eco: a nossa conta é o `sender`; mensagem recebida: é o `recipient`.
+        const eco = !!msg?.message?.is_echo;
+        const conta = await contaDoEvento([entry?.id, eco ? msg?.sender?.id : msg?.recipient?.id], padrao, 'messaging');
+        if (conta) await handleMessage(msg, conta);
       }
     }
   } catch (err) {
@@ -78,14 +115,16 @@ router.get('/oauth/callback', async (req: Request, res: Response): Promise<void>
     const { token: shortToken } = await exchangeCode(code);
     const { token, expiresIn } = await exchangeLongToken(shortToken);
     const me = await getMe(token);
-    await saveIgConfig({
-      ig_user_id: me.user_id, username: me.username, name: me.name,
+    // Upsert por ig_user_id: reconectar a IO atualiza a linha dela; conta nova entra numa linha nova,
+    // DESLIGADA (ativo=false). Nunca grava no id 1 uma conta de outro ig_user_id.
+    const r = await registrarContaOAuth({
+      ig_user_id: String(me.user_id), username: me.username, name: me.name,
       profile_picture_url: me.profile_picture_url, access_token: token,
       token_expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
     });
     await subscribeApps(me.user_id, token);
     const dash = (process.env.DASHBOARD_URL || 'https://solardoc.app').replace(/\/$/, '');
-    res.redirect(`${dash}/gerador?ig=conectado`);
+    res.redirect(`${dash}/gerador?ig=${r.criada ? 'conta-nova' : 'conectado'}`);
   } catch (err: any) {
     logger.error('ig', 'oauth callback falhou', err);
     res.status(500).send('Falha ao conectar o Instagram: ' + String(err?.message || err));

@@ -20,6 +20,26 @@ export const IG_SCOPES = 'instagram_business_basic,instagram_business_manage_mes
 export interface IgConfig {
   ig_user_id?: string; username?: string; name?: string;
   profile_picture_url?: string; access_token?: string; token_expires_at?: string;
+  // Várias contas (02/12/2026). Linhas antigas (e bancos sem a migration) não trazem
+  // estas colunas: `ativo` ausente conta como ligado, `pausa_humano_horas` ausente = nunca pausa.
+  id?: number; marca?: string | null; ativo?: boolean | null; pausa_humano_horas?: number | null;
+}
+
+/** A conta que um evento ou um item da fila pertence. `padrao` = a @irmaosnaobra__ (ig_config id 1). */
+export interface IgConta {
+  id: number | null; ig_user_id: string; token?: string;
+  padrao: boolean; pausa_humano_horas: number | null; marca?: string | null;
+}
+
+/** Monta o objeto de conta a partir da linha do ig_config. */
+export function contaDeConfig(cfg: IgConfig, padrao: boolean): IgConta {
+  const h = Number(cfg.pausa_humano_horas);
+  // Conta que NÃO é a padrão sem prazo na linha: pausa de 24 h. A padrão (IO) sem prazo continua sem pausa (como hoje).
+  const pausa = Number.isFinite(h) && h > 0 ? h : (padrao ? null : 24);
+  return {
+    id: cfg.id ?? null, ig_user_id: String(cfg.ig_user_id || ''), token: cfg.access_token,
+    padrao, pausa_humano_horas: pausa, marca: cfg.marca ?? null,
+  };
 }
 
 export function igEnv() {
@@ -32,10 +52,53 @@ export function igEnv() {
   };
 }
 
-/** Config da conta conectada (com token). Só servidor. */
+/** Config da conta PADRÃO (@irmaosnaobra__, id 1), com token. Só servidor. */
 export async function getIgConfig(): Promise<IgConfig | null> {
   const { data } = await supabase.from('ig_config').select('*').eq('id', 1).maybeSingle();
   return (data as IgConfig) || null;
+}
+/** Mesmo que getIgConfig, com o nome do plano multiconta. */
+export const getIgConfigPadrao = getIgConfig;
+
+/** Config de uma conta pelo ig_user_id (o `entry.id` do webhook). Não filtra por `ativo`: quem chama decide. */
+export async function getIgConfigPorIgUserId(igUserId: string): Promise<IgConfig | null> {
+  if (!igUserId) return null;
+  const { data } = await supabase.from('ig_config').select('*').eq('ig_user_id', String(igUserId)).maybeSingle();
+  return (data as IgConfig) || null;
+}
+
+/** Todas as contas ligadas (ativo != false), a padrão primeiro. */
+export async function listarContasAtivas(): Promise<IgConfig[]> {
+  const { data } = await supabase.from('ig_config').select('*').order('id', { ascending: true });
+  return ((data as IgConfig[]) || []).filter(c => c && c.ativo !== false);
+}
+
+/** Todas as contas com token, ligadas ou não (renovar o token de uma conta desligada não custa nada e evita perder o login). */
+export async function listarContasComToken(): Promise<IgConfig[]> {
+  const { data } = await supabase.from('ig_config').select('*').order('id', { ascending: true });
+  return ((data as IgConfig[]) || []).filter(c => c && c.access_token);
+}
+
+/**
+ * `entry.id` que não é de nenhuma conta conhecida: o evento segue pra conta padrão (como sempre foi) e o id fica
+ * registrado em ig_events, no máximo UMA vez por id por hora (o webhook não pode encher a tabela).
+ */
+export async function registrarEntryDesconhecido(id: string, onde: string): Promise<void> {
+  try {
+    const chave = `ig_entry_desc:${id}`;
+    const { data } = await supabase.from('system_state').select('updated_at').eq('key', chave).maybeSingle();
+    const quando = data?.updated_at ? new Date(data.updated_at).getTime() : NaN;
+    if (Number.isFinite(quando) && Date.now() - quando < 3600 * 1000) return;
+    const agora = new Date().toISOString();
+    await supabase.from('system_state').upsert({ key: chave, value: agora, updated_at: agora }, { onConflict: 'key' });
+    await supabase.from('ig_events').insert({ tipo: 'entry_id_desconhecido', ref: null, raw: { id, onde } });
+  } catch (err) { logger.error('ig', 'registrar entry desconhecido falhou', err); }
+}
+
+/** Webhook de uma conta que a gente não atende (desconhecida ou desligada): fica registrado, nada é respondido. */
+export async function registrarContaDesconhecida(entryId: string, motivo: string): Promise<void> {
+  try { await supabase.from('ig_events').insert({ tipo: 'conta_desconhecida', ref: null, raw: { entry_id: entryId, motivo } }); }
+  catch (err) { logger.error('ig', 'registrar conta desconhecida falhou', err); }
 }
 
 // ── HMAC do webhook (X-Hub-Signature-256) ───────────────────────────────────
@@ -105,9 +168,34 @@ export async function subscribeApps(igUserId: string, token: string): Promise<vo
   if (!r.ok) logger.error('ig', 'subscribeApps falhou', j);
 }
 
-/** Salva/atualiza a config da conta (após OAuth). */
+/** Salva/atualiza a config da conta PADRÃO (id 1). Quem conecta pelo OAuth usa registrarContaOAuth. */
 export async function saveIgConfig(cfg: IgConfig): Promise<void> {
   await supabase.from('ig_config').upsert({ id: 1, ...cfg, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+}
+
+/**
+ * Callback do OAuth: grava a conta conectada SEM nunca sobrescrever outra.
+ *   • ig_user_id já existe → atualiza token/validade/@ dessa linha (reconectar a IO continua funcionando);
+ *   • nada gravado ainda na conta padrão → primeira conexão, vira o id 1 (como sempre foi);
+ *   • ig_user_id novo → linha nova com ativo=false (alguém liga à mão depois de conferir o @).
+ * O id 1 só muda se o ig_user_id for o dele (ou se ele ainda estiver vazio).
+ */
+export async function registrarContaOAuth(cfg: IgConfig & { ig_user_id: string }): Promise<{ criada: boolean; ativo: boolean }> {
+  const agora = new Date().toISOString();
+  const { data: existente } = await supabase.from('ig_config').select('id, ig_user_id, ativo').eq('ig_user_id', cfg.ig_user_id).maybeSingle();
+  if (existente) {
+    await supabase.from('ig_config').update({ ...cfg, updated_at: agora }).eq('id', existente.id);
+    return { criada: false, ativo: existente.ativo !== false };
+  }
+  const padrao = await getIgConfig();
+  if (!padrao || !padrao.ig_user_id) { await saveIgConfig(cfg); return { criada: false, ativo: true }; }
+  await supabase.from('ig_config').insert({ ...cfg, ativo: false, updated_at: agora });
+  return { criada: true, ativo: false };
+}
+
+/** Grava o token renovado de uma conta (pela linha, não pelo id fixo 1). */
+export async function atualizarTokenConta(id: number, token: string, expiraEm: string): Promise<void> {
+  await supabase.from('ig_config').update({ access_token: token, token_expires_at: expiraEm, updated_at: new Date().toISOString() }).eq('id', id);
 }
 
 /** Métricas da conta: perfil (seguidores/posts) + alcance (precisa scope insights). */
@@ -220,6 +308,20 @@ export function buildMessage(p: MsgPayload): any {
   return msg;
 }
 
+/**
+ * A pessoa já segue a conta? `is_user_follow_business` do perfil dela (pelo IGSID, com o token da conta).
+ * null = não deu pra saber (erro, timeout, sem permissão): quem chama trata como "não sei" e ENVIA.
+ */
+export async function pessoaSegue(igsid: string, token: string): Promise<boolean | null> {
+  try {
+    const p = new URLSearchParams({ fields: 'is_user_follow_business', access_token: token });
+    const r = await fetch(`${GRAPH}/${igsid}?${p.toString()}`, { signal: AbortSignal.timeout(8000) });
+    const j = await r.json() as any;
+    if (!r.ok || typeof j?.is_user_follow_business !== 'boolean') return null;
+    return j.is_user_follow_business;
+  } catch { return null; }
+}
+
 /** Resposta da Meta a um envio. message_id só vem quando ela ACEITOU e criou a mensagem. */
 export interface EnvioResposta { message_id?: string; recipient_id?: string; id?: string; [k: string]: any }
 
@@ -252,7 +354,27 @@ async function sendMessageRaw(igUserId: string, recipient: Record<string, string
     throw err;
   }
   if (!r.ok) throw new Error(`sendMessage ${r.status}: ${t.slice(0, 200)}`);
-  try { return JSON.parse(t) as EnvioResposta; } catch { return {}; }
+  let resp: EnvioResposta = {};
+  try { resp = JSON.parse(t) as EnvioResposta; } catch { /* corpo sem JSON: segue sem message_id */ }
+  await registrarMidDoRobo(resp.message_id, igUserId);
+  return resp;
+}
+
+/**
+ * Livro curto de mensagens que o ROBÔ mandou (`ig_bot_mid:<message_id>`, vale 1 h). TODO envio passa por
+ * sendMessageRaw (fila, prospecção, resposta direta), então o eco de qualquer um deles é reconhecido como do robô
+ * e nunca vira "a equipe respondeu" (pausa humana). Só grava quando a conta tem pausa humana efetiva; a drenagem apaga os de mais de 2 h. Falha ao gravar não derruba o envio.
+ */
+export const chaveMidRobo = (mid: string): string => `ig_bot_mid:${mid}`;
+async function registrarMidDoRobo(mid: string | undefined, igUserId: string): Promise<void> {
+  if (!mid) return;
+  try {
+    // Só serve a quem tem pausa humana: sem prazo efetivo na conta (a IO de hoje), o eco nunca é lido e nada é gravado.
+    const { data: cfg } = await supabase.from('ig_config').select('id, ig_user_id, pausa_humano_horas').eq('ig_user_id', String(igUserId)).maybeSingle();
+    if (!cfg || !contaDeConfig(cfg as IgConfig, (cfg as IgConfig).id === 1).pausa_humano_horas) return;
+    const agora = new Date().toISOString();
+    await supabase.from('system_state').upsert({ key: chaveMidRobo(mid), value: '1', updated_at: agora }, { onConflict: 'key' });
+  } catch (err) { logger.error('ig', 'registrar mid do robô falhou', err); }
 }
 
 /**
