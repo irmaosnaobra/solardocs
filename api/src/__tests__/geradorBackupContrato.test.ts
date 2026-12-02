@@ -56,6 +56,12 @@ function deps(sobre: Partial<DepsBackup> = {}): DepsBackup {
     dossie: async () => [{ slot: 'documento', path: 'P123/doc.pdf', nome: 'cnh.pdf', tipo: '', bytes: 50, em: '2026-11-25T10:00:00Z' }],
     assinarFichas: async (cams) => new Map(cams.map((c) => [c, `https://assinada.test/fichas/${c}?t=segredo-da-url`])),
     assinarDossie: async (p) => `https://assinada.test/dossie/${p}?t=segredo-da-url`,
+    propostasLinha: async () => new Map(),
+    origens: async () => new Map(),
+    trello: {
+      ativo: () => false, cartaoDoRegistro: async () => null, quadro: async () => { throw new Error('trello'); },
+      cartao: async () => { throw new Error('trello'); }, acoes: async () => [], anexos: async () => [],
+    },
     ...sobre,
   };
 }
@@ -119,7 +125,7 @@ describe('manifesto', () => {
     expect(Number.isFinite(Date.parse(r.body.gerado_em))).toBe(true);
     expect(r.body.clientes.map((c: { codigo: string }) => c.codigo)).toEqual(['0067', '0068']);
     const c = r.body.clientes[0];
-    expect(Object.keys(c).sort()).toEqual(['arquivos', 'atualizado_em', 'card', 'cidade', 'codigo', 'dados', 'dados_hash', 'links', 'nome', 'uf']);
+    expect(Object.keys(c).sort()).toEqual(['arquivos', 'atualizado_em', 'card', 'cidade', 'codigo', 'dados', 'dados_hash', 'linha_planilha', 'links', 'nome', 'trello', 'uf']);
     expect(c).toMatchObject({ codigo: '0067', card: '1814', nome: 'Charley', cidade: 'Uberlândia', uf: 'MG', atualizado_em: '2026-12-01T11:00:00.000Z' });
     expect(c.erro_parcial).toBeUndefined();
     expect(c.dados_hash).toMatch(/^[0-9a-f]{64}$/);
@@ -130,7 +136,7 @@ describe('manifesto', () => {
     expect(c.dados.nomes_dos_documentos).toEqual({ [CAM_A]: 'Contrato Charley' });
     expect(c.links).toEqual([{ rotulo: 'KMZ do local', url: 'https://exemplo.test/kmz-do-charley' }]);
     expect(JSON.stringify(r.body)).not.toMatch(/"sig"|ASSINATURA|SECRETA/);
-    expect(JSON.stringify(r.body)).not.toContain('34999990000');   // telefone do card não sai; só o que está no cadastro
+    expect(JSON.stringify(c.dados)).not.toContain('34999990000');   // o telefone do card não entra em `dados` (a CONTATO da planilha é a letra L de `linha_planilha`)
   });
 
   it('arquivos: fichas-docs e dossiê, sem apagado nem caminho alheio, com URL assinada', async () => {
@@ -249,7 +255,7 @@ describe('manifesto', () => {
     await request(a).get(ROTA).set(com(TOKEN));
     const linhas = logs.filter((l) => l.includes('[backup-contrato]'));
     expect(linhas).toHaveLength(1);
-    expect(linhas[0]).toMatch(/^\[backup-contrato\] acesso em=\d{4}-\d{2}-\d{2}T[\d:.]+Z ip=[0-9a-f:.]+ clientes=2 arquivos=3$/);
+    expect(linhas[0]).toMatch(/^\[backup-contrato\] acesso em=\d{4}-\d{2}-\d{2}T[\d:.]+Z ip=[0-9a-f:.]+ clientes=2 arquivos=3 trello_erro=1$/);
     const tudo = logs.join('\n');
     for (const proibido of ['Charley', 'Souza', '123.456.789-09', 'assinada.test', 'segredo-da-url', TOKEN, 'Bearer', 'Rua das Flores']) expect(tudo).not.toContain(proibido);
   });

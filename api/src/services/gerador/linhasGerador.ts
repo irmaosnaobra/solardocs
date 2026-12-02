@@ -305,7 +305,7 @@ async function cadastrosDe(ids: number[]): Promise<{ mapa: Map<number, Cadastro>
   }
 }
 
-const COLUNAS_PROPOSTA = 'codigo, vendido, valor_vendido, forma_pagamento, cliente_cidade, cliente_uf, qtd_placas, inversor, qtd_inversor, '
+export const COLUNAS_PROPOSTA = 'codigo, vendido, valor_vendido, forma_pagamento, cliente_cidade, cliente_uf, qtd_placas, inversor, qtd_inversor, '
   + 'consultor_nome, fase, tab:dados->tab, item:dados->item, qtdInvDados:dados->>qtdInv, '
   + 'dQtdPlaca:dados->dossie->campos->>qtd_placa, dMarcaPlaca:dados->dossie->campos->>marca_placa, '
   + 'dQtdInversor:dados->dossie->campos->>qtd_inversor, dMarcaInversor:dados->dossie->campos->>marca_inversor';

@@ -19,6 +19,9 @@ import type { CardVendido } from './fichaEletroposto';
 import { cidadeUfDoCard, nomeCurto } from './linhasGerador';
 import { cidadeUfDoEndereco } from './trelloVendaSolar';
 import { ARQUIVOS_SOLAR } from './dossieVenda';
+import { cartaoConfiavel } from './vendaSolarCodigo';
+import type { PropostaDaLinha } from './linhasGerador';
+import { lerTrelloComPrazo, montarLinhaPlanilha, type DepsTrello, type TrelloManifesto } from './backupContratoLinha';
 
 export const SEGUNDOS_URL_BACKUP = 900;   // 15 min
 
@@ -39,6 +42,11 @@ export interface DepsBackup {
   gestaoCliente(codigos: string[]): Promise<Map<string, RegistroGestao>>;
   gestaoGerador(cards: number[]): Promise<Map<number, RegistroGestao>>;
   propostas(codigos: string[]): Promise<Map<string, PropostaBackup>>;
+  /** As mesmas propostas no formato que `montarDerivada` lê (a linha da planilha). */
+  propostasLinha(codigos: string[]): Promise<Map<string, PropostaDaLinha>>;
+  trello: DepsTrello;
+  /** A etiqueta de origem de cada card (`etiquetaDeLead` sobre `created_by` e `src`). Só alimenta a coluna E. */
+  origens(ids: number[]): Promise<Map<number, string>>;
   cadastro(card: number): Promise<Cadastro>;
   docs(card: number): Promise<RegistroDocs>;
   rotulos(card: number): Promise<Rotulos>;
@@ -56,8 +64,19 @@ export interface ArquivoManifesto {
 export interface ClienteManifesto {
   codigo: string; card: string; nome: string; cidade: string; uf: string; atualizado_em: string | null; dados_hash: string;
   dados: Record<string, unknown>; arquivos: ArquivoManifesto[]; links: Array<{ rotulo: string; url: string }>; erro_parcial?: true; arquivos_com_erro?: number;
+  /** Letra da planilha -> texto, só o que o /gerador e o Trello sabem preencher (veja `backupContratoLinha.ts`). Ausente quando não deu para montar. */
+  linha_planilha?: Record<string, string>;
+  /** O estágio no Trello; null quando o cliente não tem card confiável. */
+  trello: TrelloManifesto | null;
 }
 export interface Manifesto { gerado_em: string; clientes: ClienteManifesto[] }
+export interface OpcoesManifesto {
+  /** Só estes códigos (4 dígitos, sem #). Ausente = todos. */
+  codigos?: ReadonlySet<string>;
+  /** Prazo TOTAL da parte do Trello, em ms (padrão 60 s). Passado o prazo, os clientes que faltam saem com `trello_erro`. */
+  prazoTrelloMs?: number;
+}
+export const PRAZO_TRELLO_MS = 60_000;
 
 // ── Peças puras ──────────────────────────────────────────────────────────────
 
@@ -118,6 +137,14 @@ const valoresDoCadastro = (c: Cadastro | null): Record<string, string> => {
 interface Lote {
   cards: Map<number, CardVendido>; ligacoes: Map<number, Ligacao>; gestaoCliente: Map<string, RegistroGestao>;
   gestaoGerador: Map<number, RegistroGestao>; propostas: Map<string, PropostaBackup>;
+  propostasLinha: Map<string, PropostaDaLinha>;
+  origens: Map<number, string>;
+  /** A consulta `propostasLinha` falhou: quem depende de proposta fica sem `linha_planilha`. */
+  linhaIndisponivel: boolean;
+  /** O instante (ms) em que acaba o prazo do Trello. */
+  prazoTrello: number;
+  /** O mapa idList -> nome do quadro, lido UMA vez por manifesto e dividido entre os clientes. */
+  quadro: () => Promise<ReadonlyMap<string, string>>;
 }
 
 async function umCliente(reg: RegistroCodigo, lote: Lote, deps: DepsBackup, parcialDoLote: boolean): Promise<ClienteManifesto> {
@@ -206,12 +233,37 @@ async function umCliente(reg: RegistroCodigo, lote: Lote, deps: DepsBackup, parc
     }
   }
 
+  // Linha da planilha e estágio no Trello (campos novos; o resto do cliente não depende deles). Erro do Trello NÃO deixa o cliente parcial.
+  let trello: TrelloManifesto | null = null;
+  let leuTrello = false;
+  let cartaoId: string | null = null;
+  try {
+    const candidato = lig?.trello_card ?? await deps.trello.cartaoDoRegistro(card).catch(() => null);
+    // A mesma regra de confiança das linhas do /gerador: nasceu depois do corte, ou o número foi adotado do Trello pelo alocador.
+    if (candidato && (cartaoConfiavel(candidato) || reg.origem === 'trello')) {
+      cartaoId = candidato;
+      trello = await lerTrelloComPrazo(deps.trello, lote.quadro, candidato, lote.prazoTrello);
+      leuTrello = !trello.trello_erro;
+    }
+  } catch { trello = null; }
+  // Sem `linha_planilha` (e sem `erro_parcial`) quando a consulta das propostas falhou para quem depende dela, ou se a montagem lançar.
+  let linha: Record<string, string> | null = null;
+  try {
+    if (lote.linhaIndisponivel && lig?.proposta) throw new Error('sem_proposta');
+    const p = lig?.proposta ? lote.propostasLinha.get(lig.proposta) ?? null : null;
+    linha = montarLinhaPlanilha({
+      codigo: reg.codigo, cartaoId, cad, origem: lote.origens.get(card) ?? null, proposta: p && p.vendido ? p : null, trello: leuTrello ? trello : null,
+      card: cardAgenda ?? { id: card, cliente_nome: null, cliente_telefone: null, cidade: null, vendedor_nome: null, created_by: null, status: null, created_at: null },
+    });
+  } catch { linha = null; }
+
   const atualizado = maisRecente(
     reg.em, cad?.em, rot?.em, lig?.em, lote.gestaoCliente.get(reg.codigo)?.em, lote.gestaoGerador.get(card)?.em,
     ...arquivos.map((a) => a.criado_em), ...Object.values(docs?.links ?? {}).map((l) => l.em),
   );
   return {
     codigo: digitos, card: String(card), nome, cidade, uf, atualizado_em: atualizado, dados_hash: hashDosDados(dados), dados, arquivos, links,
+    ...(linha ? { linha_planilha: linha } : {}), trello,
     ...(parcial || comErro ? { erro_parcial: true as const } : {}),
     ...(comErro ? { arquivos_com_erro: comErro } : {}),
   };
@@ -228,8 +280,10 @@ async function emFilas<T, R>(itens: T[], quantos: number, f: (x: T) => Promise<R
 }
 
 /** O manifesto de todos os clientes com código. Lança só se a LISTA de códigos não puder ser lida. */
-export async function montarManifesto(deps: DepsBackup, agora: Date = new Date()): Promise<Manifesto> {
-  const regs = (await deps.registros()).slice().sort((a, b) => a.codigo.localeCompare(b.codigo));
+export async function montarManifesto(deps: DepsBackup, agora: Date = new Date(), opcoes: OpcoesManifesto = {}): Promise<Manifesto> {
+  const regs = (await deps.registros())
+    .filter((r) => !opcoes.codigos || opcoes.codigos.has(r.codigo.replace(/\D/g, '')))
+    .sort((a, b) => a.codigo.localeCompare(b.codigo));
   let parcial = false;
   const lote = async <T>(f: () => Promise<T>, vazio: T): Promise<T> => { try { return await f(); } catch { parcial = true; return vazio; } };
   const cards = regs.map((r) => r.card);
@@ -243,12 +297,19 @@ export async function montarManifesto(deps: DepsBackup, agora: Date = new Date()
     () => deps.propostas([...new Set(cards.map((c) => ligacoes.get(c)?.proposta).filter((p): p is string => !!p))]),
     new Map<string, PropostaBackup>(),
   );
-  const l: Lote = { cards: cardsMapa, ligacoes, gestaoCliente, gestaoGerador, propostas };
+  const codigosDasPropostas = [...new Set(cards.map((c) => ligacoes.get(c)?.proposta).filter((p): p is string => !!p))];
+  let linhaIndisponivel = false;
+  const propostasLinha = await deps.propostasLinha(codigosDasPropostas).catch(() => { linhaIndisponivel = true; return new Map<string, PropostaDaLinha>(); });
+  // A origem só alimenta a coluna E: se não vier, a E fica sem valor (não é erro do cliente).
+  const origens = await deps.origens(cards).catch(() => new Map<number, string>());
+  let quadroLido: Promise<ReadonlyMap<string, string>> | null = null;
+  const quadro = (): Promise<ReadonlyMap<string, string>> => (quadroLido ??= deps.trello.quadro());
+  const l: Lote = { cards: cardsMapa, ligacoes, gestaoCliente, gestaoGerador, propostas, propostasLinha, origens, linhaIndisponivel, quadro, prazoTrello: Date.now() + (opcoes.prazoTrelloMs ?? PRAZO_TRELLO_MS) };
   const clientes = await emFilas(regs, 4, async (r) => {
     try { return await umCliente(r, l, deps, parcial); } catch {
       const digitos = r.codigo.replace(/\D/g, '');
       const dados = { codigo: digitos, card: r.card };
-      return { codigo: digitos, card: String(r.card), nome: `Cliente ${digitos}`, cidade: '', uf: '', atualizado_em: null, dados_hash: hashDosDados(dados), dados, arquivos: [], links: [], erro_parcial: true as const };
+      return { codigo: digitos, card: String(r.card), nome: `Cliente ${digitos}`, cidade: '', uf: '', atualizado_em: null, dados_hash: hashDosDados(dados), dados, arquivos: [], links: [], trello: null, erro_parcial: true as const };
     }
   });
   return { gerado_em: agora.toISOString(), clientes };
