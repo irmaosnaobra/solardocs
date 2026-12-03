@@ -493,15 +493,32 @@ describe('catálogo e envio', () => {
     const chave = h.linhas.get('docs_cliente:vendasolar:201')!.value as { arquivos: any[] };
     expect(chave.arquivos).toHaveLength(1);
     expect(JSON.stringify(chave)).not.toMatch(/Ana|CNH/);
-    // item de um só arquivo ocupado
-    expect((await post('/clientes/vendasolar/201/docs/upload-url', { slot: 'documento_titular_uc', mime: 'image/jpeg', bytes: 5 })).status).toBe(409);
+    // documento do titular da homologação aceita vários (frente e verso): o 2º envio não é recusado
+    expect((await post('/clientes/vendasolar/201/docs/upload-url', { slot: 'documento_titular_uc', mime: 'image/jpeg', bytes: 5 })).status).toBe(200);
     // mover entre itens da linha, renomear, remover
     const id = chave.arquivos[0].id;
     expect((await request(app).patch(`/gerador/clientes/vendasolar/201/docs/${id}`).set('Authorization', NILCE).send({ slot: 'documento_titular', rotulo: 'CNH da Ana' })).status).toBe(200);
     expect((await docs(201)).body.arquivos[0]).toMatchObject({ slot: 'documento_titular', rotulo: 'CNH da Ana', rotulo_fonte: 'manual' });
+    // item de um só arquivo ocupado
+    expect((await post('/clientes/vendasolar/201/docs/upload-url', { slot: 'documento_titular', mime: 'image/jpeg', bytes: 5 })).status).toBe(409);
     expect(h.cad.has('vendasolar/201.docs.json')).toBe(true);
     expect((await del(`/clientes/vendasolar/201/docs/${id}`)).status).toBe(200);
     expect((await docs(201)).body.arquivos).toEqual([]);
+  });
+  it('documento do titular da homologação aceita vários arquivos (frente e verso): os dois ficam gravados e o relatório numera -1 e -2', async () => {
+    await ligar(201, { proposta: 'P1' });
+    expect((await put('/clientes/vendasolar/201/cadastro', { campos: { nome: 'Ana Souza', titular_conta: 'maria souza', homologacao_mesmo: 'outra_pessoa' } })).status).toBe(200);
+    for (const [uuid, ordem] of [[U1, 'frente'], [U2, 'verso']]) {
+      const caminho = `vendasolar/201/${uuid}.jpg`;
+      h.objetos.set(caminho, JPG);
+      const reg = await post('/clientes/vendasolar/201/docs', { slot: 'documento_titular_uc', caminho, nome: `${ordem}.jpg` });
+      expect(reg.status, ordem).toBe(200);
+    }
+    const chave = h.linhas.get('docs_cliente:vendasolar:201')!.value as { arquivos: any[] };
+    expect(chave.arquivos.filter((a) => a.slot === 'documento_titular_uc')).toHaveLength(2);
+    const rel = await get('/clientes/vendasolar/201/relatorio');
+    expect(rel.status).toBe(200);
+    expect(rel.body.documentos.filter((d: any) => d.slot === 'documento_titular_uc').map((d: any) => d.arquivo).sort()).toEqual(['2-documento-com-foto-1', '2-documento-com-foto-2']);
   });
   it('KMZ do local: aceita .kmz e .kml (inclusive zip/octet-stream com a extensão certa), recusa o resto e SÓ vale neste item', async () => {
     const up = (slot: string, corpo: Record<string, unknown>) => post('/clientes/vendasolar/201/docs/upload-url', { slot, bytes: 50, ...corpo });

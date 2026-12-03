@@ -343,6 +343,8 @@
       '.jor-doc-est .st-ped{color:var(--io-azul-tx)}',
       '.jor-doc-est .st-ok{color:var(--io-ok-fg)}',
       '.jor-doc .jor-anexo{padding:0;border:0}',
+      '.jor-anexos{display:flex;flex-direction:column;gap:8px;min-width:0}',
+      '.jor-anexo-mais{min-height:44px;width:100%}',
       '.jor-papel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:12px 14px;border-top:1px solid var(--n-bd)}',
       '.jor-papel:first-child{border-top:0}',
       '.jor-papel-ac{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end}',
@@ -1285,7 +1287,7 @@
     ck = ck || chave;
     var card = String(O.card);
     var a0 = arquivoDoSlot(chave, id);
-    var nome = (a0 && !a0.fora && (a0.rotulo || a0.nome)) || rotulo;
+    var nome = (a0 && !a0.fora && (id != null ? (a0.nome || a0.rotulo) : (a0.rotulo || a0.nome))) || rotulo;   // item com vários arquivos: o nome do arquivo, que é o que a pessoa vê na linha
     var dlgEl = null;
     var id0 = (a0 && !a0.fora && a0.id != null) ? String(a0.id) : '';   // o arquivo que a pessoa viu no diálogo: é ele que sai, nenhum outro
     dialogo('Apagar arquivo', function (c) {
@@ -3281,7 +3283,7 @@
     var est = el('div', 'jor-doc-est');
     est.appendChild(el('span', 'st ' + (rec ? 'st-ok' : ped ? 'st-ped' : 'st-falta'), rec ? 'Recebido' : ped ? 'Pedido' + (ped.em ? ' em ' + dataCurta(ped.em) : '') : 'Falta'));
     info.appendChild(est); row.appendChild(info);
-    row.appendChild(anexo(slot, p.rot, rec, { compacto: true }));
+    row.appendChild(anexoDoSlot(slot, p.rot, rec));
     if (O.lendo && O.lendo.slot === slot && O.lendo.card === String(O.card)) {
       var ld = el('p', 'jor-lendo'); ld.setAttribute('role', 'status'); ld.appendChild(el('i')); ld.appendChild(document.createTextNode('Lendo o documento…')); row.appendChild(ld);
     }
@@ -3432,6 +3434,61 @@
     }
     c.appendChild(lista);
   }
+  // ── Item que aceita vários arquivos na linha de um documento (ex.: identidade, frente e verso) ──
+  // Quem diz se o item aceita vários é o servidor (docs.slots[].varios, do catálogo docsCliente). Antes do quadro carregar, vale esta lista.
+  var SLOTS_VARIOS = ['documento_titular_uc', 'documento_outra_pessoa', 'documento_imovel'];
+  function slotVarios(chave) {
+    var st = quadroDoCard();
+    var s = (st && st.docs && Array.isArray(st.docs.slots)) ? st.docs.slots.filter(function (x) { return x && x.chave === chave; })[0] : null;
+    return s ? s.varios === true : SLOTS_VARIOS.indexOf(chave) >= 0;
+  }
+  /** O botão de somar outro arquivo ao item (um <button>, alvo de 44 px). Abre o seletor do aparelho, com escolha de vários arquivos. */
+  function botaoAdicionar(rot, ariaRot, aoEscolher) {
+    var raiz = el('span', 'jor-anexo-mais-w');
+    var b = el('button', 'jor-btn jor-anexo-mais', rot); b.type = 'button'; b.setAttribute('aria-label', rot + ': ' + ariaRot);
+    var inp = el('input'); inp.type = 'file'; inp.accept = ACEITA_PADRAO; inp.multiple = true; inp.hidden = true; inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
+    b.addEventListener('click', function () { inp.click(); });
+    inp.addEventListener('change', function () {
+      var arqs = Array.prototype.slice.call(inp.files || []); inp.value = '';
+      if (arqs.length) aoEscolher(arqs);
+    });
+    raiz.appendChild(b); raiz.appendChild(inp);
+    return raiz;
+  }
+  /** O anexo de um item da linha de documentos: um arquivo (o anexo comum) ou, nos itens com vários, um bloco por arquivo e o botão de somar outro. */
+  function anexoDoSlot(slot, rot, tem) {
+    if (!slotVarios(slot)) return anexo(slot, rot, tem, { compacto: true });
+    var CK_NOVO = slot + '#novo';
+    var raiz = el('div', 'jor-anexos');
+    var esperou = false;
+    function pinta() {
+      raiz.replaceChildren();
+      // O quadro pode chegar dizendo que o item não aceita vários (api antiga): volta ao anexo comum, sem o botão de somar.
+      if (!slotVarios(slot)) { raiz.appendChild(anexo(slot, rot, tem, { compacto: true })); return; }
+      var st = quadroDoCard();
+      var lista = (st && !st.carregando && st.docs && Array.isArray(st.docs.arquivos)) ? st.docs.arquivos.filter(function (a) { return a && a.slot === slot; }) : null;
+      if (lista === null && tem && !esperou) { esperou = true; quadroPronto(raiz).then(function () { if (raiz.isConnected) pinta(); }); }
+      if (lista === null && tem) { raiz.appendChild(el('p', 'jor-nota', 'Carregando…')); return; }
+      // Sem arquivo do card: o anexo comum, com Foto, Arquivo e Print.
+      if (!lista || !lista.length) {
+        raiz.appendChild(anexo(slot, rot, tem, { compacto: true }));
+        // Frente que veio do dossiê da proposta (só leitura): o verso se soma pelo card, então o botão aparece logo abaixo.
+        var fora = tem ? arquivoDoSlot(slot) : null;
+        if (fora && fora.fora) maisArquivo();
+        return;
+      }
+      lista.forEach(function (a, i) { raiz.appendChild(anexo(slot, lista.length > 1 ? rot + ', arquivo ' + (i + 1) : rot, true, { compacto: true, id: a.id })); });
+      maisArquivo();
+    }
+    /** O botão de somar outro arquivo (ou o aviso de que já está enviando) e o erro do último envio. */
+    function maisArquivo() {
+      if (O.ocupSlot[CK_NOVO]) { var oc = el('p', 'jor-nota', O.ocupSlot[CK_NOVO]); oc.setAttribute('role', 'status'); raiz.appendChild(oc); return; }
+      raiz.appendChild(botaoAdicionar('Adicionar outro arquivo (ex.: verso)', rot, function (arqs) { enviarArquivo(slot, arqs, false, pinta, { ck: CK_NOVO }); }));
+      if (O.erroSlot[CK_NOVO]) { var er = el('p', 'jor-erro jor-anexo-msg', O.erroSlot[CK_NOVO]); er.setAttribute('role', 'alert'); raiz.appendChild(er); }
+    }
+    pinta();
+    return raiz;
+  }
   /** Uma linha de documento sem pedido: nome, situação e o anexo. `opcional`: sem arquivo diz "Opcional" em vez de "Falta". */
   function linhaSlot(d, slot, rot, opcional) {
     var tem = temSlot(d, slot);
@@ -3440,7 +3497,7 @@
     var info = el('div'); info.appendChild(el('span', 'jor-doc-nome', rot));
     var est = el('div', 'jor-doc-est'); est.appendChild(el('span', 'st ' + (tem ? 'st-ok' : opcional ? 'st-opc' : 'st-falta'), tem ? 'Recebido' : opcional ? 'Opcional' : 'Falta')); info.appendChild(est);
     row.appendChild(info);
-    row.appendChild(anexo(slot, rot, tem, { compacto: true }));
+    row.appendChild(anexoDoSlot(slot, rot, tem));
     if (O.lendo && O.lendo.slot === slot && O.lendo.card === String(O.card)) {
       var ld = el('p', 'jor-lendo'); ld.setAttribute('role', 'status'); ld.appendChild(el('i')); ld.appendChild(document.createTextNode('Lendo o documento…')); row.appendChild(ld);
     }

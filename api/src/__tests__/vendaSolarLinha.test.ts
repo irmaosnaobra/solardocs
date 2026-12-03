@@ -116,10 +116,10 @@ describe('catálogo da vendasolar', () => {
     }
     expect(mimeServeAoItem(itemDoCatalogo('vendasolar', 'conta_luz')!, 'application/pdf')).toBe(true);
   });
-  it('vários: outra pessoa, beneficiária, imóvel e outros; os demais aceitam um só', () => {
+  it('vários: outra pessoa, titular da homologação, beneficiária, imóvel e outros; os demais aceitam um só', () => {
     const varios = cat.filter((i) => i.varios).map((i) => i.chave).sort();
     expect(varios).toEqual([
-      'cert_inversor', 'cert_modulo', 'conta_luz_beneficiaria', 'datasheet_inversor', 'datasheet_modulo', 'documento_imovel', 'documento_outra_pessoa', 'ent_extra', 'lib_exigencia',
+      'cert_inversor', 'cert_modulo', 'conta_luz_beneficiaria', 'datasheet_inversor', 'datasheet_modulo', 'documento_imovel', 'documento_outra_pessoa', 'documento_titular_uc', 'ent_extra', 'lib_exigencia',
       'log_assinatura', 'log_avaria', 'log_conferencia', 'log_documento', 'obra_foto', 'outros',
     ]);
     // O álbum da obra aceita 400 fotos e o teto da venda solar é 600; os outros catálogos seguem em 100.
