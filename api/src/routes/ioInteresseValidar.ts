@@ -15,7 +15,8 @@ export type CaminhoEp = (typeof ELETROPOSTO_VALIDOS)[number];
 
 const SOLAR: Record<string, readonly string[]> = {
   tipo: ['casa', 'empresa', 'rural'],
-  conta: ['ate300', '300_600', '600_1050', '1050_2000', '2000_5000', '5000_mais'],
+  // As 5 faixas do quiz (03/12/2026, a bio ficou igual ao quiz) e as 6 antigas da bio (página guardada no navegador).
+  conta: ['ate400', '400_800', '800_1200', '1200_2000', '2000_mais', 'ate300', '300_600', '600_1050', '1050_2000', '2000_5000', '5000_mais'],
   pagamento: ['vista', 'financiamento', 'cartao', 'naosei'],
 };
 const INTEGRADOR: Record<string, readonly string[]> = {

@@ -2,19 +2,48 @@ import { describe, it, expect } from 'vitest';
 import {
   acharCidadeRaio, caminhoPelasRespostas, decidirCaminho, kwhDaFaixa, rotuloDaFaixa, FAIXAS_CONTA, FAIXAS_CONTA_LEGADO, KWH_VISITA,
   CIDADES_RAIO, kmDaBase, RAIO_VISITA_KM, blocoDoCompromisso, chegadaDeRota, pontuar, PESOS, reservaDe, PONTOS_CURIOSO,
-  horariosDoCaminho, ocupacaoDaFichaSolar, caminhoDaFicha, socioMaisPerto, MARCA_QUIZ,
+  horariosDoCaminho, ocupacaoDaFichaSolar, caminhoDaFicha, socioMaisPerto, MARCA_QUIZ, ehFaixaPiso, grupoDaFaixaConta, KWH_CORTE_ALTO,
 } from '../services/agenda/solarRota';
 
 const H = 60 * 60 * 1000;
 
 describe('faixas da conta (23/11/2026)', () => {
-  it('são 4, nesta ordem, com rótulo e valor típico', () => {
+  it('são 5 (03/12/2026: a de cima é "Acima de R$ 2.000"), nesta ordem, com rótulo e valor típico', () => {
     expect(FAIXAS_CONTA.map(f => [f.v, f.l, f.reais])).toEqual([
       ['ate400', 'Menos de R$ 400', 200],
       ['400_800', 'R$ 400 a R$ 800', 600],
       ['800_1200', 'R$ 800 a R$ 1.200', 1000],
-      ['1200_mais', 'Acima de R$ 1.200', 1201],
+      ['1200_2000', 'R$ 1.200 a R$ 2.000', 1600],
+      ['2000_mais', 'Acima de R$ 2.000', 2001],
     ]);
+  });
+  it('1200_mais (a de cima de 23/11 a 03/12) virou legada e segue lendo: rótulo, kWh e valor típico', () => {
+    expect(FAIXAS_CONTA_LEGADO.find(f => f.v === '1200_mais')).toEqual({ v: '1200_mais', l: 'Acima de R$ 1.200', reais: 1201 });
+    expect(rotuloDaFaixa('1200_mais')).toBe('Acima de R$ 1.200');
+  });
+  it('rótulo e kWh das faixas novas (2001 / 1,05 = 1.905,7: acima do corte do alto em kWh)', () => {
+    expect(rotuloDaFaixa('1200_2000')).toBe('R$ 1.200 a R$ 2.000');
+    expect(rotuloDaFaixa('2000_mais')).toBe('Acima de R$ 2.000');
+    expect(kwhDaFaixa('1200_2000')).toBe(1524);
+    expect(kwhDaFaixa('2000_mais')).toBe(1906);
+    expect(kwhDaFaixa('2000_mais')!).toBeGreaterThan(KWH_CORTE_ALTO);
+  });
+  it('ehFaixaPiso: só as abertas em cima (2000_mais e as legadas 1200_mais e 5000_mais)', () => {
+    for (const v of ['2000_mais', '1200_mais', '5000_mais']) expect(ehFaixaPiso(v), v).toBe(true);
+    for (const v of ['ate400', '400_800', '800_1200', '1200_2000', 'ate300', '300_600', '600_1050', '1050_2000', '2000_5000', 'xx', null]) expect(ehFaixaPiso(v), String(v)).toBe(false);
+  });
+  it('o grupo de cada faixa nova e da legada 1200_mais', () => {
+    expect(grupoDaFaixaConta('ate400')).toBe('menor');
+    expect(grupoDaFaixaConta('400_800')).toBe('menor');
+    expect(grupoDaFaixaConta('800_1200')).toBe('meio');
+    expect(grupoDaFaixaConta('1200_2000')).toBe('meio');
+    expect(grupoDaFaixaConta('2000_mais')).toBe('alto');
+    expect(grupoDaFaixaConta('1200_mais')).toBe('meio');
+  });
+  it('o dono pelas respostas: 1200_2000 e 1200_mais = Nilce; 2000_mais = Thiago e Diego, a Nilce de reserva', () => {
+    expect(caminhoPelasRespostas({ conta: '1200_2000', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'] });
+    expect(caminhoPelasRespostas({ conta: '1200_mais', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'] });
+    expect(caminhoPelasRespostas({ conta: '2000_mais', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Diego', 'Nilce'] });
   });
   it('lê pelo meio a R$ 1,05', () => {
     expect(kwhDaFaixa('ate400')).toBe(190);
@@ -29,7 +58,7 @@ describe('faixas da conta (23/11/2026)', () => {
     expect(kwhDaFaixa('1200_mais')!).toBeGreaterThan(KWH_VISITA);
   });
   it('as 6 chaves antigas seguem lendo, com o mesmo rótulo e o mesmo kWh de antes (o rascunho gravado as guarda)', () => {
-    expect(FAIXAS_CONTA_LEGADO.map(f => f.v)).toEqual(['ate300', '300_600', '600_1050', '1050_2000', '2000_5000', '5000_mais']);
+    expect(FAIXAS_CONTA_LEGADO.map(f => f.v)).toEqual(['1200_mais', 'ate300', '300_600', '600_1050', '1050_2000', '2000_5000', '5000_mais']);
     expect(rotuloDaFaixa('600_1050')).toBe('R$ 600 a R$ 1.050');
     expect(rotuloDaFaixa('ate300')).toBe('Até R$ 300');
     expect(rotuloDaFaixa('5000_mais')).toBe('Mais de R$ 5.000');

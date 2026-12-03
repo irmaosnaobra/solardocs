@@ -77,16 +77,18 @@ describe('os grupos pela conta em reais', () => {
     expect(grupoDaConta(-5)).toBe('menor');
   });
 
-  it('as 4 faixas do quiz', () => {
+  it('as 5 faixas do quiz e da bio (03/12/2026)', () => {
     expect(grupoDaFaixaConta('ate400')).toBe('menor');
     expect(grupoDaFaixaConta('400_800')).toBe('menor');
     expect(grupoDaFaixaConta('800_1200')).toBe('meio');
-    expect(grupoDaFaixaConta('1200_mais')).toBe('meio');
-    expect(FAIXAS_CONTA).toHaveLength(4);
+    expect(grupoDaFaixaConta('1200_2000')).toBe('meio');
+    expect(grupoDaFaixaConta('2000_mais')).toBe('alto');
+    expect(grupoDaFaixaConta('1200_mais')).toBe('meio');   // legada (página guardada, sessão em andamento)
+    expect(FAIXAS_CONTA).toHaveLength(5);
   });
 
   it('as faixas legadas caem pelo valor típico', () => {
-    const esperado: Record<string, string> = { ate300: 'menor', '300_600': 'menor', '600_1050': 'meio', '1050_2000': 'meio', '2000_5000': 'alto', '5000_mais': 'alto' };
+    const esperado: Record<string, string> = { '1200_mais': 'meio', ate300: 'menor', '300_600': 'menor', '600_1050': 'meio', '1050_2000': 'meio', '2000_5000': 'alto', '5000_mais': 'alto' };
     for (const f of FAIXAS_CONTA_LEGADO) expect(grupoDaFaixaConta(f.v), f.v).toBe(esperado[f.v]);
     expect(grupoDaFaixaConta('lixo')).toBe('menor');
   });
@@ -125,6 +127,11 @@ describe('os grupos pela conta em reais', () => {
     expect(grupoDaObservacao('sem conta')).toBe('menor');
     expect(grupoDaObservacao('x\nConta de luz: R$ 2.000 a R$ 5.000')).toBe('alto');
     expect(grupoDaObservacao('x\nConta de luz: Acima de R$ 1.200')).toBe('meio');
+    // Os rótulos novos (quiz e bio, 03/12/2026), do jeito que entram na observação do card.
+    expect(reaisDaObservacao('x\nConta de luz: Acima de R$ 2.000 (~1.906 kWh/mês)')).toBe(2001);
+    expect(grupoDaObservacao('x\nConta de luz: Acima de R$ 2.000 (~1.906 kWh/mês)')).toBe('alto');
+    expect(grupoDaObservacao('x\nConta de luz: R$ 1.200 a R$ 2.000 (~1.524 kWh/mês)')).toBe('meio');
+    expect(grupoDaObservacao('x\nConta de luz: Acima de R$ 2.000')).toBe('alto');
   });
 });
 
@@ -200,6 +207,12 @@ describe('a escolha no banco (cache, reserva, freio)', () => {
   it('o meio é só da Nilce, seja qual for a contagem', async () => {
     linhasDoBanco = [...muitos('Nilce', 'R$ 800 a R$ 1.200', 20), ...muitos('Thiago', 'R$ 800 a R$ 1.200', 1)];
     for (const f of ['800_1200', '1200_mais', '600_1050', '1050_2000']) expect(await candidatosPorFaixa(f), f).toEqual(['Nilce']);
+  });
+
+  it('a faixa nova de cima (2000_mais) vai para o grupo alto; a 1200_2000 fica com a Nilce', async () => {
+    linhasDoBanco = [...muitosAlto('Diego', 3), ...muitosAlto('Thiago', 1)];
+    expect(await candidatosPorFaixa('2000_mais')).toEqual(['Thiago', 'Diego', 'Nilce']);
+    expect(await candidatosPorFaixa('1200_2000')).toEqual(['Nilce']);
   });
 
   it('Meta e ManyChat usam a mesma lista, pelo grupo da conta', async () => {

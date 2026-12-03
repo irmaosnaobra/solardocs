@@ -60,6 +60,17 @@ describe('validação por porta', () => {
     expect(h.cards).toEqual(['solar']);
     expect(h.avisos[0]).toMatchObject({ porta: 'solar', cardId: 11, dono: 'nilce' });
   });
+  it('solar: aceita as 5 faixas novas (iguais ao quiz, 03/12/2026) e as 6 antigas da bio', async () => {
+    for (const conta of ['ate400', '400_800', '800_1200', '1200_2000', '2000_mais', 'ate300', '300_600', '600_1050', '1050_2000', '2000_5000', '5000_mais']) {
+      h.rpc.length = 0;
+      const r = await post({ ...SOLAR, solar: { ...SOLAR.solar, conta } });
+      expect(r.status, conta).toBe(200);
+      expect(h.rpc[0].args.p_solar, conta).toMatchObject({ conta });
+    }
+  });
+  it('solar: 1200_mais (faixa do quiz, nunca da bio) segue recusada', async () => {
+    await recusa({ ...SOLAR, solar: { ...SOLAR.solar, conta: '1200_mais' } });
+  });
   it('solar: resposta faltando, fora da lista ou com tipo errado é 400', async () => {
     await recusa({ ...SOLAR, solar: { tipo: 'casa', conta: '300_600' } });
     await recusa({ ...SOLAR, solar: { ...SOLAR.solar, conta: 'muito' } });

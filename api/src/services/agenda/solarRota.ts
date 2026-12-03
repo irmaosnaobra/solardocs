@@ -116,7 +116,7 @@ export function grupoDaConta(reais: number | null | undefined): GrupoSolar {
   if (typeof reais !== 'number' || !Number.isFinite(reais) || reais < CORTE_GRUPO_REAIS) return 'menor';
   return reais > CORTE_ALTO_REAIS ? 'alto' : 'meio';
 }
-/** O grupo de uma faixa do quiz (`ate400`, `400_800`, `800_1200`, `1200_mais` ou as legadas, pelo valor típico). */
+/** O grupo de uma faixa do quiz e da bio (`ate400`, `400_800`, `800_1200`, `1200_2000`, `2000_mais` ou as legadas, pelo valor típico). */
 export function grupoDaFaixaConta(v: unknown): GrupoSolar {
   return grupoDaConta(acharFaixaConta(v)?.reais ?? null);
 }
@@ -272,21 +272,24 @@ export const GRADE_LIGACAO = GRADE_NOVO_LIGACAO;
 export const DIAS_DE_ROTA = new Set([2, 3, 4, 5]);
 
 // ── As faixas da conta ──────────────────────────────────────────────────────
-/** As 4 faixas que o quiz oferece (23/11/2026, decisão do dono: o quiz fica mais
- *  exigente na conta de luz). `reais` é o valor típico lido do jeito de sempre
- *  (consumoTipico): faixa pelo meio, "até N" vira N/2, "mais de N" vira N+1.
+/** As 5 faixas que o quiz e a bio (/io/interesse) oferecem, iguais nas duas páginas (03/12/2026, decisão do dono: a faixa
+ *  de cima passa a ser "Acima de R$ 2.000", para o grupo alto (Thiago e Diego) receber lead do quiz). `reais` é o valor
+ *  típico lido do jeito de sempre (consumoTipico): faixa pelo meio, "até N" vira N/2, "mais de N" vira N+1.
  *  A faixa `800_1200` atravessa R$ 1.050 (1.000 kWh a R$ 1,05, o KWH_VISITA).
  *  Isso é aceito: desde 24/10 a visita é só informação e não decide caminho. */
 export const FAIXAS_CONTA = [
   { v: 'ate400', l: 'Menos de R$ 400', reais: 200 },
   { v: '400_800', l: 'R$ 400 a R$ 800', reais: 600 },
   { v: '800_1200', l: 'R$ 800 a R$ 1.200', reais: 1000 },
-  { v: '1200_mais', l: 'Acima de R$ 1.200', reais: 1201 },
+  { v: '1200_2000', l: 'R$ 1.200 a R$ 2.000', reais: 1600 },
+  { v: '2000_mais', l: 'Acima de R$ 2.000', reais: 2001 },
 ] as const;
-/** As 6 faixas de antes de 23/11/2026. O quiz não as oferece mais, mas o
- *  rascunho e o lead já gravados guardam essas chaves e o `hidratarLead`
- *  (solarQuizAviso) os relê: não podem se perder. */
+/** As faixas que as páginas não oferecem mais, mas que o rascunho, o lead e o card já gravados guardam (e o `hidratarLead`,
+ *  em solarQuizAviso, relê), mais a página guardada no navegador e a sessão em andamento: não podem se perder.
+ *  `1200_mais` é a faixa de cima do quiz de 23/11 a 03/12/2026 (fica no grupo do meio). As 6 seguintes são as de antes
+ *  de 23/11/2026 e as da bio até 03/12/2026. */
 export const FAIXAS_CONTA_LEGADO = [
+  { v: '1200_mais', l: 'Acima de R$ 1.200', reais: 1201 },
   { v: 'ate300', l: 'Até R$ 300', reais: 150 },
   { v: '300_600', l: 'R$ 300 a R$ 600', reais: 450 },
   { v: '600_1050', l: 'R$ 600 a R$ 1.050', reais: 825 },
@@ -303,9 +306,9 @@ export function acharFaixaConta(v: unknown): { v: FaixaConta; l: string; reais: 
   return FAIXAS_CONTA.find(x => x.v === v) ?? FAIXAS_CONTA_LEGADO.find(x => x.v === v) ?? null;
 }
 
-/** Faixa aberta em cima ("Acima de R$ 1.200", "Mais de R$ 5.000"): o valor típico (`reais`) é só um PISO, não a conta do cliente.
- *  Texto que mostra número tem que dizer "mais de" ou "a partir de" (23/11/2026). */
-export const ehFaixaPiso = (v: unknown): boolean => v === '1200_mais' || v === '5000_mais';
+/** Faixa aberta em cima ("Acima de R$ 2.000" e as legadas "Acima de R$ 1.200" e "Mais de R$ 5.000"): o valor típico (`reais`)
+ *  é só um PISO, não a conta do cliente. Texto que mostra número tem que dizer "mais de" ou "a partir de" (23/11/2026). */
+export const ehFaixaPiso = (v: unknown): boolean => v === '2000_mais' || v === '1200_mais' || v === '5000_mais';
 
 export function kwhDaFaixa(v: unknown): number | null {
   const f = acharFaixaConta(v);
