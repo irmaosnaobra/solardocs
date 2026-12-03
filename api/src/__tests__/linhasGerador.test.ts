@@ -54,7 +54,7 @@ vi.mock('../services/gerador/cadastroVenda', async (orig) => ({
 
 import {
   montarDerivada, cidadeUfDoCard, nomeCurto, modeloDoInversor, modeloDaPlaca, voltagemDoInversor, concessionariaDaVenda,
-  derivarPares, paresDoGerador, type ResumoCsv,
+  derivarPares, paresDoGerador, identidadeDoGerador, type ResumoCsv,
 } from '../services/gerador/linhasGerador';
 import { assinarLigacao, invalidarCachesHub, type Ligacao } from '../services/gerador/vendaSolarHub';
 import { assinarRegistro } from '../services/gerador/vendaSolarRegistro';
@@ -109,6 +109,15 @@ describe('formatos das regras do dono', () => {
       tempo_contrato_coop: 'nc', valor_venda: '145000.00', forma_pagto: 'Pix',
     });
     expect(JSON.stringify(v)).not.toMatch(/Pessoal|Outra Cidade/);   // nunca o endereço pessoal do comprador
+  });
+  it('conta de luz em nome de outra pessoa: a planilha sai com o titular da conta; contratante explícito sai com o contratante', () => {
+    const base = { nome: 'Charley Inventado Rodrigues', titular_conta: 'DAIANA INVENTADA RODRIGUES' };
+    const v = montarDerivada({ card: card(1), cad: cad(base), proposta: prop(), trelloCard: null, socio: false });
+    expect(v.homologacao).toBe('DAIANA INVENTADA RODRIGUES');
+    const explicito = montarDerivada({ card: card(1), cad: cad({ ...base, homologacao_mesmo: 'contratante' }), proposta: prop(), trelloCard: null, socio: false });
+    expect(explicito.homologacao).toBe('Charley Inventado Rodrigues');
+    const igual = montarDerivada({ card: card(1), cad: cad({ nome: 'Ana Inventada', titular_conta: 'ANA INVENTADA' }), proposta: prop(), trelloCard: null, socio: false });
+    expect(igual.homologacao).toBe('Ana Inventada');
   });
   it('fallbacks: homologação pelo contratante, telefone do card, cidade da proposta; dinheiro só para sócio; sem cartão sem data', () => {
     const v = montarDerivada({ card: card(1), cad: cad({ nome: 'Ana Inventada' }), proposta: prop({ cliente_cidade: 'Araguari', cliente_uf: 'MG' }), trelloCard: null, socio: false });
@@ -220,6 +229,21 @@ describe('classificação e visibilidade', () => {
     expect(JSON.stringify([...derivadas.values()].map((d) => d.avisoTelefone ?? ''))).not.toMatch(/34999990001|34911112222/);
   });
 
+  it('caminho de produção da grade: sem decisão, a homologação sai com o titular da conta de luz (titular_conta passa pela redução do cadastro)', async () => {
+    ligar(1143, { venda: '#0065', por: 'gerador' }); registro('#0065', 1143);
+    h.cads.set(1143, cad({ nome: 'Charley Inventado Rodrigues', titular_conta: 'DAIANA INVENTADA RODRIGUES', cpf: '52998224725' }));
+    const { derivadas } = await derivarPares(await paresDoGerador(), { nome: 'thiago', socio: true, csv: new Map() });
+    expect(derivadas.get('#0065')!.valores.homologacao).toBe('DAIANA INVENTADA RODRIGUES');
+    expect(JSON.stringify(derivadas.get('#0065'))).not.toMatch(/52998224725/);
+  });
+  it('identidadeDoGerador: o nome vindo só de titular_conta (sem decisão) não entra na identidade; o decidido entra', () => {
+    const sem = identidadeDoGerador(card(1), cad({ nome: 'Charley Inventado Rodrigues', titular_conta: 'DAIANA INVENTADA RODRIGUES' }));
+    expect(sem.nomes).not.toContain('DAIANA INVENTADA RODRIGUES');
+    expect(sem.nomes).toContain('Charley Inventado Rodrigues');
+    const decidido = identidadeDoGerador(card(1), cad({ nome: 'Charley Inventado Rodrigues', titular_conta: 'DAIANA INVENTADA RODRIGUES', homologacao_mesmo: 'outra_pessoa', tuc_nome: 'Daiana Inventada R.' }));
+    expect(decidido.nomes).toContain('Daiana Inventada R.');
+    expect(decidido.nomes).not.toContain('DAIANA INVENTADA RODRIGUES');
+  });
   it('P2-2: linha vazia do Excel com consultor de OUTRA pessoa é conflito; vazia ou do mesmo consultor junta', async () => {
     ligar(1143, { venda: '#0065', por: 'gerador' }); registro('#0065', 1143);
     ligar(1144, { venda: '#0066', por: 'gerador' }); registro('#0066', 1144);

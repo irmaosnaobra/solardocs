@@ -11,9 +11,10 @@ import {
   SLOT_DO_DOSSIE_NA_VENDASOLAR, mimeServeAoItem, motivoSemEspaco, registroDocsVazio, SLOTS_FORA_DO_RELATORIO,
 } from '../services/gerador/docsCliente';
 import { ehEnvioDeDocs } from '../middleware/rateLimiter';
+import { mesmaPessoaProvavel } from '../services/gerador/nomesComparaveis';
 import {
   validarCampo, ehCampo, CAMPOS, CAMPOS_VENDASOLAR, faltando, faltandoPorPapelSolar, normalizarCadastro, cadastroVazio, vistaDe, camposDaLinha,
-  nomeDaHomologacao,
+  nomeDaHomologacao, nomeDaHomologacaoDecidida, sugestaoTitularUC,
 } from '../services/gerador/cadastroVenda';
 import { caminhoCadastro, caminhoRotulos } from '../services/gerador/cadastroVendaBanco';
 import { travaDaVenda } from '../services/gerador/docsRotulos';
@@ -539,6 +540,78 @@ describe('titulares da venda solar: contratante, homologação e financiamento',
     expect(nomeDaHomologacao(cad({ nome: 'Ana Souza', tuc_nome: 'Maria Souza' }))).toBe('Maria Souza');
     expect(nomeDaHomologacao(cad({ nome: 'Ana Souza' }))).toBe('');
     expect(nomeDaHomologacao(cad({ homologacao_mesmo: 'contratante' }))).toBe('');
+  });
+  it('nome da homologação com a conta de luz em outro nome (caso Charley/Daiana)', () => {
+    const CHARLEY = 'Charley Rodrigues Inácio';
+    // contratante explícito vale mesmo com a conta em outro nome
+    expect(nomeDaHomologacao(cad({ homologacao_mesmo: 'contratante', nome: CHARLEY, titular_conta: 'DAIANA RODRIGUES INACIO' }))).toBe(CHARLEY);
+    // outra pessoa + tuc_nome
+    expect(nomeDaHomologacao(cad({ homologacao_mesmo: 'outra_pessoa', nome: CHARLEY, titular_conta: 'DAIANA RODRIGUES INACIO', tuc_nome: 'Daiana R. Inacio' }))).toBe('Daiana R. Inacio');
+    // sem decisão, conta em outro nome (acento e caixa diferentes) -> titular da conta
+    expect(nomeDaHomologacao(cad({ nome: CHARLEY, titular_conta: 'DAIANA RODRIGUES INACIO' }))).toBe('DAIANA RODRIGUES INACIO');
+    // sem decisão, conta igual só em acento, caixa e espaço -> ''
+    expect(nomeDaHomologacao(cad({ nome: CHARLEY, titular_conta: 'CHARLEY  RODRIGUES INACIO' }))).toBe('');
+    // sem titular_conta -> ''
+    expect(nomeDaHomologacao(cad({ nome: CHARLEY }))).toBe('');
+    // sem nome do contratante não dá para comparar -> ''
+    expect(nomeDaHomologacao(cad({ titular_conta: 'DAIANA RODRIGUES INACIO' }))).toBe('');
+    // sem decisão, com tuc_nome e titular diferente -> tuc_nome
+    expect(nomeDaHomologacao(cad({ nome: CHARLEY, titular_conta: 'DAIANA RODRIGUES INACIO', tuc_nome: 'Maria Souza' }))).toBe('Maria Souza');
+    // a decisão vazia continua sem tornar nada obrigatório
+    expect(faltandoPorPapelSolar(cad({ nome: CHARLEY, titular_conta: 'DAIANA RODRIGUES INACIO' })).titular_uc).toEqual([]);
+  });
+  it('sugestaoTitularUC: só sugere com decisão vazia e a conta em outro nome; nunca grava', () => {
+    const base = { nome: 'Charley Rodrigues Inácio', titular_conta: 'DAIANA RODRIGUES INACIO' } as const;
+    expect(sugestaoTitularUC(base)).toEqual({ decisao: 'outra_pessoa', nome: 'DAIANA RODRIGUES INACIO' });
+    expect(sugestaoTitularUC({ ...base, homologacao_mesmo: 'contratante' })).toBeNull();
+    expect(sugestaoTitularUC({ ...base, homologacao_mesmo: 'outra_pessoa' })).toBeNull();
+    expect(sugestaoTitularUC({ nome: 'Charley Rodrigues Inácio', titular_conta: ' CHARLEY  rodrigues INACIO ' })).toBeNull();   // igual em acento, caixa e espaços
+    expect(sugestaoTitularUC({ nome: 'Charley Rodrigues Inácio' })).toBeNull();
+    expect(sugestaoTitularUC({ titular_conta: 'DAIANA RODRIGUES INACIO' })).toBeNull();
+    expect(sugestaoTitularUC({})).toBeNull();
+  });
+  it('mesmaPessoaProvavel: iniciais, preposições e nome mais curto; sobrenome igual não basta', () => {
+    expect(mesmaPessoaProvavel('Maria da Silva', 'Maria Silva')).toBe(true);
+    expect(mesmaPessoaProvavel('Charley R. Inacio', 'CHARLEY RODRIGUES INACIO')).toBe(true);
+    expect(mesmaPessoaProvavel('CHARLEY RODRIGUES INACIO', 'Charley R Inácio')).toBe(true);
+    expect(mesmaPessoaProvavel('José Antônio', 'Jose Antonio Pereira')).toBe(true);
+    expect(mesmaPessoaProvavel('Daiana Rodrigues Inacio', 'Charley Rodrigues Inacio')).toBe(false);
+    expect(mesmaPessoaProvavel('Charley X. Inacio', 'Charley Rodrigues Inacio')).toBe(false);   // inicial que nenhum token do longo tem
+    expect(mesmaPessoaProvavel('', 'Maria')).toBe(false);
+    // pares que NÃO são a mesma pessoa (2ª revisão)
+    for (const [x, y] of [['Silva', 'Ana Silva'], ['Ana', 'Ana Silva'], ['M', 'Maria'], ['J. S.', 'João Silva'], ['J. S.', 'Joana Souza'],
+      ['ESPÓLIO DE JOSÉ SILVA', 'José Silva'], ['José Silva', 'José Silva Filho'], ['José Silva Junior', 'José Silva'], ['José Silva Jr.', 'José Silva']]) {
+      expect(mesmaPessoaProvavel(x, y), `${x} x ${y}`).toBe(false);
+      expect(mesmaPessoaProvavel(y, x), `${y} x ${x}`).toBe(false);
+    }
+    // continuam sendo a mesma pessoa
+    for (const [x, y] of [['Maria da Silva', 'Maria Silva'], ['Charley R. Inacio', 'CHARLEY RODRIGUES INACIO'], ['ÂNA  Silva', 'ana silva'], ['Ana', 'ANA'],
+      ['José Silva Junior', 'JOSE SILVA JUNIOR'], ['José da Silva', 'José Carlos da Silva']]) {
+      expect(mesmaPessoaProvavel(x, y), `${x} x ${y}`).toBe(true);
+      expect(mesmaPessoaProvavel(y, x), `${y} x ${x}`).toBe(true);
+    }
+    expect(mesmaPessoaProvavel('Daiana Rodrigues Inacio', 'Charley Rodrigues Inacio')).toBe(false);
+    expect(mesmaPessoaProvavel('de da', 'Maria')).toBe(false);
+  });
+  it('mesma pessoa provável: sem sugestão e sem fallback para a conta de luz', () => {
+    expect(sugestaoTitularUC({ nome: 'Maria Silva', titular_conta: 'Maria da Silva' })).toBeNull();
+    expect(nomeDaHomologacao(cad({ nome: 'Maria Silva', titular_conta: 'Maria da Silva' }))).toBe('');
+    expect(sugestaoTitularUC({ nome: 'CHARLEY RODRIGUES INACIO', titular_conta: 'Charley R. Inacio' })).toBeNull();
+    expect(nomeDaHomologacao(cad({ nome: 'CHARLEY RODRIGUES INACIO', titular_conta: 'Charley R. Inacio' }))).toBe('');
+    // pessoas diferentes de nome parecido: a sugestão e o fallback valem
+    for (const [n, t] of [['Ana Silva', 'Silva'], ['José Silva', 'ESPÓLIO DE JOSÉ SILVA'], ['José Silva', 'José Silva Filho']]) {
+      expect(sugestaoTitularUC({ nome: n, titular_conta: t })).toEqual({ decisao: 'outra_pessoa', nome: t });
+      expect(nomeDaHomologacao(cad({ nome: n, titular_conta: t }))).toBe(t);
+    }
+    expect(sugestaoTitularUC({ nome: 'Charley Rodrigues Inacio', titular_conta: 'Daiana Rodrigues Inacio' })).toEqual({ decisao: 'outra_pessoa', nome: 'Daiana Rodrigues Inacio' });
+    expect(nomeDaHomologacao(cad({ nome: 'Charley Rodrigues Inacio', titular_conta: 'Daiana Rodrigues Inacio' }))).toBe('Daiana Rodrigues Inacio');
+  });
+  it('nomeDaHomologacaoDecidida: a regra antiga, nunca olha o titular_conta', () => {
+    expect(nomeDaHomologacaoDecidida(cad({ homologacao_mesmo: 'contratante', nome: 'Ana Souza', tuc_nome: 'Antigo' }))).toBe('Ana Souza');
+    expect(nomeDaHomologacaoDecidida(cad({ homologacao_mesmo: 'outra_pessoa', nome: 'Ana Souza', tuc_nome: 'Maria Souza' }))).toBe('Maria Souza');
+    expect(nomeDaHomologacaoDecidida(cad({ nome: 'Ana Souza', tuc_nome: 'Maria Souza' }))).toBe('Maria Souza');
+    expect(nomeDaHomologacaoDecidida(cad({ nome: 'Ana Souza', titular_conta: 'DAIANA OUTRA' }))).toBe('');
+    expect(nomeDaHomologacaoDecidida(cad({ homologacao_mesmo: 'contratante' }))).toBe('');
   });
   it('catálogo: rótulos novos por papel, itens do financiamento, e as chaves antigas continuam', () => {
     const rot = (k: string) => itemDoCatalogo('vendasolar', k)?.rotulo;

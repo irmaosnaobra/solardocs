@@ -178,7 +178,7 @@ async function preparar(g: DonoDoCard, publico: boolean): Promise<Preparo> {
   const proposta = dv ? await lerProposta(dv.proposta) : null;
 
   const nome = String(g.card.cliente_nome ?? '');
-  // Titular: o nome da homologação (`tuc_nome` se `homologacao_mesmo` é outra_pessoa ou vazio; contratante se `contratante`); senão o contratante (`nome`).
+  // Titular: o nome da homologação (contratante se `homologacao_mesmo` é `contratante`; senão `tuc_nome`; sem decisão, o nome da conta de luz quando difere do contratante); senão o contratante (`nome`).
   const titular = titularDaVenda(cad);
   const local = localDoCartao(cad, g.card.cidade);
   const titulo = tituloDoCartao({ codigoVenda: lig.venda, nome, titular, local });

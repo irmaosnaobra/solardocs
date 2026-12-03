@@ -15,6 +15,7 @@ import { ErroCadastro, lerCadastroBruto, gravarCadastroBruto, listarIdsComPasta,
 import { lerFichaComVersao, gravarFicha } from './fichaEletropostoBanco';
 import { lerCoordenadas } from './coordenadas';
 import { temDinheiro } from './semDinheiro';
+import { nomeComparavel, mesmaPessoaProvavel } from './nomesComparaveis';
 export { lerCoordenadas, type ResultadoCoordenadas } from './coordenadas';
 
 // O cadastro tem PAPÉIS (19/10/2026): o comprador (campos sem prefixo, mais o representante `rep_*` e o ponto), o cedente do
@@ -379,12 +380,48 @@ export interface FaltandoPorPapelSolar { titular_uc: Campo[]; financiamento: Cam
 const ehOutraPessoa = (c: Cadastro, decisao: 'homologacao_mesmo' | 'financiamento_mesmo'): boolean => c.campos[decisao]?.valor === 'outra_pessoa';
 
 /**
- * O nome que vai na homologação: o do titular da homologação (`tuc_nome`) quando é outra pessoa, o do contratante quando
- * `homologacao_mesmo = contratante`. Sem decisão, o `tuc_nome` se houver. '' = não há nome para a homologação.
+ * A conta de luz está em nome de OUTRA pessoa? Diferente pelo `nomeComparavel` (a mesma de `trocarTitularidade`) e que não seja a
+ * mesma pessoa provável (`mesmaPessoaProvavel`: "Maria da Silva" x "Maria Silva", "Charley R. Inacio" x "Charley Rodrigues Inacio").
+ * Falta um dos dois = não. Só para sugerir e exibir.
+ */
+const contaEmOutroNome = (titularConta: string | undefined, nome: string | undefined): boolean => {
+  const t = nomeComparavel(titularConta ?? '');
+  const n = nomeComparavel(nome ?? '');
+  return !!t && !!n && t !== n && !mesmaPessoaProvavel(titularConta ?? '', nome ?? '');
+};
+
+/**
+ * O nome da homologação DECIDIDO pelo vendedor (regra antiga): contratante explícito -> `nome`; senão `tuc_nome`; senão ''.
+ * Nunca olha `titular_conta`. É a versão para IDENTIFICAR, casar ou sincronizar registros (linha de CSV, planilha mãe): nada liga
+ * sozinho por nome da conta de luz. Para exibir, use `nomeDaHomologacao`.
+ */
+export function nomeDaHomologacaoDecidida(c: Cadastro): string {
+  if (c.campos.homologacao_mesmo?.valor === 'contratante') return c.campos.nome?.valor ?? '';
+  return c.campos.tuc_nome?.valor || '';
+}
+
+/**
+ * O nome que vai na homologação (EXIBIÇÃO e saída, não identificação): o do contratante quando `homologacao_mesmo = contratante` (mesmo com a conta em outro nome);
+ * senão o do titular da homologação (`tuc_nome`) quando houver; senão, sem decisão, o `titular_conta` (nome na conta de luz)
+ * quando difere do contratante. '' = não há nome para a homologação (quem chama cai no nome do contratante).
  */
 export function nomeDaHomologacao(c: Cadastro): string {
   if (c.campos.homologacao_mesmo?.valor === 'contratante') return c.campos.nome?.valor ?? '';
-  return c.campos.tuc_nome?.valor ?? '';
+  const tuc = c.campos.tuc_nome?.valor;
+  if (tuc) return tuc;
+  if (contaEmOutroNome(c.campos.titular_conta?.valor, c.campos.nome?.valor)) return c.campos.titular_conta?.valor ?? '';
+  return '';
+}
+
+/**
+ * SUGESTÃO (nunca grava): a conta de luz está no nome de outra pessoa e o vendedor ainda não decidiu quem é o titular da
+ * homologação. Só com `homologacao_mesmo` vazio e `titular_conta` diferente de `nome`. O nome sugerido é o `titular_conta`
+ * como está no cadastro. Quem confirma é a pessoa, na tela; a decisão é humana (a IA não grava `homologacao_mesmo`).
+ */
+export function sugestaoTitularUC(campos: Partial<Record<Campo, string>>): { decisao: 'outra_pessoa'; nome: string } | null {
+  if (campos.homologacao_mesmo) return null;
+  if (!contaEmOutroNome(campos.titular_conta, campos.nome)) return null;
+  return { decisao: 'outra_pessoa', nome: campos.titular_conta ?? '' };
 }
 
 /** Campos de uma vaga de beneficiária (1 a 5), na ordem em que a tela os pede. */

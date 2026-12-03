@@ -26,6 +26,7 @@ import {
 import { colunasFichaPara, celulaFicha, type CardVendido } from './fichaEletroposto';
 import { lerCoordenadas } from './coordenadas';
 import { semDinheiro, semDinheiroEstreito } from './semDinheiro';
+import { nomeComparavel } from './nomesComparaveis';
 
 // `vendasolar` (20/10/2026): a venda SOLAR tendo o CARD VENDIDO como centro (código = id do card, como no eletroposto).
 // `solar` segue sendo a venda da planilha mãe (`#NNNN`). As duas convivem: o card e a venda ficam ligados pelo hub
@@ -728,10 +729,7 @@ function limparTextos(d: DadosHomologacao): DadosHomologacao {
   };
 }
 
-const semAcento = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
-/** Nome comparável: sem acento, minúsculo, só letras e dígitos separados por 1 espaço. */
-export const nomeComparavel = (s: string): string =>
-  semAcento(String(s ?? '')).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export { nomeComparavel };
 
 /**
  * "Trocar titularidade?": a conta de luz está no nome de outra pessoa. A decisão do cadastro da venda solar (`outra_pessoa` no

@@ -6,7 +6,7 @@ import { ErroDocs, garantirBucketDocs, baixarObjeto, lerGeracaoDaProposta } from
 import { analisarSolar, type GeracaoDaProposta, type AnaliseSolar } from '../services/gerador/solarAnalise';
 import { ErroCadastro, type LinhaCadastro } from '../services/gerador/cadastroVendaBanco';
 import {
-  ehCampo, validarCampo, lerCadastroVisto, escreverCadastro, vistaDe, nomeDaHomologacao, type Cadastro, type Fonte, type VistaCadastro,
+  ehCampo, validarCampo, lerCadastroVisto, escreverCadastro, vistaDe, nomeDaHomologacaoDecidida, sugestaoTitularUC, type Cadastro, type Fonte, type VistaCadastro,
 } from '../services/gerador/cadastroVenda';
 import { sincronizarNomeHomologacao } from './geradorClientes';
 import { lerLigacao, invalidarCachesHub } from '../services/gerador/vendaSolarHub';
@@ -110,7 +110,9 @@ const extrasSolar = (ctx: Ctx, linha: LinhaCadastro): { negociador: string } | R
 const AVISO_SEM_CONFERIR = 'Salvo. Não consegui conferir a planilha agora; o nome da homologação não foi copiado.';
 async function sincronizarHomologacao(ctx: Ctx, mexeu: string[], depois: Cadastro, antes: Cadastro | null): Promise<string | undefined> {
   if (!mexeu.some((k) => k === 'tuc_nome' || k === 'nome' || k === 'homologacao_mesmo')) return undefined;
-  const nome = nomeDaHomologacao(depois);
+  // Só o nome DECIDIDO pelo vendedor (contratante explícito ou `tuc_nome`): o nome da conta de luz (`titular_conta`) é sugestão e
+  // não vai para a planilha mãe. O fallback por `titular_conta` vale só para exibir e para a saída (grade, backup, título do Trello).
+  const nome = nomeDaHomologacaoDecidida(depois);
   if (!nome) return undefined;
   try {
     const { lig } = await lerLigacao(Number(ctx.codigo));
@@ -120,7 +122,7 @@ async function sincronizarHomologacao(ctx: Ctx, mexeu: string[], depois: Cadastr
     // falhar, cai no `catch` (não sincroniza, avisa): nunca "na dúvida, grava".
     // Registro presente com assinatura inválida também cala (na dúvida, não escreve nome em `system_state`).
     if (await ehCodigoDoAlocador(lig, Number(ctx.codigo))) return undefined;
-    const r = await sincronizarNomeHomologacao(lig.venda, nome, antes ? nomeDaHomologacao(antes) : '', ctx.nome, ctx.socio);
+    const r = await sincronizarNomeHomologacao(lig.venda, nome, antes ? nomeDaHomologacaoDecidida(antes) : '', ctx.nome, ctx.socio);
     if (r === 'sem_coluna') return 'Salvo. Não achei a venda ligada, ou a coluna "Nome na homologação", na planilha.';
     if (r === 'sem_acesso') return 'Salvo. Você não tem acesso à venda ligada na planilha; o nome da homologação não foi copiado.';
     if (r === 'ocupado') return 'Salvo. Não consegui escrever o nome na homologação da planilha agora: outra pessoa estava gravando.';
@@ -132,28 +134,41 @@ async function sincronizarHomologacao(ctx: Ctx, mexeu: string[], depois: Cadastr
   }
 }
 
+type SugestoesDaVenda = { email?: string; titular_uc?: { decisao: 'outra_pessoa'; nome: string } };
+
 /**
- * Só a venda solar, e só quando o cadastro NÃO tem e-mail: o e-mail da proposta ligada (válida e do papel de quem pede) como
- * SUGESTÃO. Primeiro o do dossiê (`dossie.campos.email`), depois `dados.email`, cada um passando por `validarCampo`. Nunca grava:
- * quem salva é a pessoa, pelo PUT. Falha ou e-mail inválido = sem sugestão (o cadastro sai do mesmo jeito).
+ * Só a venda solar. Duas SUGESTÕES independentes, nunca gravadas (quem salva é a pessoa, pelo PUT):
+ *  - `email`: só quando o cadastro NÃO tem e-mail; o da proposta ligada (válida e do papel de quem pede). Primeiro o do dossiê
+ *    (`dossie.campos.email`), depois `dados.email`, cada um passando por `validarCampo`. Falha ou e-mail inválido = sem sugestão.
+ *  - `titular_uc`: a conta de luz está em nome diferente do contratante e a decisão da homologação está vazia (`sugestaoTitularUC`).
  */
-async function sugestoesDaVenda(ctx: Ctx, linha: LinhaCadastro, vista: VistaCadastro): Promise<{ sugestoes: { email: string } } | Record<string, never>> {
+async function sugestoesDaVenda(ctx: Ctx, linha: LinhaCadastro, vista: VistaCadastro): Promise<{ sugestoes: SugestoesDaVenda } | Record<string, never>> {
   if (linha !== 'vendasolar') return {};
-  if (String((vista.valores as Record<string, unknown>).email ?? '').trim()) return {};
+  const sugestoes: SugestoesDaVenda = {};
+  const titular = sugestaoTitularUC(vista.valores);
+  if (titular) sugestoes.titular_uc = titular;
+  if (!String((vista.valores as Record<string, unknown>).email ?? '').trim()) {
+    const email = await emailDaProposta(ctx);
+    if (email) sugestoes.email = email;
+  }
+  return Object.keys(sugestoes).length ? { sugestoes } : {};
+}
+
+async function emailDaProposta(ctx: Ctx): Promise<string | null> {
   try {
     const codigo = await propostaLigadaAoCard(ctx);
-    if (!codigo) return {};
+    if (!codigo) return null;
     const p = await lerProposta(codigo);
-    if (!p) return {};
+    if (!p) return null;
     for (const bruto of [p.dossie.campos.email, p.dados.email]) {
       if (typeof bruto !== 'string' || !bruto.trim()) continue;
       const r = validarCampo('email', bruto);
-      if (r.ok && r.valor) return { sugestoes: { email: r.valor } };
+      if (r.ok && r.valor) return r.valor;
     }
   } catch (e) {
     logErro('e-mail da proposta indisponível para a sugestão', e);
   }
-  return {};
+  return null;
 }
 
 /** Baixa do bucket certo: o do dossiê (que devolve null em vez de lançar) ou o dos documentos da venda. */

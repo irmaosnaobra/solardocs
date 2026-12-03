@@ -3078,6 +3078,10 @@ html.pv-aberto body{overflow:hidden}
 .vdc-seg-b{flex:1 1 150px;min-width:0}
 .vdc-seg-b.on{border-color:transparent;background:var(--io-azul,#2563EB);color:#fff}
 .vdc-seg-b.on:hover:not(:disabled){background:var(--io-azul-h,#1D4ED8)}
+.vdc-papel-sug{margin:0;font-size:13px;line-height:1.4;color:var(--io-av-tx,#FCD34D);overflow-wrap:anywhere}
+.vdc-papel-sug strong{font-weight:800}
+.vdc-seg-b.vdc-seg-sug{flex-wrap:wrap;gap:4px 8px;border-color:var(--io-ambar-bd,rgba(251,191,36,.5))}
+.vdc-seg-sug-t{padding:2px 8px;border-radius:999px;border:1px solid var(--io-ambar-bd,rgba(251,191,36,.5));background:var(--io-av-sf,rgba(251,191,36,.12));color:var(--io-av-tx,#FCD34D);font-size:11.5px;font-weight:800}
 .vdc-lin[hidden],.vdc-pn-gr[hidden]{display:none}
 .vdc-rat{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:10px 0 0;min-width:0}
 .vdc-rat[hidden]{display:none}
@@ -35174,6 +35178,8 @@ function vdcMsgErro(r, padrao) {
 
 /** Cadastro e documentos do card: a linha (eletroposto ou vendasolar) escolhe a rota; o código é o id do card. */
 function vdcChamar(st, metodo, caminho, corpo, ms) {
+  // A sugestão do titular da UC nasce do `nome` e do `titular_conta`: gravar um deles a deixa velha (o clique levaria o nome antigo para `tuc_nome`).
+  if (metodo === 'PUT' && caminho === '/cadastro' && corpo && corpo.campos && ('nome' in corpo.campos || 'titular_conta' in corpo.campos)) st.sugTitular = null;
   return vdcFetch('/gerador/clientes/' + ((st.cfg && st.cfg.linha) || 'eletroposto') + '/' + encodeURIComponent(String(st.id)) + caminho, metodo, corpo, ms);
 }
 /** Ligações do card solar com a proposta e a venda da planilha (rota fora de /clientes). */
@@ -35244,7 +35250,7 @@ function vdcDetalhe(rec, op) {
   const st = { id: rec.id, cfg: VDC_CFG[linha], cad: null, docs: null, carregando: true, erroCarga: '', msg: '', lendo: false, gravando: false, sub: {}, msgDoc: {}, resDoc: {}, linhas: [], no: null, listaAberta: !!(op && op.alvo), edit: null, lin: {}, org: null, listaForcar: false, listaPendente: false, focoApos: '',
     vinc: null, vincErroCarga: '', vincOcupado: '', vincMsg: '', analise: null, rat: null, ratMsg: '', ratGravando: false,
     // Fase 2: "Criar cliente na planilha" (portão de telefone) e o campo de e-mail. Nascem aqui, no literal comum, porque o card de eletroposto repinta com o mesmo `st`.
-    cli: { ocupado: '', confirmar: false, ocultas: 0, semPlanilha: false, texto: '', cands: [] }, email: null, sugEmail: '', emailGravando: false,
+    cli: { ocupado: '', confirmar: false, ocultas: 0, semPlanilha: false, texto: '', cands: [] }, email: null, sugEmail: '', sugTitular: null, emailGravando: false,
     pesEdit: null, pesForcar: false, avisoDocs: false, op: op || {}, lk: {},
     negociador: '', mesmoOcupado: '', mesmoMsg: null, aviso: '', tre: VDC_CFG[linha].trello ? vdcTrNovo() : null };
   vdcEst = st;
@@ -35304,7 +35310,7 @@ function vdcCarregar(st) {
   Promise.all([vdcChamar(st, 'GET', '/cadastro'), vdcChamar(st, 'GET', '/docs')]).then(([c, d]) => {
     if (vdcEst !== st) return;      // abriu outro card no meio: a resposta não é dele
     st.carregando = false;
-    if (c.status === 200 && c.json && c.json.ok !== false && c.json.cadastro) { st.cad = c.json.cadastro; if (st.cfg.rateio) st.analise = vdcAnaliseDe(c.json); st.sugEmail = ''; vdcGuardaExtras(st, c.json); }
+    if (c.status === 200 && c.json && c.json.ok !== false && c.json.cadastro) { st.cad = c.json.cadastro; if (st.cfg.rateio) st.analise = vdcAnaliseDe(c.json); st.sugEmail = ''; st.sugTitular = null; vdcGuardaExtras(st, c.json); }
     else st.erroCarga = vdcMsgErro(c, 'Não consegui ler o cadastro agora.');
     if (d.status === 200 && d.json && d.json.ok !== false) st.docs = vdcDocsDe(d.json);
     vdcPintar(st);
@@ -35319,7 +35325,13 @@ function vdcGuardaExtras(st, j) {
   if (typeof j.negociador === 'string') st.negociador = j.negociador.trim();
   st.aviso = typeof j.aviso === 'string' ? j.aviso.trim() : '';
   // Só a leitura do cadastro traz `sugestoes`: a gravação do rateio ou do papel não leva, e não pode apagar a sugestão de e-mail.
-  if (j.sugestoes && typeof j.sugestoes === 'object') st.sugEmail = typeof j.sugestoes.email === 'string' ? j.sugestoes.email.trim() : '';
+  if (j.sugestoes && typeof j.sugestoes === 'object') {
+    st.sugEmail = typeof j.sugestoes.email === 'string' ? j.sugestoes.email.trim() : '';
+    // Conta de luz em nome diferente do contratante: o servidor só sugere "outra pessoa" com o nome lido. A decisão é do vendedor.
+    const t = j.sugestoes.titular_uc;
+    const nome = t && typeof t === 'object' && t.decisao === 'outra_pessoa' && typeof t.nome === 'string' ? t.nome.trim() : '';
+    st.sugTitular = nome ? { nome } : null;
+  }
 }
 /** 'contratante' | 'outra_pessoa' | '' (não decidido). `chave`: homologacao_mesmo ou financiamento_mesmo. */
 const vdcDecisao = (cad, chave) => { const v = vdcV(cad, chave); return v === 'contratante' || v === 'outra_pessoa' ? v : ''; };
@@ -35330,10 +35342,21 @@ function vdcSeletorPapel(st, chave, dec) {
   const q = document.createElement('p'); q.className = 'vdc-papel-q';
   q.textContent = dec === 'contratante' ? 'Mesma pessoa do contratante' : dec === 'outra_pessoa' ? '' : (VDC_PAPEL_PERGUNTA[chave] || '');
   if (q.textContent) box.appendChild(q);
+  // Só sugere (nunca decide): conta de luz em outro nome e a pergunta ainda sem resposta. Nome vem de documento: sempre textContent.
+  const sug = chave === 'homologacao_mesmo' && dec === '' && st.sugTitular && st.sugTitular.nome ? st.sugTitular.nome : '';
+  if (sug) {
+    const s = document.createElement('p'); s.className = 'vdc-papel-sug'; s.id = 'vdc-papel-sug-' + chave;
+    const forte = document.createElement('strong'); forte.textContent = sug;
+    s.append('Conta de luz no nome de ', forte, '. Homologar no nome dessa pessoa?');
+    box.appendChild(s);
+  }
   const seg = document.createElement('div'); seg.className = 'vdc-seg'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', VDC_PAPEL_PERGUNTA[chave] || 'Quem é');
+  if (sug) seg.setAttribute('aria-describedby', 'vdc-papel-sug-' + chave);
   [['contratante', 'Mesma pessoa do contratante'], ['outra_pessoa', 'Outra pessoa']].forEach(([v, rot]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'vdc-btn vdc-btn-mini vdc-seg-b' + (dec === v ? ' on' : '');
+    const sugerido = !!sug && v === 'outra_pessoa';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'vdc-btn vdc-btn-mini vdc-seg-b' + (dec === v ? ' on' : '') + (sugerido ? ' vdc-seg-sug' : '');
     b.textContent = rot; b.setAttribute('aria-pressed', dec === v ? 'true' : 'false'); b.setAttribute('data-vdc-mesmo', v);
+    if (sugerido) { const t = document.createElement('span'); t.className = 'vdc-seg-sug-t'; t.textContent = 'Sugerido'; b.appendChild(t); }
     b.disabled = !!st.mesmoOcupado || st.lendo || st.gravando;
     b.addEventListener('click', () => vdcMesmo(st, chave, v));
     seg.appendChild(b);
@@ -35346,13 +35369,18 @@ async function vdcMesmo(st, chave, valor) {
   if (vdcEst !== st || !st.cad || st.mesmoOcupado || st.lendo || st.gravando || vdcDecisao(st.cad, chave) === valor) return;
   st.mesmoOcupado = chave; st.mesmoMsg = null;
   vdcPintar(st);
-  const r = await vdcChamar(st, 'PUT', '/cadastro', { campos: { [chave]: valor }, fonte: 'manual' });
+  const campos = { [chave]: valor };
+  // "Outra pessoa" com o nome da conta de luz sugerido na tela (decisão ainda vazia) e o nome do titular em branco: um PUT só, com o nome.
+  const comNome = chave === 'homologacao_mesmo' && valor === 'outra_pessoa' && vdcDecisao(st.cad, chave) === '' && !!(st.sugTitular && st.sugTitular.nome) && !vdcV(st.cad, 'tuc_nome');
+  if (comNome) campos.tuc_nome = st.sugTitular.nome;
+  const r = await vdcChamar(st, 'PUT', '/cadastro', { campos, fonte: 'manual' });
   if (vdcEst !== st) return;
   st.mesmoOcupado = '';
   const j = r.json || {};
   if (r.status !== 200 || j.ok === false || !j.cadastro) {
     st.mesmoMsg = { k: chave, t: vdcMsgErro(r, 'Não consegui gravar a escolha agora.') };
   } else {
+    if (chave === 'homologacao_mesmo') st.sugTitular = null;   // decidiu: a sugestão cumpriu o papel
     st.cad = j.cadastro; st.analise = vdcAnaliseDe(j); vdcGuardaExtras(st, j);
     if (st.aviso) st.mesmoMsg = { k: chave, t: st.aviso };
   }

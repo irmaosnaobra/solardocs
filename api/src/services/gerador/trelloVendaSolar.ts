@@ -87,9 +87,9 @@ export function mesmaPessoa(negociador: string, titular: string): boolean {
 }
 
 /**
- * Quem é o titular da venda para o título do cartão: o nome da homologação (`nomeDaHomologacao`: `tuc_nome` quando
- * `homologacao_mesmo` é `outra_pessoa` ou não foi decidido; o contratante quando é `contratante`); se esse vier vazio, o
- * contratante (`nome`); senão ''.
+ * Quem é o titular da venda para o título do cartão: o nome da homologação (`nomeDaHomologacao`: o contratante quando
+ * `homologacao_mesmo` é `contratante`; senão `tuc_nome`; e, sem decisão e sem `tuc_nome`, o nome da conta de luz
+ * (`titular_conta`) quando difere do contratante); se esse vier vazio, o contratante (`nome`); senão ''.
  */
 export function titularDaVenda(cad: Cadastro): string {
   const nomeDoContratante = (cad.campos as Record<string, { valor?: string } | undefined>).nome?.valor;
