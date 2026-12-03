@@ -745,6 +745,18 @@ describe('negociador, contratante, titular da homologação e do financiamento',
     expect(JSON.stringify(gestao('0057'))).not.toMatch(/529|Rua A/);       // nada de CPF nem endereço na planilha
     expect(Object.keys(gestao('0057')!.campos)).toEqual(['homologacao']);    // só a coluna do nome; o `cliente` da planilha não é tocado
   });
+  it('planilha mãe: o titular da conta de luz (sem decisão) NÃO é escrito; só o nome decidido pelo vendedor', async () => {
+    await ligar(201, { venda: '#0057' });
+    const a = await put('/clientes/vendasolar/201/cadastro', { campos: { nome: 'Charley Inventado Rodrigues', titular_conta: 'DAIANA INVENTADA RODRIGUES' } });
+    expect(a.status).toBe(200);
+    expect(homologacao()).toBeUndefined();                       // decisão vazia: nada escrito, como antes
+    const b = await put('/clientes/vendasolar/201/cadastro', { campos: { nome: 'Charley I. Rodrigues' } });   // mexe em `nome`, titular_conta segue diferente
+    expect(b.status).toBe(200);
+    expect(homologacao()).toBeUndefined();
+    const c = await put('/clientes/vendasolar/201/cadastro', { campos: { homologacao_mesmo: 'contratante' } });   // decisão explícita: como antes
+    expect(c.status).toBe(200);
+    expect(homologacao()!.valor).toBe('Charley I. Rodrigues');
+  });
   it('planilha mãe: o nome que esta via escreveu acompanha a troca; o contratante vira o nome quando homologacao_mesmo = contratante', async () => {
     await ligar(201, { venda: '#0057' });
     await gravaTuc('Maria Souza');
@@ -1823,6 +1835,27 @@ describe('fase 2: código do alocador (venda_origem, religar, guarda, sincronia 
     const ruim = await put('/clientes/vendasolar/201/cadastro', { campos: { email: 'sem arroba' } });
     expect(ruim.status).toBe(400);
     expect(ruim.body.erros.email).toBe('E-mail inválido.');
+  });
+
+  it('titular da UC sugerido: conta de luz em outro nome e decisão vazia; nunca grava a decisão; e-mail segue independente', async () => {
+    const g0 = await put('/clientes/vendasolar/201/cadastro', { campos: { nome: 'Charley Inventado Rodrigues', titular_conta: 'DAIANA INVENTADA RODRIGUES' } });
+    expect(g0.status).toBe(200);
+    const g = await get('/clientes/vendasolar/201/cadastro');
+    expect(g.body.sugestoes).toEqual({ titular_uc: { decisao: 'outra_pessoa', nome: 'DAIANA INVENTADA RODRIGUES' } });
+    expect(g.body.cadastro.valores.homologacao_mesmo).toBeUndefined();   // só sugere
+    // o e-mail da proposta ligada continua saindo ao lado, cada chave por conta própria
+    h.propostas[0].dados = { ...h.propostas[0].dados, email: 'dados@exemplo.com' };
+    h.propostas[0].dados.dossie.campos = {};
+    injeta(201, { proposta: 'P1' });
+    expect((await get('/clientes/vendasolar/201/cadastro')).body.sugestoes).toEqual({
+      email: 'dados@exemplo.com', titular_uc: { decisao: 'outra_pessoa', nome: 'DAIANA INVENTADA RODRIGUES' },
+    });
+    // decisão tomada (contratante): a sugestão some
+    expect((await put('/clientes/vendasolar/201/cadastro', { campos: { homologacao_mesmo: 'contratante' } })).status).toBe(200);
+    expect((await get('/clientes/vendasolar/201/cadastro')).body.sugestoes).toEqual({ email: 'dados@exemplo.com' });
+    // decisão limpa e conta igual ao contratante: sem sugestão
+    expect((await put('/clientes/vendasolar/201/cadastro', { campos: { homologacao_mesmo: '', titular_conta: 'charley inventado  rodrígues' } })).status).toBe(200);
+    expect((await get('/clientes/vendasolar/201/cadastro')).body.sugestoes).toEqual({ email: 'dados@exemplo.com' });
   });
 });
 

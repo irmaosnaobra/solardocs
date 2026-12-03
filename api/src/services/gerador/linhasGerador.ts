@@ -24,7 +24,7 @@ import {
 } from './vendaSolarHub';
 import { cartaoConfiavel } from './vendaSolarCodigo';
 import { lerRegistrosDeCodigos, type RegistroCodigo } from './vendaSolarRegistro';
-import { lerCadastros, nomeDaHomologacao, type Cadastro } from './cadastroVenda';
+import { lerCadastros, nomeDaHomologacao, nomeDaHomologacaoDecidida, type Cadastro } from './cadastroVenda';
 import { cidadeUfDoEndereco, criadoEmDoCartao, equipamentoDaProposta, temBeneficiaria } from './trelloVendaSolar';
 import type { CardVendido } from './fichaEletroposto';
 import type { Derivada, ModoGerador } from './gestaoClientes';
@@ -56,10 +56,13 @@ export function nomeCurto(nome: unknown): string {
   return limpa(nome, 120).split(' ')[0]?.replace(/[()]/g, '').trim() ?? '';
 }
 
-/** Os nomes e telefones do lado /gerador, SÓ para conferir identidade no servidor (nunca saem na resposta). */
+/**
+ * Os nomes e telefones do lado /gerador, SÓ para conferir identidade no servidor (nunca saem na resposta). O nome da homologação
+ * entra só o DECIDIDO (`nomeDaHomologacaoDecidida`): o nome da conta de luz (`titular_conta`) é sugestão e nunca casa linha de CSV.
+ */
 export function identidadeDoGerador(card: Pick<CardVendido, 'cliente_nome' | 'cliente_telefone' | 'vendedor_nome'>, cad: Cadastro | null | undefined) {
   return {
-    nomes: [limpa(card.cliente_nome), campo(cad, 'nome'), campo(cad, 'tuc_nome'), cad ? limpa(nomeDaHomologacao(cad)) : ''].filter(Boolean),
+    nomes: [limpa(card.cliente_nome), campo(cad, 'nome'), campo(cad, 'tuc_nome'), cad ? limpa(nomeDaHomologacaoDecidida(cad)) : ''].filter(Boolean),
     telefones: [String(card.cliente_telefone ?? ''), campo(cad, 'telefone'), campo(cad, 'tuc_telefone')].filter((t) => digitos(t).length >= 8),
     vendedor: limpa(card.vendedor_nome),
   };
@@ -268,9 +271,9 @@ const chaveDe = (xs: Array<string | number>): string => [...new Set(xs)].map(Str
 
 /**
  * O cadastro reduzido ao que a linha usa (`montarDerivada` e `identidadeDoGerador`) ANTES de entrar no cache: nada de CPF, RG nem
- * e-mail. As beneficiárias viram só um marcador de que existem.
+ * e-mail (`titular_conta` é só um nome: `montarDerivada` o usa na coluna da homologação, quando não há decisão). As beneficiárias viram só um marcador de que existem.
  */
-const CAMPOS_DA_LINHA = ['nome', 'tuc_nome', 'homologacao_mesmo', 'telefone', 'tuc_telefone', 'endereco_ponto', 'uf_ponto', 'concessionaria', 'uc_fornecimento'];
+const CAMPOS_DA_LINHA = ['nome', 'tuc_nome', 'homologacao_mesmo', 'titular_conta', 'telefone', 'tuc_telefone', 'endereco_ponto', 'uf_ponto', 'concessionaria', 'uc_fornecimento'];
 function reduzirCadastro(cad: Cadastro): Cadastro {
   const campos: Record<string, unknown> = {};
   const de = cad.campos as Record<string, unknown>;
