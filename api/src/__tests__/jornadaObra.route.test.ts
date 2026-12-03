@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   agendamentos: [] as Array<Record<string, any>>,
   linhas: new Map<string, { value: any; updated_at: string }>(),
   priv: new Map<string, string>(),
+  /** Faz a gravação do JSON privado desse caminho falhar (o teste do termo). */
+  privFalha: null as null | ((c: string) => boolean),
   bucket: new Map<string, Buffer>(),
   tique: 0,
   iaChamadas: 0,
@@ -156,7 +158,7 @@ vi.mock('../utils/supabase', () => ({
 vi.mock('../services/gerador/cadastroVendaBanco', async (orig) => ({
   ...(await orig<typeof import('../services/gerador/cadastroVendaBanco')>()),
   lerJsonBruto: async (c: string) => (h.priv.has(c) ? JSON.parse(h.priv.get(c) as string) : null),
-  gravarJsonBruto: async (c: string, v: unknown) => { h.priv.set(c, JSON.stringify(v)); },
+  gravarJsonBruto: async (c: string, v: unknown) => { if (h.privFalha?.(c)) throw Object.assign(new Error('Maria Souza 34999990001'), { codigo: 'storage' }); h.priv.set(c, JSON.stringify(v)); },
   gravarArquivoBruto: async (c: string, b: Buffer) => { h.bucket.set(c, Buffer.from(b)); },
   assinarArquivoBruto: async (c: string, seg: number) => (h.bucket.has(c) ? `https://assinado.test/${c}?exp=${seg}` : null),
   // Trava de verdade (uma fila por chave), para provar que dois pedidos juntos não gravam duas vezes.
@@ -248,6 +250,10 @@ import { assinarJornada, normalizarJornada, reiniciarLogsDaJornada } from '../se
 import { estadoMaterializado } from '../services/gerador/jornadaSolar';
 import { assinarObra, obraPrivadaVazia, obraVazia, gravarRegistroNota, reservarChaveNfe, reservaNfeAssinada, PREFIXO_RESERVA_NFE } from '../services/gerador/jornadaObraBanco';
 import { obraMaterializada, type ObraPrivada, type EstadoObra } from '../services/gerador/jornadaObra';
+import { CHAVES_CHECKLIST } from '../services/gerador/jornadaObra';
+import { forcarAbertura } from '../routes/geradorJornadaObraEtapas';
+import type { Fase2 } from '../routes/geradorJornadaObra';
+import type { GuardaObra } from '../routes/geradorJornadaGuarda';
 import { AJUSTES_PADRAO, assinarAjustes, lancamentoObraParaGravar, montarLancamentoObra, normalizarAjustes } from '../services/gerador/jornadaDinheiro';
 import { assinarLigacao, invalidarCachesHub, POR_GERADOR, reiniciarLogsDoHub } from '../services/gerador/vendaSolarHub';
 import { cifrar } from '../services/gerador/cofreObra';
@@ -2214,7 +2220,8 @@ describe('obra nova: regras do dono (A2, A4) e achados do revisor (B1, B4, B5) p
     expect((await get(F2(SOLAR), THIAGO)).body.pode.forcar).toBe(true);
     expect((await get(F2(SOLAR), DIEGO)).body.pode.forcar).toBe(false);
     const antes = JSON.stringify(h.linhas.get(`jornada_obra:${SOLAR}`));
-    expect((await post(URL, { etapa: 5, forcar: true }, DIEGO)).status).toBe(403);
+    expect((await post(URL, { etapa: 5, forcar: true }, NILCE)).status).toBe(403);   // quem não é dono nem ADM (o Diego, dono da 5, só com o termo: ver B4b)
+    expect((await post(URL, { etapa: 5, forcar: true }, DIEGO)).status).toBe(400);   // dono sem termo: pede aceite e motivo
     expect((await post(URL, { etapa: 5, forcar: 'sim' }, THIAGO)).status).toBe(409);   // só `true` vale: o resto cai no 409 abre_sozinha
     expect(JSON.stringify(h.linhas.get(`jornada_obra:${SOLAR}`))).toBe(antes);
     const motivo = 'Kit veio numa linha só da nota';
@@ -2230,6 +2237,131 @@ describe('obra nova: regras do dono (A2, A4) e achados do revisor (B1, B4, B5) p
     // Não volta nem repete: a 5 já passou; motivo que não é texto é 400.
     expect((await post(URL, { etapa: 5, forcar: true }, THIAGO)).status).toBe(409);
     expect((await post(URL, { etapa: 6, forcar: true, motivo: 5 }, THIAGO)).status).toBe(400);
+  });
+
+  it('B4b: o DONO da etapa em curso libera por termo (aceite e motivo de 10 a 300): 200, histórico com o nome, `forcadas` com `pendentes` e `aceite`; sem termo 400; quem não é dono 403; o ADM segue sem exigir termo', async () => {
+    semearJo(SOLAR, () => undefined, 5);   // Logística, sem o kit em carga: pendência obrigatória
+    const URL = `/jornada-solar/obra/${SOLAR}/etapa-obra`;
+    const motivo = 'Cliente com urgência: o kit já está na obra';
+    const g0 = await get(F2(SOLAR), DIEGO);
+    expect(g0.body.pode.liberar).toEqual([5]);
+    expect(g0.body.pode.forcar).toBe(false);   // o botão do ADM segue só do ADM
+    expect((await get(F2(SOLAR), THIAGO)).body.pode.liberar).toEqual([5]);
+    expect((await get(F2(SOLAR), NILCE)).body.pode.liberar).toEqual([]);
+    const antes = JSON.stringify(h.linhas.get(`jornada_obra:${SOLAR}`));
+    const privAntes = JSON.stringify(privadaGravada(SOLAR));
+    // Sem o termo (aceite ausente, false ou "true"; motivo ausente, curto, longo ou que não é texto): 400, nada muda.
+    for (const c of [
+      { etapa: 5, forcar: true }, { etapa: 5, forcar: true, motivo }, { etapa: 5, forcar: true, aceite: false, motivo }, { etapa: 5, forcar: true, aceite: 'true', motivo },
+      { etapa: 5, forcar: true, aceite: true }, { etapa: 5, forcar: true, aceite: true, motivo: 'curto' }, { etapa: 5, forcar: true, aceite: true, motivo: 'x'.repeat(301) },
+      { etapa: 5, forcar: true, aceite: true, motivo: 99999999999 },
+    ]) expect((await post(URL, c, DIEGO)).status).toBe(400);
+    // Quem não é dono da etapa (nem ADM): 403, com ou sem termo. O Diego não concluiria a Compra (etapa 4, só do Thiago).
+    expect((await post(URL, { etapa: 5, forcar: true, aceite: true, motivo }, NILCE)).status).toBe(403);
+    expect((await post(URL, { etapa: 5, forcar: true }, NILCE)).status).toBe(403);
+    expect(JSON.stringify(h.linhas.get(`jornada_obra:${SOLAR}`))).toBe(antes);
+    expect(JSON.stringify(privadaGravada(SOLAR))).toBe(privAntes);
+    // O dono assina o termo.
+    const ok = await post(URL, { etapa: 5, forcar: true, aceite: true, motivo }, DIEGO);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ ok: true, forcada: true, etapa_atual: 6 });
+    expect(ok.body.pendentes.length).toBeGreaterThan(0);
+    const jo = joGravado(SOLAR);
+    expect(jo.etapas['5']).toMatchObject({ concluida_por: 'diego' });
+    expect(jo.etapas['6'].aberta_em).not.toBeNull();
+    expect(jo.historico.slice(-3).map((x: any) => [x.acao, x.etapa, x.por])).toEqual([['forcar', 5, 'diego'], ['concluir', 5, 'diego'], ['abrir', 6, 'diego']]);
+    expect(JSON.stringify(jo)).not.toContain('urgência');   // o estado assinado não leva texto livre nem pendências
+    expect(privadaGravada(SOLAR)!.forcadas).toMatchObject([{ por: 'diego', etapa: 5, motivo, aceite: true, pendentes: ok.body.pendentes }]);
+    // A etapa liberada segue mostrando o que ficou pendente, sem segurar nada (`falta` zerada); a lista sai no mesmo formato da Fase 1.
+    const g = await get(F2(SOLAR), DIEGO);
+    expect(g.body.etapas.find((e: any) => e.n === 5)).toMatchObject({ falta: 0, liberacao: { etapa: 5, por: 'diego', motivo, aceite: true, pendentes: ok.body.pendentes } });
+    expect(g.body.liberacoes).toMatchObject([{ etapa: 5, por: 'diego', motivo, pendentes: ok.body.pendentes }]);
+    expect(g.body.pode.liberar).not.toContain(5);
+    // Só a etapa da vez, só para a frente.
+    expect((await post(URL, { etapa: 5, forcar: true, aceite: true, motivo }, DIEGO)).status).toBe(409);
+    expect((await post(URL, { etapa: 7, forcar: true, aceite: true, motivo }, DIEGO)).status).toBe(409);
+  });
+
+  it('B4c: a Compra (etapa 4) é do Thiago: o Diego leva 403 e o Thiago (ADM) segue forçando sem aceite, com `pendentes` gravadas e sem `aceite`', async () => {
+    semearJo(SOLAR, () => undefined, 4);
+    const URL = `/jornada-solar/obra/${SOLAR}/etapa-obra`;
+    expect((await get(F2(SOLAR), DIEGO)).body.pode.liberar).toEqual([]);
+    expect((await post(URL, { etapa: 4, forcar: true, aceite: true, motivo: 'Cliente com urgência e o kit já chegou' }, DIEGO)).status).toBe(403);
+    const ok = await post(URL, { etapa: 4, forcar: true }, THIAGO);   // ADM: sem motivo e sem aceite, como sempre
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ ok: true, forcada: true, etapa_atual: 5 });
+    const f = privadaGravada(SOLAR)!.forcadas;
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatchObject({ por: 'thiago', etapa: 4, motivo: '' });
+    expect(Array.isArray(f[0].pendentes)).toBe(true);
+    expect(f[0].pendentes!.length).toBeGreaterThan(0);
+    expect('aceite' in f[0]).toBe(false);
+  });
+
+  it('B4d: a abertura antiga do ADM (sem `aceite`) não sai para quem não é ADM; a liberação com termo sai para todos; o ADM vê as duas', async () => {
+    semearJo(SOLAR, () => undefined, 6);
+    semearPrivada(SOLAR, (p) => {
+      p.forcadas = [
+        { em: '2026-11-20T10:00:00.000Z', por: 'thiago', etapa: 4, motivo: 'Motivo que só o ADM via', pendentes: ['Kit comprado'] },
+        { em: '2026-11-21T10:00:00.000Z', por: 'diego', etapa: 5, motivo: 'Kit já está na obra', pendentes: ['Kit em uma carga'], aceite: true },
+      ];
+    });
+    const etapa = (b: any, n: number) => b.etapas.find((e: any) => e.n === n);
+    const vend = await get(F2(SOLAR), NILCE);   // o vendedor vê a obra, mas não é ADM
+    expect(vend.status).toBe(200);
+    expect(vend.body.liberacoes).toMatchObject([{ etapa: 5, por: 'diego', motivo: 'Kit já está na obra', aceite: true }]);
+    expect(vend.body.liberacoes).toHaveLength(1);
+    expect(etapa(vend.body, 4).liberacao).toBeUndefined();
+    expect(etapa(vend.body, 5).liberacao).toMatchObject({ por: 'diego', pendentes: ['Kit em uma carga'] });
+    expect(JSON.stringify(vend.body)).not.toContain('Motivo que só o ADM via');
+    const dono = await get(F2(SOLAR), DIEGO);
+    expect(dono.body.liberacoes).toHaveLength(1);
+    const adm = await get(F2(SOLAR), THIAGO);
+    expect(adm.body.liberacoes.map((x: any) => x.etapa)).toEqual([4, 5]);
+    expect(etapa(adm.body, 4).liberacao).toMatchObject({ por: 'thiago', motivo: 'Motivo que só o ADM via' });
+    // Continua gravada no privado.
+    expect(privadaGravada(SOLAR)!.forcadas).toHaveLength(2);
+  });
+
+  it('B4e: o dono sem nada pendente leva 409 "o portão abre sozinho" (o ADM segue como antes); a gravação do termo tem UMA segunda tentativa e, falhando, avisa e loga card e etapa sem o motivo', async () => {
+    // (1) Portão da Obra todo cumprido mas a etapa ainda "da vez" (estado inconsistente): o dono não passa, o ADM sim.
+    const p = obraPrivadaVazia();
+    for (const k of CHAVES_CHECKLIST) (p.obra.checklist as Record<string, boolean>)[k] = true;
+    p.obra.diario = [{ data: '2026-11-25', chegada: '', saida: '', fotos: ['foto-1'], ocorrencia: '', equipe: '' }] as never;
+    const f = { din: { cancelada: false, fechada: false }, etapa: 6, vend: 'nilce', joView: null, privada: p, slotsMap: new Map(), docsIds: new Set(['foto-1']), vendaPrivada: null } as unknown as Fase2;
+    const guarda = (nome: string, adm: boolean) => ({ nome, adm, socio: false, id: SOLAR, card: {}, ctx: {} }) as unknown as GuardaObra;
+    let preparou = 0;
+    const preparar = async (): Promise<void> => { preparou++; };
+    const motivo = 'Cliente com urgência na obra';
+    const sem = await forcarAbertura(guarda('diego', false), f, 6, motivo, preparar, true);
+    expect(sem).toEqual({ http: 409, json: { ok: false, error: 'Nada pendente: o portão abre sozinho.' } });
+    expect(preparou).toBe(0);
+    await forcarAbertura(guarda('thiago', true), f, 6, undefined, preparar);   // o ADM passa da checagem (o resto é da obra simulada)
+    expect(preparou).toBe(1);
+    // (2) Uma falha e a segunda tentativa dá certo.
+    semearJo(SOLAR, () => undefined, 5);
+    const URL = `/jornada-solar/obra/${SOLAR}/etapa-obra`;
+    let tentativas = 0;
+    h.privFalha = (c) => { if (c !== `vendasolar/${SOLAR}.obra.json`) return false; tentativas++; return tentativas === 1; };
+    try {
+      const ok = await post(URL, { etapa: 5, forcar: true, aceite: true, motivo }, DIEGO);
+      expect(ok.status).toBe(200);
+      expect(ok.body.aviso).toBeUndefined();
+      expect(tentativas).toBeGreaterThanOrEqual(2);
+      expect(privadaGravada(SOLAR)!.forcadas).toMatchObject([{ por: 'diego', etapa: 5, motivo, aceite: true }]);
+      // (3) Falha nas duas: avisa, a etapa já abriu, o log leva o card e a etapa e nunca o motivo.
+      semearJo(SOLAR, () => undefined, 5);
+      h.priv.delete(`vendasolar/${SOLAR}.obra.json`);
+      h.privFalha = (c) => c === `vendasolar/${SOLAR}.obra.json`;
+      const mal = await post(URL, { etapa: 5, forcar: true, aceite: true, motivo }, DIEGO);
+      expect(mal.status).toBe(200);
+      expect(mal.body.aviso).toMatch(/não consegui gravar o termo/);
+      expect(joGravado(SOLAR).etapas['5'].concluida_em).not.toBeNull();
+      const logs = (console.error as any).mock.calls.map((c: unknown[]) => c.map(String).join(' ')).join('\n');
+      expect(logs).toContain(`forcar_motivo card=${SOLAR} etapa=5`);
+      expect(logs).not.toContain('urgência');
+      expect(logs).not.toContain('Maria Souza');
+    } finally { h.privFalha = null; }
   });
 
   it('B5: o GET usa a data gravada: a abertura da etapa seguinte não anda de uma leitura para a outra', async () => {

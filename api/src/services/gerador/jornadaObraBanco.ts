@@ -448,7 +448,7 @@ export function normalizarObraPrivada(value: unknown): ObraPrivada {
   const reab: ObraPrivada['reaberturas'] = [];
   for (const r of lista(o.reaberturas)) { const ro = obj(r); const em = ro ? dataIso(ro.em) : null; const m = ro ? txt(ro.motivo, 300) : ''; if (ro && em && m.length >= 3) reab.push({ em, por: nome(ro.por), motivo: m }); }
   const forc: ObraPrivada['forcadas'] = [];
-  for (const r of lista(o.forcadas)) { const ro = obj(r); const em = ro ? dataIso(ro.em) : null; const et = ro ? inteiro(ro.etapa, 4, 7) : null; if (ro && em && et) forc.push({ em, por: nome(ro.por), etapa: et, motivo: txt(ro.motivo, 300) }); }
+  for (const r of lista(o.forcadas)) { const ro = obj(r); const em = ro ? dataIso(ro.em) : null; const et = ro ? inteiro(ro.etapa, 4, 7) : null; if (ro && em && et) forc.push({ em, por: nome(ro.por), etapa: et, motivo: txt(ro.motivo, 300), ...(Array.isArray(ro.pendentes) ? { pendentes: ro.pendentes.map((q) => txt(q, 100)).filter(Boolean).slice(0, 12) } : {}), ...(ro.aceite === true ? { aceite: true as const } : {}) }); }
   return {
     v: 1,
     versoes,

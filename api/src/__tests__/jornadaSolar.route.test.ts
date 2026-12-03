@@ -32,6 +32,8 @@ const h = vi.hoisted(() => ({
   disparos: [] as Array<{ card: number; nome: string }>,
   relatorios: [] as Array<{ card: number; nome: string }>,
   relatorioFalha: null as null | 'grande' | 'chromium',
+  /** Faz a gravação do JSON privado desse caminho falhar (o teste do termo). */
+  privFalha: null as null | ((c: string) => boolean),
 }));
 
 const jsonb = (v: unknown): unknown => {
@@ -130,7 +132,7 @@ vi.mock('../utils/supabase', () => ({
 vi.mock('../services/gerador/cadastroVendaBanco', async (orig) => ({
   ...(await orig<typeof import('../services/gerador/cadastroVendaBanco')>()),
   lerJsonBruto: async (c: string) => (h.priv.has(c) ? JSON.parse(h.priv.get(c) as string) : null),
-  gravarJsonBruto: async (c: string, v: unknown) => { h.priv.set(c, JSON.stringify(v)); },
+  gravarJsonBruto: async (c: string, v: unknown) => { if (h.privFalha?.(c)) throw Object.assign(new Error('Maria Souza 34999990001'), { codigo: 'storage' }); h.priv.set(c, JSON.stringify(v)); },
   comTrava: async (_id: unknown, _por: string, fn: () => Promise<unknown>) => fn(),
 }));
 vi.mock('../services/gerador/cadastroVenda', async (orig) => ({
@@ -1619,5 +1621,207 @@ describe('homologação lida do Trello (etapa 3)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ shortUrl: 'https://trello.com/c/AbCd1234', checklists: [{ name: 'ENGENHARIA', checkItems: [{ name: 'Parecer Aprovado', state: 'incomplete', pos: 1 }] }], attachments: [] }))));
     expect(await homologarObra(cardDe(304), { js: estadoGravado(304), jo: null, cardIdLig: CARTAO, origem: 'tela' })).toBe('sincronizou');
     expect(estadoGravado(304)!.etapas[3].concluida_em).toBeNull();
+  });
+});
+
+describe('liberar a próxima etapa por minha conta (termo, 03/12/2026)', () => {
+  const URL = '/jornada-solar/obra/304/liberar';
+  const MOTIVO = 'Cliente com urgência: a Cemig já aprovou por telefone';
+  const termo = { aceite: true, motivo: MOTIVO };
+  const concluida2 = (e: EstadoJornada): void => { concluida1(e); e.etapas[2].concluida_em = AGORA; e.etapas[2].concluida_por = 'diego'; e.etapas[3].aberta_em = AGORA; };
+  const privadoGravado = (id: number): any => JSON.parse(h.priv.get(`vendasolar/${id}.jornada.json`) as string);
+  const ligados = { venda: '2026-11-01T00:00:00.000Z', etapa: '2026-11-01T00:00:00.000Z', fila: '2026-11-01T00:00:00.000Z', liberacao: null, aniversario: null };
+  const v80 = { data: '2026-11-18', quem: 'Nilce', acomp: 'Marcos', concl: 'ok', obs: 'ok', telhado: { tipo: 'a', estado: 'b', orient: 'c', incl: 'd', area: 'e', sombra: 'f', estr: 'g', acesso: 'h' }, entrada: { padrao: 'a', tensao: 'b', disj: 'c', apto: 'd', aterr: 'e', quadro: 'f' }, inversor: { local: 'a', dist: '', abrig: '', wifi: '' } };
+
+  it('etapa 1 com pendências: 200, conclui a 1 e abre a 2, histórico com o NOME de quem liberou, termo no JSON privado e nada de texto livre no estado assinado', async () => {
+    semear(304);
+    const antes = await obra(304);
+    expect(antes.body.pode.liberar).toEqual([1]);
+    expect(antes.body.pode.concluir).toEqual([1]);
+    const r = await post(URL, { etapa: 1, ...termo });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ok: true, liberada: true, etapa_atual: 2 });
+    expect(r.body.pendentes.length).toBeGreaterThan(5);
+    const e = estadoGravado(304)!;
+    expect(e.etapas[1]).toMatchObject({ concluida_por: 'nilce' });
+    expect(e.etapas[1].concluida_em).not.toBeNull();
+    expect(e.etapas[2].aberta_em).not.toBeNull();
+    expect(e.historico.slice(-1)).toMatchObject([{ por: 'nilce', acao: 'concluir', etapa: 1 }]);
+    const p = privadoGravado(304);
+    expect(p.liberacoes).toHaveLength(1);
+    expect(p.liberacoes[0]).toMatchObject({ etapa: 1, por: 'nilce', motivo: MOTIVO, pendentes: r.body.pendentes });
+    expect(typeof p.liberacoes[0].em).toBe('string');
+    expect(JSON.stringify(h.linhas.get('jornada_solar:304'))).not.toContain('urgência');   // o estado assinado não leva texto livre
+    // O GET mostra a exceção e as pendências herdadas; a etapa já não é liberável.
+    const g = await obra(304);
+    expect(g.body.pode.liberar).toEqual([]);
+    expect(g.body.etapas[0].liberacao).toMatchObject({ etapa: 1, por: 'nilce', motivo: MOTIVO, pendentes: r.body.pendentes });
+    expect(g.body.liberacoes).toHaveLength(1);
+    expect(g.body.etapas[1].liberacao).toBeUndefined();
+    // Não repete: a 1 já passou.
+    expect((await post(URL, { etapa: 1, ...termo })).status).toBe(409);
+  });
+
+  it('o aviso "É sua" sai para o dono da etapa seguinte, com o nome de quem liberou', async () => {
+    semear(304);
+    expect((await post(URL, { etapa: 1, ...termo })).status).toBe(200);
+    const ev = eventosDoCard({ card: 304, js: estadoGravado(304), jo: null, vendedor: 'nilce' }, new Date(AGORA), ligados);
+    expect(ev).toHaveLength(1);
+    expect(ev[0]).toMatchObject({ tipo: 'sua', etapa: 2, por: 'nilce', para: ['giovanna'] });
+  });
+
+  it('o termo é obrigatório: sem aceite (ausente, false, "true"), motivo curto, longo, vazio ou que não é texto, e etapa fora de 1 a 3, tudo 400; nada é gravado', async () => {
+    semear(304);
+    const antes = JSON.stringify(h.linhas.get('jornada_solar:304'));
+    const ruins: unknown[] = [
+      { etapa: 1, motivo: MOTIVO }, { etapa: 1, aceite: false, motivo: MOTIVO }, { etapa: 1, aceite: 'true', motivo: MOTIVO },
+      { etapa: 1, aceite: true, motivo: 'curto' }, { etapa: 1, aceite: true, motivo: '         ' }, { etapa: 1, aceite: true, motivo: 'x'.repeat(301) },
+      { etapa: 1, aceite: true, motivo: 12345678901 }, { etapa: 1, aceite: true }, { aceite: true, motivo: MOTIVO }, { etapa: 4, ...termo }, { etapa: 0, ...termo },
+    ];
+    for (const c of ruins) expect((await post(URL, c)).status).toBe(400);
+    expect(JSON.stringify(h.linhas.get('jornada_solar:304'))).toBe(antes);
+    expect(h.priv.has('vendasolar/304.jornada.json')).toBe(false);
+    // 10 e 300 caracteres (com espaços nas pontas) valem.
+    expect((await post(URL, { etapa: 1, aceite: true, motivo: `  ${'x'.repeat(10)}  ` })).status).toBe(200);
+    expect(privadoGravado(304).liberacoes[0].motivo).toBe('x'.repeat(10));
+    semear(305);
+    expect((await post('/jornada-solar/obra/305/liberar', { etapa: 1, aceite: true, motivo: 'y'.repeat(300) })).status).toBe(200);
+  });
+
+  it('quem não conclui a etapa leva 403 (Giovanna e Diego na 1, Nilce e Giovanna na 2); o ADM libera; venda cancelada 409', async () => {
+    semear(304);
+    expect((await post(URL, { etapa: 1, ...termo }, GIOVANNA)).status).toBe(403);
+    expect((await post(URL, { etapa: 1, ...termo }, DIEGO)).status).toBe(403);
+    expect((await obra(304, GIOVANNA)).body.pode.liberar).toEqual([]);
+    expect((await obra(304, THIAGO)).body.pode.liberar).toEqual([1]);   // o ADM conclui qualquer etapa
+    semear(304, concluida1);
+    expect((await post(URL, { etapa: 2, ...termo }, NILCE)).status).toBe(403);
+    expect((await post(URL, { etapa: 2, ...termo }, GIOVANNA)).status).toBe(403);
+    semear(304, (e) => { e.cancelada = { em: AGORA, por: 'thiago', etapa: 1, com_numero: false }; });
+    expect((await post(URL, { etapa: 1, ...termo })).status).toBe(409);
+    expect(h.priv.has('vendasolar/304.jornada.json')).toBe(false);
+    semear(304);
+    expect((await post(URL, { etapa: 1, ...termo }, THIAGO)).status).toBe(200);
+    expect(estadoGravado(304)!.etapas[1].concluida_por).toBe('thiago');
+  });
+
+  it('etapa que não é a da vez: 409; sem nada pendente: 409 "conclua normalmente", e a conclusão normal segue funcionando sem gravar termo', async () => {
+    semear(304);
+    const naoVez = await post(URL, { etapa: 2, ...termo }, DIEGO);
+    expect(naoVez.status).toBe(409);
+    expect(naoVez.body.error).toBe('Esta etapa não é a da vez.');
+    semear(304, concluida1);
+    anexos(304, ['contrato_assinado', 'procuracao', 'documento_titular', 'conta_luz', 'fachada', 'padrao', 'disjuntor', 'medidor']);
+    h.priv.set('vendasolar/304.obra.json', JSON.stringify({ v: 1, vistoria: v80 }));   // a etapa 2 fica completa
+    expect((await obra(304, DIEGO)).body.pode.liberar).toEqual([]);   // sem pendência, o botão nem aparece
+    const nada = await post(URL, { etapa: 2, ...termo }, DIEGO);
+    expect(nada.status).toBe(409);
+    expect(nada.body.error).toBe('Nada pendente: conclua normalmente.');
+    expect(estadoGravado(304)!.etapas[2].concluida_em).toBeNull();
+    expect(h.priv.has('vendasolar/304.jornada.json')).toBe(false);
+    expect((await post('/jornada-solar/obra/304/etapa', { etapa: 2 }, DIEGO)).status).toBe(200);   // o caminho padrão não mudou
+    expect(h.priv.has('vendasolar/304.jornada.json')).toBe(false);
+  });
+
+  it('a conclusão normal com item faltando segue recusando (409 com a lista) e nada muda', async () => {
+    semear(304);
+    const normal = await post('/jornada-solar/obra/304/etapa', { etapa: 1 });
+    expect(normal.status).toBe(409);
+    expect(normal.body).toMatchObject({ precisa: 'itens' });
+    expect(estadoGravado(304)!.etapas[1].concluida_em).toBeNull();
+  });
+
+  it('etapa 2 liberada ainda faz o número da venda nascer e pede o Trello automático, como a conclusão normal', async () => {
+    semear(304, concluida1);
+    anexos(304, ['contrato_assinado', 'procuracao']);   // o par assinado; a vistoria e os documentos ficam pendentes
+    const r = await post(URL, { etapa: 2, ...termo }, DIEGO);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ok: true, liberada: true, etapa_atual: 3, numero: { ok: true, codigo: '#0070' } });
+    expect(r.body.pendentes.length).toBeGreaterThan(0);
+    expect(h.aloc.chamadas).toEqual([{ novo: true, card: 304 }]);
+    expect(h.disparos).toEqual([{ card: 304, nome: 'diego' }]);
+    const e = estadoGravado(304)!;
+    expect(e.numero.nasceu_em).not.toBeNull();
+    expect(e.etapas[3].aberta_em).not.toBeNull();
+    expect(e.historico.filter((x) => x.acao === 'concluir').slice(-1)).toMatchObject([{ por: 'diego', acao: 'concluir', etapa: 2 }]);
+    expect(privadoGravado(304).liberacoes[0]).toMatchObject({ etapa: 2, por: 'diego', motivo: MOTIVO });
+  });
+
+  it('etapa 3 liberada abre a Compra (etapa 4) e NÃO dispara o Trello nem outra rede; "É sua" avisa o dono da etapa 4', async () => {
+    semear(304, concluida2);
+    const g = await obra(304, THIAGO);
+    expect(g.body.pode.liberar).toEqual([3]);
+    h.fetchs = 0;
+    const r = await post(URL, { etapa: 3, ...termo }, THIAGO);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ok: true, liberada: true, etapa_atual: 4 });
+    const e = estadoGravado(304)!;
+    expect(e.etapas[3]).toMatchObject({ concluida_por: 'thiago' });
+    expect(e.etapas[4].aberta_em).not.toBeNull();
+    expect(h.disparos).toEqual([]);
+    expect(h.fetchs).toBe(0);
+    expect(h.aloc.chamadas).toEqual([]);
+    const [ev] = eventosDoCard({ card: 304, js: e, jo: null, vendedor: 'nilce' }, new Date(AGORA), ligados);
+    expect(ev).toMatchObject({ tipo: 'sua', etapa: 4, por: 'thiago', para: ['diego'] });
+    expect(privadoGravado(304).liberacoes[0]).toMatchObject({ etapa: 3, por: 'thiago' });
+  });
+
+  it('o privado guarda só as últimas 20 liberações e pendências de até 100 caracteres (12 no máximo); falha ao gravar o termo não desfaz a conclusão e devolve aviso sem dado pessoal', async () => {
+    h.priv.set('vendasolar/304.jornada.json', JSON.stringify({ v: 1, venda: null, cancelamento: null, descancelamentos: [], trazidas: [], liberacoes: Array.from({ length: 25 }, (_, i) => ({ etapa: 1, em: AGORA, por: 'nilce', motivo: `motivo antigo ${i}`, pendentes: [] })) }));
+    semear(304);
+    expect((await post(URL, { etapa: 1, ...termo })).status).toBe(200);
+    const p = privadoGravado(304);
+    expect(p.liberacoes).toHaveLength(20);
+    expect(p.liberacoes[19]).toMatchObject({ motivo: MOTIVO });
+    expect(p.liberacoes[0].motivo).toBe('motivo antigo 6');
+    expect(p.liberacoes[19].pendentes.length).toBeLessThanOrEqual(12);
+    for (const t of p.liberacoes[19].pendentes) expect(t.length).toBeLessThanOrEqual(100);
+    // Falha ao gravar o JSON privado depois de concluir: a etapa fica concluída, a resposta avisa e o log só leva o código.
+    semear(305);
+    h.privFalha = (c) => c === 'vendasolar/305.jornada.json';
+    try {
+      const r = await post('/jornada-solar/obra/305/liberar', { etapa: 1, ...termo });
+      expect(r.status).toBe(200);
+      expect(r.body.aviso).toMatch(/não consegui gravar o termo/);
+      expect(estadoGravado(305)!.etapas[1].concluida_em).not.toBeNull();
+      const logs = (console.error as any).mock.calls.map((c: unknown[]) => c.map(String).join(' ')).join('\n');
+      expect(logs).toContain('liberar_termo card=305 etapa=1');   // para refazer à mão
+      expect(logs).not.toContain('Maria Souza');
+      expect(logs).not.toContain('urgência');   // nem o motivo
+    } finally { h.privFalha = null; }
+  });
+
+  it('a gravação do termo tem UMA segunda tentativa: falha uma vez e dá certo (sem aviso, termo gravado); falha duas e avisa sem refazer mais', async () => {
+    semear(304);
+    let tentativas = 0;
+    h.privFalha = (c) => { if (c !== 'vendasolar/304.jornada.json') return false; tentativas++; return tentativas === 1; };
+    try {
+      const r = await post(URL, { etapa: 1, ...termo });
+      expect(r.status).toBe(200);
+      expect(r.body.aviso).toBeUndefined();
+      expect(tentativas).toBe(2);
+      expect(privadoGravado(304).liberacoes).toHaveLength(1);
+      expect(privadoGravado(304).liberacoes[0]).toMatchObject({ etapa: 1, motivo: MOTIVO });
+      semear(305);
+      let seguidas = 0;
+      h.privFalha = (c) => { if (c === 'vendasolar/305.jornada.json') seguidas++; return c === 'vendasolar/305.jornada.json'; };
+      const r2 = await post('/jornada-solar/obra/305/liberar', { etapa: 1, ...termo });
+      expect(r2.status).toBe(200);
+      expect(r2.body.aviso).toMatch(/não consegui gravar o termo/);
+      expect(seguidas).toBe(2);   // uma tentativa e uma segunda, não mais
+      expect(h.priv.has('vendasolar/305.jornada.json')).toBe(false);
+      expect(estadoGravado(305)!.etapas[1].concluida_em).not.toBeNull();
+    } finally { h.privFalha = null; }
+  });
+
+  it('prova da assinatura: o estado típico de um cliente sai byte a byte igual depois do normalizador, sem campo novo, e a assinatura de hoje não muda', () => {
+    const e = { ...estadoMaterializado(10, 'Nilce', 1, AGORA), origem: 'vendido' as const, vendido_em: AGORA, vendido_por: 'nilce' };
+    e.etapas[1].concluida_em = AGORA; e.etapas[1].concluida_por = 'nilce'; e.etapas[2].aberta_em = AGORA;
+    e.historico = [{ em: AGORA, por: 'nilce', acao: 'concluir', etapa: 1 }];
+    const n = normalizarJornada(10, e)!;
+    expect(JSON.stringify(n)).toBe(JSON.stringify(normalizarJornada(10, n)));
+    expect(JSON.stringify(n)).toBe(JSON.stringify(normalizarJornada(10, JSON.parse(JSON.stringify(e)))));
+    expect(Object.keys(n).sort()).toEqual(['cancelada', 'card', 'esperando', 'etapas', 'historico', 'numero', 'origem', 'v', 'vendedor', 'vendido_em', 'vendido_por']);   // nenhum campo novo no estado assinado
+    expect(assinarJornada(10, n)).toBe('1f151c2d6b3f8219f750a183a4d9abc6fb7854503ae4588e4d5a60f74131434b');
   });
 });

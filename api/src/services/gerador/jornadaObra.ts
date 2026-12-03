@@ -201,7 +201,8 @@ export interface ObraPrivada {
   posvenda: PosVendaObra;
   reaberturas: Array<{ em: string; por: string; motivo: string }>;
   /** Abertura forçada de etapa pelo ADM (etapa travada sem saída): quem, quando, qual etapa e o motivo (opcional). */
-  forcadas: Array<{ em: string; por: string; etapa: number; motivo: string }>;
+  /** `pendentes` e `aceite` (termo de 03/12/2026) são opcionais: a entrada antiga não os tem. */
+  forcadas: Array<{ em: string; por: string; etapa: number; motivo: string; pendentes?: string[]; aceite?: true }>;
 }
 export type PassoLiberacao = { data: string; arquivo_id: string };
 

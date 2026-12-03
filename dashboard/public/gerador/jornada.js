@@ -710,6 +710,15 @@
       '.jor-libera>.jor-btn{flex:0 0 auto;align-self:center}',
       '.jor-libera-forcar{margin-top:8px;padding:4px 0;border:0;min-height:32px;color:var(--n-tx3);text-decoration:underline;text-underline-offset:3px}',
       '.jor-libera-mot{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--n-tx2)}',
+      '.jor-termo-chk{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--n-tx);cursor:pointer}',
+      '.jor-libera-tx{overflow-wrap:anywhere}',
+      '.jor-libera-tx .jor-libera-mo{font-weight:400}',
+      '.jor-dlg-termo>div{max-height:90vh;max-height:90dvh}',
+      '.jor-dlg-termo .jor-dlg-bt{position:sticky;bottom:0;margin-top:auto;padding-top:10px;background:var(--n-sf)}',
+      '.jor-dlg-termo .jor-termo-chk{min-height:44px}',
+      '.jor-dlg-termo .jor-termo-chk input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--io-marcado)}',
+      '@media (max-width:760px){.jor-dlg-termo .jor-btn{min-height:44px}}',
+      '.jor-termo-pend{margin:0;padding-left:20px;font-size:13px;line-height:1.5;color:var(--n-tx2)}',
       '@media (max-width:600px){.jor-libera{flex-wrap:wrap}.jor-libera-tx{flex:1 1 200px}.jor-libera>.jor-btn{width:100%}}',
     ].join('\n');
     var st = document.createElement('style'); st.id = 'jor-css'; st.textContent = comReserva(css); document.head.appendChild(st);
@@ -2216,6 +2225,7 @@
     c.appendChild(cab);
     if (p.obra) { var fl = faixaLibera(p, m); if (fl) c.appendChild(fl); }
     if (p.obra && p.num === 9) { var fe = forcarEntrega(p); if (fe) c.appendChild(fe); }
+    var fq = faixaLiberada(p, m); if (fq) c.appendChild(fq);
     if (p.id === m.atual && e && !etapaFeita(e, atualEtapa())) { var pz = faixaPrazo(d, e); if (pz) c.appendChild(pz); }
     var corpoP = el('div', 'jor-passo-corpo'); corpoP.id = 'jor-s-' + p.id;
     p.corpo(corpoP, p);
@@ -2236,10 +2246,7 @@
     var e0 = m.ets[ab.etapas[ab.etapas.length - 1] - 1];
     tx.appendChild(el('p', 'jor-libera-f', p.feito ? 'Liberou ' + nomeProx + (e0 && e0.concluida_em ? ' em ' + dataCurta(e0.concluida_em) : '') + '.' : 'Libera ' + nomeProx + ' ' + ab.libera + '.'));
     // Obra antiga presa num portão: o ADM abre a próxima mesmo assim, com motivo opcional (19/11/2026).
-    if (!p.feito && O.fase2 && O.fase2.pode && O.fase2.pode.forcar) {
-      var fz = btn('Abrir a próxima etapa mesmo assim (ADM)', 'jor-btn-link jor-libera-forcar', function () { forcarDialogo(ab.etapas[0], nomeProx); });
-      tx.appendChild(fz);
-    }
+    if (!p.feito) { var fz = botaoLiberarObra(ab.etapas[0], nomeProx, 'Abrir a próxima etapa mesmo assim (ADM)'); if (fz) tx.appendChild(fz); }
     f.appendChild(tx);
     if (p.feito && prox.livre) f.appendChild(btn('Ir para ' + prox.num + ' ' + prox.titulo, 'jor-btn', function () { irAba(prox.id); }));
     return f;
@@ -2249,10 +2256,122 @@
    * o ADM abre a Liberação mesmo assim, igual às abas 6 a 8. A etapa 8 não se força: só conclui pelo botão final.
    */
   function forcarEntrega(p) {
-    if (p.feito || atualEtapa() !== 7 || !(O.fase2 && O.fase2.pode && O.fase2.pode.forcar)) return null;
+    if (p.feito || atualEtapa() !== 7) return null;
+    var bt = botaoLiberarObra(7, 'a liberação', 'Abrir a liberação mesmo assim (ADM)'); if (!bt) return null;
     var cx = el('p', 'jor-nota');
-    cx.appendChild(btn('Abrir a liberação mesmo assim (ADM)', 'jor-btn-link jor-libera-forcar', function () { forcarDialogo(7, 'a liberação'); }));
+    cx.appendChild(bt);
     return cx;
+  }
+  /**
+   * O botão de abrir a próxima etapa da obra (4 a 7) quando ela está presa. ADM: o diálogo de sempre (`pode.forcar`, motivo opcional). Quem é dono da etapa e
+   * não é ADM: o mesmo caminho, com o TERMO (`pode.liberar`). Sem nenhuma das duas permissões, nada.
+   */
+  function botaoLiberarObra(etapa, nomeProx, rotuloAdm) {
+    var pd = O.fase2 && O.fase2.pode; if (!pd) return null;
+    if (pd.forcar) return btn(rotuloAdm, 'jor-btn-link jor-libera-forcar', function () { forcarDialogo(etapa, nomeProx); });
+    if (Array.isArray(pd.liberar) && pd.liberar.indexOf(etapa) >= 0) return btn('Liberar a próxima etapa por minha conta', 'jor-btn-link jor-libera-forcar', function () { termoObra(etapa); });
+    return null;
+  }
+  /** A liberação por termo da etapa que este passo conclui (4 a 7 pela obra, 1 a 3 pelo passo da api), ou null. */
+  function liberacaoDoPasso(p, m) {
+    if (!p.api) return null;
+    var out = null;
+    (p.obra ? p.etapas : [p.etapa]).forEach(function (n) { var x = m.ets[n - 1]; if (!out && n <= 7 && x && x.liberacao) out = x.liberacao; });
+    return out;
+  }
+  /** A faixa de uma etapa liberada por termo: quem, quando, o motivo e o que ficou pendente (tudo em textContent). As pendências seguem aparecendo, sem segurar nada. */
+  function faixaLiberada(p, m) {
+    var lb = liberacaoDoPasso(p, m); if (!lb) return null;
+    var f = el('div', 'jor-libera'); f.setAttribute('role', 'status');
+    var tx = el('div', 'jor-libera-tx');
+    var dt = dataCurta(lb.em);
+    var linha = el('p', 'jor-libera-f', 'Liberada por ' + nomeBonito(lb.por) + (dt ? ' em ' + dt : ''));
+    if (lb.motivo) { linha.appendChild(document.createTextNode(': ')); linha.appendChild(el('span', 'jor-libera-mo', lb.motivo)); }
+    tx.appendChild(linha);
+    if (Array.isArray(lb.pendentes) && lb.pendentes.length) tx.appendChild(el('p', 'jor-nota', 'Pendente: ' + lb.pendentes.join(', ')));
+    f.appendChild(tx);
+    return f;
+  }
+  /**
+   * O termo de "Liberar a próxima etapa por minha conta" (03/12/2026): o texto fixo, as pendências, o motivo (10 a 300 caracteres) e o aceite. O "Liberar" só
+   * habilita com os dois. `enviar({ aceite, motivo })` devolve a resposta da api; no sucesso, `aoLiberar(r)`.
+   */
+  var TERMO_TEXTO = 'Estou avançando sem concluir o que está pendente nesta etapa. Assumo a responsabilidade por esta decisão e sei que as pendências continuam aparecendo neste cliente.';
+  function termoDialogo(pendentes, enviar, aoLiberar) {
+    var ta = null; var ck = null; var info = null; var cont = null;
+    var abriuNo = document.activeElement;   // quem abriu o termo: o foco volta para lá ao fechar (só este diálogo; o dialogo() dos outros não muda)
+    function valido() { var t = ta.value.trim(); return t.length >= 10 && t.length <= 300 && ck.checked === true; }
+    var dg = dialogo('Liberar por minha conta', function (box) {
+      box.appendChild(el('p', 'jor-nota', TERMO_TEXTO));
+      if (pendentes && pendentes.length) {
+        box.appendChild(el('p', 'jor-nota', 'Pendente agora:'));
+        var ul = el('ul', 'jor-termo-pend'); pendentes.forEach(function (t) { ul.appendChild(el('li', '', t.charAt(0).toUpperCase() + t.slice(1))); }); box.appendChild(ul);
+      }
+      ta = el('textarea', 'jor-ta'); ta.maxLength = 300; ta.setAttribute('aria-label', 'Motivo (10 a 300 caracteres)'); ta.setAttribute('aria-required', 'true'); ta.placeholder = 'Ex.: o cliente tem urgência e a Cemig já aprovou…';
+      var lb = el('label', 'jor-libera-mot', 'Motivo'); lb.appendChild(ta); box.appendChild(lb);
+      cont = el('p', 'jor-nota', '0/300 · mínimo 10'); cont.setAttribute('aria-live', 'polite'); box.appendChild(cont);
+      ck = el('input'); ck.type = 'checkbox'; ck.id = 'jor-termo-ck';
+      var lc = el('label', 'jor-termo-chk'); lc.appendChild(ck); lc.appendChild(el('span', '', 'Li e assumo a responsabilidade')); box.appendChild(lc);
+      info = el('p', 'jor-erro'); info.setAttribute('role', 'status'); box.appendChild(info);
+      return { foco: ta };
+    }, 'Liberar', function (b) {
+      if (!valido()) return;
+      b.disabled = true; b.setAttribute('aria-disabled', 'true'); info.textContent = '';
+      enviar({ aceite: true, motivo: ta.value.trim() }).then(function (r) {
+        if (r.status === 200 && r.json && r.json.ok !== false) { fecharDlg(); devolverFoco(); aoLiberar(r); return; }
+        b.disabled = !valido(); b.setAttribute('aria-disabled', b.disabled ? 'true' : 'false'); info.textContent = msgDe(r, 'Não consegui liberar agora. Tente de novo.');
+      }).catch(function () {
+        // A chamada rejeitou (rede caiu, tempo esgotado): o botão volta e a mensagem fica no próprio diálogo.
+        b.disabled = !valido(); b.setAttribute('aria-disabled', b.disabled ? 'true' : 'false'); info.textContent = 'Não consegui liberar agora. Tente de novo.';
+      });
+    });
+    var dl = document.querySelector('.jor-dlg');
+    if (dl) { dl.setAttribute('aria-modal', 'true'); dl.classList.add('jor-dlg-termo'); }
+    // O foco fica preso no diálogo (textarea, caixa, Cancelar, Liberar e volta) e, ao fechar por qualquer caminho, volta para quem abriu.
+    function devolverFoco() {
+      document.removeEventListener('keydown', prender);
+      var no = abriuNo; abriuNo = null;
+      if (no && typeof no.focus === 'function') no.focus();
+    }
+    function prender(ev) {
+      if (!document.querySelector('.jor-dlg-termo')) { devolverFoco(); return; }   // Esc (ou outro caminho) já fechou
+      if (ev.key !== 'Tab') return;
+      var lista = Array.prototype.slice.call(dl.querySelectorAll('textarea,input,button')).filter(function (x) { return !x.disabled; });
+      if (!lista.length) return;
+      var i = lista.indexOf(document.activeElement);
+      if (ev.shiftKey ? i <= 0 : (i < 0 || i === lista.length - 1)) { ev.preventDefault(); lista[ev.shiftKey ? lista.length - 1 : 0].focus(); }
+    }
+    if (dl) {
+      document.addEventListener('keydown', prender);
+      Array.prototype.slice.call(dl.querySelectorAll('button')).forEach(function (x) { if (x.textContent === 'Cancelar') x.addEventListener('click', devolverFoco); });
+      dl.addEventListener('click', function (ev) { if (ev.target === dl) devolverFoco(); });
+    }
+    function atualiza() {
+      var n = ta.value.trim().length;
+      cont.textContent = ta.value.length + '/300 · ' + (n < 10 ? 'mínimo 10' : 'ok');
+      dg.salvar.disabled = !valido(); dg.salvar.setAttribute('aria-disabled', dg.salvar.disabled ? 'true' : 'false');
+    }
+    ta.addEventListener('input', atualiza); ck.addEventListener('change', atualiza);
+    atualiza();
+    return dg;
+  }
+  /** Etapas 1 a 3: POST .../liberar. A etapa da vez conclui com as pendências e a próxima abre. */
+  function termoEtapa(e) {
+    termoDialogo(faltaDaEtapa(e), function (extra) {
+      return api('/gerador/jornada-solar/obra/' + encodeURIComponent(O.card) + '/liberar', 'POST', { etapa: e.n, aceite: extra.aceite, motivo: extra.motivo }, 200000);
+    }, function (r) {
+      O.painel = null; O.aba = null; O.msg = '';
+      var num = r.json.numero;
+      toast(r.json.aviso || (e.n === 2 && num && num.ok === false ? 'Etapa liberada. O número da obra ainda não saiu: use Tentar o número de novo.' : 'Etapa liberada por sua conta. As pendências continuam aparecendo.'));
+      carregarObra();
+    });
+  }
+  /** Etapas 4 a 7: o mesmo POST da abertura forçada (etapa-obra com forcar), agora com aceite e motivo de quem é dono da etapa. */
+  function termoObra(etapa) {
+    var e = etapasMescladas()[etapa - 1];
+    termoDialogo(e ? faltaDaEtapa(e) : [], function (extra) {
+      return api('/gerador/jornada-solar/obra/' + encodeURIComponent(O.card) + '/etapa-obra', 'POST', { etapa: etapa, forcar: true, aceite: extra.aceite, motivo: extra.motivo }, 60000);
+    }, function (r) { toast(r.json.aviso || 'Etapa liberada por sua conta. As pendências continuam aparecendo.'); carregarObra(); });
   }
   /** Forçar a abertura: o motivo é opcional e a confirmação mora no próprio diálogo (o botão diz o que acontece). */
   function forcarDialogo(etapa, nomeProx) {
@@ -2367,6 +2486,8 @@
     bc.disabled = !pode;
     if (!pode) bc.setAttribute('aria-describedby', 'jor-pe-motivo');
     barra.appendChild(bc);
+    // A exceção, visível e com responsável: libera a próxima etapa sem concluir as pendências, depois de assinar o termo. A sequência segue travada por padrão.
+    if (e.n <= 3 && ((d.pode && d.pode.liberar) || []).indexOf(e.n) >= 0) barra.appendChild(btn('Liberar a próxima etapa por minha conta', 'jor-btn-link', function () { termoEtapa(e); }));
     if ((e.itens || []).some(function (x) { return x.bloco === 'pendentes' && !x.feito; })) {
       var lk = el('p', 'jor-nota'); lk.appendChild(btn('Ir para o passo 1', 'jor-btn-link', function () { irAba('p1'); })); cx.appendChild(lk);
     }

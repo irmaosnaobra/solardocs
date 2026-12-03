@@ -42,6 +42,7 @@ import {
   MAX_NOTA, MAX_PRAZO, type Recusa,
 } from '../services/gerador/jornadaSolarBanco';
 import { lerObraComVersao, lerObraPrivada, lerTodasObras, mudarObra, mudarObraPrivada } from '../services/gerador/jornadaObraBanco';
+import { MOTIVO_TERMO_MAX, MOTIVO_TERMO_MIN, gravarComRetentativa, motivoDoTermo, rotulosPendentes, ultimaLiberacao, liberacoesDe } from '../services/gerador/jornadaLiberacao';
 import { gerarRelatorioFinal } from './geradorJornadaRelatorioFinal';
 import { mountJornadaLerTudo } from './geradorJornadaLerTudo';
 import { podeLerTudo } from '../services/gerador/leituraGravacao';
@@ -639,6 +640,8 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
     const leitura = pode.ler_tudo ? await leituraDaObra({ card: { id: g.id, cliente_nome: g.card.cliente_nome }, nome: g.nome, arquivos: l.arquivos, aberta: !l.estado?.cancelada && !l.obraEstado?.fechada }) : SEM_LEITURA;
     const nEstado = estadoDoNumero(l);
     const giovOuVend = g.nome === 'giovanna' || (!!vend && g.nome === vend);
+    const liberacoes = liberacoesDe(l.privado, null);
+    const liberar: number[] = [];   // as etapas (1 a 3) que esta pessoa pode liberar por termo: a da vez, com pendência, que ela concluiria
     const etapas: Array<Record<string, unknown>> = [];
     for (let n = 1; n <= 9; n++) {
       const donos = donosDaEtapa(n, vend).map((d) => ({ nome: d, iniciais: iniciais(d) }));
@@ -647,13 +650,18 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
       const e = l.estado?.etapas[n as 1 | 2 | 3];
       const prazo = prazoDaEtapa(n, l.estado);
       const feitaDeduzida = !l.estado && pos.etapa !== null && pos.etapa > n;
+      const faltaN = itens.filter((i) => !i.feito && !i.opcional).length;
+      if (pos.etapa === n && !e?.concluida_em && !feitaDeduzida && faltaN > 0 && pode.concluir.includes(n)) liberar.push(n);
+      const lib = ultimaLiberacao(liberacoes, n);
       etapas.push({
         n, nome: NOMES_ETAPA[n], curto: CURTOS_ETAPA[n], dono: donos, conclui_por: concluiPorDaEtapa(n, vend, String(g.card.vendedor_nome ?? '')),
         aberta_em: e?.aberta_em ?? null, concluida_em: e?.concluida_em ?? (feitaDeduzida ? 'deduzida' : null),
         // Quem concluiu, como foi gravado: o nome da pessoa, `trello` (conclusão automática pelo Trello) ou `leitura` (materialização). A tela escreve o nome bonito.
         concluida_por: e?.concluida_por || null,
         prazo, situacao: l.estado ? situacao(n, l.estado, hoje) : { tipo: 'sem_prazo', texto: '' },
-        itens, falta: itens.filter((i) => !i.feito && !i.opcional).length,
+        itens, falta: faltaN,
+        // Liberada por termo ("por minha conta"): quem, quando, o motivo e o que estava pendente. As pendências seguem aparecendo, sem segurar nada.
+        ...(lib && e?.concluida_em ? { liberacao: lib } : {}),
         // Etapa 3: o espelho do cartão do Trello (null sem cartão). Contrato em `trelloHomologPuro.ts`.
         ...(n === 3 ? { trello_homolog: homologDaTela(l.homolog, !!l.estado?.etapas[3].trello || !!l.lig.trello_card, l.estado?.etapas[3].trello?.url ?? null) } : {}),
       });
@@ -679,7 +687,8 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
         ...(nEstado === 'confirmar' && g.adm ? { candidatos: [] } : {}) },
       cancelada: l.estado?.cancelada ? { ...l.estado.cancelada, motivo: l.privado?.cancelamento?.motivo ?? '' } : null,
       esperando: l.estado?.esperando ?? null,
-      pode,
+      pode: { ...pode, liberar },
+      liberacoes,
       leitura,
       etapas,
       venda: veValor ? (l.privado?.venda ?? null) : vendaSemDinheiro(l.privado?.venda ?? null),
@@ -1139,13 +1148,17 @@ async function rotaRelatorioFinal(req: Request, res: Response): Promise<void> {
  * mensagem aqui). Recusa se a obra está cancelada, se a etapa não é a da vez ou se falta item. `por` vai em `concluida_por`; `autorHistorico`, na linha
  * `concluir` do histórico, que é o que o robô "É sua" lê (autor de `POR_QUE_NAO_E_GENTE` não avisa).
  */
-async function gravarConclusao(g: Guarda, l: Leitura, n: 1 | 2 | 3, autor: { por: string; autorHistorico: string }): Promise<EstadoJornada | Recusa> {
+async function gravarConclusao(g: Guarda, l: Leitura, n: 1 | 2 | 3, autor: { por: string; autorHistorico: string }, liberar?: { pendentes: string[] }): Promise<EstadoJornada | Recusa> {
   return mudarJornada(g.id, baseDe(g, l), (e) => {
     if (e.cancelada) return { recusa: 'Venda cancelada.', http: 409 } as Recusa;
     if (etapaAtualDoEstado(e) !== n) return { recusa: 'Esta etapa não é a da vez.', http: 409 } as Recusa;
     const itens = itensDaEtapa(n, entradaDe(l, e));
     const falta = itens.filter((i) => !i.feito && !i.opcional);
-    if (falta.length) {
+    // Liberar por termo: a MESMA conta de pendências, mas ela não segura a conclusão. Sem pendência não há o que liberar.
+    if (liberar) {
+      if (!falta.length) return { recusa: 'Nada pendente: conclua normalmente.', http: 409 } as Recusa;
+      liberar.pendentes = rotulosPendentes(falta.map((i) => i.texto));
+    } else if (falta.length) {
       return {
         recusa: `Falta ${falta.length} ${falta.length === 1 ? 'item' : 'itens'}: ${falta.map((i) => i.texto).join(', ')}.`, http: 409,
         extra: { precisa: 'itens', falta: falta.map((i) => ({ chave: i.chave, texto: i.texto })) },
@@ -1192,19 +1205,59 @@ async function rotaEtapa(req: Request, res: Response): Promise<void> {
     if (!podeConcluir(g.nome, n, vend)) { res.status(403).json({ ok: false, error: 'Só o dono conclui a etapa.' }); return; }
     const r = await gravarConclusao(g, l, n, { por: g.nome, autorHistorico: g.nome });
     if (ehRecusa(r)) { res.status(r.http).json({ ok: false, error: r.recusa, ...(r.extra ?? {}) }); return; }
-    // Etapa 2 concluída sem número: tenta o número depois de gravar (a etapa conclui de qualquer jeito, SPEC 13).
-    let numero: Record<string, unknown> | undefined;
-    if (n === 2 && !l.lig.venda) {
-      try {
-        const rn = await tentarNumeroDaJornada(g.card, { nome: g.nome, socio: g.socio }, Date.now(), {});
-        numero = rn.ok ? { ok: true, codigo: rn.codigo } : { ok: false, motivo: rn.motivo };
-      } catch (err) { logErro('número ao concluir', err); numero = { ok: false, motivo: 'banco' }; }
-    }
-    // Etapa 2 concluída: o cartão do Trello sai sozinho se o equipamento da etapa 3 já está todo feito (depois do número, que ele exige).
-    if (n === 2) dispararTrelloAutomatico(g.card, { nome: g.nome, socio: g.socio });
+    const numero = await depoisDeConcluir(g, l, n);
     res.json({ ok: true, etapa_atual: etapaAtualDoEstado(r), ...(numero ? { numero } : {}) });
   } catch (err) {
     falhou(res, 'etapa', err);
+  }
+}
+
+/** O que a conclusão faz depois de gravar, igual para o botão normal e para a liberação por termo. Devolve o resultado do número (etapa 2) ou undefined. */
+async function depoisDeConcluir(g: Guarda, l: Leitura, n: 1 | 2 | 3): Promise<Record<string, unknown> | undefined> {
+  // Etapa 2 concluída sem número: tenta o número depois de gravar (a etapa conclui de qualquer jeito, SPEC 13).
+  let numero: Record<string, unknown> | undefined;
+  if (n === 2 && !l.lig.venda) {
+    try {
+      const rn = await tentarNumeroDaJornada(g.card, { nome: g.nome, socio: g.socio }, Date.now(), {});
+      numero = rn.ok ? { ok: true, codigo: rn.codigo } : { ok: false, motivo: rn.motivo };
+    } catch (err) { logErro('número ao concluir', err); numero = { ok: false, motivo: 'banco' }; }
+  }
+  // Etapa 2 concluída: o cartão do Trello sai sozinho se o equipamento da etapa 3 já está todo feito (depois do número, que ele exige).
+  if (n === 2) dispararTrelloAutomatico(g.card, { nome: g.nome, socio: g.socio });
+  return numero;
+}
+
+/**
+ * POST /jornada-solar/obra/:card/liberar `{ etapa (1 a 3), aceite: true, motivo (10 a 300) }`: "Liberar a próxima etapa por minha conta" (03/12/2026). A etapa
+ * da vez conclui COM as pendências (o mesmo caminho do botão, sem a checagem de itens), a próxima abre e o termo fica no JSON privado (`liberacoes`): quem,
+ * quando, o motivo e o que estava pendente. Quem conclui a etapa (o dono ou o ADM) é quem libera. Sem pendência, 409: conclua normalmente.
+ */
+async function rotaLiberar(req: Request, res: Response): Promise<void> {
+  const g = await guardaObra(req, res, true);
+  if (!g) return;
+  const b = corpoDe(req);
+  const n = b ? b.etapa : undefined;
+  if (!b || (n !== 1 && n !== 2 && n !== 3) || b.aceite !== true) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
+  const motivo = motivoDoTermo(b.motivo);
+  if (!motivo) { res.status(400).json({ ok: false, error: `Diga o motivo, de ${MOTIVO_TERMO_MIN} a ${MOTIVO_TERMO_MAX} caracteres.` }); return; }
+  try {
+    const l = await ler(g, true);
+    const vend = vendedorDe(g.card, l.estado);
+    if (l.estado?.cancelada) { res.status(409).json({ ok: false, error: 'Venda cancelada.' }); return; }
+    if (!podeConcluir(g.nome, n, vend)) { res.status(403).json({ ok: false, error: 'Só o dono da etapa libera a próxima.' }); return; }
+    const liberar = { pendentes: [] as string[] };
+    const r = await gravarConclusao(g, l, n, { por: g.nome, autorHistorico: g.nome }, liberar);
+    if (ehRecusa(r)) { res.status(r.http).json({ ok: false, error: r.recusa }); return; }
+    const numero = await depoisDeConcluir(g, l, n);
+    // O termo no JSON privado: a conclusão já valeu, então uma falha aqui não a desfaz (a resposta avisa).
+    // Uma segunda tentativa; falhando de novo, o aviso e o log com o card e a etapa (sem o motivo) para refazer à mão.
+    let aviso: string | undefined;
+    const agora = new Date().toISOString();
+    const gr = await gravarComRetentativa(() => mudarPrivadoJornada(g.id, g.nome, (p) => ({ ...p, liberacoes: [...(p.liberacoes ?? []), { etapa: n as 1 | 2 | 3, em: agora, por: g.nome, motivo, pendentes: liberar.pendentes }].slice(-20) })));
+    if (!gr.ok) { logErro(`liberar_termo card=${g.id} etapa=${n}`, gr.erro); aviso = 'A etapa foi liberada, mas não consegui gravar o termo agora. Avise o administrador.'; }
+    res.json({ ok: true, liberada: true, etapa_atual: etapaAtualDoEstado(r), pendentes: liberar.pendentes, ...(numero ? { numero } : {}), ...(aviso ? { aviso } : {}) });
+  } catch (err) {
+    falhou(res, 'liberar', err);
   }
 }
 
@@ -1506,6 +1559,7 @@ export function mountJornadaSolar(router: Router): void {
   router.post('/jornada-solar/obra/:card/confirmar', ...base, rotaConfirmar);
   router.post('/jornada-solar/obra/:card/relatorio-final', ...base, rotaRelatorioFinal);
   router.post('/jornada-solar/obra/:card/etapa', ...base, rotaEtapa);
+  router.post('/jornada-solar/obra/:card/liberar', ...base, rotaLiberar);
   router.post('/jornada-solar/obra/:card/esperar', ...base, rotaEsperar);
   router.post('/jornada-solar/obra/:card/cancelar', ...base, (req, res) => rotaCancelar(req, res, false));
   router.post('/jornada-solar/obra/:card/descancelar', ...base, (req, res) => rotaCancelar(req, res, true));

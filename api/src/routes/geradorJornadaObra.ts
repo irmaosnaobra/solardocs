@@ -32,7 +32,8 @@ import { aplicarPortoes, ultimoCarimbo } from '../services/gerador/obraPortoes';
 import { sincronizarPortoes } from '../services/gerador/obraSincronia';
 import { grupoDoItem, nomeDoItem, orcadoApenas, serieDoInversor, statusDoKit, statusDoMaterial } from '../services/gerador/compraKit';
 import { posvendaDaObra } from './geradorJornadaObraPosvenda';
-import { equipamentoComContaFechada, etapasEAbas, finalDoComissionamento, forcarAbertura, itensParaQuem, podeForcarAbertura } from './geradorJornadaObraEtapas';
+import { equipamentoComContaFechada, etapasEAbas, finalDoComissionamento, forcarAbertura, itensParaQuem, podeForcarAbertura, podeLiberarPorTermo } from './geradorJornadaObraEtapas';
+import { liberacoesDe } from '../services/gerador/jornadaLiberacao';
 import { equipamentoFinal, itensParaTermo } from '../services/gerador/equipamentoFinal';
 import { garantiaInstalacaoExtenso } from '../services/templateService';
 import { podeVerValorDaObra, reaisBR } from '../services/gerador/jornadaDinheiro';
@@ -294,7 +295,7 @@ export async function corpoFase2(g: GuardaObra, extra: Record<string, unknown> =
   const e = p.entrega;
   return {
     ok: true, etapa_atual: atual, fechada: f.jo?.fechada ?? null, esperando: f.jo?.esperando ?? null,
-    etapas,
+    etapas, liberacoes: liberacoesDe(f.vendaPrivada, p, g.adm),
     pode: {
       // Nenhuma etapa tem botão Concluir (a lista segue no contrato, vazia); o `finalizar` é o botão único "Concluir e preencher a planilha" do Comissionamento. As 4 a 7 abrem sozinhas.
       concluir: [] as number[],
@@ -302,6 +303,8 @@ export async function corpoFase2(g: GuardaObra, extra: Record<string, unknown> =
       esperar: aberta && (g.adm || donosDaEtapa(atual as number, f.vend).includes(g.nome)),
       // Só o ADM: abre a próxima etapa da obra que ficou presa (POST etapa-obra com `forcar: true`).
       forcar: podeForcarAbertura(g, f),
+      // As etapas (4 a 7) que esta pessoa pode liberar por termo ("por minha conta"): a da vez, com pendência no portão, que ela concluiria (dono ou ADM).
+      liberar: podeLiberarPorTermo(g, f) ? [atual as number] : [] as number[],
       // Editar o equipamento dos itens da Compra (descrição, marca, modelo, potência, quantidade, garantias, série): vale até com a conta fechada.
       equipamento: podeSecao(g, f, 'compra'),
       secoes, nota: !f.din.fechada && (secoes.includes('compra') || secoes.includes('logistica')),
@@ -649,10 +652,10 @@ export function mountJornadaObra(router: Router): void {
     // Compra, Logística, Obra e Entrega abrem a etapa seguinte sozinhas, pelo dado: não há botão Concluir nelas. A liberação (8) fecha pelo botão final.
     if (n < 8) {
       if (b.forcar !== true) { res.status(409).json({ ok: false, abre_sozinha: true, error: 'Esta etapa abre a próxima sozinha quando o dado que importa existe. Não há botão Concluir.' }); return; }
-      // `forcar: true` (só ADM, `motivo` opcional): abre a próxima etapa da obra presa. Vale o histórico com o nome do ADM.
+      // `forcar: true`: ADM (`motivo` opcional) ou o dono da etapa com o termo (`aceite: true` e `motivo` de 10 a 300): abre a próxima etapa. Vale o histórico com o nome de quem liberou.
       try {
         const f = await lerFase2(g);
-        const s = await forcarAbertura(g, f, n as 4 | 5 | 6 | 7, b.motivo, () => prepararEscrita(g, f));
+        const s = await forcarAbertura(g, f, n as 4 | 5 | 6 | 7, b.motivo, () => prepararEscrita(g, f), b.aceite);
         res.status(s.http).json(s.json);
       } catch (err) { if (!res.headersSent) falhouJornada(res, 'etapa-obra-forcar', err); }
       return;

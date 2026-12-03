@@ -14,6 +14,7 @@ import { segredoDoVinculo } from './vendaSolarHub';
 import { nomeSimples } from './solarObras';
 import { lerJsonBruto, gravarJsonBruto, comTrava } from './cadastroVendaBanco';
 import { marcaIa } from './jornadaSolarMarcaIa';
+import { normalizarLiberacoes } from './jornadaLiberacao';
 import {
   ACOES_HISTORICO, CHAVES_CONFIRMAR, CHAVES_PEDIDO, FALHAS_NUMERO, FINANCIAMENTOS, FORMAS_PAGAMENTO, MOTIVOS_ESPERA, type TipoFinanciamento,
   type AcaoHistorico, type Confirmacao, type EstadoJornada, type FalhaNumero, type FormaPagamento, type MotivoEspera, type PapelGerado, type PrivadoJornada,
@@ -314,12 +315,14 @@ export function normalizarPrivado(value: unknown): PrivadoJornada {
     const motivo = xo ? txt(xo.motivo, 300) : '';
     return xo && em && motivo.length >= 3 ? { motivo, em, por: nome(xo.por) } : null;
   };
+  const liberacoes = normalizarLiberacoes(o.liberacoes);
   return {
     v: 1,
     venda,
     cancelamento: motivoDe(o.cancelamento),
     descancelamentos: (Array.isArray(o.descancelamentos) ? o.descancelamentos : []).map(motivoDe).filter((x): x is NonNullable<ReturnType<typeof motivoDe>> => !!x).slice(-10),
     trazidas: (Array.isArray(o.trazidas) ? o.trazidas : []).map(motivoDe).filter((x): x is NonNullable<ReturnType<typeof motivoDe>> => !!x).slice(-10),
+    ...(liberacoes.length ? { liberacoes: liberacoes.slice(-20) } : {}),
   };
 }
 

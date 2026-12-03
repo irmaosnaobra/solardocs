@@ -6,6 +6,7 @@ import { etapaAtualCompleta, itensDaEtapaObra, prazoDaEtapaObra, situacaoObra, t
 import { mudarObra, mudarObraPrivada, normalizarObraPrivada, obraVazia } from '../services/gerador/jornadaObraBanco';
 import { aplicarPortoes, forcarEtapa } from '../services/gerador/obraPortoes';
 import { recortarLivro, veRetiradaDosSocios } from '../services/gerador/jornadaDinheiro';
+import { MOTIVO_TERMO_MAX, MOTIVO_TERMO_MIN, gravarComRetentativa, liberacoesDe, motivoDoTermo, rotulosPendentes, ultimaLiberacao } from '../services/gerador/jornadaLiberacao';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AS ETAPAS 4 A 8 DA OBRA SOLAR, COMO A TELA AS VÊ (19/11/2026): os itens de cada etapa por quem pergunta, a lista das abas, o botão final do Comissionamento e a
@@ -42,6 +43,7 @@ export function finalDoComissionamento(g: GuardaObra, f: Fase2): { aberta: boole
 
 /** As etapas 4 a 8 e as abas da obra, na ordem da tela: a Compra é a etapa 4, a Logística a 5, a Obra a 6 e o Comissionamento junta a 7 e a 8. */
 export function etapasEAbas(g: GuardaObra, f: Fase2, hoje: string) {
+  const liberacoes = liberacoesDe(f.vendaPrivada, f.privada, g.adm);
   const etapas = [4, 5, 6, 7, 8].map((n) => {
     const e = f.joView?.etapas[n as 4 | 5 | 6 | 7 | 8];
     // A etapa 8 (liberação e fechamento) é a segunda metade do Comissionamento: a lista dela aparece junto com a da 7.
@@ -55,6 +57,8 @@ export function etapasEAbas(g: GuardaObra, f: Fase2, hoje: string) {
       itens, falta: e?.concluida_em ? 0 : itens.filter((i) => !i.feito && i.nivel === 'obrigatorio').length,
       falta_opcional: e?.concluida_em ? 0 : itens.filter((i) => !i.feito && i.nivel === 'opcional').length,
       abre_sozinha: n <= 6,
+      // Liberada por termo ("por minha conta"): as pendências registradas seguem aparecendo (`liberacao.pendentes`), sem segurar nada: `falta` continua zerada.
+      ...(e?.concluida_em && n <= 7 && ultimaLiberacao(liberacoes, n) ? { liberacao: ultimaLiberacao(liberacoes, n) } : {}),
     };
   });
   const abaDe = (aba: string, numero: number, ns: number[]) => {
@@ -72,18 +76,39 @@ export function etapasEAbas(g: GuardaObra, f: Fase2, hoje: string) {
 export const podeForcarAbertura = (g: GuardaObra, f: Fase2): boolean =>
   g.adm && !f.din.cancelada && !f.din.fechada && f.etapa !== null && f.etapa >= 4 && f.etapa <= 7;
 
+/** Os rótulos curtos do que o portão da etapa `n` (4 a 7) ainda espera: os itens OBRIGATÓRIOS que faltam. Vazio = nada pendente. */
+export const pendentesDoPortao = (n: 4 | 5 | 6 | 7, f: Fase2, g: GuardaObra): string[] =>
+  rotulosPendentes(itensParaQuem(n, f, g).filter((i) => !i.feito && i.nivel === 'obrigatorio').map((i) => i.texto));
+
 /**
- * POST etapa-obra com `forcar: true` (só ADM): conclui a etapa da vez (4 a 7) e abre a seguinte mesmo sem o dado, para a obra que ficou presa (item antigo de
+ * Pode esta pessoa liberar a próxima etapa por termo (03/12/2026)? Quem conclui a etapa da vez (o dono ou o ADM), com a obra aberta, a etapa entre 4 e 7 e
+ * alguma pendência do portão. O ADM segue com o botão dele (`forcar`); o dono usa o termo.
+ */
+export const podeLiberarPorTermo = (g: GuardaObra, f: Fase2): boolean =>
+  !f.din.cancelada && !f.din.fechada && f.etapa !== null && f.etapa >= 4 && f.etapa <= 7
+  && podeConcluir(g.nome, f.etapa, f.vend) && pendentesDoPortao(f.etapa as 4 | 5 | 6 | 7, f, g).length > 0;
+
+/**
+ * POST etapa-obra com `forcar: true` (ADM, ou o dono da etapa com termo): conclui a etapa da vez (4 a 7) e abre a seguinte mesmo sem o dado, para a obra que ficou presa (item antigo de
  * tipo `outro`, kit numa linha só da nota). Nada volta de etapa. O histórico leva `forcar`, `concluir` e `abrir` com o nome do ADM; o motivo (opcional, até 300
  * caracteres) mora no `obra.json` privado (`forcadas`), nunca no estado assinado. `preparar` materializa os dois estados (a primeira escrita).
  */
-export async function forcarAbertura(g: GuardaObra, f: Fase2, n: 4 | 5 | 6 | 7, motivoBruto: unknown, preparar: () => Promise<void>): Promise<{ http: number; json: Record<string, unknown> }> {
+export async function forcarAbertura(g: GuardaObra, f: Fase2, n: 4 | 5 | 6 | 7, motivoBruto: unknown, preparar: () => Promise<void>, aceiteBruto?: unknown): Promise<{ http: number; json: Record<string, unknown> }> {
   if (motivoBruto !== undefined && typeof motivoBruto !== 'string') return { http: 400, json: { ok: false, error: 'Pedido inválido.' } };
-  const motivo = (motivoBruto ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
-  if (!g.adm) return { http: 403, json: { ok: false, error: 'Só o administrador força a abertura de uma etapa.' } };
+  let motivo = (motivoBruto ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
+  // O ADM segue como antes (motivo opcional, sem aceite). O dono da etapa em curso só com o termo: aceite e motivo de 10 a 300 caracteres.
+  if (!g.adm) {
+    if (!podeConcluir(g.nome, n, f.vend)) return { http: 403, json: { ok: false, error: 'Só o dono da etapa ou o administrador libera a próxima etapa.' } };
+    const limpo = motivoDoTermo(motivoBruto);
+    if (aceiteBruto !== true || !limpo) return { http: 400, json: { ok: false, error: `Para liberar, marque que assume a responsabilidade e diga o motivo, de ${MOTIVO_TERMO_MIN} a ${MOTIVO_TERMO_MAX} caracteres.` } };
+    motivo = limpo;
+  }
   if (f.din.cancelada) return { http: 409, json: { ok: false, error: 'Venda cancelada.' } };
   if (f.din.fechada) return { http: 409, json: { ok: false, error: MSG_FECHADA } };
   if (f.etapa !== n) return { http: 409, json: { ok: false, error: 'Esta etapa não é a da vez.' } };
+  const pendentes = pendentesDoPortao(n, f, g);
+  // O dono só libera o que tem pendência: sem ela o portão abre sozinho. O ADM segue como antes.
+  if (!g.adm && pendentes.length === 0) return { http: 409, json: { ok: false, error: 'Nada pendente: o portão abre sozinho.' } };
   await preparar();
   const agora = new Date().toISOString();
   const naoVez = { recusa: 'Esta etapa não é a da vez.', http: 409 } as Recusa;
@@ -94,9 +119,11 @@ export async function forcarAbertura(g: GuardaObra, f: Fase2, n: 4 | 5 | 6 | 7, 
     return forcarEtapa(e, n, agora, g.nome) ?? naoVez;
   });
   if (ehRecusa(r)) return { http: r.http, json: { ok: false, error: r.recusa } };
-  try { await mudarObraPrivada(g.id, g.nome, null, null, (p) => ({ ...p, forcadas: [...p.forcadas, { em: agora, por: g.nome, etapa: n, motivo }].slice(-10) })); }
-  catch (e) { logErroJornada('forcar_motivo', e); }   // a abertura já valeu; só o motivo não ficou
-  return { http: 200, json: { ok: true, forcada: true, etapa_atual: etapaAtualCompleta(null, r, null) } };
+  // A abertura já valeu; só o termo pode não ficar: uma segunda tentativa e, falhando, o aviso e o log com o card e a etapa (sem o motivo) para refazer à mão.
+  let aviso: string | undefined;
+  const gr = await gravarComRetentativa(() => mudarObraPrivada(g.id, g.nome, null, null, (p) => ({ ...p, forcadas: [...p.forcadas, { em: agora, por: g.nome, etapa: n, motivo, pendentes, ...(aceiteBruto === true ? { aceite: true as const } : {}) }].slice(-10) })));
+  if (!gr.ok) { logErroJornada(`forcar_motivo card=${g.id} etapa=${n}`, gr.erro); aviso = 'A etapa foi liberada, mas não consegui gravar o termo agora. Avise o administrador.'; }
+  return { http: 200, json: { ok: true, forcada: true, etapa_atual: etapaAtualCompleta(null, r, null), pendentes, ...(aviso ? { aviso } : {}) } };
 }
 
 /** Os campos do item da Compra que são EQUIPAMENTO (sempre editáveis, até com a conta fechada). Valor, orçado, comprado, compra e documento ficam de fora. */
