@@ -358,6 +358,63 @@ describe('a faixa da etapa liberada', () => {
   });
 });
 
+describe('itens com vários arquivos na linha de documentos (frente e verso)', () => {
+  class NoV extends No {
+    get isConnected() { return true; }
+    replaceChildren() { this.children = []; }
+  }
+  /** `anexo` é trocado por um bloco simples (o anexo comum já tem as suas provas); o resto vem do jornada.js de verdade. */
+  function linha(o: { arquivos?: any[]; varios?: boolean; dossie?: any[]; origem?: string }) {
+    const doc = { createElement: (t: string) => new NoV(t), createTextNode: (t: string) => String(t) };
+    const ctx: Record<string, any> = { document: doc, console, String, Array, Object, Promise, Math, Number, JSON, RegExp, setTimeout, Date, PEDIDOS: [], ACEITA_PADRAO: 'image/*,application/pdf' };
+    ctx.anexo = (slot: string, rot: string, tem: boolean, opts: any) => { const b = new NoV('div'); b.className = 'jor-anexo'; b.attrs['data-id'] = String(opts?.id ?? ''); b.attrs['data-rot'] = rot; b.attrs['data-tem'] = String(tem); return b; };
+    ctx.enviarArquivo = () => undefined;
+    vm.createContext(ctx);
+    const st = { id: '7', carregando: false, docs: { pode: true, slots: o.varios === undefined ? [] : [{ chave: 'documento_titular_uc', varios: o.varios }], arquivos: o.arquivos ?? [], dossie: { arquivos: o.dossie ?? [] } } };
+    vm.runInContext(`var O = ${JSON.stringify({ card: 7, dados: { origem_slots: o.origem ? { documento_titular_uc: o.origem } : {} }, ocupSlot: {}, erroSlot: {} })};\nvar vdcEst = ${JSON.stringify(st)};\n`
+      + ['SLOTS_VARIOS'].map(extrair).join('\n') + '\n'
+      + ['el', 'quadroDoCard', 'arquivoDoSlot', 'slotVarios', 'botaoAdicionar', 'anexoDoSlot'].map(extrair).join('\n'), ctx);
+    return vm.runInContext('anexoDoSlot("documento_titular_uc", "Documento do titular", true)', ctx) as No;
+  }
+  const botoes = (r: No) => r.achar_todos('button').filter((b) => b.className.includes('jor-anexo-mais'));
+  const f = (id: number) => ({ id, slot: 'documento_titular_uc', nome: `arq${id}.jpg` });
+
+  it('2 arquivos do card: 2 anexos (cada um com o seu id) e 1 botão "Adicionar outro arquivo"', () => {
+    const r = linha({ arquivos: [f(1), f(2)], varios: true });
+    expect(r.achar_todos('.jor-anexo').map((a) => a.getAttribute('data-id'))).toEqual(['1', '2']);
+    expect(r.achar_todos('.jor-anexo').map((a) => a.getAttribute('data-rot'))).toEqual(['Documento do titular, arquivo 1', 'Documento do titular, arquivo 2']);
+    const b = botoes(r);
+    expect(b).toHaveLength(1);
+    expect(b[0].textContent).toBe('Adicionar outro arquivo (ex.: verso)');
+    expect(b[0].type).toBe('button');
+    const inp = r.achar('input')!;
+    expect((inp as any).multiple).toBe(true);
+  });
+
+  it('só a frente do dossiê da proposta (sem arquivo do card): o anexo de leitura e, logo abaixo, o botão de somar o verso', () => {
+    const r = linha({ arquivos: [], varios: true, origem: 'dossie', dossie: [{ slot: 'documento_titular_uc', url: 'https://x/y.jpg' }] });
+    expect(r.achar_todos('.jor-anexo')).toHaveLength(1);
+    expect(botoes(r)).toHaveLength(1);
+    expect(r.children.map((c) => (c as No).className)).toEqual(['jor-anexo', 'jor-anexo-mais-w']);
+  });
+
+  it('sem nenhum arquivo: só o anexo comum, sem o botão de somar', () => {
+    const r = linha({ arquivos: [], varios: true });
+    expect(r.achar_todos('.jor-anexo')).toHaveLength(1);
+    expect(botoes(r)).toHaveLength(0);
+  });
+
+  it('o quadro diz que o item não aceita vários (api antiga): o anexo comum, sem o botão (evita 409)', () => {
+    const r = linha({ arquivos: [f(1)], varios: false });
+    expect(r.achar_todos('.jor-anexo')).toHaveLength(1);
+    expect(botoes(r)).toHaveLength(0);
+  });
+
+  it('a lista de reserva (antes do quadro) inclui documento_imovel', () => {
+    expect(FONTE).toContain("'documento_outra_pessoa', 'documento_imovel']");
+  });
+});
+
 describe('o cache do service worker sobe junto', () => {
-  it('sw.js está na v489', () => { expect(SW).toContain("gerador-propostas-v489"); });
+  it('sw.js está na v490', () => { expect(SW).toContain("gerador-propostas-v490"); });
 });

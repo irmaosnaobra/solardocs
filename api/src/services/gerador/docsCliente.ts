@@ -146,7 +146,7 @@ export const CATALOGO: Record<Linha, readonly ItemDoc[]> = {
     // rótulo), o titular da homologação (`documento_titular_uc`, a conta de luz e a usina no nome dele) e o titular do financiamento.
     it('documento_titular', 'CNH ou documento do contratante', 'ambos', true),
     it('comprovante_endereco_comprador', 'Comprovante de endereço do contratante', 'ambos', false),
-    it('documento_titular_uc', 'CNH ou documento do titular da homologação', 'ambos', false),
+    it('documento_titular_uc', 'CNH ou documento do titular da homologação', 'ambos', false, true),
     it('documento_financiamento', 'CNH ou documento do titular do financiamento', 'ambos', false),
     it('comprovante_endereco_financiamento', 'Comprovante de endereço do titular do financiamento', 'ambos', false),
     it('documento_outra_pessoa', 'Documento de outra pessoa (cônjuge, sócio, representante)', 'ambos', false, true),

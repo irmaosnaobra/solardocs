@@ -373,6 +373,55 @@ describe('de quem é cada documento e cada campo (conferência do servidor)', ()
     expect(sugestoes.nome).toMatchObject({ valor: 'Carlos', confianca: 'baixa' });
     expect(sugestoes.rg_ie.nota).toBeUndefined();   // sem repetição, sem nota
   });
+  it('limparSugestoes: o mesmo valor em dois arquivos (frente e verso, formatos diferentes) não leva nota de repetido', () => {
+    const arquivos = [arq(1, 'documento_titular'), arq(2, 'documento_titular')];
+    const { sugestoes } = limparSugestoes(lista(
+      c('cpf_cnpj', '529.982.247-25', 1, 'media'), c('cpf_cnpj', '52998224725', 2, 'alta'),
+      c('nome', 'DAIANA RODRIGUES', 1), c('nome', 'Daiana Rodrigues', 2),
+    ), { arquivos, documentos: [] });
+    expect(sugestoes.cpf_cnpj.nota).toBeUndefined();
+    expect(sugestoes.nome.nota).toBeUndefined();
+  });
+  it('limparSugestoes: valores diferentes em dois arquivos levam a nota e ficam com o de maior confiança', () => {
+    const arquivos = [arq(1, 'documento_titular'), arq(2, 'documento_titular')];
+    const { sugestoes } = limparSugestoes(lista(
+      c('telefone', '34999990000', 1, 'baixa'), c('telefone', '34988880000', 2, 'alta'),
+    ), { arquivos, documentos: [] });
+    expect(sugestoes.telefone).toMatchObject({ valor: '34988880000', confianca: 'alta' });
+    expect(sugestoes.telefone.nota).toContain('mais de uma vez');
+  });
+  it('limparSugestoes: três valores A, A, B levam a nota; A, A, A não', () => {
+    const arquivos = [arq(1, 'documento_titular'), arq(2, 'documento_titular'), arq(3, 'documento_titular')];
+    const { sugestoes } = limparSugestoes(lista(
+      c('email', 'a@b.com', 1), c('email', 'A@B.com', 2), c('email', 'b@b.com', 3),
+      c('telefone', '34999990000', 1), c('telefone', '(34) 99999-0000', 2), c('telefone', '34999990000', 3),
+    ), { arquivos, documentos: [] });
+    expect(sugestoes.email.nota).toContain('mais de uma vez');
+    expect(sugestoes.email.valor).toBe('a@b.com');   // empate de confiança: o primeiro
+    expect(sugestoes.telefone.nota).toBeUndefined();
+  });
+  describe('limparSugestoes: a nota "mais de uma vez" compara cada campo do jeito certo', () => {
+    const doisTitulares = [arq(1, 'documento_titular'), arq(2, 'documento_titular')];
+    const duas = (campo: string, v1: string, v2: string) => limparSugestoes(lista(c(campo, v1, 1), c(campo, v2, 2)), { arquivos: doisTitulares, documentos: [] }).sugestoes[campo];
+    it('kW com vírgula e sem ("7,5" e "75") levam nota', () => {
+      const contas = [arq(1, 'conta_luz'), arq(2, 'conta_luz')];
+      const documentos = [doc(1, 'conta_luz', 'conta_luz'), doc(2, 'conta_luz', 'conta_luz')];
+      const { sugestoes } = limparSugestoes(lista(c('consumo_medio_kwh', '7,5', 1), c('consumo_medio_kwh', '75', 2)), { arquivos: contas, documentos, linha: 'vendasolar' });
+      expect(sugestoes.consumo_medio_kwh.nota).toContain('mais de uma vez');
+    });
+    it('e-mail com ponto e sem ponto no nome leva nota', () => {
+      expect(duas('email', 'joao.silva@x.com', 'joaosilva@x.com').nota).toContain('mais de uma vez');
+    });
+    it('endereço "Rua 10, 25" e "Rua 102, 5" leva nota', () => {
+      expect(duas('endereco', 'Rua 10, 25', 'Rua 102, 5').nota).toContain('mais de uma vez');
+    });
+    it('CPF em dois formatos não leva nota', () => {
+      expect(duas('cpf_cnpj', CPF, '52998224725').nota).toBeUndefined();
+    });
+    it('nome com caixa e acento diferentes não leva nota', () => {
+      expect(duas('nome', 'JOÃO  DA SILVA', 'João da Silva').nota).toBeUndefined();
+    });
+  });
   it('limparSugestoes: conflito entre o item e o conteúdo descarta tudo do arquivo; conta da geradora e da instalação respeitam os papéis', () => {
     const arquivos = [arq(1, 'documento_titular'), arq(2, 'conta_luz'), arq(3, 'conta_luz_geradora'), arq(4, 'conta_luz')];
     const documentos = [

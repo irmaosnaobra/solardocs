@@ -468,6 +468,22 @@ export async function prepararArquivos(
 // ── Sugestões ────────────────────────────────────────────────────────────────
 
 const semAcento = (v: string): string => v.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+/** Campos que são documento ou identificador numérico (do comprador, representante, titular da UC, financiamento, cedente, avalista e beneficiárias): só os dígitos contam. */
+const CAMPO_NUMERICO = /^(?:(?:ced|aval|tuc|fin)_)?(?:cpf_cnpj|rg_ie|cep|telefone)$|^(?:rep_cpf|rep_rg|unidade_consumidora|benef_[1-5]_(?:uc|doc))$/;
+/**
+ * Dois valores do mesmo campo só divergem se sobra diferença depois de normalizar, e a normalização depende do campo.
+ *  - Documento e identificador numérico (CPF, CNPJ, RG, CEP, telefone, unidade consumidora): só os dígitos ("123.456.789-00" = "12345678900").
+ *  - Os demais: sem acento, em minúscula e com os espaços juntados, MANTENDO ponto, vírgula, @, _, - e /
+ *    ("DAIANA RODRIGUES" = "Daiana Rodrigues", mas "7,5" ≠ "75", "joao.silva@x.com" ≠ "joaosilva@x.com", "Rua 10, 25" ≠ "Rua 102, 5").
+ */
+const valoresDiferem = (campo: Campo, a: string, b: string): boolean => {
+  const texto = (v: string): string => semAcento(v).replace(/\s+/g, ' ');
+  if (CAMPO_NUMERICO.test(campo)) {
+    const da = a.replace(/\D/g, ''); const db = b.replace(/\D/g, '');
+    if (da || db) return da !== db;   // sem nenhum dígito nos dois lados, cai na comparação de texto
+  }
+  return texto(a) !== texto(b);
+};
 const confiancaDe = (v: unknown): Confianca => {
   const c = semAcento(String(v ?? ''));
   return c === 'alta' || c === 'media' ? c : 'baixa';
@@ -512,7 +528,7 @@ export function limparSugestoes(
   for (const x of aceitos) {
     const antigo = porCampo.get(x.campo);
     if (!antigo) { porCampo.set(x.campo, x); continue; }
-    porCampo.set(x.campo, { ...(ORDEM_CONFIANCA[x.confianca] > ORDEM_CONFIANCA[antigo.confianca] ? x : antigo), repetido: true });
+    porCampo.set(x.campo, { ...(ORDEM_CONFIANCA[x.confianca] > ORDEM_CONFIANCA[antigo.confianca] ? x : antigo), repetido: antigo.repetido || valoresDiferem(x.campo, antigo.valor, x.valor) });
   }
   const sugestoes: Record<string, Sugestao> = {};
   const origens: Record<string, string> = {};
