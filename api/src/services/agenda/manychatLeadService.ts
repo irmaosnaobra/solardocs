@@ -111,8 +111,7 @@ function tempEletroposto(capital: string): 'quente' | 'morno' | 'frio' {
   return 'morno';                                  // até 150 mil
 }
 
-// 23/11/2026: o lead solar novo é dividido por conta de luz (divisaoSolar.ts): R$ 800 ou mais = Nilce 40%, Thiago 30%, Diego 30%;
-// abaixo (ou sem valor legível) = Nilce 50% e Giovanna 50%. Aqui o lead responde em REAIS ("R$ 800 a R$ 1.500"), então a unidade vai
+// O lead solar novo é dividido por conta de luz (divisaoSolar.ts): abaixo de R$ 800 (ou sem valor legível): Nilce 50% e Giovanna 50%; de R$ 800 a R$ 2.000: só a Nilce; acima de R$ 2.000: Thiago 50% e Diego 50%, com a Nilce de reserva (03/12/2026). Aqui o lead responde em REAIS ("R$ 800 a R$ 1.500"), então a unidade vai
 // explícita (`candidatosPorReais`). `rodizio_idx` não manda mais no solar. Devolve a lista por déficit; o horário decide quem fica.
 async function candidatosDoLeadSolar(valorConta: string, reservar: boolean): Promise<string[]> {
   return candidatosPorReais(valorConta || '', { reservar });

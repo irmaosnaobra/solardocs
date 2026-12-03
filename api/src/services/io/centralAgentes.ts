@@ -134,7 +134,7 @@ export const SOLAR_SO_NILCE_INICIO = '2026-10-24T03:00:00.000Z';
 /**
  * 23/11/2026, ordem do dono: o lead solar passa a ser DIVIDIDO por conta de luz (solarRota.ts, GRUPOS_SOLAR; services/agenda/divisaoSolar.ts).
  * Ficha criada daqui pra frente é julgada assim: os quatro (Nilce, Giovanna, Thiago e Diego) são donos válidos de solar, e só dono fora
- * deles é acusado (salvo cliente que voltou). A auditoria NÃO confere a proporção 50/50 e 40/30/30: isso é a divisão que faz. Ficha
+ * deles é acusado (salvo cliente que voltou). A auditoria NÃO confere a proporção da divisão de 03/12/2026 (50/50, só a Nilce, 50/50): isso é a divisão que faz. Ficha
  * anterior continua julgada pela regra de 24/10 (só a Nilce), então nada vira enxurrada de alertas. 23/11 00:00 em Brasília.
  */
 export { SOLAR_DIVISAO_INICIO };   // a mesma constante da contagem da divisão (solarRota.ts, sobrescrevível pela env)
@@ -746,7 +746,7 @@ export async function montarCentralAgentes(): Promise<CentralPayload> {
       // Não é um robô que fala com ninguém: é a regra que decide QUEM fala. Está
       // aqui porque foi um roteamento errado em silêncio que custou 4 manhãs, e
       // esta é a tela onde se olha o que os automatismos estão fazendo.
-      papel: `Desde 24/10/2026 TODO lead novo de solar é da Nilce, seja qual for a conta (ordem do dono): Giovanna, Thiago e Diego só ficam com o cliente que já é deles. Entre 23/09 e 24/10 valia o rodízio acima de ${KWH_CORTE_TIME} kWh/mês (metade Nilce, um quarto Thiago, um quarto Diego) e a Nilce levava o resto. A agenda do Thiago e do Diego é disputada com o eletroposto, então cada horário que sai é caro, conta pequena não pode consumir um deles. Vale nas três entradas: formulário do Meta (responde em kWh), DM do Instagram e a LP (respondem em reais).`,
+      papel: `Desde 03/12/2026 o lead novo de solar é dividido pela conta de luz (ordem do dono): abaixo de R$ 800, Nilce e Giovanna; de R$ 800 a R$ 2.000, só a Nilce; acima de R$ 2.000, Thiago e Diego. Cliente que já tem consultor fica com ele. Entre 23/09 e 24/10 valia o rodízio acima de ${KWH_CORTE_TIME} kWh/mês (metade Nilce, um quarto Thiago, um quarto Diego) e a Nilce levava o resto. A agenda do Thiago e do Diego é disputada com o eletroposto, então cada horário que sai é caro, conta pequena não pode consumir um deles. Vale nas três entradas: formulário do Meta (responde em kWh), DM do Instagram e a LP (respondem em reais).`,
       metricas: [
         { label: 'Leads de solar (30d)', valor: roteamento.leads },
         {
@@ -763,7 +763,7 @@ export async function montarCentralAgentes(): Promise<CentralPayload> {
       ],
       destaque: [0, 1],
       toques: [
-        { titulo: 'Na entrada da ficha', quando: 'no momento em que o lead vira ficha', copy: `Lê o consumo respondido, converte pra kWh/mês (faixa vale pelo MEIO, não pelo teto) e escolhe o dono. Cliente que já tem consultor fica com ele, antes de qualquer regra de tamanho. Desde 23/11 o lead novo é dividido por conta em reais: abaixo de R$ 800 (ou sem resposta de consumo), Nilce 50% e Giovanna 50%; de R$ 800 para cima, Nilce 40%, Thiago 30% e Diego 30%, pelo cartão mais abaixo da fatia nos últimos 30 dias.` },
+        { titulo: 'Na entrada da ficha', quando: 'no momento em que o lead vira ficha', copy: `Lê o consumo respondido, converte pra kWh/mês (faixa vale pelo MEIO, não pelo teto) e escolhe o dono. Cliente que já tem consultor fica com ele, antes de qualquer regra de tamanho. Desde 03/12 o lead novo é dividido por conta em reais: abaixo de R$ 800 (ou sem resposta de consumo), Nilce 50% e Giovanna 50%; de R$ 800 a R$ 2.000, só a Nilce; acima de R$ 2.000, Thiago 50% e Diego 50%, pelo cartão mais abaixo da fatia nos últimos 30 dias, e a Nilce atende quando nenhum dos dois tem horário em 14 dias.` },
       ],
       alerta: (() => {
         const partes: string[] = [];

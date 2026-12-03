@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// 23/11/2026, decisão do dono: o lead solar NOVO é dividido por conta de luz (services/agenda/divisaoSolar.ts). Abaixo de R$ 800 (ou sem
-// conta legível): Nilce 50% e Giovanna 50%. De R$ 800 para cima: Nilce 40%, Thiago 30% e Diego 30%. Escolhe quem está mais abaixo da
-// fatia nos últimos 30 dias e, se ele não tem horário, cai no próximo. O `rodizio_idx` não manda mais no solar. De 24/10 a 23/11 era só
-// a Nilce; o rodízio 50/25/25 (Thiago, Nilce, Diego, Nilce) valeu de 23/09 a 24/10.
+// 03/12/2026, decisão do dono: o lead solar NOVO é dividido por conta de luz (services/agenda/divisaoSolar.ts). Abaixo de R$ 800 (ou sem
+// conta legível): Nilce 50% e Giovanna 50%. De R$ 800 a R$ 2.000: só a Nilce. Acima de R$ 2.000: Thiago 50% e Diego 50%, com a Nilce de
+// reserva. Escolhe quem está mais abaixo da fatia e, se ele não tem horário, cai no próximo. O `rodizio_idx` não manda mais no solar.
+// De 23/11 a 03/12 valia: abaixo de R$ 800, Nilce e Giovanna; de R$ 800 para cima, Nilce 40%, Thiago 30% e Diego 30%. De 24/10 a 23/11
+// era só a Nilce; o rodízio 50/25/25 (Thiago, Nilce, Diego, Nilce) valeu de 23/09 a 24/10.
 //
 // Regra do Thiago (23/09/2026): a NILCE RECEBE TODOS. Acima de 1.200 kWh/mês o
 // lead entra no rodízio da conta alta, que é 50% dela, 25% do Thiago e 25% do
@@ -89,7 +90,7 @@ import {
   KWH_CORTE_TIME, CONTA_CORTE_REAIS,
 } from '../services/agenda/leadSolarFicha';
 import { ingestManychatLead } from '../services/agenda/manychatLeadService';
-import { _limparCacheDivisao } from '../services/agenda/divisaoSolar';
+import { _limparCacheDivisao, SOLAR_DIVISAO_INICIO_ALTO } from '../services/agenda/divisaoSolar';
 
 // DDD 34 = área de atendimento (não depende da tabela de cidades).
 let telSeq = 0;
@@ -194,9 +195,17 @@ describe('lead do Meta Lead Ads: a ficha que chega de verdade', () => {
 });
 
 describe('lead de DM/formulário: quem recebe o card', () => {
-  /** Uma faixa de conta alta, escrita como o lead escreve. ≈1.667 kWh. */
-  const ALTA = 'R$ 1.500 a R$ 2.000';
+  /** Uma faixa de conta do meio (R$ 800 a R$ 2.000), escrita como o lead escreve. */
+  const MEIO = 'R$ 1.500 a R$ 2.000';
+  /** Uma faixa de conta alta (acima de R$ 2.000), escrita como o lead escreve. */
+  const ALTA = 'R$ 2.500 a R$ 3.000';
   const donosDosCards = () => db.agendamentos.map(a => a.vendedor_nome);
+  const iniAlto = Date.parse(SOLAR_DIVISAO_INICIO_ALTO);
+  /** Bloqueia a agenda de `nome` por 40 dias. */
+  const bloquear = (...nomes: string[]): void => {
+    const agora = Date.now();
+    db.agenda_bloqueios = nomes.map((nome, i) => ({ id: i + 1, vendedor_nome: nome, inicio: new Date(agora - 86_400_000).toISOString(), fim: new Date(agora + 40 * 86_400_000).toISOString() }));
+  };
 
   it('conta baixa alterna Nilce e Giovanna e NÃO gasta a vez do rodízio', async () => {
     expect((await leadSolar('R$ 200 a R$ 400')).consultor).toBe('Nilce');
@@ -207,17 +216,21 @@ describe('lead de DM/formulário: quem recebe o card', () => {
     expect(donosDosCards()).toEqual(['Nilce', 'Giovanna', 'Nilce']);
   });
 
-  it('a faixa que ERA da Nilce (R$ 800 a R$ 1.500) agora é do grupo maior: Nilce, Thiago e Diego', async () => {
+  it('a faixa de R$ 800 a R$ 1.500 é do meio: só a Nilce', async () => {
     expect((await leadSolar('R$ 800 a R$ 1.500')).consultor).toBe('Nilce');
-    expect((await leadSolar('R$ 800 a R$ 1.500')).consultor).toBe('Thiago');
-    expect((await leadSolar('R$ 800 a R$ 1.500')).consultor).toBe('Diego');
+    expect((await leadSolar('R$ 800 a R$ 1.500')).consultor).toBe('Nilce');
+    expect((await leadSolar('R$ 800 a R$ 1.500')).consultor).toBe('Nilce');
     expect(db.leads_meta_state[0].rodizio_idx).toBe(0);   // o contador não gira mais
   });
 
-  it('exatamente R$ 800 é do grupo maior; R$ 799 é do menor', async () => {
-    expect(['Nilce', 'Thiago', 'Diego']).toContain((await leadSolar('R$ 800')).consultor);
-    _limparCacheDivisao();
-    db.agendamentos = []; db.leads_meta = [];
+  it('R$ 800 e R$ 2.000 exatos são do meio (Nilce); R$ 2.001 é do alto; R$ 799 é do menor', async () => {
+    const limpa = () => { _limparCacheDivisao(); db.agendamentos = []; db.leads_meta = []; };
+    expect((await leadSolar('R$ 800')).consultor).toBe('Nilce');
+    limpa();
+    expect((await leadSolar('R$ 2.000')).consultor).toBe('Nilce');
+    limpa();
+    expect(['Thiago', 'Diego']).toContain((await leadSolar('R$ 2.001')).consultor);
+    limpa();
     expect(['Nilce', 'Giovanna']).toContain((await leadSolar('R$ 799')).consultor);
   });
 
@@ -225,28 +238,56 @@ describe('lead de DM/formulário: quem recebe o card', () => {
     expect(['Nilce', 'Giovanna']).toContain((await leadSolar('')).consultor);
   });
 
-  it('conta alta divide 40/30/30 entre Nilce, Thiago e Diego, sem Giovanna', async () => {
+  it('conta alta divide 50/50 entre Thiago e Diego, sem Nilce nem Giovanna', async () => {
     const donos: string[] = [];
     for (let i = 0; i < 10; i++) donos.push((await leadSolar(ALTA)).consultor as string);
     expect(donos).not.toContain('Giovanna');
+    expect(donos).not.toContain('Nilce');
     const conta = (n: string) => donos.filter(d => d === n).length;
-    expect([conta('Nilce'), conta('Thiago'), conta('Diego')]).toEqual([4, 3, 3]);
+    expect([conta('Thiago'), conta('Diego')]).toEqual([5, 5]);
     expect(donosDosCards()).toEqual(donos);
   });
 
+  it('conta do meio é toda da Nilce', async () => {
+    const donos: string[] = [];
+    for (let i = 0; i < 5; i++) donos.push((await leadSolar(MEIO)).consultor as string);
+    expect(donos).toEqual(['Nilce', 'Nilce', 'Nilce', 'Nilce', 'Nilce']);
+  });
+
   it('o Thiago abaixo da fatia recebe o próximo lead grande', async () => {
-    const ontem = new Date().toISOString();
-    const card = (v: string, i: number) => ({ id: 900 + i, vendedor_nome: v, cliente_telefone: '55349800' + String(1000 + i), quando: ontem, status: 'agendado', created_by: 'manychat', created_at: ontem, observacao: 'Consumo: R$ 1.500 a R$ 2.000' });
-    db.agendamentos = [card('Nilce', 1), card('Nilce', 2), card('Nilce', 3), card('Diego', 4), card('Diego', 5), card('Diego', 6)];
+    const depois = new Date(iniAlto + 3_600_000).toISOString();
+    const card = (v: string, i: number) => ({ id: 900 + i, vendedor_nome: v, cliente_telefone: '55349800' + String(1000 + i), quando: depois, status: 'agendado', created_by: 'manychat', created_at: depois, observacao: 'Consumo: R$ 2.500 a R$ 3.000' });
+    db.agendamentos = [card('Diego', 4), card('Diego', 5), card('Diego', 6)];
+    expect((await leadSolar(ALTA)).consultor).toBe('Thiago');
+  });
+
+  it('card do Thiago no alto criado antes do início da contagem do alto não conta: ele ainda é o primeiro', async () => {
+    const antes = new Date(iniAlto - 86_400_000).toISOString();
+    const card = (i: number) => ({ id: 900 + i, vendedor_nome: 'Thiago', cliente_telefone: '55349800' + String(1000 + i), quando: antes, status: 'agendado', created_by: 'manychat', created_at: antes, observacao: 'Consumo: R$ 2.500 a R$ 3.000' });
+    db.agendamentos = [card(1), card(2), card(3), card(4), card(5)];
     expect((await leadSolar(ALTA)).consultor).toBe('Thiago');
   });
 
   it('sócio sem horário nos próximos 14 dias: o card passa para o próximo da lista', async () => {
-    const agora = Date.now();
-    db.agenda_bloqueios = [{ id: 1, vendedor_nome: 'Thiago', inicio: new Date(agora - 86_400_000).toISOString(), fim: new Date(agora + 40 * 86_400_000).toISOString() }];
-    expect((await leadSolar(ALTA)).consultor).toBe('Nilce');       // a vez da Nilce
+    bloquear('Thiago');
     expect((await leadSolar(ALTA)).consultor).toBe('Diego');       // a vez era do Thiago, que está sem horário: cai no Diego
-    expect(db.agendamentos.map(a => a.vendedor_nome)).toEqual(['Nilce', 'Diego']);
+    expect((await leadSolar(ALTA)).consultor).toBe('Diego');
+    expect(db.agendamentos.map(a => a.vendedor_nome)).toEqual(['Diego', 'Diego']);
+  });
+
+  it('Thiago e Diego sem horário: a conta alta cai na Nilce, a reserva', async () => {
+    bloquear('Thiago', 'Diego');
+    expect((await leadSolar(ALTA)).consultor).toBe('Nilce');
+  });
+
+  it('Nilce sem horário na conta do meio: continua da Nilce (não há para quem passar)', async () => {
+    bloquear('Nilce');
+    expect((await leadSolar(MEIO)).consultor).toBe('Nilce');
+  });
+
+  it('Nilce e Giovanna sem horário na conta pequena: fica com a Nilce', async () => {
+    bloquear('Nilce', 'Giovanna');
+    expect((await leadSolar('R$ 400 a R$ 800')).consultor).toBe('Nilce');
   });
 
   it('1 telefone = 1 consultor continua mandando mais que o tamanho da conta', async () => {

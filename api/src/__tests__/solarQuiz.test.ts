@@ -35,9 +35,9 @@ describe('a vitrine', () => {
     expect(dias[0].horas.every(x => x.dono === 'Nilce')).toBe(true);
     expect(dias[0].horas).toHaveLength(18);   // 08:00 a 16:30 em :00 e :30 (09/10)
   });
-  it('lead novo de 2.000 kWh em Catalão: ligação do grupo maior, nada de visita do Diego (23/11/2026)', () => {
+  it('lead novo de 2.000 kWh em Catalão: ligação do grupo do meio (só a Nilce), nada de visita do Diego (03/12/2026)', () => {
     const dec = decidirCaminho({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE });
-    expect(dec).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Thiago', 'Diego'], qualifica: 'vistoria' });
+    expect(dec).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'], qualifica: 'vistoria' });
     expect(montarVitrine(dec, [], AGORA)[0].horas.every(x => x.dono === 'Nilce')).toBe(true);
   });
   it('visita em Catalão (cliente que já é do Diego): uma chegada por manhã, com o Diego saindo de Uberlândia', () => {
@@ -73,7 +73,7 @@ describe('a vitrine', () => {
     const r = resp({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE });
     const sociosCheios: Ocupacao[] = ['Thiago', 'Diego'].map(dono => ({ dono, ini: AGORA, fim: AGORA + 20 * 86_400_000 }));
     const a = decidirEMontar(r, null, sociosCheios, AGORA);
-    expect(a).toMatchObject({ semHorario: false, dec: { caminho: 'ligacao', candidatos: ['Nilce', 'Thiago', 'Diego'], qualifica: 'vistoria' } });
+    expect(a).toMatchObject({ semHorario: false, dec: { caminho: 'ligacao', candidatos: ['Nilce'], qualifica: 'vistoria' } });
     // A visita que ele faria vai escrita na ficha, só como informação para quem atende.
     expect(montarObservacao(r, a.dec, null)).toContain('QUALIFICA PARA VISITA DO DIEGO');
   });
@@ -250,11 +250,11 @@ describe('o treino da Giovanna (09/10) ACABOU em 24/10/2026; desde 23/11/2026 o 
     expect(d.motivo).not.toContain('treino');
   });
 
-  it('conta pequena é do grupo menor e conta acima de R$ 800 é do grupo maior, com ou sem a vez de treino', () => {
+  it('conta pequena é do grupo menor e conta acima de R$ 800 é do grupo do meio, com ou sem a vez de treino', () => {
     const pequena = resp({ conta: 'ate400', cidade: 'Uberaba', ...MORNO });
     expect(decidirCaminho(pequena, null, normal).candidatos).toEqual(['Nilce', 'Giovanna']);
     expect(decidirCaminho(pequena, null, treino).candidatos).toEqual(['Nilce', 'Giovanna']);
-    expect(decidirCaminho(resp({ conta: '1200_mais', cidade: 'Uberaba', ...MORNO }), null, treino).candidatos).toEqual(['Nilce', 'Thiago', 'Diego']);
+    expect(decidirCaminho(resp({ conta: '1200_mais', cidade: 'Uberaba', ...MORNO }), null, treino).candidatos).toEqual(['Nilce']);
   });
 
   it('com horário logo, a vitrine é do 1º da lista (a Nilce)', () => {
