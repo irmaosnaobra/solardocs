@@ -11,7 +11,7 @@ vi.mock('../utils/supabaseGerador', () => ({ geradorComServiceKey: false, supaba
 vi.mock('../utils/supabase', () => ({ supabase: {} }));
 
 import { mountBackupContrato, tokenConfere } from '../routes/geradorBackupContrato';
-import { montarManifesto, jsonCanonico, hashDosDados, nomeDoArquivo, type DepsBackup, type PropostaBackup } from '../services/gerador/backupContrato';
+import { montarManifesto, jsonCanonico, hashDosDados, nomeDoArquivo, higienizarPasta, type DepsBackup, type PropostaBackup } from '../services/gerador/backupContrato';
 
 const TOKEN = 'tok-de-teste-com-mais-de-trinta-e-dois-caracteres-ok';
 const UUID_A = '11111111-2222-3333-4444-555555555555';
@@ -125,7 +125,8 @@ describe('manifesto', () => {
     expect(Number.isFinite(Date.parse(r.body.gerado_em))).toBe(true);
     expect(r.body.clientes.map((c: { codigo: string }) => c.codigo)).toEqual(['0067', '0068']);
     const c = r.body.clientes[0];
-    expect(Object.keys(c).sort()).toEqual(['arquivos', 'atualizado_em', 'card', 'cidade', 'codigo', 'dados', 'dados_hash', 'linha_planilha', 'links', 'nome', 'trello', 'uf']);
+    expect(Object.keys(c).sort()).toEqual(['arquivos', 'atualizado_em', 'card', 'cidade', 'codigo', 'dados', 'dados_hash', 'linha_planilha', 'links', 'nome', 'pasta', 'trello', 'uf']);
+    expect(c.pasta).toBe('#0067 - Charley Souza - Uberlândia MG');   // mesma pessoa (card e contratante): o padrão do título do Trello
     expect(c).toMatchObject({ codigo: '0067', card: '1814', nome: 'Charley', cidade: 'Uberlândia', uf: 'MG', atualizado_em: '2026-12-01T11:00:00.000Z' });
     expect(c.erro_parcial).toBeUndefined();
     expect(c.dados_hash).toMatch(/^[0-9a-f]{64}$/);
@@ -139,6 +140,72 @@ describe('manifesto', () => {
     expect(JSON.stringify(c.dados)).not.toContain('34999990000');   // o telefone do card não entra em `dados` (a CONTATO da planilha é a letra L de `linha_planilha`)
   });
 
+  it('pasta: contratante e titular diferentes = o título literal do dono (03/12/2026)', async () => {
+    const campos = (nome: string) => ({
+      nome: { valor: nome, por: '', em: '', fonte: 'manual' }, homologacao_mesmo: { valor: 'outra_pessoa', por: '', em: '', fonte: 'manual' },
+      tuc_nome: { valor: 'DAIANA RODRIGUES INACIO', por: '', em: '', fonte: 'manual' }, endereco_ponto: { valor: 'Rua Bristol, 115, Uberlândia - MG', por: '', em: '', fonte: 'manual' },
+    });
+    const d = deps({
+      cards: async () => new Map([[1814, { id: 1814, cliente_nome: 'Charley', cliente_telefone: '', cidade: '', vendedor_nome: 'Cristiano', created_by: 'x', status: 'fechou', created_at: '2026-11-20T10:00:00Z' }]]),
+      cadastro: async () => ({ v: 1, alteracoes: [], em: null, campos: campos('CHARLEY RODRIGUES INACIO') }) as never,
+    });
+    const r = await request(app(d)).get(ROTA).set(com(TOKEN));
+    expect(r.body.clientes[0].pasta).toBe('#0067 - (Charley) Daiana Rodrigues - Uberlândia MG');
+  });
+  it('pasta recupera o acento: conta de luz "UBERLANDIA", card "Uberlândia mg" e proposta "Uberlândia"', async () => {
+    const campos = {
+      nome: { valor: 'CHARLEY RODRIGUES INACIO', por: '', em: '', fonte: 'manual' }, homologacao_mesmo: { valor: 'outra_pessoa', por: '', em: '', fonte: 'manual' },
+      tuc_nome: { valor: 'DAIANA RODRIGUES INACIO', por: '', em: '', fonte: 'manual' }, endereco_ponto: { valor: 'RUA BRISTOL, 115, UBERLANDIA - MG', por: '', em: '', fonte: 'manual' },
+    };
+    const d = deps({
+      cards: async () => new Map([[1814, { id: 1814, cliente_nome: 'Charley', cliente_telefone: '', cidade: 'Uberlândia mg', vendedor_nome: 'Cristiano', created_by: 'x', status: 'fechou', created_at: '2026-11-20T10:00:00Z' }]]),
+      cadastro: async () => ({ v: 1, alteracoes: [], em: null, campos }) as never,
+    });
+    const r = await request(app(d)).get(ROTA).set(com(TOKEN));
+    expect(r.body.clientes[0].pasta).toBe('#0067 - (Charley) Daiana Rodrigues - Uberlândia MG');
+    // sem nenhuma grafia com acento (card e proposta sem acento), não inventa
+    const sem = deps({
+      cards: async () => new Map([[1814, { id: 1814, cliente_nome: 'Charley', cliente_telefone: '', cidade: 'Uberlandia mg', vendedor_nome: 'Cristiano', created_by: 'x', status: 'fechou', created_at: '2026-11-20T10:00:00Z' }]]),
+      propostas: async () => new Map([['P123', { ...PROPOSTA, cliente_cidade: 'UBERLANDIA' }]]),
+      cadastro: async () => ({ v: 1, alteracoes: [], em: null, campos: { ...campos, endereco_ponto: { valor: 'RUA BRISTOL, 115, UBERLANDIA - MG', por: '', em: '', fonte: 'manual' } } }) as never,
+    });
+    const r2 = await request(app(sem)).get(ROTA).set(com(TOKEN));
+    expect(r2.body.clientes[0].pasta).toBe('#0067 - (Charley) Daiana Rodrigues - Uberlandia MG');
+  });
+  it('pasta sem pontuação sobrando quando o card traz "Uberlândia - MG" ou "Uberlândia, MG"', async () => {
+    for (const cidadeCard of ['Uberlândia - MG', 'Uberlândia, MG']) {
+      const d = deps({
+        cards: async () => new Map([[1814, { id: 1814, cliente_nome: 'Charley', cliente_telefone: '', cidade: cidadeCard, vendedor_nome: 'Cristiano', created_by: 'x', status: 'fechou', created_at: '2026-11-20T10:00:00Z' }]]),
+        propostas: async () => new Map([['P123', { ...PROPOSTA, cliente_cidade: 'UBERLANDIA' }]]),
+        cadastro: async () => ({ v: 1, alteracoes: [], em: null, campos: {
+          nome: { valor: 'CHARLEY RODRIGUES INACIO', por: '', em: '', fonte: 'manual' }, homologacao_mesmo: { valor: 'outra_pessoa', por: '', em: '', fonte: 'manual' },
+          tuc_nome: { valor: 'DAIANA RODRIGUES INACIO', por: '', em: '', fonte: 'manual' }, endereco_ponto: { valor: 'RUA BRISTOL, 115, UBERLANDIA - MG', por: '', em: '', fonte: 'manual' },
+        } }) as never,
+      });
+      const r = await request(app(d)).get(ROTA).set(com(TOKEN));
+      expect(r.body.clientes[0].pasta).toBe('#0067 - (Charley) Daiana Rodrigues - Uberlândia MG');
+    }
+  });
+  it('higienizarPasta: sem U+202E nem largura zero, NFD vira NFC, corte por pontos de código', () => {
+    expect(higienizarPasta('Ana' + String.fromCharCode(0x202e) + 'Lu' + String.fromCharCode(0x200b) + 'cia')).toBe('AnaLucia');
+    expect(higienizarPasta('Jose' + String.fromCharCode(0x301)) ).toBe('Jos' + String.fromCharCode(0xe9));   // "e" + U+0301 vira "é" (NFC)
+    const cortado = higienizarPasta('x'.repeat(119) + '\u{1F600}\u{1F600}');
+    expect(Array.from(cortado)).toHaveLength(120);
+    expect(cortado.endsWith('\u{1F600}')).toBe(true);
+    expect(cortado).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);   // nenhum surrogate solto
+  });
+  it('pasta sem dados: #NNNN - Nome; e higienizarPasta tira o que o Windows não aceita', async () => {
+    const d = deps({
+      cards: async () => new Map(), ligacoes: async () => new Map(), propostas: async () => new Map(),
+      cadastro: async () => ({ v: 1, alteracoes: [], em: null, campos: {} }) as never,
+    });
+    const r = await request(app(d)).get(ROTA).set(com(TOKEN));
+    expect(r.body.clientes[0].pasta).toBe('#0067 - Cliente 0067');
+    expect(higienizarPasta('#0067 - (Ana: Lu/Ma) Rod?rigues*  - "Uber"<l>a|ndia MG. ')).toBe('#0067 - (Ana Lu Ma) Rod rigues - Uber l a ndia MG');
+    expect(higienizarPasta('a' + String.fromCharCode(92) + 'b')).toBe('a b');
+    expect(higienizarPasta('x'.repeat(200))).toHaveLength(120);
+    expect(higienizarPasta('x'.repeat(119) + '. ')).toBe('x'.repeat(119));
+  });
   it('arquivos: fichas-docs e dossiê, sem apagado nem caminho alheio, com URL assinada', async () => {
     const r = await request(app(deps())).get(ROTA).set(com(TOKEN));
     const arqs = r.body.clientes[0].arquivos;

@@ -296,7 +296,7 @@ describe('manifesto com linha da planilha e Trello', () => {
   it('contrato antigo idêntico: os campos de antes não mudam (nem com o Trello fora), e os novos são só aditivos', async () => {
     const a = (await montarManifesto(deps(trelloFake(ESTAGIO)), new Date('2026-12-02T10:00:00Z'))).clientes;
     const b = (await montarManifesto(deps(trelloFake({}, { ativo: () => false })), new Date('2026-12-02T10:00:00Z'))).clientes;
-    const velho = (c: (typeof a)[number]) => { const { linha_planilha: _l, trello: _t, ...resto } = c; return resto; };
+    const velho = (c: (typeof a)[number]) => { const { linha_planilha: _l, trello: _t, pasta: _p, ...resto } = c; return resto; };
     expect(a.map(velho)).toEqual(b.map(velho));
     expect(Object.keys(velho(a[0])).sort()).toEqual(['arquivos', 'atualizado_em', 'card', 'cidade', 'codigo', 'dados', 'dados_hash', 'links', 'nome', 'uf']);
     expect(a[0].dados.trello).toEqual({ card_id: ID_67 });   // o `dados.trello` de antes segue igual; o novo é o campo de cima

@@ -26,6 +26,7 @@ import { cartaoConfiavel } from './vendaSolarCodigo';
 import { lerRegistrosDeCodigos, type RegistroCodigo } from './vendaSolarRegistro';
 import { lerCadastros, nomeDaHomologacao, nomeDaHomologacaoDecidida, type Cadastro } from './cadastroVenda';
 import { cidadeUfDoEndereco, criadoEmDoCartao, equipamentoDaProposta, temBeneficiaria } from './trelloVendaSolar';
+import { caixaNormal, melhorGrafia } from './caixaNormal';
 import type { CardVendido } from './fichaEletroposto';
 import type { Derivada, ModoGerador } from './gestaoClientes';
 
@@ -171,7 +172,8 @@ export function montarDerivada(e: {
   const poe = (k: string, x: unknown): void => { const t = limpa(x, 300); if (t) v[k] = t; };
 
   poe('cliente', nomeCurto(card.cliente_nome));
-  poe('homologacao', (cad ? nomeDaHomologacao(cad) : '') || campo(cad, 'nome'));
+  // Saída em caixa normal quando o dado veio todo em maiúsculas (CNH, conta de luz); o armazenado fica como veio.
+  poe('homologacao', caixaNormal(limpa((cad ? nomeDaHomologacao(cad) : '') || campo(cad, 'nome'), 300)));
   poe('consultor', card.vendedor_nome);
   const criado = criadoEmDoCartao(e.trelloCard);
   if (criado) v.cadastro_trello = diaDeBrasilia(criado);
@@ -180,7 +182,7 @@ export function montarDerivada(e: {
 
   // Endereço, cidade e UF: SÓ da instalação (nunca o endereço pessoal do comprador).
   const ponto = campo(cad, 'endereco_ponto');
-  poe('endereco', ponto);
+  poe('endereco', caixaNormal(limpa(ponto, 300), { siglasCurtas: true }));
   // Cidade e UF da MESMA fonte: o fim do endereço do ponto; sem ele, a PROPOSTA (onde o sistema vai ser instalado), nunca o card.
   const doPonto = cidadeUfDoEndereco(ponto);
   const ufPonto = campo(cad, 'uf_ponto').toUpperCase();
@@ -193,7 +195,8 @@ export function montarDerivada(e: {
     // Proposta sem UF conta como discordante quando há `uf_ponto` (a cidade dela pode ser de outro estado).
     cidade = UFS.has(ufPonto) && ufPonto !== ufProposta ? '' : limpa(p?.cliente_cidade);
   }
-  poe('cidade', cidade);
+  // A grafia com acento da proposta ou do card vale sobre a da conta de luz em maiúsculas ("UBERLANDIA" -> "Uberlândia").
+  poe('cidade', caixaNormal(cidade ? melhorGrafia(cidade, p?.cliente_cidade, cidadeUfDoCard(card.cidade).cidade) : ''));
   poe('uf', uf);
   poe('concessionaria', concessionariaDaVenda(campo(cad, 'concessionaria'), uf));
 
@@ -221,11 +224,11 @@ export function montarDerivada(e: {
   const primeira = (s: string): string => (s.split(' ')[0] ?? '').toLowerCase();
   const mesmaMarca = !!marcaDossie && !!eq?.modeloPlaca && primeira(marcaDossie) === primeira(eq.modeloPlaca);
   const pot = wDoDossie ? Number(wDoDossie[1]) : !marcaDossie || mesmaMarca ? eq?.potPlaca ?? null : null;
-  poe('modelo_placa', modeloDaPlaca(marcaDossie || eq?.modeloPlaca || '', pot));
+  poe('modelo_placa', caixaNormal(modeloDaPlaca(marcaDossie || eq?.modeloPlaca || '', pot), { equipamento: true }));
   if (pot) v.pot_placa = String(pot);
   const qtdInv = doDossie(dc.qtd_inversor, eq?.qtdInversor ?? null);
   if (qtdInv) v.qtd_inversor = String(qtdInv);
-  poe('modelo_inversor', modeloDoInversor(limpa(dc.marca_inversor) || eq?.inversor || ''));
+  poe('modelo_inversor', caixaNormal(modeloDoInversor(limpa(dc.marca_inversor) || eq?.inversor || ''), { equipamento: true }));
   poe('modelo_voltagem_inversor', voltagemDoInversor(campo(cad, 'uc_fornecimento') || limpa(p?.fase)));
 
   if (cad && temBeneficiaria(cad)) v.excedentes = 'Tem Excedente';

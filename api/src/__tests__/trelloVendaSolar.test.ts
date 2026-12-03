@@ -37,8 +37,8 @@ describe('título do cartão', () => {
     expect(tituloDoCartao({ codigoVenda: null, nome: '', local: '' })).toBe('Cliente');
   });
   it('titular que é a mesma pessoa do card: sai o nome do titular, sem parênteses', () => {
-    expect(tituloDoCartao({ codigoVenda: '#0063', nome: 'Eloisa', titular: 'Eloisa Elena Souza', local: 'Uberaba MG' })).toBe('#0063 - Eloisa Elena Souza - Uberaba MG');
-    expect(tituloDoCartao({ codigoVenda: '#0063', nome: 'Maria da Silva', titular: 'MARIA APARECIDA SILVA', local: 'Uberaba MG' })).toBe('#0063 - MARIA APARECIDA SILVA - Uberaba MG');
+    expect(tituloDoCartao({ codigoVenda: '#0063', nome: 'Eloisa', titular: 'Eloisa Elena Souza', local: 'Uberaba MG' })).toBe('#0063 - Eloisa Elena - Uberaba MG');   // o título leva só as 2 primeiras palavras do titular
+    expect(tituloDoCartao({ codigoVenda: '#0063', nome: 'Maria da Silva', titular: 'MARIA APARECIDA SILVA', local: 'Uberaba MG' })).toBe('#0063 - Maria Aparecida - Uberaba MG');
     expect(mesmaPessoa('José Antônio', 'Jose Antonio Pereira')).toBe(true);
     expect(mesmaPessoa('Odécio Ferreira', 'Eloisa Elena')).toBe(false);
   });
@@ -46,6 +46,24 @@ describe('título do cartão', () => {
     expect(tituloDoCartao({ codigoVenda: '#0062', nome: 'Odécio Ferreira', titular: 'Eloisa Elena', local: 'Uberaba MG' })).toBe('#0062 - (Odécio) Eloisa Elena - Uberaba MG');
     expect(tituloDoCartao({ codigoVenda: null, nome: 'Odécio Ferreira', titular: 'Eloisa Elena', local: 'Uberaba MG' })).toBe('(Odécio) Eloisa Elena - Uberaba MG');
     expect(tituloDoCartao({ codigoVenda: '#0062', nome: 'Odécio', titular: 'Eloisa Elena', local: '' })).toBe('#0062 - (Odécio) Eloisa Elena');
+  });
+  it('padrão do dono (03/12/2026): contratante e titular diferentes, titular em maiúsculas sai em caixa normal e com 2 palavras', () => {
+    expect(tituloDoCartao({ codigoVenda: '#0067', nome: 'Charley', titular: 'DAIANA RODRIGUES INACIO', local: 'Uberlândia MG' })).toBe('#0067 - (Charley) Daiana Rodrigues - Uberlândia MG');
+    // o primeiro nome do card em maiúsculas também sai em caixa normal; local todo em maiúsculas idem (sem inventar acento)
+    expect(tituloDoCartao({ codigoVenda: '#0067', nome: 'CHARLEY RODRIGUES INACIO', titular: 'DAIANA RODRIGUES INACIO', local: 'UBERLANDIA MG' })).toBe('#0067 - (Charley) Daiana Rodrigues - Uberlandia MG');
+  });
+  it('mesma pessoa em maiúsculas: a decisão usa os textos originais e o título sai em caixa normal', () => {
+    expect(tituloDoCartao({ codigoVenda: '#0068', nome: 'DAIANA', titular: 'DAIANA RODRIGUES INACIO', local: 'Uberlândia MG' })).toBe('#0068 - Daiana Rodrigues - Uberlândia MG');
+    expect(tituloDoCartao({ codigoVenda: '#0068', nome: 'Daiana', titular: 'Daiana rodrigues Inacio', local: 'Uberlândia MG' })).toBe('#0068 - Daiana rodrigues - Uberlândia MG');   // já com minúscula: não muda
+  });
+  it('sem titular, sem local e sem código no padrão novo', () => {
+    expect(tituloDoCartao({ codigoVenda: '#0067', nome: 'CHARLEY RODRIGUES', local: 'Uberlândia MG' })).toBe('#0067 - Charley Rodrigues - Uberlândia MG');
+    expect(tituloDoCartao({ codigoVenda: '#0067', nome: 'Charley', titular: 'DAIANA RODRIGUES INACIO', local: '' })).toBe('#0067 - (Charley) Daiana Rodrigues');
+    expect(tituloDoCartao({ codigoVenda: null, nome: 'Charley', titular: 'DAIANA RODRIGUES INACIO', local: 'Uberlândia MG' })).toBe('(Charley) Daiana Rodrigues - Uberlândia MG');
+  });
+  it('cartoesParecidos: o titular casa com as 2 palavras do título novo e com o nome completo dos cartões antigos', () => {
+    const q = [cartao('n1', '#0067 - (Charley) Daiana Rodrigues - Uberlândia MG'), cartao('v1', '#0010 - Daiana Rodrigues Inacio - Araguari MG')];
+    expect(cartoesParecidos({ cartoes: q, nome: 'Zeca', titular: 'DAIANA RODRIGUES INACIO' }).map((c) => c.id).sort()).toEqual(['n1', 'v1']);
   });
   it('titularDaVenda: igual a nomeDaHomologacao (outra_pessoa ou vazio com tuc_nome = tuc_nome); contratante ou sem tuc_nome = contratante', () => {
     expect(titularDaVenda(cadastro({ nome: 'Ana Souza', homologacao_mesmo: 'outra_pessoa', tuc_nome: 'Eloisa Elena' }))).toBe('Eloisa Elena');
@@ -67,6 +85,29 @@ describe('título do cartão', () => {
     expect(localDoCartao(cadastro({ endereco_ponto: 'Rua A, 10, Centro, Araguari - MG', cidade: 'Uberlândia', uf: 'MG' }), 'Outra')).toBe('Araguari MG');
     expect(localDoCartao(cadastro({ endereco_ponto: 'Rua A 10', cidade: 'Uberlândia', uf: 'mg' }), 'Outra')).toBe('Uberlândia MG');
     expect(localDoCartao(cadastro({}), 'Patos de Minas')).toBe('Patos de Minas');
+  });
+  it('localDoCartao recupera o acento (03/12/2026): conta de luz em maiúsculas + card com acento; nunca inventa acento; minúscula fica', () => {
+    const ponto = (e: string) => cadastro({ endereco_ponto: e });
+    expect(localDoCartao(ponto('RUA BRISTOL, 115, UBERLANDIA - MG'), 'Uberlândia mg')).toBe('Uberlândia MG');
+    expect(localDoCartao(ponto('RUA BRISTOL, 115, UBERLANDIA - MG'), '', 'Uberlândia')).toBe('Uberlândia MG');   // acento vem da proposta
+    expect(localDoCartao(ponto('RUA BRISTOL, 115, UBERLANDIA - MG'), 'Uberlandia mg')).toBe('Uberlandia MG');   // nenhuma candidata com acento
+    expect(localDoCartao(ponto('RUA BRISTOL, 115, UBERLANDIA - MG'), '')).toBe('Uberlandia MG');
+    expect(localDoCartao(ponto('Rua A, 10, uberlandia - MG'), 'Uberlândia mg')).toBe('Uberlândia MG');
+    expect(localDoCartao(ponto('Rua A, 10, Ituiutaba - MG'), 'Uberlândia mg')).toBe('Ituiutaba MG');   // cidade diferente: nada muda
+    expect(localDoCartao(cadastro({ cidade: 'UBERLANDIA', uf: 'mg' }), 'Uberlândia mg')).toBe('Uberlândia MG');
+  });
+  it('localDoCartao e título sem pontuação sobrando; UF sempre em maiúsculas; nome curto Capitalizado', () => {
+    const ponto = (e: string) => cadastro({ endereco_ponto: e });
+    expect(localDoCartao(ponto('RUA A, 10, UBERLANDIA - MG'), 'Uberlândia - MG')).toBe('Uberlândia MG');
+    expect(localDoCartao(ponto('RUA A, 10, UBERLANDIA - MG'), 'Uberlândia, MG')).toBe('Uberlândia MG');
+    expect(tituloDoCartao({ codigoVenda: '#0067', nome: 'Charley', titular: 'DAIANA RODRIGUES INACIO', local: 'UBERLANDIA MG' })).toBe('#0067 - (Charley) Daiana Rodrigues - Uberlandia MG');
+    expect(tituloDoCartao({ codigoVenda: '#0067', nome: 'Charley', titular: 'DAIANA RODRIGUES INACIO', local: 'VARGEM DE SA MG' })).toBe('#0067 - (Charley) Daiana Rodrigues - Vargem de Sa MG');
+    expect(tituloDoCartao({ codigoVenda: '#0067', nome: 'Charley', titular: 'LU ALVES', local: 'Uberlândia mg' })).toBe('#0067 - (Charley) Lu Alves - Uberlândia mg');   // com minúscula: não muda
+    expect(tituloDoCartao({ codigoVenda: '#0067', nome: 'Charley', titular: 'JOSE DE SA', local: 'NOSSA SENHORA DAS GRACAS PR' })).toBe('#0067 - (Charley) Jose de Sa - Nossa Senhora das Gracas PR');
+  });
+  it('cartoesParecidos: titular de 2 palavras com nome curto ("Ana Lu Pereira") ainda avisa pelo nome completo ou pelo recorte do título', () => {
+    const q = [cartao('c1', '#0010 - Ana Lu Pereira - Araguari MG'), cartao('c2', '#0067 - (Zeca) Ana Lu - Uberlândia MG')];
+    expect(cartoesParecidos({ cartoes: q, nome: 'Zeca', titular: 'Ana Lu Pereira' }).map((c) => c.id).sort()).toEqual(['c1', 'c2']);
   });
   it('numeroDoTitulo lê só o #NNNN do começo', () => {
     expect(numeroDoTitulo('#0064 - (Igor) Laurentino Neto- Catalão GO')).toBe('0064');
