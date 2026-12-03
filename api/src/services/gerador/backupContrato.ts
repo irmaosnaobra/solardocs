@@ -2,6 +2,10 @@
 // BACKUP DA PASTA #CONTRATO (02/12/2026): o manifesto de cada cliente solar com código `#NNNN`, para um script do PC do dono gravar
 // na pasta local. SOMENTE LEITURA: nada aqui escreve em banco nem em Storage, e nada apaga.
 //
+// Contrato do item de cada cliente: `codigo`, `card`, `nome`, `cidade`, `uf`, `pasta` (nome da pasta: o mesmo texto do título do cartão do Trello,
+// higienizado para o Windows; campo ADITIVO de 03/12/2026). `pasta` SÓ serve para criar pasta NOVA: quem consome deve procurar primeiro
+// a pasta existente pelo prefixo `#NNNN`, e o texto pode mudar entre chamadas (nome, titular e cidade mudam no cadastro), `dados`, `arquivos`, `links`, `linha_planilha`, `trello`.
+//
 // A montagem é pura sobre `DepsBackup` (as leituras entram por injeção; as reais ficam em `backupContratoDeps.ts`). Falha de um
 // cliente NÃO derruba os outros: ele sai com `erro_parcial: true` (sem detalhe). Falha numa leitura em lote (cards, planilha, ligações)
 // marca todos como parciais e o manifesto segue com o que deu. Só a lista dos códigos faltando vira erro (a rota responde 503).
@@ -17,7 +21,8 @@ import type { Rotulos } from './docsRotulos';
 import type { RegistroGestao } from './gestaoClientes';
 import type { CardVendido } from './fichaEletroposto';
 import { cidadeUfDoCard, nomeCurto } from './linhasGerador';
-import { cidadeUfDoEndereco } from './trelloVendaSolar';
+import { melhorGrafia } from './caixaNormal';
+import { cidadeUfDoEndereco, localDoCartao, titularDaVenda, tituloDoCartao } from './trelloVendaSolar';
 import { ARQUIVOS_SOLAR } from './dossieVenda';
 import { cartaoConfiavel } from './vendaSolarCodigo';
 import type { PropostaDaLinha } from './linhasGerador';
@@ -63,6 +68,9 @@ export interface ArquivoManifesto {
 }
 export interface ClienteManifesto {
   codigo: string; card: string; nome: string; cidade: string; uf: string; atualizado_em: string | null; dados_hash: string;
+  /** Nome da pasta do cliente (03/12/2026): o MESMO texto do título do cartão do Trello (`#0067 - (Charley) Daiana Rodrigues - Uberlândia MG`),
+   *  já sem os caracteres que o Windows não aceita. Sem dados para o padrão completo: `#NNNN - Nome`. */
+  pasta: string;
   dados: Record<string, unknown>; arquivos: ArquivoManifesto[]; links: Array<{ rotulo: string; url: string }>; erro_parcial?: true; arquivos_com_erro?: number;
   /** Letra da planilha -> texto, só o que o /gerador e o Trello sabem preencher (veja `backupContratoLinha.ts`). Ausente quando não deu para montar. */
   linha_planilha?: Record<string, string>;
@@ -96,6 +104,16 @@ export function maisRecente(...datas: unknown[]): string | null {
   let melhor: string | null = null;
   for (const d of datas) if (dataValida(d) && (melhor === null || Date.parse(d) > Date.parse(melhor))) melhor = d;
   return melhor;
+}
+
+/**
+ * Texto de pasta do Windows: NFC; sem controle (vira espaço) nem caractere de formato (`\p{Cf}`: U+202E, largura zero); troca `\ / : * ? " < > |`
+ * por espaço, junta espaços, tira espaço e ponto do fim; máximo 120 PONTOS DE CÓDIGO (nunca parte um par de surrogate).
+ */
+export function higienizarPasta(texto: string): string {
+  const fim = (t: string): string => t.replace(/[\s.]+$/, '');
+  const limpo = txt(texto).normalize('NFC').replace(/\p{Cf}+/gu, '').replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  return fim(fim(Array.from(limpo).slice(0, 120).join('')));
 }
 
 const rotuloDoSlot = (slot: string): string => CATALOGO.vendasolar.find((i) => i.chave === slot)?.rotulo ?? slot;
@@ -170,6 +188,12 @@ async function umCliente(reg: RegistroCodigo, lote: Lote, deps: DepsBackup, parc
   const doCard = cidadeUfDoCard(cardAgenda?.cidade);
   const cidade = inst?.cidade || txt(propostaValida?.cliente_cidade) || doCard.cidade;
   const uf = inst?.uf || txt(propostaValida?.cliente_uf).toUpperCase() || doCard.uf;
+
+  // Pasta do cliente: o mesmo texto do título do cartão do Trello (nome do card, titular e local da mesma regra da rota do cartão).
+  const nomeDoCard = txt(cardAgenda?.cliente_nome) || txt(doCadastro.nome) || nome;
+  const cidadePasta = cidade ? melhorGrafia(cidade, doCard.cidade, txt(propostaValida?.cliente_cidade)) : '';
+  const localPasta = (cad ? localDoCartao(cad, cardAgenda?.cidade, propostaValida?.cliente_cidade) : '') || (cidadePasta ? `${cidadePasta}${uf ? ` ${uf}` : ''}` : '');
+  const pasta = higienizarPasta(tituloDoCartao({ codigoVenda: `#${digitos}`, nome: nomeDoCard, titular: cad ? titularDaVenda(cad) : '', local: localPasta })) || higienizarPasta(`#${digitos} - ${nome}`);
 
   // Arquivos do gerador (`fichas-docs`) que valem: o caminho é desta venda e não foi apagado.
   const doRegistro = (docs?.arquivos ?? []).filter((a) => {
@@ -262,7 +286,7 @@ async function umCliente(reg: RegistroCodigo, lote: Lote, deps: DepsBackup, parc
     ...arquivos.map((a) => a.criado_em), ...Object.values(docs?.links ?? {}).map((l) => l.em),
   );
   return {
-    codigo: digitos, card: String(card), nome, cidade, uf, atualizado_em: atualizado, dados_hash: hashDosDados(dados), dados, arquivos, links,
+    codigo: digitos, card: String(card), nome, cidade, uf, pasta, atualizado_em: atualizado, dados_hash: hashDosDados(dados), dados, arquivos, links,
     ...(linha ? { linha_planilha: linha } : {}), trello,
     ...(parcial || comErro ? { erro_parcial: true as const } : {}),
     ...(comErro ? { arquivos_com_erro: comErro } : {}),
@@ -309,7 +333,7 @@ export async function montarManifesto(deps: DepsBackup, agora: Date = new Date()
     try { return await umCliente(r, l, deps, parcial); } catch {
       const digitos = r.codigo.replace(/\D/g, '');
       const dados = { codigo: digitos, card: r.card };
-      return { codigo: digitos, card: String(r.card), nome: `Cliente ${digitos}`, cidade: '', uf: '', atualizado_em: null, dados_hash: hashDosDados(dados), dados, arquivos: [], links: [], trello: null, erro_parcial: true as const };
+      return { codigo: digitos, card: String(r.card), nome: `Cliente ${digitos}`, cidade: '', uf: '', pasta: `#${digitos} - Cliente ${digitos}`, atualizado_em: null, dados_hash: hashDosDados(dados), dados, arquivos: [], links: [], trello: null, erro_parcial: true as const };
     }
   });
   return { gerado_em: agora.toISOString(), clientes };

@@ -113,11 +113,34 @@ describe('formatos das regras do dono', () => {
   it('conta de luz em nome de outra pessoa: a planilha sai com o titular da conta; contratante explícito sai com o contratante', () => {
     const base = { nome: 'Charley Inventado Rodrigues', titular_conta: 'DAIANA INVENTADA RODRIGUES' };
     const v = montarDerivada({ card: card(1), cad: cad(base), proposta: prop(), trelloCard: null, socio: false });
-    expect(v.homologacao).toBe('DAIANA INVENTADA RODRIGUES');
+    expect(v.homologacao).toBe('Daiana Inventada Rodrigues');   // dado todo em maiúsculas sai em caixa normal
     const explicito = montarDerivada({ card: card(1), cad: cad({ ...base, homologacao_mesmo: 'contratante' }), proposta: prop(), trelloCard: null, socio: false });
     expect(explicito.homologacao).toBe('Charley Inventado Rodrigues');
     const igual = montarDerivada({ card: card(1), cad: cad({ nome: 'Ana Inventada', titular_conta: 'ANA INVENTADA' }), proposta: prop(), trelloCard: null, socio: false });
     expect(igual.homologacao).toBe('Ana Inventada');
+  });
+  it('caso Charley/Daiana (03/12/2026), sem decisão: titular da conta, cidade com acento da proposta, equipamento em caixa normal', () => {
+    const v = montarDerivada({
+      card: card(1, { cliente_nome: 'Charley', cidade: '' }),
+      cad: cad({
+        nome: 'CHARLEY RODRIGUES INACIO', titular_conta: 'DAIANA RODRIGUES INACIO',
+        endereco_ponto: 'RUA BRISTOL, 115 CS 1, UBERLANDIA - MG',
+      }),
+      proposta: prop({ cliente_cidade: 'Uberlândia', cliente_uf: 'MG', dMarcaInversor: 'MI - SOLAX 1,875K' }), trelloCard: null, socio: false,
+    });
+    expect(v).toMatchObject({
+      cliente: 'Charley', homologacao: 'Daiana Rodrigues Inacio', endereco: 'Rua Bristol, 115 CS 1, Uberlandia - MG', cidade: 'Uberlândia', uf: 'MG',
+      modelo_inversor: 'MI - Solax 1,875K',
+    });
+    // o armazenado não muda: o cadastro continua como veio
+    expect(cad({ nome: 'CHARLEY RODRIGUES INACIO' }).campos.nome.valor).toBe('CHARLEY RODRIGUES INACIO');
+  });
+  it('texto com alguma minúscula (digitado de propósito) não muda; cliente e consultor ficam como vieram', () => {
+    const v = montarDerivada({
+      card: card(1, { cliente_nome: 'ZECA', vendedor_nome: 'NILCE' }), cad: cad({ nome: 'Ana inventada', endereco_ponto: 'rua das Flores, 10, Araguari - MG' }),
+      proposta: prop({ dMarcaPlaca: 'TCL 600W' }), trelloCard: null, socio: false,
+    });
+    expect(v).toMatchObject({ cliente: 'ZECA', consultor: 'NILCE', homologacao: 'Ana inventada', endereco: 'rua das Flores, 10, Araguari - MG', modelo_placa: 'TCL 600W' });
   });
   it('fallbacks: homologação pelo contratante, telefone do card, cidade da proposta; dinheiro só para sócio; sem cartão sem data', () => {
     const v = montarDerivada({ card: card(1), cad: cad({ nome: 'Ana Inventada' }), proposta: prop({ cliente_cidade: 'Araguari', cliente_uf: 'MG' }), trelloCard: null, socio: false });
@@ -131,7 +154,7 @@ describe('formatos das regras do dono', () => {
     expect(d).toMatchObject({ qtd_placa: '20', modelo_placa: 'TCL', modelo_inversor: 'SAJ 8K' });
     expect(d.pot_placa).toBeUndefined();
     const mesma = montarDerivada({ card: card(1), cad: null, proposta: prop({ dMarcaPlaca: 'TSUN' }), trelloCard: null, socio: false });
-    expect(mesma).toMatchObject({ modelo_placa: 'TSUN 600W', pot_placa: '600' });
+    expect(mesma).toMatchObject({ modelo_placa: 'Tsun 600W', pot_placa: '600' });   // equipamento em maiúsculas: Capitalizada
     // itens 9 e 11: "Wp" aceito; quantidade que não é inteiro puro cai na proposta
     const wp = montarDerivada({ card: card(1), cad: null, proposta: prop({ dMarcaPlaca: 'Dmegc 625 Wp', dQtdPlaca: '18 placas' }), trelloCard: null, socio: false });
     expect(wp).toMatchObject({ pot_placa: '625', modelo_placa: 'Dmegc 625W' });
@@ -161,7 +184,7 @@ describe('formatos das regras do dono', () => {
     expect(v.uf).toBe('GO');
     expect(v.cidade).toBeUndefined();
     const ok = montarDerivada({ card: card(1), cad: cad({ uf_ponto: 'MG' }), proposta: prop({ cliente_cidade: 'Uberlandia', cliente_uf: 'MG' }), trelloCard: null, socio: false });
-    expect(ok).toMatchObject({ cidade: 'Uberlandia', uf: 'MG' });
+    expect(ok).toMatchObject({ cidade: 'Uberlândia', uf: 'MG' });   // a grafia com acento do card ("Uberlândia mg") vale sobre a da proposta
     // item 4: proposta com cidade e SEM UF, uf_ponto GO: a cidade da proposta não vale
     const semUf = montarDerivada({ card: card(1), cad: cad({ uf_ponto: 'GO' }), proposta: prop({ cliente_cidade: 'Uberlandia', cliente_uf: null }), trelloCard: null, socio: false });
     expect(semUf.uf).toBe('GO');
@@ -233,7 +256,7 @@ describe('classificação e visibilidade', () => {
     ligar(1143, { venda: '#0065', por: 'gerador' }); registro('#0065', 1143);
     h.cads.set(1143, cad({ nome: 'Charley Inventado Rodrigues', titular_conta: 'DAIANA INVENTADA RODRIGUES', cpf: '52998224725' }));
     const { derivadas } = await derivarPares(await paresDoGerador(), { nome: 'thiago', socio: true, csv: new Map() });
-    expect(derivadas.get('#0065')!.valores.homologacao).toBe('DAIANA INVENTADA RODRIGUES');
+    expect(derivadas.get('#0065')!.valores.homologacao).toBe('Daiana Inventada Rodrigues');
     expect(JSON.stringify(derivadas.get('#0065'))).not.toMatch(/52998224725/);
   });
   it('identidadeDoGerador: o nome vindo só de titular_conta (sem decisão) não entra na identidade; o decidido entra', () => {

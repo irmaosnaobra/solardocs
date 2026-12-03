@@ -509,14 +509,14 @@ describe('cartão novo', () => {
     venda201();
     const res = await trello(201, { etiquetas_extra: ['Equipe Pablo', 'FASTRACK'] });
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ ok: true, previa: false, criou_cartao: true, ficha: 'descricao', titulo: '#0061 - Ana Souza Oliveira - Uberlândia MG' });
+    expect(res.body).toMatchObject({ ok: true, previa: false, criou_cartao: true, ficha: 'descricao', titulo: '#0061 - Ana Souza - Uberlândia MG' });
     const [c] = criacoes();
     // o card do Gerador é "Ana Souza" e o contratante "Ana Souza Oliveira": mesma pessoa, sai o nome do documento
-    expect(c.params.name).toBe('#0061 - Ana Souza Oliveira - Uberlândia MG');
+    expect(c.params.name).toBe('#0061 - Ana Souza - Uberlândia MG');
     expect(c.params.idList).toBe(LISTA_NOVOS);
     expect(c.params.idLabels.split(',').sort()).toEqual(['lab-Cemig', 'lab-EXDEDENTES', 'lab-Equipe Pablo', 'lab-FASTRACK', 'lab-Rural', 'lab-Trifásico']);
     expect(c.params.desc).toBe(['(34) 98888-0001', 'ana@exemplo.com', 'Trifásico', '**18 - Canadian CS7N 600W**', '**1 - Growatt 10K**', '**Rateio do excedente**', 'Beneficiária · UC 0099887766 · '].join('\n\n'));   // fase 1 da Jornada: o rateio vai na descrição
-    expect(res.body.cartao).toMatchObject({ nome: '#0061 - Ana Souza Oliveira - Uberlândia MG', lista: 'BASE DE CLIENTES' });
+    expect(res.body.cartao).toMatchObject({ nome: '#0061 - Ana Souza - Uberlândia MG', lista: 'BASE DE CLIENTES' });
     // a ligação assinada guarda o cartão, e a venda e a proposta continuam
     const lig = (await lerLigacao(201)).lig;
     expect(lig).toMatchObject({ proposta: 'P1', venda: '#0061', por: 'nilce', trello_card: res.body.cartao.id });
@@ -631,9 +631,9 @@ describe('cartão novo', () => {
     venda201();
     t.arquivados = [cartaoTrello(idFixo(40), '#0090 - Alguém - Catalão GO')];
     const previa = await trello(201, { previa: true });
-    expect(previa.body).toMatchObject({ numero_provisorio: false, titulo: '#0061 - Ana Souza Oliveira - Uberlândia MG' });
+    expect(previa.body).toMatchObject({ numero_provisorio: false, titulo: '#0061 - Ana Souza - Uberlândia MG' });
     const res = await trello(201, {});
-    expect(res.body.titulo).toBe('#0061 - Ana Souza Oliveira - Uberlândia MG');
+    expect(res.body.titulo).toBe('#0061 - Ana Souza - Uberlândia MG');
     expect(t.chamadas.some((c) => /\/cards\/all$/.test(c.caminho))).toBe(false);
   });
 
@@ -981,7 +981,7 @@ describe('achar o cartão que já existe', () => {
     t.quadro.cards.push(cartaoTrello(idFixo(5), '#0050 - Ana Souza Oliveira - Uberlandia MG'));
     const res = await trello(201, {});
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ criou_cartao: true, titulo: '#0061 - Ana Souza Oliveira - Uberlândia MG' });
+    expect(res.body).toMatchObject({ criou_cartao: true, titulo: '#0061 - Ana Souza - Uberlândia MG' });
     expect(t.chamadas.filter((c) => c.caminho.includes(idFixo(5))).filter((c) => c.metodo !== 'GET')).toHaveLength(0);
   });
 
@@ -1120,7 +1120,7 @@ describe('prévia', () => {
     });
     const res = await trello(201, { previa: true });
     expect(res.status).toBe(200);
-    expect(res.body.titulo).toBe('#0061 - (Ana) Eloisa Elena Lima - Uberlândia MG');
+    expect(res.body.titulo).toBe('#0061 - (Ana) Eloisa Elena - Uberlândia MG');
     expect(res.body.cartao).toBeNull();
     // venda #0061 ligada e um cartão de OUTRA venda (#0070) com o nome do titular: só aviso (`parecidos`), nunca candidato nem escolha
     t.quadro.cards.push(cartaoTrello(idFixo(5), '#0070 - (Ana) Eloisa Elena Lima - Uberlândia MG'));
@@ -1141,7 +1141,7 @@ describe('prévia', () => {
     const antes = JSON.stringify([...h.linhas.entries()]);
     const res = await trello(201, { previa: true, etiquetas_extra: ['Equipe Pablo'] });
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ ok: true, previa: true, quadro_publico: false, anexos_bloqueados: false, cartao: null, titulo: '#0061 - Ana Souza Oliveira - Uberlândia MG', lista: 'BASE DE CLIENTES' });
+    expect(res.body).toMatchObject({ ok: true, previa: true, quadro_publico: false, anexos_bloqueados: false, cartao: null, titulo: '#0061 - Ana Souza - Uberlândia MG', lista: 'BASE DE CLIENTES' });
     expect(res.body.etiquetas.aplicar).toEqual(['Trifásico', 'Rural', 'Cemig', 'EXDEDENTES', 'Equipe Pablo']);
     expect(res.body.descricao).toContain('**18 - Canadian CS7N 600W**');
     expect(res.body.comentario).toBeNull();

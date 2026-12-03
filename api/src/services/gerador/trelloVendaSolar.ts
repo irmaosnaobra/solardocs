@@ -14,6 +14,7 @@ import {
   normalizarNome, trelloFetch, comentarNoTrello,
   type CredenciaisTrello,
 } from './dossieVenda';
+import { caixaNormal, melhorGrafia, nomeNoTitulo } from './caixaNormal';
 import { camposDaBeneficiaria, MAX_BENEFICIARIAS, nomeDaHomologacao, type Cadastro } from './cadastroVenda';
 
 // ── Constantes do quadro ─────────────────────────────────────────────────────
@@ -64,14 +65,26 @@ export function cidadeUfDoEndereco(endereco: unknown): { cidade: string; uf: str
   return UFS.includes(uf) && cidade.length >= 2 && !/\d/.test(cidade) ? { cidade, uf } : null;
 }
 
-/** "Cidade UF" do cartão: a instalação (fim do endereço do ponto), senão o contratante (cidade e uf do cadastro), senão a cidade do card. */
-export function localDoCartao(cad: Cadastro, cidadeDoCard: unknown): string {
+/** A cidade de um texto "Cidade UF" do card ("Uberlândia mg"); sem UF válida, o texto todo. */
+const cidadeDoTextoDoCard = (t: unknown): string => {
+  const x = limpa(t, 80);
+  const m = /^(.+?)\s+([A-Za-z]{2})$/.exec(x);
+  return m && UFS.includes(m[2].toUpperCase()) ? m[1].trim() : x;
+};
+
+/**
+ * "Cidade UF" do cartão: a instalação (fim do endereço do ponto), senão o contratante (cidade e uf do cadastro), senão a cidade do card.
+ * A grafia da cidade é a melhor entre a do cadastro, a do card e a da proposta (`melhorGrafia`: a com acento vence a da conta de luz
+ * em maiúsculas), e só depois vem a caixa normal. Nunca inventa acento.
+ */
+export function localDoCartao(cad: Cadastro, cidadeDoCard: unknown, cidadeDaProposta?: unknown): string {
   const v = (k: string): string => limpa((cad.campos as Record<string, { valor?: string } | undefined>)[k]?.valor, 80);
+  const grafia = (cidade: string): string => caixaNormal(melhorGrafia(cidade, cidadeDoTextoDoCard(cidadeDoCard), limpa(cidadeDaProposta, 80)));
   const inst = cidadeUfDoEndereco(v('endereco_ponto'));
-  if (inst) return `${inst.cidade} ${inst.uf}`;
+  if (inst) return `${grafia(inst.cidade)} ${inst.uf}`;
   const cidade = v('cidade');
   const uf = v('uf').toUpperCase();
-  if (cidade) return uf ? `${cidade} ${uf}` : cidade;
+  if (cidade) return uf ? `${grafia(cidade)} ${uf}` : grafia(cidade);
   return limpa(cidadeDoCard, 80);
 }
 
@@ -101,19 +114,27 @@ export function titularDaVenda(cad: Cadastro): string {
  * homologada. Sem titular: `#NNNN - Nome - Cidade UF`. Titular que é a mesma pessoa do negociador (todas as palavras do nome do
  * card aparecem nele): `#NNNN - Titular - Cidade UF`. Outra pessoa: `#NNNN - (PrimeiroNome) Titular - Cidade UF`, com o primeiro
  * nome do card como foi escrito. Sem venda ligada não leva `#NNNN - `; sem local não leva ` - Cidade UF`.
+ * Saída em caixa normal (03/12/2026): dado todo em maiúsculas (CNH, conta de luz) sai "Daiana Rodrigues"; o titular leva só as duas
+ * primeiras palavras (`nomeNoTitulo`). A decisão de quem é quem usa os textos ORIGINAIS. O mesmo texto vira o nome da pasta do backup.
  */
 export function tituloDoCartao(a: { codigoVenda: string | null; nome: string; titular?: string | null; local: string }): string {
   const nome = limpa(a.nome, 120);
   const titular = limpa(a.titular, 120);
+  const mesma = !!titular && !!nome && mesmaPessoa(nome, titular);   // com os originais
+  const nomeSaida = caixaNormal(nome);
+  const titularSaida = nomeNoTitulo(caixaNormal(titular));
   let quem: string;
-  if (!titular) quem = nome || 'Cliente';
-  else if (!nome || mesmaPessoa(nome, titular)) quem = titular;
+  if (!titular) quem = nomeSaida || 'Cliente';
+  else if (!nome || mesma) quem = titularSaida;
   else {
     // Primeiro nome do card como foi escrito, sem parênteses (card "(Odécio) Ferreira" não vira "((Odécio)) Titular").
-    const primeiro = nome.split(' ')[0].replace(/[()]/g, '').trim();
-    quem = primeiro ? `(${primeiro}) ${titular}` : titular;
+    const primeiro = nomeSaida.split(' ')[0].replace(/[()]/g, '').trim();
+    quem = primeiro ? `(${primeiro}) ${titularSaida}` : titularSaida;
   }
-  const corpo = a.local ? `${quem} - ${a.local}` : quem;
+  // Local "Cidade UF": a UF fica em maiúsculas sempre ("MG", nunca "Mg"); a cidade em caixa normal, sem a regra das siglas curtas.
+  const mUf = /^(.*\S)\s+([A-Za-z]{2})$/.exec(a.local);
+  const local = mUf && UFS.includes(mUf[2].toUpperCase()) && !/\p{Ll}/u.test(a.local) ? `${caixaNormal(mUf[1])} ${mUf[2].toUpperCase()}` : caixaNormal(a.local);
+  const corpo = local ? `${quem} - ${local}` : quem;
   return a.codigoVenda ? `${a.codigoVenda} - ${corpo}` : corpo;
 }
 
@@ -215,8 +236,12 @@ export function cartoesParecidos(a: { cartoes: CartaoDoQuadro[]; nome: string; t
       if (palavras.filter((w) => nome.includes(w)).length >= 2) achados.set(c.id, c);
     }
   }
-  const doTitular = [...new Set(palavrasDoNome(a.titular ?? ''))];
-  if (doTitular.length >= 2) {
+  // Avisa se o titular COMPLETO casa ou se casa o recorte do título (`nomeNoTitulo`: "Ana Lu Pereira" -> "Ana Lu").
+  const semPreposicao = (t: string): string[] => normalizarNome(t).split(' ').filter((p) => p && !['de', 'da', 'do', 'das', 'dos', 'e'].includes(p));
+  const grupos = [palavrasDoNome(a.titular ?? ''), semPreposicao(nomeNoTitulo(a.titular ?? ''))];   // o recorte guarda nome curto ("Lu")
+  for (const g of grupos) {
+    const doTitular = [...new Set(g)];
+    if (doTitular.length < 2) continue;
     for (const c of a.cartoes) {
       const doCartao = new Set(normalizarNome(c.name).split(' '));
       if (doTitular.every((p) => doCartao.has(p))) achados.set(c.id, c);
