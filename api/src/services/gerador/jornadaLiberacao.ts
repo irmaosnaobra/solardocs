@@ -1,5 +1,6 @@
 import type { PrivadoJornada } from './jornadaSolar';
 import type { ObraPrivada } from './jornadaObra';
+import { nomeSimples } from './solarObras';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // "LIBERAR A PRÓXIMA ETAPA POR MINHA CONTA" (03/12/2026). A sequência segue travada por padrão; esta é a exceção com termo: a pessoa assina (aceite + motivo), a
@@ -54,4 +55,25 @@ export async function gravarComRetentativa(fn: () => Promise<unknown>): Promise<
 export function ultimaLiberacao(lista: ReadonlyArray<LiberacaoDaTela>, n: number): LiberacaoDaTela | null {
   const so = lista.filter((x) => x.etapa === n);
   return so.length ? so[so.length - 1] : null;
+}
+
+/**
+ * O `liberacoes` do JSON privado da Fase 1, limpo: etapa de 1 a 3, data ISO, motivo com texto, pendências de até 100 caracteres (12 no máximo), as últimas 20.
+ * Entrada ruim cai fora. Vive aqui (e não em `jornadaSolarBanco.ts`) para o arquivo do banco caber no limite de linhas; o resultado é o mesmo.
+ */
+export function normalizarLiberacoes(v: unknown): NonNullable<PrivadoJornada['liberacoes']> {
+  const txt = (x: unknown, max: number): string => (typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
+  const out: NonNullable<PrivadoJornada['liberacoes']> = [];
+  for (const x of Array.isArray(v) ? v : []) {
+    const xo = x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : null;
+    const em = xo ? txt(xo.em, 40) : '';
+    const et = xo && typeof xo.etapa === 'number' && Number.isInteger(xo.etapa) && xo.etapa >= 1 && xo.etapa <= 3 ? xo.etapa : null;
+    const motivo = xo ? txt(xo.motivo, 300) : '';
+    if (!xo || !/^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/.test(em) || !et || motivo.length < 3) continue;
+    out.push({
+      etapa: et as 1 | 2 | 3, em, por: nomeSimples(txt(xo.por, 60)).slice(0, 60), motivo,
+      pendentes: (Array.isArray(xo.pendentes) ? xo.pendentes : []).map((q) => txt(q, 100)).filter(Boolean).slice(0, 12),
+    });
+  }
+  return out.slice(-20);
 }

@@ -14,6 +14,7 @@ import { segredoDoVinculo } from './vendaSolarHub';
 import { nomeSimples } from './solarObras';
 import { lerJsonBruto, gravarJsonBruto, comTrava } from './cadastroVendaBanco';
 import { marcaIa } from './jornadaSolarMarcaIa';
+import { normalizarLiberacoes } from './jornadaLiberacao';
 import {
   ACOES_HISTORICO, CHAVES_CONFIRMAR, CHAVES_PEDIDO, FALHAS_NUMERO, FINANCIAMENTOS, FORMAS_PAGAMENTO, MOTIVOS_ESPERA, type TipoFinanciamento,
   type AcaoHistorico, type Confirmacao, type EstadoJornada, type FalhaNumero, type FormaPagamento, type MotivoEspera, type PapelGerado, type PrivadoJornada,
@@ -314,15 +315,7 @@ export function normalizarPrivado(value: unknown): PrivadoJornada {
     const motivo = xo ? txt(xo.motivo, 300) : '';
     return xo && em && motivo.length >= 3 ? { motivo, em, por: nome(xo.por) } : null;
   };
-  const liberacoes: NonNullable<PrivadoJornada['liberacoes']> = [];
-  for (const x of Array.isArray(o.liberacoes) ? o.liberacoes : []) {
-    const xo = obj(x);
-    const em = xo ? dataIso(xo.em) : null;
-    const et = xo ? inteiro(xo.etapa, 1, 3) : null;
-    const motivo = xo ? txt(xo.motivo, 300) : '';
-    if (!xo || !em || !et || motivo.length < 3) continue;
-    liberacoes.push({ etapa: et as 1 | 2 | 3, em, por: nome(xo.por), motivo, pendentes: (Array.isArray(xo.pendentes) ? xo.pendentes : []).map((q) => txt(q, 100)).filter(Boolean).slice(0, 12) });
-  }
+  const liberacoes = normalizarLiberacoes(o.liberacoes);
   return {
     v: 1,
     venda,
