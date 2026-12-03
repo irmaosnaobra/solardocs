@@ -92,6 +92,8 @@ export interface PrivadoJornada {
   descancelamentos: Array<{ motivo: string; em: string; por: string }>;
   /** "Trazer para a jornada" (venda finalizada que o ADM reabriu): o motivo de cada vez. */
   trazidas: Array<{ motivo: string; em: string; por: string }>;
+  /** "Liberar a próxima etapa por minha conta" (03/12/2026): quem assinou o termo, quando, o motivo e o que estava pendente. Só as últimas 20; campo opcional (spread condicional). */
+  liberacoes?: Array<{ etapa: 1 | 2 | 3; em: string; por: string; motivo: string; pendentes: string[] }>;
 }
 
 // ── Etapas e donos ───────────────────────────────────────────────────────────────────────────────────────────────
