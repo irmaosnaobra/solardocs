@@ -21,16 +21,19 @@
      e foto real do carregador NEXUS de frente (o eletroposto é NEXUS). Cada
      foto sai já no recorte de cada tela, sem nunca passar da largura da fonte.
      Solar: placas de uma obra da equipe vistas de baixo contra o céu
-     (cartão 1068x528 e 1040x392, painel 1200x1600). Eletroposto: fotos do
-     fornecedor de 05/10/2026, que só existem com 900 px de largura (WhatsApp),
-     então todo recorte sai em pixel nativo. Cartão: a frente do NEXUS com a
-     marca e a tela (eletroposto-frente-cartao 900x450 e 900x340); painel do
-     caminho: a fila de unidades NEXUS com a marca na porta (900x1200). O painel só
-     baixa no computador (<picture>), e a foto inteira do caminho só baixa
-     depois da escolha (data-srcset). Na tela inicial o painel mostra duas
-     metades com outras fotos reais (inicio-solar 600x1600, telhado com
-     placas; inicio-eletroposto-frente 506x1350, o NEXUS de frente do topo do
-     carregador para baixo, sem a placa da fábrica), para não repetir os cartões.
+     (cartão 1068x528 e 1040x392, painel 1200x1600). Eletroposto: foto real do
+     carregador NEXUS na fábrica (celular, 1200x1600, 03/12/2026), com o reflexo
+     do vidro da tela escurecido; as placas e os outros carregadores com letra
+     chinesa ficam fora de todo recorte (x de 326 a 936). Todo recorte sai em
+     pixel nativo. Cartão: marca, frase e topo da tela
+     (eletroposto-nexus-cartao-390 610x305 e -1280 610x230); painel do caminho:
+     a cabeça do carregador com a marca e a tela (eletroposto-nexus-painel
+     610x813). O painel só baixa no computador (<picture>), e a foto inteira do
+     caminho só baixa depois da escolha (data-srcset). Na tela inicial o painel
+     mostra duas metades (inicio-solar 600x1600, telhado com placas;
+     eletroposto-nexus-tela 446x1189, do vidro da tela para baixo, com o letreiro
+     CHARGING STATION e sem a marca), e a marca NEXUS fica só no cartão ao lado,
+     para não aparecer duas vezes na mesma tela.
      Ícones em traço, desenhados aqui.
      Tela final: o objetivo é a pessoa SEGUIR o perfil e voltar ao feed. Botão
      principal "Seguir @irmaosnaobra__"; o link pequeno leva à outra porta.
@@ -66,9 +69,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lexend:wght@600;700;800&display=swap">
 <link rel="preload" as="image" href="/io/interesse/solar-cartao-390.webp" media="(max-width:959px)">
-<link rel="preload" as="image" href="/io/interesse/eletroposto-frente-cartao-390.webp" media="(max-width:959px)">
+<link rel="preload" as="image" href="/io/interesse/eletroposto-nexus-cartao-390-0312.webp" media="(max-width:959px)">
 <link rel="preload" as="image" href="/io/interesse/solar-cartao-1280.webp" media="(min-width:960px)">
-<link rel="preload" as="image" href="/io/interesse/eletroposto-frente-cartao-1280.webp" media="(min-width:960px)">
+<link rel="preload" as="image" href="/io/interesse/eletroposto-nexus-cartao-1280-0312.webp" media="(min-width:960px)">
 
 <style>
 :root{
@@ -362,7 +365,7 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
   .painel[data-foco="solar"] .painel-img[data-foto="solar"],.painel[data-foco="eletroposto"] .painel-img[data-foto="eletroposto"]{opacity:1}
   /* tela inicial: as duas fotos lado a lado, como as duas portas */
   .painel-metade{width:50%}
-  .painel-metade[data-foto="inicio-eletroposto"]{left:50%}
+  .painel-metade[data-foto="inicio-eletroposto"]{left:50%;object-position:50% 22%}
   .painel[data-foco="ambos"] .painel-metade{opacity:1}
   .painel[data-foco="ambos"]::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:var(--tinta);z-index:1}
   .painel::after{
@@ -420,12 +423,12 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
   <!-- Painel do computador: foto real (obra solar entregue ou carregador NEXUS, conforme o caminho) -->
   <aside class="painel" id="painel" data-foco="ambos" aria-label="Irmãos na Obra">
     <!-- O painel só existe no computador: no celular a fonte é um gif de 1 px e a foto não baixa.
-         Tela inicial: duas metades (obra solar e a lateral de um NEXUS), fotos que não repetem as
-         dos cartões. Depois da escolha, a foto inteira do caminho (só baixa nessa hora). -->
+         Tela inicial: duas metades (obra solar e a tela do NEXUS com o letreiro, sem a marca); a marca
+         NEXUS aparece só no cartão do eletroposto. Depois da escolha, a foto inteira do caminho (só baixa nessa hora). -->
     <picture><source media="(min-width:960px)" srcset="/io/interesse/inicio-solar.webp" width="600" height="1600"><img class="painel-img painel-metade" data-foto="inicio-solar" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="600" height="1600" alt="Placas solares instaladas pela equipe num telhado, com céu azul" decoding="async"></picture>
-    <picture><source media="(min-width:960px)" srcset="/io/interesse/inicio-eletroposto-frente.webp" width="506" height="1350"><img class="painel-img painel-metade" data-foto="inicio-eletroposto" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="506" height="1350" alt="Carregador NEXUS de frente, com a marca NEXUS Eletropostos e a tela" decoding="async"></picture>
+    <picture><source media="(min-width:960px)" srcset="/io/interesse/eletroposto-nexus-tela-0312.webp" width="446" height="1189"><img class="painel-img painel-metade" data-foto="inicio-eletroposto" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="446" height="1189" alt="Tela e letreiro Charging Station de um carregador NEXUS de recarga rápida" decoding="async"></picture>
     <picture><source media="(min-width:960px)" data-srcset="/io/interesse/solar-painel.webp" width="1200" height="1600"><img class="painel-img" data-foto="solar" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="1200" height="1600" alt="Placas solares de uma obra da Irmãos na Obra, vistas de baixo contra o céu azul" decoding="async"></picture>
-    <picture><source media="(min-width:960px)" data-srcset="/io/interesse/eletroposto-painel.webp" width="900" height="1200"><img class="painel-img" data-foto="eletroposto" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="900" height="1200" alt="Fila de carregadores NEXUS de recarga rápida, com a marca NEXUS Eletropostos na porta" decoding="async"></picture>
+    <picture><source media="(min-width:960px)" data-srcset="/io/interesse/eletroposto-nexus-painel-0312.webp" width="610" height="813"><img class="painel-img" data-foto="eletroposto" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="610" height="813" alt="Carregador NEXUS de recarga rápida de frente, com a marca NEXUS Eletropostos e a tela" decoding="async"></picture>
     <div class="painel-topo">
       <span class="marca"><img src="/io/img/logoio-96.png" width="96" height="96" alt=""><span class="marca-nome" translate="no">Irmãos na <b>Obra</b></span></span>
     </div>
@@ -479,7 +482,7 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
             </span>
           </button>
           <button type="button" class="porta" data-porta="eletroposto">
-            <span class="porta-foto"><picture><source media="(min-width:960px)" srcset="/io/interesse/eletroposto-frente-cartao-1280.webp" width="900" height="340"><img src="/io/interesse/eletroposto-frente-cartao-390.webp" width="900" height="450" alt="" decoding="async" fetchpriority="high"></picture></span>
+            <span class="porta-foto"><picture><source media="(min-width:960px)" srcset="/io/interesse/eletroposto-nexus-cartao-1280-0312.webp" width="610" height="230"><img src="/io/interesse/eletroposto-nexus-cartao-390-0312.webp" width="610" height="305" alt="" decoding="async" fetchpriority="high"></picture></span>
             <span class="porta-corpo">
               <span class="porta-txt">
                 <span class="porta-nome">Eletroposto <span translate="no">NEXUS</span></span>
