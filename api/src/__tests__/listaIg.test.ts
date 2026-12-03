@@ -163,6 +163,23 @@ describe('card solar: o "agora" com a trava do dono (23/11/2026)', () => {
     });
   }
 
+  // 03/12/2026: a bio ficou com as faixas do quiz. 1200_2000 é do meio (Nilce); 2000_mais é do alto (Thiago e Diego).
+  for (const conta of ['800_1200', '1200_2000']) {
+    it(`bio com a faixa nova do meio (${conta}): o card é da Nilce`, async () => {
+      const r = await criarCardSolar(entrada(1), { tipo: 'casa', conta, pagamento: 'vista' }, AGORA_1435);
+      expect(r).toMatchObject({ status: 'ok', card: { dono: 'Nilce' } });
+    });
+  }
+  it('bio com a faixa nova de cima (2000_mais): o card é do grupo alto (Thiago livre às 14:35)', async () => {
+    const r = await criarCardSolar(entrada(1), { tipo: 'casa', conta: '2000_mais', pagamento: 'vista' }, AGORA_1435);
+    expect(r).toMatchObject({ status: 'ok', card: { dono: 'Thiago' } });
+  });
+  it('bio com 2000_mais e o Thiago acima da fatia: o card é do Diego', async () => {
+    semearCards('Thiago', 3, 'R$ 2.000 a R$ 5.000', DEPOIS_DO_ALTO);
+    const r = await criarCardSolar(entrada(1), { tipo: 'casa', conta: '2000_mais', pagamento: 'vista' }, AGORA_1435);
+    expect(r).toMatchObject({ status: 'ok', card: { dono: 'Diego' } });
+  });
+
   it('conta alta com o Thiago acima da fatia: o card é do Diego', async () => {
     semearCards('Thiago', 3, 'R$ 2.000 a R$ 5.000', DEPOIS_DO_ALTO);
     const r = await criarCardSolar(entrada(1), maior, AGORA_1435);

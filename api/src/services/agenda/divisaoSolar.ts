@@ -133,7 +133,7 @@ export async function candidatosDoGrupo(g: GrupoSolar, opt: { reservar?: boolean
   return comReserva(g, lista);
 }
 
-/** Quiz: pela faixa da conta (`ate400`, `400_800`, `800_1200`, `1200_mais` e as legadas). */
+/** Quiz e bio: pela faixa da conta (`ate400`, `400_800`, `800_1200`, `1200_2000`, `2000_mais` e as legadas, como `1200_mais`). */
 export const candidatosPorFaixa = (conta: unknown, opt?: { reservar?: boolean }): Promise<string[]> =>
   candidatosDoGrupo(grupoDaFaixaConta(conta), opt);
 

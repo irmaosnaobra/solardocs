@@ -194,6 +194,26 @@ describe('o diagnóstico (sem preço)', () => {
       expect(calcularDiagnostico(limparRespostas({ ...RESP_BOA, conta }), null)).not.toHaveProperty('piso');
     }
   });
+  it('2000_mais (a faixa de cima desde 03/12/2026) nos textos: piso, nunca crava R$ 2.001; diz "mais de" e "a partir de"', () => {
+    const resp = limparRespostas({ ...RESP_BOA, conta: '2000_mais' });
+    expect(resp.conta).toBe('2000_mais');
+    const diag = calcularDiagnostico(resp, null)!;
+    expect(diag).toMatchObject({ piso: true, conta_mes: 2001, kwh_mes: 1906 });
+    const extra = limparRespostasExtra(RESP_BOA);
+    const d = { nome: 'Ana Souza', tel: '5534991112222', nota: 93, cidadeUf: 'Uberlândia-MG', resp, extra, diag, kwh: diag.kwh_mes };
+    const abertura = aberturaSugerida(d);
+    expect(abertura).not.toContain('2.001');
+    expect(abertura).toMatch(/dá para economizar mais de R\$ [\d.]+ por mês\./);
+    const ficha = fichaDoAviso(d).join('\n');
+    expect(ficha).not.toContain('2.001');
+    expect(ficha).toContain('Conta: Acima de R$ 2.000');
+    expect(ficha).toContain('Consumo: a partir de 1.906 kWh');
+    expect(avisoAgora(d, '14:05', 'C')).not.toContain('2.001');
+    // A faixa nova de R$ 1.200 a R$ 2.000 é fechada: "cerca de".
+    const meio = calcularDiagnostico(limparRespostas({ ...RESP_BOA, conta: '1200_2000' }), null)!;
+    expect(meio.piso).toBeUndefined();
+    expect(fichaDoAviso({ ...d, resp: limparRespostas({ ...RESP_BOA, conta: '1200_2000' }), diag: meio, kwh: meio.kwh_mes }).join('\n')).toContain('Consumo: cerca de 1.524 kWh');
+  });
   it('1200_mais nos textos: nunca crava R$ 1.201; diz "mais de" e "a partir de"', () => {
     const resp = limparRespostas({ ...RESP_BOA, conta: '1200_mais' });
     const diag = calcularDiagnostico(resp, null)!;
@@ -230,8 +250,8 @@ describe('as chaves e os valores antigos continuam valendo', () => {
     const r = limparRespostas(RESP_BOA);
     expect(Object.keys(r).sort()).toEqual(['cidade', 'concorrente', 'conta', 'decisor', 'grupoa', 'imovel', 'pagamento', 'tipo', 'urgencia']);
     expect(r).toMatchObject({ conta: '800_1200', tipo: 'casa', imovel: 'proprio', urgencia: 'ja', concorrente: 'sim', pagamento: 'vista', decisor: 'eu', grupoa: 'nao', cidade: 'Uberlândia-MG' });
-    // As 4 faixas de 23/11/2026 e as 6 de antes (o rascunho já gravado guarda a chave antiga e o hidratarLead a relê).
-    for (const conta of ['ate400', '400_800', '800_1200', '1200_mais', 'ate300', '300_600', '600_1050', '1050_2000', '2000_5000', '5000_mais']) expect(limparRespostas({ conta }).conta).toBe(conta);
+    // As 5 faixas de 03/12/2026, a 1200_mais (de 23/11 a 03/12) e as 6 de antes (o rascunho já gravado guarda a chave antiga e o hidratarLead a relê).
+    for (const conta of ['ate400', '400_800', '800_1200', '1200_2000', '2000_mais', '1200_mais', 'ate300', '300_600', '600_1050', '1050_2000', '2000_5000', '5000_mais']) expect(limparRespostas({ conta }).conta).toBe(conta);
   });
   it('as respostas novas não entram na nota', () => {
     const a = decidirCaminho(limparRespostas(RESP_BOA), null, 'x').pontos;

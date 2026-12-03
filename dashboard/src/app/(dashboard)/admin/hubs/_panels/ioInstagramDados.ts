@@ -133,7 +133,7 @@ export function calcularResumo(rows: Row[], agora: number) {
   return {
     ultimos, comCard, comOutro, porPorta, contaWhats,
     rankEp: ranking(contaEp, Object.keys(CAMINHO)),
-    rankLuz: ranking(contaLuz, ['ate300', '300_600', '600_1050', '1050_2000', '2000_5000', '5000_mais']),
+    rankLuz: ranking(contaLuz, ['ate400', '400_800', '800_1200', '1200_2000', '2000_mais', 'ate300', '300_600', '600_1050', '1050_2000', '2000_5000', '5000_mais']).filter((x) => x.n > 0),
     rankMob: ranking(contaMob, Object.keys(MOB)).filter((x) => x.n > 0).slice(0, 6),
   };
 }

@@ -134,7 +134,7 @@ export interface Diagnostico {
   conta_depois: number | null;
   /** null no Grupo A: a conta "menos R$ 99" exagera para quem paga demanda. */
   economia_mes: number | null; economia_ano: number | null; ano: number; cinco_anos: number;
-  /** Só existe (true) quando a conta é de faixa aberta em cima (`1200_mais`, `5000_mais`): todo número é um PISO. Textos dizem "mais de" e "a partir de". */
+  /** Só existe (true) quando a conta é de faixa aberta em cima (`2000_mais` e as legadas `1200_mais` e `5000_mais`): todo número é um PISO. Textos dizem "mais de" e "a partir de". */
   piso?: true;
 }
 

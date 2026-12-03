@@ -10,6 +10,8 @@ import { MARCA_SAIU } from '../agenda/solarRota';
 export const SOLAR_ROTULOS: Record<string, Record<string, string>> = {
   tipo: { casa: 'Casa', empresa: 'Empresa', rural: 'Rural' },
   conta: {
+    ate400: 'Menos de R$ 400', '400_800': 'R$ 400 a R$ 800', '800_1200': 'R$ 800 a R$ 1.200',
+    '1200_2000': 'R$ 1.200 a R$ 2.000', '2000_mais': 'Acima de R$ 2.000',
     ate300: 'Até R$ 300', '300_600': 'R$ 300 a 600', '600_1050': 'R$ 600 a 1.050',
     '1050_2000': 'R$ 1.050 a 2.000', '2000_5000': 'R$ 2.000 a 5.000', '5000_mais': 'Mais de R$ 5.000',
   },
