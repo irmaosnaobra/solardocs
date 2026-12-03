@@ -21,7 +21,7 @@ import type { Rotulos } from './docsRotulos';
 import type { RegistroGestao } from './gestaoClientes';
 import type { CardVendido } from './fichaEletroposto';
 import { cidadeUfDoCard, nomeCurto } from './linhasGerador';
-import { melhorGrafia } from './caixaNormal';
+import { melhorGrafiaDaCidade } from './caixaNormal';
 import { cidadeUfDoEndereco, localDoCartao, titularDaVenda, tituloDoCartao } from './trelloVendaSolar';
 import { ARQUIVOS_SOLAR } from './dossieVenda';
 import { cartaoConfiavel } from './vendaSolarCodigo';
@@ -191,7 +191,7 @@ async function umCliente(reg: RegistroCodigo, lote: Lote, deps: DepsBackup, parc
 
   // Pasta do cliente: o mesmo texto do título do cartão do Trello (nome do card, titular e local da mesma regra da rota do cartão).
   const nomeDoCard = txt(cardAgenda?.cliente_nome) || txt(doCadastro.nome) || nome;
-  const cidadePasta = cidade ? melhorGrafia(cidade, doCard.cidade, txt(propostaValida?.cliente_cidade)) : '';
+  const cidadePasta = cidade ? melhorGrafiaDaCidade(cidade, doCard.cidade, txt(propostaValida?.cliente_cidade)) : '';
   const localPasta = (cad ? localDoCartao(cad, cardAgenda?.cidade, propostaValida?.cliente_cidade) : '') || (cidadePasta ? `${cidadePasta}${uf ? ` ${uf}` : ''}` : '');
   const pasta = higienizarPasta(tituloDoCartao({ codigoVenda: `#${digitos}`, nome: nomeDoCard, titular: cad ? titularDaVenda(cad) : '', local: localPasta })) || higienizarPasta(`#${digitos} - ${nome}`);
 

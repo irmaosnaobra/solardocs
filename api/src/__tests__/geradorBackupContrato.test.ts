@@ -172,6 +172,24 @@ describe('manifesto', () => {
     const r2 = await request(app(sem)).get(ROTA).set(com(TOKEN));
     expect(r2.body.clientes[0].pasta).toBe('#0067 - (Charley) Daiana Rodrigues - Uberlandia MG');
   });
+  it('pasta do #0066: conta de luz "UBERLANDIA" sem acento em nenhuma fonte (card e proposta) recupera o acento pelo dicionário', async () => {
+    const reg66 = { codigo: '#0066', card: 1814, por: 'Thiago', em: '2026-11-30T15:00:00.000Z', origem: 'novo', sig: 'X' };
+    const campos = {
+      nome: { valor: 'RODRIGO GOUVEA', por: '', em: '', fonte: 'manual' }, homologacao_mesmo: { valor: 'contratante', por: '', em: '', fonte: 'manual' },
+      endereco_ponto: { valor: 'RUA BRISTOL, 115, UBERLANDIA - MG', por: '', em: '', fonte: 'manual' },
+    };
+    const d = deps({
+      registros: async () => [reg66] as never,
+      cards: async () => new Map([[1814, { id: 1814, cliente_nome: 'Rodrigo Gouvea', cliente_telefone: '', cidade: 'UBERLANDIA MG', vendedor_nome: 'Cristiano', created_by: 'x', status: 'fechou', created_at: '2026-11-20T10:00:00Z' }]]),
+      ligacoes: async () => new Map([[1814, { proposta: 'P123', venda: '#0066', por: 'gerador', em: '2026-11-30T15:00:01.000Z', trello_card: 'a'.repeat(24) }]]),
+      propostas: async () => new Map([['P123', { ...PROPOSTA, cliente_cidade: 'UBERLANDIA' }]]),
+      cadastro: async () => ({ v: 1, alteracoes: [], em: null, campos }) as never,
+    });
+    const r = await request(app(d)).get(ROTA).set(com(TOKEN));
+    expect(r.status).toBe(200);
+    expect(r.body.clientes[0].pasta).toBe('#0066 - Rodrigo Gouvea - Uberlândia MG');
+    expect(r.body.clientes[0].linha_planilha.N).toBe('Uberlândia');
+  });
   it('pasta sem pontuação sobrando quando o card traz "Uberlândia - MG" ou "Uberlândia, MG"', async () => {
     for (const cidadeCard of ['Uberlândia - MG', 'Uberlândia, MG']) {
       const d = deps({
