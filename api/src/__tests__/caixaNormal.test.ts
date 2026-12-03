@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { caixaNormal, nomeNoTitulo, melhorGrafia, PALAVRAS_DO_TITULAR_NO_TITULO } from '../services/gerador/caixaNormal';
+import { caixaNormal, nomeNoTitulo, melhorGrafia, melhorGrafiaDaCidade, PALAVRAS_DO_TITULAR_NO_TITULO } from '../services/gerador/caixaNormal';
+import { CIDADES_COM_ACENTO, CIDADES_POR_CHAVE, grafiaDaCidade } from '../services/gerador/cidadesComAcento';
+import { nomeComparavel } from '../services/gerador/nomesComparaveis';
 
 // Caixa normal só na SAÍDA (03/12/2026): dado todo em maiúsculas vem da CNH e da conta de luz. Nomes inventados.
 describe('caixaNormal', () => {
@@ -64,5 +66,44 @@ describe('melhorGrafia', () => {
     expect(melhorGrafia('UBERLANDIA', 'Uberlândia,')).toBe('Uberlândia');
     expect(melhorGrafia("D'AVILA", "d'Avila.")).toBe("d'Avila");
     expect(melhorGrafia('SAO-PAULO')).toBe('SAO-PAULO');
+  });
+});
+
+describe('melhorGrafiaDaCidade (dicionário de cidades que levam acento)', () => {
+  it('recupera o acento quando nenhuma fonte o traz e a grafia ainda está toda em maiúsculas', () => {
+    expect(melhorGrafiaDaCidade('UBERLANDIA')).toBe('Uberlândia');
+    expect(melhorGrafiaDaCidade('SAO PAULO')).toBe('São Paulo');
+    expect(melhorGrafiaDaCidade('GOIANIA')).toBe('Goiânia');
+    expect(melhorGrafiaDaCidade('BRASILIA')).toBe('Brasília');
+    expect(melhorGrafiaDaCidade('UBERLANDIA', 'UBERLANDIA', null)).toBe('Uberlândia');
+    expect(melhorGrafiaDaCidade('SAO-PAULO')).toBe('São Paulo');
+  });
+  it('cidade fora do dicionário, ou que já veio com acento ou minúsculas, não muda', () => {
+    expect(melhorGrafiaDaCidade('UBERABA')).toBe('UBERABA');
+    expect(melhorGrafiaDaCidade('CURITIBA')).toBe('CURITIBA');
+    expect(melhorGrafiaDaCidade('Uberlândia')).toBe('Uberlândia');
+    expect(melhorGrafiaDaCidade('UBERLANDIA', 'Uberlândia')).toBe('Uberlândia');
+    expect(melhorGrafiaDaCidade('Uberlandia')).toBe('Uberlandia');   // minúscula digitada: não inventa
+    expect(melhorGrafiaDaCidade('UBERLANDIA', 'Uberlandia')).toBe('Uberlandia');
+    expect(melhorGrafiaDaCidade('UBERLANDIA', 'Uberlândia -')).toBe('Uberlândia');
+  });
+});
+
+describe('cidadesComAcento', () => {
+  it('grafiaDaCidade acha pelo nome sem acento e caixa; fora do dicionário dá null', () => {
+    expect(grafiaDaCidade('uberlandia')).toBe('Uberlândia');
+    expect(grafiaDaCidade('Santa Barbara d Oeste')).toBe("Santa Bárbara d'Oeste");
+    expect(grafiaDaCidade('Uberaba')).toBeNull();
+    expect(grafiaDaCidade('Goias')).toBeNull();
+    expect(grafiaDaCidade('Parana')).toBeNull();
+    expect(grafiaDaCidade('')).toBeNull();
+  });
+  it('toda chave é a grafia sem acento e em minúsculas; nenhuma grafia repetida; toda grafia leva acento', () => {
+    for (const [chave, grafia] of CIDADES_POR_CHAVE) {
+      expect(nomeComparavel(grafia)).toBe(chave);
+      expect(grafia.normalize('NFD')).toMatch(/[̀-ͯ]/);   // só entra cidade que de fato leva acento
+    }
+    expect(new Set(CIDADES_COM_ACENTO).size).toBe(CIDADES_COM_ACENTO.length);
+    expect(CIDADES_POR_CHAVE.size).toBe(CIDADES_COM_ACENTO.length);   // nenhuma chave repetida
   });
 });

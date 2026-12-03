@@ -14,7 +14,7 @@ import {
   normalizarNome, trelloFetch, comentarNoTrello,
   type CredenciaisTrello,
 } from './dossieVenda';
-import { caixaNormal, melhorGrafia, nomeNoTitulo } from './caixaNormal';
+import { caixaNormal, melhorGrafiaDaCidade, nomeNoTitulo } from './caixaNormal';
 import { camposDaBeneficiaria, MAX_BENEFICIARIAS, nomeDaHomologacao, type Cadastro } from './cadastroVenda';
 
 // ── Constantes do quadro ─────────────────────────────────────────────────────
@@ -79,7 +79,7 @@ const cidadeDoTextoDoCard = (t: unknown): string => {
  */
 export function localDoCartao(cad: Cadastro, cidadeDoCard: unknown, cidadeDaProposta?: unknown): string {
   const v = (k: string): string => limpa((cad.campos as Record<string, { valor?: string } | undefined>)[k]?.valor, 80);
-  const grafia = (cidade: string): string => caixaNormal(melhorGrafia(cidade, cidadeDoTextoDoCard(cidadeDoCard), limpa(cidadeDaProposta, 80)));
+  const grafia = (cidade: string): string => caixaNormal(melhorGrafiaDaCidade(cidade, cidadeDoTextoDoCard(cidadeDoCard), limpa(cidadeDaProposta, 80)));
   const inst = cidadeUfDoEndereco(v('endereco_ponto'));
   if (inst) return `${grafia(inst.cidade)} ${inst.uf}`;
   const cidade = v('cidade');

@@ -91,7 +91,9 @@ describe('título do cartão', () => {
     expect(localDoCartao(ponto('RUA BRISTOL, 115, UBERLANDIA - MG'), 'Uberlândia mg')).toBe('Uberlândia MG');
     expect(localDoCartao(ponto('RUA BRISTOL, 115, UBERLANDIA - MG'), '', 'Uberlândia')).toBe('Uberlândia MG');   // acento vem da proposta
     expect(localDoCartao(ponto('RUA BRISTOL, 115, UBERLANDIA - MG'), 'Uberlandia mg')).toBe('Uberlandia MG');   // nenhuma candidata com acento
-    expect(localDoCartao(ponto('RUA BRISTOL, 115, UBERLANDIA - MG'), '')).toBe('Uberlandia MG');
+    expect(localDoCartao(ponto('RUA BRISTOL, 115, UBERLANDIA - MG'), '')).toBe('Uberlândia MG');   // nenhuma fonte com acento: o dicionário recupera
+    expect(localDoCartao(ponto('RUA A, 10, ITUIUTABA - MG'), '')).toBe('Ituiutaba MG');   // cidade sem acento e fora do dicionário: igual
+    expect(localDoCartao(cadastro({ cidade: 'GOIANIA', uf: 'go' }), '')).toBe('Goiânia GO');
     expect(localDoCartao(ponto('Rua A, 10, uberlandia - MG'), 'Uberlândia mg')).toBe('Uberlândia MG');
     expect(localDoCartao(ponto('Rua A, 10, Ituiutaba - MG'), 'Uberlândia mg')).toBe('Ituiutaba MG');   // cidade diferente: nada muda
     expect(localDoCartao(cadastro({ cidade: 'UBERLANDIA', uf: 'mg' }), 'Uberlândia mg')).toBe('Uberlândia MG');
