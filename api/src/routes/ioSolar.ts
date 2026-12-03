@@ -198,8 +198,9 @@ router.get('/agenda', async (req: Request, res: Response): Promise<void> => {
         .range(p0, p1)),
       // A vez de cada grupo (23/11/2026) sai da divisão por conta de luz (divisaoSolar.ts), a mesma pergunta que o quiz, o Meta e o
       // ManyChat fazem; o contador `leads_meta_state.rodizio_idx` não manda mais no solar. LEITURA PURA: não reserva nada. Não
-      // lançam: com o banco fora, respondem a ordem da tabela.
-      candidatosDoGrupo('maior').then(l => l[0]),
+      // lançam: com o banco fora, respondem a ordem da tabela. O simulador antigo chama de alta a conta acima de 1.200 kWh
+      // (~R$ 1.260), que pela regra de 03/12 é do meio: só a Nilce.
+      candidatosDoGrupo('meio').then(l => l[0]),
       candidatosDoGrupo('menor').then(l => l[0]),
     ]);
 

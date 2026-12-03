@@ -1,7 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// A DIVISÃO DOS LEADS SOLARES POR CONTA DE LUZ: quem recebe o próximo (decisão do dono, 23/11/2026)
+// A DIVISÃO DOS LEADS SOLARES POR CONTA DE LUZ: quem recebe o próximo (decisão do dono de 03/12/2026, que substitui a de 23/11)
 //
-// Substitui o "só a Nilce atende solar" de 24/10. A tabela e a ordem por déficit (a parte pura) moram em solarRota.ts
+// Três grupos pela conta em reais: menor (abaixo de R$ 800), Nilce 50% e Giovanna 50%; meio (de R$ 800 a R$ 2.000, inclusive),
+// só a Nilce; alto (acima de R$ 2.000), Thiago 50% e Diego 50%, com a Nilce de reserva no FIM da lista (fora da contagem do
+// déficit), para quando nenhum dos dois tem horário. O alto tem início próprio de contagem (`SOLAR_DIVISAO_INICIO_ALTO`): card dele
+// criado antes não conta. A tabela e a ordem por déficit (a parte pura) moram em solarRota.ts
 // (`GRUPOS_SOLAR`, `ordenarPorDeficit`); aqui mora o que precisa do banco:
 //   · conta os cards SOLARES dos últimos 30 dias (e nunca antes de `SOLAR_DIVISAO_INICIO`: o passado da Nilce sozinha não conta) por `vendedor_nome`, separados pelo grupo de cada card (pela observação:
 //     "Conta de luz:" do quiz, em reais, ou "Consumo:" do Meta, em kWh, e do ManyChat, em reais). Fora da conta: card
@@ -10,7 +13,7 @@
 //     se o primeiro não tiver horário.
 //   · cache de 60 s na contagem. Quem cria o card de um lote (o sync do Meta) passa `reservar: true` e a escolha já entra na
 //     contagem em memória, senão 5 leads no mesmo minuto cairiam todos na mesma pessoa.
-//   · banco fora do ar: devolve a ordem da tabela (a Nilce primeiro). Nunca lança.
+//   · banco fora do ar: devolve a ordem da tabela (mais a reserva do grupo). Nunca lança.
 //   · kill-switch: `SOLAR_DIVISAO_OFF=1` volta a ser só a Nilce.
 // Cliente que JÁ tem dono (`donoDoTelefone`) fica com ele e nunca passa por aqui.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -18,13 +21,13 @@
 import { supabaseGerador } from '../../utils/supabaseGerador';
 import { logger } from '../../utils/logger';
 import { lerPaginado } from '../../utils/lerPaginado';
-import { ehCardSaiu, ordenarPorDeficit, candidatosPadrao, divisaoSolarDesligada, grupoDaConta, grupoDaFaixaConta, reaisDoKwh, GRUPOS_SOLAR, DONOS_DE_SOLAR, SOLAR_DIVISAO_INICIO, type GrupoSolar } from './solarRota';
+import { ehCardSaiu, ordenarPorDeficit, candidatosPadrao, comReserva, divisaoSolarDesligada, grupoDaConta, grupoDaFaixaConta, reaisDoKwh, GRUPOS_SOLAR, DONOS_DE_SOLAR, INICIO_DO_GRUPO, SOLAR_DIVISAO_INICIO, SOLAR_DIVISAO_INICIO_ALTO, type GrupoSolar } from './solarRota';
 import { consumoTipico } from './leadSolarFicha';
 
 /** As origens de card de solar (a mesma lista de `SOLAR_ORIGENS` em io/solarBoasVindas.ts, que um teste confere; aqui é cópia
  *  para o `agenda/` não importar um módulo de `io/` inteiro). */
 export const ORIGENS_SOLAR_DIVISAO = ['lead-meta', 'leads-meta', 'lp_solar', 'manychat'] as const;
-export { SOLAR_DIVISAO_INICIO };
+export { SOLAR_DIVISAO_INICIO, SOLAR_DIVISAO_INICIO_ALTO };
 export const JANELA_DIAS_DIVISAO = 30;
 export const CACHE_DIVISAO_MS = 60_000;
 
@@ -36,7 +39,7 @@ export function desdeDaContagem(agoraMs: number, inicio: string = SOLAR_DIVISAO_
 }
 
 export type Contagem = Record<GrupoSolar, Record<string, number>>;
-const contagemVazia = (): Contagem => ({ menor: {}, maior: {} });
+const contagemVazia = (): Contagem => ({ menor: {}, meio: {}, alto: {} });
 
 const reaisDe = reaisDoKwh;
 
@@ -60,8 +63,9 @@ export function reaisDaObservacao(observacao: unknown): number | null {
 }
 export const grupoDaObservacao = (observacao: unknown): GrupoSolar => grupoDaConta(reaisDaObservacao(observacao));
 
-/** Soma os cards por grupo e por dono. Pura (testada sem banco). */
-export function contarCards(rows: ReadonlyArray<{ vendedor_nome?: unknown; observacao?: unknown; status?: unknown }>): Contagem {
+/** Soma os cards por grupo e por dono. Pura (testada sem banco). Grupo com início próprio (`INICIO_DO_GRUPO`, o alto) ignora card
+ *  criado antes dele; card sem data legível continua contando. */
+export function contarCards(rows: ReadonlyArray<{ vendedor_nome?: unknown; observacao?: unknown; status?: unknown; created_at?: unknown }>): Contagem {
   const out = contagemVazia();
   for (const r of rows) {
     const nome = String(r.vendedor_nome ?? '').trim();
@@ -70,6 +74,11 @@ export function contarCards(rows: ReadonlyArray<{ vendedor_nome?: unknown; obser
     if (ehCardSaiu(r.observacao)) continue;
     const g = grupoDaObservacao(r.observacao);
     if (!Object.prototype.hasOwnProperty.call(GRUPOS_SOLAR[g], nome)) continue;   // dono fora da tabela daquele grupo não conta
+    const ini = INICIO_DO_GRUPO[g];
+    if (ini) {
+      const t = Date.parse(String(r.created_at ?? ''));
+      if (Number.isFinite(t) && t < Date.parse(ini)) continue;
+    }
     out[g][nome] = (out[g][nome] ?? 0) + 1;
   }
   return out;
@@ -85,7 +94,7 @@ async function lerContagem(agoraMs: number): Promise<Contagem | null> {
   try {
     const desde = desdeDaContagem(agoraMs);
     const rows = await lerPaginado<Record<string, unknown>>('divisao-solar', (p0, p1) => supabaseGerador.from('agendamentos')
-      .select('id, vendedor_nome, observacao, status')
+      .select('id, vendedor_nome, observacao, status, created_at')
       .in('created_by', [...ORIGENS_SOLAR_DIVISAO])
       .in('vendedor_nome', [...DONOS_DE_SOLAR])
       .neq('status', 'cancelado')
@@ -110,7 +119,7 @@ export async function aquecerDivisao(agoraMs: number = Date.now()): Promise<void
 /** A lista do grupo pela ÚLTIMA contagem lida (de qualquer idade), sem banco. Sem cache ainda: a ordem da tabela. Só para quem não pode esperar. */
 export function candidatosEmCache(g: GrupoSolar): string[] {
   if (divisaoSolarDesligada() || !cache) return candidatosPadrao(g);
-  return ordenarPorDeficit(g, cache.contagem[g]);
+  return comReserva(g, ordenarPorDeficit(g, cache.contagem[g]));
 }
 
 /** Os candidatos do grupo, do que está mais abaixo da fatia para o que está mais acima. Nunca lança. `reservar`: a escolha
@@ -120,8 +129,8 @@ export async function candidatosDoGrupo(g: GrupoSolar, opt: { reservar?: boolean
   const contagem = await lerContagem(opt.agoraMs ?? Date.now());
   if (!contagem) return candidatosPadrao(g);
   const lista = ordenarPorDeficit(g, contagem[g]);
-  if (opt.reservar && lista.length) contagem[g][lista[0]] = (contagem[g][lista[0]] ?? 0) + 1;
-  return lista;
+  if (opt.reservar && lista.length) contagem[g][lista[0]] = (contagem[g][lista[0]] ?? 0) + 1;   // nunca na reserva
+  return comReserva(g, lista);
 }
 
 /** Quiz: pela faixa da conta (`ate400`, `400_800`, `800_1200`, `1200_mais` e as legadas). */

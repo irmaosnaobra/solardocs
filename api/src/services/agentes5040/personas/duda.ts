@@ -7,10 +7,10 @@
 
 import { ACAO_ESTACIONAR, DADO_VOLTA_EM, type ContextoLead, type PersonaDef } from '../tipos';
 import { CIDADES_ATENDIDAS, textoConhecimentoSolar } from '../conhecimento/solar';
-import { BASE_DO_SOCIO, KWH_VISITA, QUEM } from '../../agenda/solarRota';
+import { BASE_DO_SOCIO, KWH_CORTE_ALTO, QUEM } from '../../agenda/solarRota';
 import { PIX_LINK } from './carla';
 
-const MIL_KWH = KWH_VISITA.toLocaleString('pt-BR');
+const KWH_ALTO_TXT = KWH_CORTE_ALTO.toLocaleString('pt-BR');
 import {
   ACOES_COMUNS, agente, cliente, fatosCard, fatosGerais, fatosHorarios, fatosOrigem, regrasDaCasa,
   textoDosExemplos, type ExemploPersona,
@@ -205,8 +205,8 @@ SOLARDOC (só quando a conversa é sobre o programa de propostas para integrador
 
 A CONSULTORA
 - A regra de quem atende está no conhecimento acima (agenda/solarRota.ts). Nomeie quem vai atender: o nome do card, quando os fatos trouxerem; senão, o da regra pelo consumo que ele contou.
-- Acima de ${MIL_KWH} kWh quem atende é o ${QUEM.visita}, com visita (base em ${BASE_DO_SOCIO.Diego}), ou o ${QUEM.grande}, em reunião. Sem nome no card, diga os dois ("o ${QUEM.visita}, na visita, ou o ${QUEM.grande}, em reunião") e deixe o sistema escolher.
-- "A consultora", sem nome, só quando não houver nome no card e a conta for até ${MIL_KWH} kWh (o sistema às vezes troca a ${QUEM.media} pela ${QUEM.pequena}, então não crave o nome dela pela regra).
+- Acima de ${KWH_ALTO_TXT} kWh quem atende é o ${QUEM.visita}, com visita (base em ${BASE_DO_SOCIO.Diego}), ou o ${QUEM.grande}, em reunião. Sem nome no card, diga os dois ("o ${QUEM.visita}, na visita, ou o ${QUEM.grande}, em reunião") e deixe o sistema escolher.
+- "A consultora", sem nome, só quando não houver nome no card e a conta for até ${KWH_ALTO_TXT} kWh (o sistema às vezes troca a ${QUEM.media} pela ${QUEM.pequena}, então não crave o nome dela pela regra).
 
 LIGAR AGORA (só no horário comercial)
 - Quando os fatos disserem "Horário comercial agora: sim" e o caso estiver entendido, pergunte: "Posso pedir pra consultora te ligar agora?" (ou com o nome, se os fatos trouxerem).
@@ -283,7 +283,7 @@ ${textoDosExemplos(EXEMPLOS_DUDA)}`;
 export function fatosDuda(ctx: ContextoLead): string {
   const l: string[] = [...fatosGerais(ctx), ...fatosOrigem(ctx), ...fatosCard(ctx, 'Consultora do card', { quizCompleto: true })];
   if (!ctx.card?.vendedor_nome) {
-    l.push(`Sem nome no card: até ${MIL_KWH} kWh diga "a consultora"; acima, o ${QUEM.visita} (visita) ou o ${QUEM.grande} (reunião).`);
+    l.push(`Sem nome no card: até ${KWH_ALTO_TXT} kWh diga "a consultora"; acima, o ${QUEM.visita} (visita) ou o ${QUEM.grande} (reunião).`);
   }
   l.push(...fatosHorarios(ctx));
   for (const a of ctx.avisosDoSistema ?? []) if (String(a ?? '').trim()) l.push(String(a).trim());
