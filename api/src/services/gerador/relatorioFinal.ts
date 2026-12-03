@@ -9,6 +9,7 @@
 import { assinarArquivoBruto, lerJsonBruto } from './cadastroVendaBanco';
 import type { EquipamentoProposta } from './trelloVendaSolar';
 import type { VistoriaObra } from './jornadaObra';
+import type { EquipamentoFinal, EquipLinha } from './equipamentoFinal';
 
 export const TETO_RELATORIO_BYTES = 8 * 1024 * 1024;
 export const caminhoRelatorioPdf = (card: number): string => `vendasolar/${card}.relatorio.pdf`;
@@ -53,6 +54,32 @@ export function kitVendido(e: EquipamentoProposta | null, kwpDados: unknown, kit
   return { placas, inversor, kwp, faltando, manual };
 }
 
+/** O kit COMPRADO (o equipamento final): uma linha por item com fornecedor e documento, e o que mudou em relação ao contrato. Sem dinheiro. */
+export interface KitComprado { linhas: Array<[string, string]>; diferencas: string[] }
+
+/**
+ * `null` quando não há compra (o relatório sai como antes). Só entram as linhas que vieram da Compra (a categoria que ainda é da proposta já está em "Kit vendido").
+ * `diferencas` são as de `equipamentoFinal` ("placa: X no lugar de Y"): o comprado primeiro, o contrato depois.
+ */
+export function kitComprado(ef: EquipamentoFinal | null | undefined): KitComprado | null {
+  if (!ef || ef.origem !== 'compra') return null;
+  const linha = (rotulo: string, l: EquipLinha): [string, string] => {
+    const desc = (l.descricao || [l.marca, l.modelo].filter(Boolean).join(' ')).trim();
+    const pot = l.potencia_w ? `${l.potencia_w} W` : l.potencia_kw ? `${String(l.potencia_kw).replace('.', ',')} kW` : '';
+    // Duas linhas na célula: o item e a potência; depois o fornecedor e o documento ("NF 123" com espaço sem quebra, para não partir).
+    const l1 = [`${l.quantidade ? `${String(l.quantidade).replace('.', ',')} × ` : ''}${desc}`.trim(), pot && !/\d\s*k?w/i.test(desc) ? pot : ''].filter(Boolean).join(' · ');
+    const l2 = [l.fornecedor ? `Fornecedor: ${l.fornecedor}` : '', l.documento ? `Documento: ${l.documento.replace(/^NF /, `NF${NBSP}`)}` : ''].filter(Boolean).join(' · ');
+    return [rotulo, [l1, l2].filter(Boolean).join('\n')];
+  };
+  const linhas: Array<[string, string]> = [
+    ...ef.modulos.filter((l) => l.origem === 'compra').map((l) => linha('Placas', l)),
+    ...ef.inversores.filter((l) => l.origem === 'compra').map((l) => linha('Inversor', l)),
+    ...ef.estruturas.map((l) => linha('Estrutura', l)),
+  ];
+  return linhas.length ? { linhas, diferencas: ef.diferencas } : null;
+}
+
+const NBSP = String.fromCharCode(0xa0);
 const CONCLUSAO: Record<string, string> = { ok: 'Apto para instalação', adeq: 'Apto com adequações', nao: 'Não apto no momento' };
 const ROTULOS_VISTORIA = {
   raiz: [['data', 'Data'], ['quem', 'Quem fez'], ['acomp', 'Quem acompanhou'], ['obs', 'Observações']],
@@ -82,6 +109,8 @@ export interface EntradaRelatorio {
   cliente: string; codigo: string | null; emitidoEm: string;
   secoes: Array<{ numero: number; titulo: string; campos: Array<{ rotulo: string; valor: string }> }>;
   kit: KitVendido | null;
+  /** O kit comprado (a Compra da obra), ao lado do vendido; ausente ou null = sem compra. */
+  kitComprado?: KitComprado | null;
   excedente: { tem: boolean | null; linhas: Array<{ papel: string; uc: string; titular: string; pct: number | null }> };
   vistoria: Array<{ grupo: string; campos: Array<[string, string]> }>;
   /** `link`: a linha traz uma URL (o link do local no lugar do KMZ): só a célula dela quebra em qualquer ponto, para não vazar da página. */
@@ -90,8 +119,8 @@ export interface EntradaRelatorio {
   larguraFoto: '31%' | '15%';
 }
 
-const tabela = (linhas: Array<[string, string]>, quebra: ReadonlySet<number> = new Set()): string =>
-  linhas.length ? `<table>${linhas.map((x, i) => `<tr><td${quebra.has(i) ? ' style="overflow-wrap:anywhere;word-break:break-all"' : ''}>${esc(x[0])}</td><td>${esc(x[1])}</td></tr>`).join('')}</table>` : '<p class="v">Nada preenchido.</p>';
+const tabela = (linhas: Array<[string, string]>, quebra: ReadonlySet<number> = new Set(), multilinha = false): string =>
+  linhas.length ? `<table>${linhas.map((x, i) => `<tr><td${quebra.has(i) ? ' style="overflow-wrap:anywhere;word-break:break-all"' : ''}>${esc(x[0])}</td><td${multilinha ? ' style="white-space:pre-line"' : ''}>${esc(x[1])}</td></tr>`).join('')}</table>` : '<p class="v">Nada preenchido.</p>';
 
 export function relatorioFinalHtml(e: EntradaRelatorio): string {
   const estilo = '<style>@page{size:A4;margin:14mm}body{font:12px/1.45 Georgia,serif;color:#111}h1{font-size:21px;margin:0 0 2px}h2{font-size:14px;margin:16px 0 5px;border-bottom:1px solid #111}'
@@ -104,6 +133,7 @@ export function relatorioFinalHtml(e: EntradaRelatorio): string {
     + e.secoes.filter((s) => s.campos.length).map((s) => `<h2>${esc(s.titulo)}</h2>${tabela(s.campos.map((c) => [c.rotulo, c.valor] as [string, string]))}`).join('')
     + '<h2>Kit vendido</h2>'
     + tabela(e.kit ? ([['Placas', e.kit.placas], ['Inversor', e.kit.inversor], ['Potência', e.kit.kwp ? `${String(e.kit.kwp).replace('.', ',')} kWp` : '']] as Array<[string, string]>).filter((x) => x[1]) : [])
+    + (e.kitComprado ? `<h2>Kit comprado</h2>${tabela([...e.kitComprado.linhas, ...e.kitComprado.diferencas.map((d) => ['Diferente do contrato', d] as [string, string])], new Set(), true)}` : '')
     + '<h2>Excedente e rateio</h2>'
     + (e.excedente.tem === null ? '<p class="v">Não informado.</p>' : e.excedente.tem === false ? '<p>Sem excedente para outras contas.</p>'
       : tabela(e.excedente.linhas.map((l) => [`${l.papel === 'geradora' ? 'Geradora' : 'Beneficiária'} · UC ${l.uc}`, `${l.titular}${l.pct !== null ? ` · ${String(l.pct).replace('.', ',')}%` : ''}`] as [string, string])))

@@ -30,7 +30,7 @@ import { chaveNfeValida } from '../services/gerador/jornadaObra';
 import { avisosDoBook, camposDoTermo, termoGarantiaHtml, travaDoBook } from '../services/gerador/termoGarantia';
 import { aplicarPortoes, ultimoCarimbo } from '../services/gerador/obraPortoes';
 import { sincronizarPortoes } from '../services/gerador/obraSincronia';
-import { grupoDoItem, orcadoApenas, serieDoInversor, statusDoKit, statusDoMaterial } from '../services/gerador/compraKit';
+import { grupoDoItem, nomeDoItem, orcadoApenas, serieDoInversor, statusDoKit, statusDoMaterial } from '../services/gerador/compraKit';
 import { posvendaDaObra } from './geradorJornadaObraPosvenda';
 import { equipamentoComContaFechada, etapasEAbas, finalDoComissionamento, forcarAbertura, itensParaQuem, podeForcarAbertura } from './geradorJornadaObraEtapas';
 import { equipamentoFinal, itensParaTermo } from '../services/gerador/equipamentoFinal';
@@ -286,7 +286,7 @@ export async function corpoFase2(g: GuardaObra, extra: Record<string, unknown> =
   const equipProp = equipPropostaDe(f);
   // Os `sugeridos` são só o kit da proposta (módulos e inversor); a lista pronta de material vai à parte, em `lista_pronta`.
   const sugeridos = atual !== null && atual >= 4 && !f.din.fechada && p.compra.itens.length === 0 ? itensIniciais(equipProp) : [];
-  const kit = statusDoKit(p.compra.itens, p.compra.documentos);
+  const kit = statusDoKit(p.compra.itens, p.compra.documentos, p.compra.compras);
   const material = statusDoMaterial(p.compra.itens, p.compra.documentos);
   const docsCompra = p.compra.documentos.map((d) => ({ ...d, total_centavos: mascarar(d.total_centavos) }));
   const final = finalDoComissionamento(g, f);
@@ -317,10 +317,10 @@ export async function corpoFase2(g: GuardaObra, extra: Record<string, unknown> =
         // `grupo`: 'kit' (módulos, inversor, estrutura) ou 'material' (o resto). Valor (pago e orçado) só para quem vê o livro.
         itens: p.compra.itens.map((i) => ({ ...i, grupo: grupoDoItem(i), orcado_apenas: orcadoApenas(i, p.compra.documentos), valor_centavos: mascarar(i.valor_centavos), orcado_centavos: mascarar(i.orcado_centavos) })), compras, documentos: docsCompra,
         contador: { com_origem: mat.com_origem, total: mat.total }, sugeridos,
-        kit: { completo: kit.completo, faltam: kit.faltam, comprados: kit.comprados, total: kit.total, ids: kit.ativos.map((i) => i.id) },
+        kit: { completo: kit.completo, faltam: kit.faltam, comprados: kit.comprados, total: kit.total, ids: kit.ativos.map((i) => i.id), sem_documento: kit.semDocumento.map(nomeDoItem) },
         material: { comprados: material.comprados, total: material.total, completo: material.completo },
       },
-      equipamento_final: equipamentoFinal(p.compra.itens, equipProp, p.compra.documentos, p.entrega.monitoramento.serie),
+      equipamento_final: equipamentoFinal(p.compra.itens, equipProp, p.compra.documentos, p.entrega.monitoramento.serie, p.compra.compras),
       logistica: { cargas: p.logistica.cargas.map((c) => ({ ...c, frete: { ...c.frete, valor_centavos: mascarar(c.frete.valor_centavos) } })) }, obra: { ...p.obra, equipe: { ...p.obra.equipe, combinado_centavos: mascarar(p.obra.equipe.combinado_centavos) } },
       entrega: {
         testes: e.testes, monitoramento: { ...e.monitoramento, conta: mascara(e.monitoramento.conta), conta_mascarada: mascara(e.monitoramento.conta) },

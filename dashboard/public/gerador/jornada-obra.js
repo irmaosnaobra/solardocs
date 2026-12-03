@@ -607,7 +607,7 @@
       else if (F.itens.some(function (x) { return x.est === 'lido'; })) H().recarregar(); else pintarFila();
     });
   }
-  var EST_ARQ = { fila: ['Na fila', ''], lendo: ['Lendo…', 'vez'], lido: ['Lido', 'ok'], repetido: ['Já lido', ''], nao_e_documento: ['Não lido', 'fp'], sem_itens: ['Sem itens', 'fp'], cota: ['Tente depois', 'fp'], falhou: ['Não leu', 'fo'], erro: ['Não enviou', 'fo'] };
+  var EST_ARQ = { fila: ['Na fila', ''], lendo: ['Lendo…', 'vez'], lido: ['Lido', 'ok'], repetido: ['Já lido', ''], nao_e_documento: ['Não lido', 'fp'], sem_itens: ['Sem itens', 'fp'], cota: ['Tente depois', 'fp'], falhou: ['Anexado, não lido', 'fp'], erro: ['Não enviou', 'fo'] };
   function pintarFila() {
     var F = filaDoCard(); var no = F.no; if (!no) return;
     no.replaceChildren();
@@ -636,7 +636,8 @@
   /** "Orçamentos, pedidos e notas": a área única. Arrastar ou escolher; cada arquivo vira um POST, em fila. */
   function blocoArquivos(f2, c, pode) {
     var h = H(); var F = filaDoCard();
-    var b = bloco('Orçamentos, pedidos e notas', c.documentos.length ? h.etq(h.plural(c.documentos.length, 'arquivo lido', 'arquivos lidos'), '') : null);
+    var nLidos = c.documentos.filter(function (x) { return x.itens !== 0; }).length;   // o anexo sem leitura (itens 0) não conta como lido
+    var b = bloco('Orçamentos, pedidos e notas', nLidos ? h.etq(h.plural(nLidos, 'arquivo lido', 'arquivos lidos'), '') : null);
     if (pode) {
       var zona = el('div', 'jor-ob-drop');
       var zi = el('span', 'jor-ob-drop-ic'); zi.appendChild(ico('subir', 22)); zona.appendChild(zi);
@@ -678,8 +679,8 @@
         var li = el('li', 'jor-ob-arq' + (agora ? ' novo' : ''));
         var ic = el('span', 'jor-ob-arq-ic ok'); ic.appendChild(ico('doc', 18)); li.appendChild(ic);
         var tx = el('div', 'jor-ob-arq-tx');
-        tx.appendChild(el('b', '', [TIPO_DOC[dc.tipo] || 'Arquivo', dc.fornecedor, dc.numero ? 'nº ' + dc.numero : ''].filter(Boolean).join(' · ')));
-        var sub = [dc.data ? h.ddmm(dc.data) : '', dc.itens ? h.plural(dc.itens, 'item', 'itens') : '', typeof dc.total_centavos === 'number' && dc.total_centavos > 0 ? h.rs(dc.total_centavos) : '', dc.nome].filter(Boolean).join(' · ');
+        tx.appendChild(el('b', '', dc.itens === 0 ? ['Documento anexado (não lido)', dc.nome].filter(Boolean).join(' · ') : [TIPO_DOC[dc.tipo] || 'Arquivo', dc.fornecedor, dc.numero ? 'nº ' + dc.numero : ''].filter(Boolean).join(' · ')));
+        var sub = [dc.data ? h.ddmm(dc.data) : '', dc.itens ? h.plural(dc.itens, 'item', 'itens') : '', typeof dc.total_centavos === 'number' && dc.total_centavos > 0 ? h.rs(dc.total_centavos) : '', dc.itens === 0 ? '' : dc.nome].filter(Boolean).join(' · ');
         if (sub) tx.appendChild(el('span', 'jor-ob-arq-m', sub));
         if (agora) tx.appendChild(el('span', 'jor-ob-arq-m ok', agora.msg));
         li.appendChild(tx); ul.appendChild(li);
@@ -699,7 +700,7 @@
     itens.forEach(function (i, k) { (ehKit(i) ? kk : mm).push(k); });
     // Kit
     var kit = c.kit;
-    var etK = kit ? (kit.completo ? h.etq('Comprado ' + kit.comprados + ' de ' + kit.total, 'ok') : h.etqFalta(kit.faltam && kit.faltam.length ? 'Falta comprar ' + juntarE(kit.faltam) : 'Falta comprar', 'ob')) : null;
+    var etK = kit ? (kit.completo ? h.etq('Comprado ' + kit.comprados + ' de ' + kit.total, 'ok') : h.etqFalta(kit.faltam && kit.faltam.length ? 'Falta comprar ' + juntarE(kit.faltam) : (kit.sem_documento && kit.sem_documento.length ? 'Falta orçamento, pedido ou NF em: ' + kit.sem_documento.join(', ') : 'Falta comprar'), 'ob')) : null;
     var bK = bloco('Kit', etK);
     avisos.forEach(function (a) { var p = el('p', 'jor-aviso', a); p.setAttribute('role', 'note'); bK.appendChild(p); });
     if (!kk.length) bK.appendChild(el('p', 'jor-nota', 'Nenhum item do kit ainda. Anexe a nota ou o pedido acima, ou use + Item.'));

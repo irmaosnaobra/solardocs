@@ -46,7 +46,7 @@ export function mountJornadaCompra(router: Router): void {
         res.status(s.http).json({ ok: false, error: s.error, mensagem: s.mensagem }); return;
       }
       // O que o arquivo mudou pode abrir a Logística: o portão é conferido na mesma hora (idempotente).
-      if (s.resultado === 'lido') {
+      if (s.resultado === 'lido' || ('anexado' in s && s.anexado)) {
         await comTrava(`fin_conta:${g.id}`, g.nome, async () => { const f2 = await lerFase2(g); await sincronizarPortoes(g, f2, f2.privada, f.privada); });
       }
       const leitura = s.resultado === 'lido'

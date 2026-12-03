@@ -30,7 +30,7 @@
 import { diaDeBrasilia } from '../agenda/viradaDoDia';
 import { isoParaBR } from './gestaoClientes';
 import { letraDaChave } from './colunasPlanilha';
-import { montarDerivada, type PropostaDaLinha } from './linhasGerador';
+import { montarDerivada, type EquipDaCompra, type PropostaDaLinha } from './linhasGerador';
 import { criadoEmDoCartao } from './trelloVendaSolar';
 import type { Cadastro } from './cadastroVenda';
 import type { CardVendido } from './fichaEletroposto';
@@ -127,11 +127,13 @@ export interface EntradaLinha {
   trello: TrelloLido | null;
   /** A etiqueta de origem do card (`etiquetaDeLead`), ou null se não veio. */
   origem?: string | null;
+  /** O equipamento comprado da Compra da obra (T, U, V, X e Z usam o comprado); ausente = proposta e dossiê. */
+  compra?: EquipDaCompra | null;
 }
 
 /** letra -> texto. Sem valor vazio. */
 export function montarLinhaPlanilha(e: EntradaLinha): Record<string, string> {
-  const d = montarDerivada({ card: e.card, cad: e.cad, proposta: e.proposta, trelloCard: e.cartaoId, socio: true });
+  const d = montarDerivada({ card: e.card, cad: e.cad, proposta: e.proposta, trelloCard: e.cartaoId, socio: true, equipCompra: e.compra });
   const porChave: Record<string, string> = { codigo: e.codigo };
   for (const k of CHAVES_DE_DADOS) if (d[k]) porChave[k] = k === 'valor_venda' ? valorBR(d[k]) : d[k];
   const origem = origemDaPlanilha(e.origem);

@@ -50,7 +50,7 @@ import { kitVendido, lerRelatorioFinal } from '../services/gerador/relatorioFina
 import { equipamentoFinal } from '../services/gerador/equipamentoFinal';
 import { lerAjustes, lerResumoDoDinheiro } from '../services/gerador/jornadaDinheiroBanco';
 import { podeVerValorDaObra } from '../services/gerador/jornadaDinheiro';
-import { CAMPOS_CONTRATO, bancoSemValor, etapaAtualCompleta, obraMaterializada, type ContratoObra, type DocumentoCompra, type EstadoObra, type ItemCompra } from '../services/gerador/jornadaObra';
+import { CAMPOS_CONTRATO, bancoSemValor, etapaAtualCompleta, obraMaterializada, type CompraObra, type ContratoObra, type DocumentoCompra, type EstadoObra, type ItemCompra } from '../services/gerador/jornadaObra';
 import { situacaoObra } from '../services/gerador/jornadaObra';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -170,7 +170,7 @@ interface Leitura {
   proposta: Awaited<ReturnType<typeof lerProposta>>;
   /** O kit da proposta ligada e a obra privada (vistoria e proposta de banco): só lidos quando `comProposta`. */
   equip: EquipamentoProposta | null;
-  obra: { vistoria: ObraPrivadaVistoria; banco: ObraPrivadaBanco; versoes: Record<string, number>; itens: ItemCompra[]; documentos: DocumentoCompra[]; serie: string } | null;
+  obra: { vistoria: ObraPrivadaVistoria; banco: ObraPrivadaBanco; versoes: Record<string, number>; itens: ItemCompra[]; documentos: DocumentoCompra[]; compras: CompraObra[]; serie: string } | null;
 }
 
 async function ler(g: Guarda, comProposta = true): Promise<Leitura> {
@@ -190,7 +190,7 @@ async function ler(g: Guarda, comProposta = true): Promise<Leitura> {
   const proposta = comProposta && lig.proposta ? await lerProposta(lig.proposta).catch((e) => { logErro('proposta', e); return null; }) : null;
   const equip = proposta ? equipamentoDaProposta({ qtd_placas: proposta.qtd_placas, inversor: proposta.inversor, qtd_inversor: proposta.qtd_inversor, dados: proposta.dados }) : null;
   const op = comProposta ? await lerObraPrivada(g.id).catch((e) => { logErro('obra privada', e); return null; }) : null;
-  return { lig, estado, obraEstado, privado, cad, slots, slotsDoCard, arquivos: docs.reg.arquivos, links: docs.reg.links ?? {}, origem, tem_cartao: !!lig.trello_card, homolog, proposta, equip, obra: op ? { vistoria: op.vistoria, banco: op.banco, versoes: op.versoes, itens: op.compra.itens, documentos: op.compra.documentos, serie: op.entrega.monitoramento.serie } : null };
+  return { lig, estado, obraEstado, privado, cad, slots, slotsDoCard, arquivos: docs.reg.arquivos, links: docs.reg.links ?? {}, origem, tem_cartao: !!lig.trello_card, homolog, proposta, equip, obra: op ? { vistoria: op.vistoria, banco: op.banco, versoes: op.versoes, itens: op.compra.itens, documentos: op.compra.documentos, compras: op.compra.compras, serie: op.entrega.monitoramento.serie } : null };
 }
 
 /**
@@ -723,7 +723,7 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
       // O kit que foi VENDIDO (a proposta ligada), para a Fase 1 mostrar: texto das placas e do inversor e o kWp; null sem proposta.
       kit_vendido: kitVendido(equip, kwpDados, l.estado?.etapas[1].kit_texto),
       // O equipamento FINAL (o Resumo): o que foi comprado quando há item comprado, senão a proposta (`origem` e `etiqueta` dizem qual). Sem valor de dinheiro.
-      equipamento_final: equipamentoFinal(l.obra?.itens ?? [], equip, l.obra?.documentos ?? [], l.obra?.serie ?? ''),
+      equipamento_final: equipamentoFinal(l.obra?.itens ?? [], equip, l.obra?.documentos ?? [], l.obra?.serie ?? '', l.obra?.compras ?? []),
       // Etapa 1: o que está confirmado (só com a marca em dia), os pedidos ao cliente ticados, a resposta do financiamento, a % da vistoria e a
       // conferência de CPF do excedente (ok null = sem CPF dos dois lados; a regra de nome decide).
       // O que o formulário de vistoria e a proposta de banco da etapa 1 precisam (o mesmo `dados`, `versoes` e `pode.secoes` do GET .../fase2): os PUTs

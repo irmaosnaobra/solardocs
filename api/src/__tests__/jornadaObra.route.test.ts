@@ -359,7 +359,7 @@ function cenario8(card = SOLAR): void {
   semearPrivada(card, (p) => {
     p.compra.compras = [{ id: 'c-1', fornecedor: 'Distribuidora Solar Centro', cidade: 'Uberlândia', data: '2026-10-15', forma: 'boleto', nota_chega: 'anexada', nota: null }];
     const it = (id: string, valor: number) => ({
-      id, origem: 'manual' as const, comprado: true, orcado_centavos: null, lido_de: '', documento_id: '', serie: '', tipo: 'outro' as const, descricao: id, quantidade: 1, unidade: 'un' as const, marca: '', modelo: '', potencia_w: null, potencia_kw: null,
+      id, origem: 'manual' as const, comprado: true, orcado_centavos: null, lido_de: '', documento_id: 'd-1', serie: '', tipo: 'outro' as const, descricao: id, quantidade: 1, unidade: 'un' as const, marca: '', modelo: '', potencia_w: null, potencia_kw: null,
       garantia_fabricacao_anos: null, garantia_desempenho_anos: null, garantia_anos: null, compra_id: 'c-1', fornecedor: 'Distribuidora Solar Centro', valor_centavos: valor, data: '2026-10-15',
       etapa: 4 as const, criado_por: 'thiago', criado_em: AGORA,
     });
@@ -876,7 +876,15 @@ describe('concluir as etapas', () => {
     const nivel = a.body.etapas.find((e: any) => e.n === 4).itens;
     expect(nivel.map((i: any) => [i.chave, i.nivel])).toEqual([['kit', 'obrigatorio'], ['eletrico', 'opcional']]);
     const ids = privadaGravada(SOLAR)!.compra.itens.map((i) => i.id);
-    const b = await put(F2(SOLAR, '/compra'), { versao: a.body.versoes.compra, dados: { compras: [], itens: [it(ids[0], 'modulo', true), it(ids[1], 'inversor', true), it(ids[2], 'eletrico', false)] } }, THIAGO);
+    // Tudo comprado, mas sem orçamento, pedido nem NF ligado: o portão NÃO abre e a pendência diz quais itens.
+    const b0 = await put(F2(SOLAR, '/compra'), { versao: a.body.versoes.compra, dados: { compras: [], itens: [it(ids[0], 'modulo', true), it(ids[1], 'inversor', true), it(ids[2], 'eletrico', false)] } }, THIAGO);
+    expect(b0.status).toBe(200);
+    expect(joGravado(SOLAR).etapas['4'].concluida_em).toBeNull();
+    expect(b0.body.dados.compra.kit).toMatchObject({ completo: false, faltam: [] });
+    expect(b0.body.etapas.find((e: any) => e.n === 4).itens.find((i: any) => i.chave === 'kit').texto).toBe(`Falta orçamento, pedido ou NF em: ${ids[0]}, ${ids[1]}`);
+    // O documento chega (a leitura de um orçamento, pedido ou NF liga o item) e o inversor volta a só previsto: marcar "Comprado" agora abre o portão, por gente.
+    semearPrivada(SOLAR, (p) => { for (const i of p.compra.itens) { if (i.tipo !== 'eletrico') i.documento_id = 'd-1'; if (i.tipo === 'inversor') i.comprado = false; } });
+    const b = await put(F2(SOLAR, '/compra'), { versao: b0.body.versoes.compra, dados: { compras: [], itens: [it(ids[0], 'modulo', true), it(ids[1], 'inversor', true), it(ids[2], 'eletrico', false)] } }, THIAGO);
     expect(b.status).toBe(200);
     const jo = joGravado(SOLAR);
     expect(jo.etapas['4']).toMatchObject({ concluida_por: 'thiago' });
@@ -893,7 +901,7 @@ describe('concluir as etapas', () => {
   it('obra antiga com o portão da Compra já verdadeiro: o GET não grava; a gravação que não o muda avança em silêncio (só `leitura`, nenhum `concluir` de gente)', async () => {
     semearJo(SOLAR);
     semearPrivada(SOLAR, (p) => {
-      const it = (id: string, tipo: string) => ({ id, origem: 'proposta', comprado: true, orcado_centavos: null, lido_de: '', documento_id: '', serie: '', tipo, descricao: id, quantidade: 1, unidade: 'un', marca: '', modelo: '', potencia_w: null,
+      const it = (id: string, tipo: string) => ({ id, origem: 'proposta', comprado: true, orcado_centavos: null, lido_de: '', documento_id: 'd-1', serie: '', tipo, descricao: id, quantidade: 1, unidade: 'un', marca: '', modelo: '', potencia_w: null,
         potencia_kw: null, garantia_fabricacao_anos: null, garantia_desempenho_anos: null, garantia_anos: null, compra_id: null, fornecedor: '', valor_centavos: null, data: null, etapa: 4, criado_por: 'thiago', criado_em: AGORA });
       p.compra.itens = [it('i-m', 'modulo'), it('i-i', 'inversor')] as never;
     });
@@ -1055,7 +1063,7 @@ describe('o dinheiro escondido não some no PUT', () => {
     h.linhas.set('jornada_solar_ajustes', { updated_at: 'a0', value: jsonb({ ...a, sig: assinarAjustes(a) }) });
   };
   const itemBase = (id: string, valor: number | null) => ({
-    id, origem: 'manual' as const, comprado: true, orcado_centavos: null, lido_de: '', documento_id: '', serie: '', tipo: 'outro' as const, descricao: id, quantidade: 1, unidade: 'un' as const, marca: '', modelo: '', potencia_w: null, potencia_kw: null,
+    id, origem: 'manual' as const, comprado: true, orcado_centavos: null, lido_de: '', documento_id: 'd-1', serie: '', tipo: 'outro' as const, descricao: id, quantidade: 1, unidade: 'un' as const, marca: '', modelo: '', potencia_w: null, potencia_kw: null,
     garantia_fabricacao_anos: null, garantia_desempenho_anos: null, garantia_anos: null, compra_id: 'c-1', fornecedor: 'Distribuidora', valor_centavos: valor, data: '2026-10-15',
     etapa: 4 as const, criado_por: 'thiago', criado_em: AGORA,
   });
@@ -1944,11 +1952,63 @@ describe('a Compra lida sozinha: POST compra/arquivo', () => {
     h.nota = () => ({ ok: true, eh_documento: false, nota: {} });
     const nd = await envia('foto de gato');
     expect(nd.body.leitura_compra.resultado).toBe('nao_e_documento');
+    expect(nd.body.leitura_compra.mensagem).toContain('Envie o documento certo');
+    expect(privadaGravada(SOLAR)!.compra.documentos).toHaveLength(0);   // o que NÃO é documento de compra não vira documento
     h.nota = () => ({ ok: false, motivo: 'falhou' });
     expect((await envia('ia caiu')).body.leitura_compra.resultado).toBe('falhou');
-    expect(privadaGravada(SOLAR)!.compra.documentos).toHaveLength(0);
+    // A leitura FALHOU (a IA não conseguiu ler): nada foi inventado, mas o arquivo fica guardado como documento (sem itens) da compra. O "não é documento" não entra.
+    const g = privadaGravada(SOLAR)!;
+    expect(g.compra.documentos.map((d) => d.itens)).toEqual([0]);
+    expect(g.compra.itens.map((i) => i.id)).toEqual(['i-m', 'i-i']);
     semearJo(SOLAR, (e) => { e.fechada = { em: AGORA, por: 'thiago' }; });
     expect((await envia('depois de fechar')).status).toBe(409);
+  });
+
+  it('leitura que falha com o arquivo anexado: o arquivo conta como documento e o portão da Compra fecha; sem arquivo continua pendente', async () => {
+    semearJo(SOLAR);
+    semearPrivada(SOLAR, (p) => {
+      const base = { origem: 'manual' as const, comprado: true, orcado_centavos: null, lido_de: '', documento_id: '', serie: '', unidade: 'un' as const, marca: '', potencia_kw: null, garantia_fabricacao_anos: null,
+        garantia_desempenho_anos: null, garantia_anos: null, compra_id: null, fornecedor: '', valor_centavos: null, data: null, etapa: 4 as const, criado_por: 'thiago', criado_em: AGORA };
+      p.compra.itens = [
+        { ...base, id: 'i-m', tipo: 'modulo', descricao: 'Módulo Tsun', modelo: 'Tsun', quantidade: 10, potencia_w: 600 },
+        { ...base, id: 'i-i', tipo: 'inversor', descricao: 'Inversor SAJ 6K', modelo: 'SAJ 6K', quantidade: 1, potencia_w: null },
+      ];
+    });
+    // Sem arquivo: tudo comprado e o portão segue fechado, com a pendência e os nomes na tela (`sem_documento`).
+    const antes = await get(F2(SOLAR), THIAGO);
+    expect(joGravado(SOLAR).etapas['4'].concluida_em).toBeNull();
+    expect(antes.body.dados.compra.kit).toMatchObject({ completo: false, faltam: [], sem_documento: ['Módulo Tsun', 'Inversor SAJ 6K'] });
+    // A foto não deu para ler: o arquivo fica anexado, a mensagem diz que conta como documento e o portão abre.
+    h.nota = () => ({ ok: false, motivo: 'falhou' });
+    const r = await envia('foto borrada');
+    expect(r.status).toBe(200);
+    expect(r.body.leitura_compra.resultado).toBe('falhou');
+    expect(r.body.leitura_compra.mensagem).toContain('conta como documento');
+    expect(r.body.dados.compra.kit).toMatchObject({ completo: true, sem_documento: [] });
+    expect(joGravado(SOLAR).etapas['4'].concluida_em).not.toBeNull();
+    expect(privadaGravada(SOLAR)!.compra.itens).toHaveLength(2);   // nenhum item inventado
+    // Depois, uma leitura boa do MESMO arquivo não vira "repetido": ela lê de verdade e troca o anexo sem leitura.
+    h.nota = doc('nota_fiscal');
+    const boa = await envia('foto borrada');
+    expect(boa.body.leitura_compra.resultado).toBe('lido');
+    expect(privadaGravada(SOLAR)!.compra.documentos.map((d) => d.itens)).toEqual([2]);
+  });
+
+  it('arquivo que a leitura diz que NÃO é documento de compra não libera o portão da Compra', async () => {
+    semearJo(SOLAR);
+    semearPrivada(SOLAR, (p) => {
+      const base = { origem: 'manual' as const, comprado: true, orcado_centavos: null, lido_de: '', documento_id: '', serie: '', unidade: 'un' as const, marca: '', potencia_kw: null, garantia_fabricacao_anos: null,
+        garantia_desempenho_anos: null, garantia_anos: null, compra_id: null, fornecedor: '', valor_centavos: null, data: null, etapa: 4 as const, criado_por: 'thiago', criado_em: AGORA };
+      p.compra.itens = [
+        { ...base, id: 'i-m', tipo: 'modulo', descricao: 'Módulo Tsun', modelo: 'Tsun', quantidade: 10, potencia_w: 600 },
+        { ...base, id: 'i-i', tipo: 'inversor', descricao: 'Inversor SAJ 6K', modelo: 'SAJ 6K', quantidade: 1, potencia_w: null },
+      ];
+    });
+    h.nota = () => ({ ok: true, eh_documento: false, nota: {} });
+    const r = await envia('foto de gato');
+    expect(r.body.leitura_compra.resultado).toBe('nao_e_documento');
+    expect(r.body.dados.compra.kit).toMatchObject({ completo: false, sem_documento: ['Módulo Tsun', 'Inversor SAJ 6K'] });
+    expect(joGravado(SOLAR).etapas['4'].concluida_em).toBeNull();
   });
 
   it('B3: o pedido e depois a nota da mesma compra viram UMA compra, e o registro da nota aponta para ela; a 2ª nota do mesmo modelo entra à parte', async () => {
@@ -2118,7 +2178,7 @@ describe('obra nova: regras do dono (A2, A4) e achados do revisor (B1, B4, B5) p
       p.compra.itens.push({ ...p.compra.itens[0], id: 'i-orc', origem: 'arquivo', comprado: false, compra_id: null, valor_centavos: null, data: null, orcado_centavos: 90_000, lido_de: 'orc.pdf', documento_id: 'd-orc' });
       // O previsto da proposta (placa) que foi trocado pela placa comprada de outra marca: não pode ficar no total.
       p.compra.itens.push({ ...p.compra.itens[0], id: 'i-prev', origem: 'proposta', tipo: 'modulo', comprado: false, compra_id: null, valor_centavos: null, data: null, fornecedor: '' });
-      p.compra.itens[0] = { ...p.compra.itens[0], tipo: 'modulo', origem: 'arquivo', documento_id: '', serie: '' };
+      p.compra.itens[0] = { ...p.compra.itens[0], tipo: 'modulo', origem: 'arquivo', documento_id: 'd-1', serie: '' };
     });
     const g = await get(F2(SOLAR), THIAGO);
     expect(g.status).toBe(200);
@@ -2174,7 +2234,7 @@ describe('obra nova: regras do dono (A2, A4) e achados do revisor (B1, B4, B5) p
 
   it('B5: o GET usa a data gravada: a abertura da etapa seguinte não anda de uma leitura para a outra', async () => {
     semearJo(SOLAR);
-    semearPrivada(SOLAR, (p) => { p.compra.itens = [minimo('i-m', 'modulo', { origem: 'proposta', comprado: true }), minimo('i-i', 'inversor', { origem: 'proposta', comprado: true })] as never; });
+    semearPrivada(SOLAR, (p) => { p.compra.itens = [minimo('i-m', 'modulo', { origem: 'proposta', comprado: true, documento_id: 'd-1' }), minimo('i-i', 'inversor', { origem: 'proposta', comprado: true, documento_id: 'd-1' })] as never; });
     const a = await get(F2(SOLAR), DIEGO);
     expect(a.body.etapa_atual).toBe(5);
     expect(a.body.etapas[1].aberta_em).toBe(AGORA);

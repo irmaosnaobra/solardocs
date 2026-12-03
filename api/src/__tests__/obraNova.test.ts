@@ -27,7 +27,7 @@ const carga = (o: Partial<CargaObra> = {}): CargaObra => ({
   frete: { valor_centavos: null, forma: '' }, documentos: [], ...o,
 });
 const kit = (comprado: boolean): ItemCompra[] => [
-  item('m', { tipo: 'modulo', origem: 'proposta', comprado, quantidade: 10, potencia_w: 600 }), item('i', { tipo: 'inversor', origem: 'proposta', comprado }),
+  item('m', { tipo: 'modulo', origem: 'proposta', comprado, quantidade: 10, potencia_w: 600, documento_id: comprado ? 'd-1' : '' }), item('i', { tipo: 'inversor', origem: 'proposta', comprado, documento_id: comprado ? 'd-1' : '' }),
 ];
 const CHECK = Object.fromEntries(['estrutura', 'placas', 'strings', 'inversor', 'dps', 'aterramento', 'cabos', 'padrao'].map((k) => [k, true]));
 const existe = (ids: string[]) => new Set(ids);
@@ -48,7 +48,7 @@ describe('os portões novos (sem botão Concluir)', () => {
 
   it('Compra: o previsto da proposta trocado pelo comprado de outra marca não segura o kit', () => {
     const p = obraPrivadaVazia();
-    p.compra.itens = [item('m0', { tipo: 'modulo', origem: 'proposta' }), item('m1', { tipo: 'modulo', origem: 'arquivo', comprado: true }), kit(true)[1]];
+    p.compra.itens = [item('m0', { tipo: 'modulo', origem: 'proposta' }), item('m1', { tipo: 'modulo', origem: 'arquivo', comprado: true, documento_id: 'd-1' }), kit(true)[1]];
     expect(portaoCompra(p)).toBe(true);
   });
 
@@ -349,7 +349,7 @@ describe('A1: o portão da Compra é só módulos e inversor; a estrutura é cob
   it('estrutura prevista pela proposta e não comprada não segura a Compra nem a Logística, mas entra na exigência do fechamento', () => {
     const p = obraPrivadaVazia();
     p.compra.compras = [{ id: 'c-1', fornecedor: 'F', cidade: '', data: '2026-11-01', forma: '', nota_chega: 'anexada', nota: null }];
-    const comprado = (id: string, tipo: ItemCompra['tipo']) => item(id, { tipo, comprado: true, fornecedor: 'F', valor_centavos: 10_000, data: '2026-11-01', compra_id: 'c-1' });
+    const comprado = (id: string, tipo: ItemCompra['tipo']) => item(id, { tipo, comprado: true, documento_id: 'd-1', fornecedor: 'F', valor_centavos: 10_000, data: '2026-11-01', compra_id: 'c-1' });
     p.compra.itens = [comprado('m', 'modulo'), comprado('i', 'inversor'), item('est', { tipo: 'estrutura', origem: 'proposta' })];
     expect(portaoCompra(p)).toBe(true);
     const kit3 = statusDoKit(p.compra.itens);
@@ -442,7 +442,7 @@ describe('B1: o previsto da proposta trocado pelo comprado não fica no total do
   it('placa comprada de outra marca fecha o material em N de N (não N de N+1)', () => {
     const p = obraPrivadaVazia();
     p.compra.compras = [{ id: 'c-1', fornecedor: 'Solar Centro', cidade: '', data: '2026-11-01', forma: '', nota_chega: 'anexada', nota: null }];
-    const comprado = (id: string, tipo: ItemCompra['tipo'], valor: number) => item(id, { tipo, origem: 'arquivo', comprado: true, fornecedor: 'Solar Centro', valor_centavos: valor, data: '2026-11-01', compra_id: 'c-1' });
+    const comprado = (id: string, tipo: ItemCompra['tipo'], valor: number) => item(id, { tipo, origem: 'arquivo', comprado: true, documento_id: 'd-1', fornecedor: 'Solar Centro', valor_centavos: valor, data: '2026-11-01', compra_id: 'c-1' });
     p.compra.itens = [item('m-prev', { tipo: 'modulo', origem: 'proposta' }), comprado('m-real', 'modulo', 50_000), comprado('i', 'inversor', 20_000)];
     expect(materialDaCompra(p, [pago('c-1', 70_000)])).toEqual({ com_origem: 2, total: 2 });
     // Sem a troca (ninguém comprou o módulo), o previsto segue contando e o fechamento segue cobrando.

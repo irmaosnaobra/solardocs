@@ -4,8 +4,8 @@
 // item comprado dela; senão da proposta (com a etiqueta "da proposta"). Estrutura e material só existem quando comprados.
 // Sem valor de dinheiro aqui: pode ir para qualquer pessoa que veja a obra.
 // ─────────────────────────────────────────────────────────────────────────────
-import type { DocumentoCompra, ItemCompra } from './jornadaObra';
-import { orcadoApenas } from './compraKit';
+import type { CompraObra, DocumentoCompra, ItemCompra } from './jornadaObra';
+import { documentoDoItem, orcadoApenas } from './compraKit';
 import { parecidos, potenciaDaDescricao } from './compraTexto';
 
 /** O que a proposta ligada traz do equipamento (o mesmo formato de `equipamentoDaProposta`). */
@@ -16,6 +16,8 @@ export interface EquipLinha {
   origem: 'compra' | 'proposta'; item_id: string | null;
   /** O número de série (do item da Compra). */
   serie: string;
+  /** Onde foi comprado (o fornecedor do item, ou o da compra) e o documento: "NF 1234", "pedido" ou "orçamento" ('' = sem). Sem valor de dinheiro. */
+  fornecedor: string; documento: string;
 }
 export interface EquipamentoFinal {
   /** 'compra' se há item comprado; 'proposta' se só há o previsto ou a proposta; 'vazio' sem nada. */
@@ -28,23 +30,26 @@ export interface EquipamentoFinal {
   diferencas: string[];
 }
 
-const linhaDoItem = (i: ItemCompra, origem: 'compra' | 'proposta'): EquipLinha => ({
+interface Ctx { compras: readonly CompraObra[]; docs: readonly DocumentoCompra[] }
+const linhaDoItem = (i: ItemCompra, origem: 'compra' | 'proposta', c: Ctx): EquipLinha => ({
   descricao: i.descricao, quantidade: i.quantidade, marca: i.marca, modelo: i.modelo, potencia_w: i.potencia_w, potencia_kw: i.potencia_kw, origem, item_id: i.id, serie: i.serie,
+  fornecedor: (i.fornecedor || c.compras.find((x) => x.id === i.compra_id)?.fornecedor || '').trim(),
+  documento: origem === 'compra' ? documentoDoItem(i, c.compras, c.docs) : '',
 });
 const soma = (l: readonly EquipLinha[]): number | null => { const n = l.reduce((s, x) => s + (x.quantidade ?? 0), 0); return n > 0 ? n : null; };
 
 /** O kit de uma categoria: os comprados; sem nenhum, o previsto da Compra (que nasce da proposta); sem Compra, a proposta. */
-function categoria(tipo: 'modulo' | 'inversor', itens: readonly ItemCompra[], daProposta: EquipLinha[]): EquipLinha[] {
+function categoria(tipo: 'modulo' | 'inversor', itens: readonly ItemCompra[], daProposta: EquipLinha[], c: Ctx): EquipLinha[] {
   const doTipo = itens.filter((i) => i.tipo === tipo);
   const comprados = doTipo.filter((i) => i.comprado);
-  if (comprados.length) return comprados.map((i) => linhaDoItem(i, 'compra'));
-  if (doTipo.length) return doTipo.map((i) => linhaDoItem(i, 'proposta'));
+  if (comprados.length) return comprados.map((i) => linhaDoItem(i, 'compra', c));
+  if (doTipo.length) return doTipo.map((i) => linhaDoItem(i, 'proposta', c));
   return daProposta;
 }
 
 function linhasDaProposta(e: EquipDaProposta | null): { modulos: EquipLinha[]; inversores: EquipLinha[] } {
   if (!e) return { modulos: [], inversores: [] };
-  const base = { marca: '', potencia_kw: null, origem: 'proposta' as const, item_id: null, serie: '' };
+  const base = { marca: '', potencia_kw: null, origem: 'proposta' as const, item_id: null, serie: '', fornecedor: '', documento: '' };
   const modulos: EquipLinha[] = e.qtdPlacas || e.modeloPlaca
     ? [{ ...base, descricao: `Módulo ${e.modeloPlaca}${e.potPlaca ? ` ${e.potPlaca} W` : ''}`.trim(), quantidade: e.qtdPlacas, modelo: e.modeloPlaca, potencia_w: e.potPlaca }] : [];
   const inversores: EquipLinha[] = e.inversor || e.qtdInversor
@@ -74,14 +79,15 @@ function diferencas(modulos: readonly EquipLinha[], inversores: readonly EquipLi
 }
 
 /** O item só orçado (cotação) nunca entra no equipamento final. */
-export function equipamentoFinal(todos: readonly ItemCompra[], proposta: EquipDaProposta | null, docs: readonly DocumentoCompra[] = [], serieDaEntrega = ''): EquipamentoFinal {
+export function equipamentoFinal(todos: readonly ItemCompra[], proposta: EquipDaProposta | null, docs: readonly DocumentoCompra[] = [], serieDaEntrega = '', compras: readonly CompraObra[] = []): EquipamentoFinal {
   const itens = todos.filter((i) => !orcadoApenas(i, docs));
   const p = linhasDaProposta(proposta);
-  const modulos = categoria('modulo', itens, p.modulos);
+  const c: Ctx = { compras, docs };
+  const modulos = categoria('modulo', itens, p.modulos, c);
   // A série do inversor da Entrega vale primeiro; sem ela, a do item da Compra.
-  const inversores = categoria('inversor', itens, p.inversores).map((l) => ({ ...l, serie: serieDaEntrega || l.serie }));
-  const estruturas = itens.filter((i) => i.tipo === 'estrutura' && i.comprado).map((i) => linhaDoItem(i, 'compra'));
-  const material = itens.filter((i) => (i.tipo === 'eletrico' || i.tipo === 'outro') && i.comprado).map((i) => linhaDoItem(i, 'compra'));
+  const inversores = categoria('inversor', itens, p.inversores, c).map((l) => ({ ...l, serie: serieDaEntrega || l.serie }));
+  const estruturas = itens.filter((i) => i.tipo === 'estrutura' && i.comprado).map((i) => linhaDoItem(i, 'compra', c));
+  const material = itens.filter((i) => (i.tipo === 'eletrico' || i.tipo === 'outro') && i.comprado).map((i) => linhaDoItem(i, 'compra', c));
   const comprou = itens.some((i) => i.comprado);
   const temAlgo = modulos.length + inversores.length + estruturas.length + material.length > 0;
   const kwp = modulos.reduce((s, m) => s + (m.quantidade ?? 0) * (m.potencia_w ?? 0), 0) / 1000;
