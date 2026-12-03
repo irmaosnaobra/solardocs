@@ -61,7 +61,7 @@ const obraDe = (card: number, etapa: number, o: Partial<ObraFila> = {}): ObraFil
 };
 const kitComprado = () => {
   const p = obraPrivadaVazia();
-  p.compra.itens = [item('m', { tipo: 'modulo', comprado: true }), item('i', { tipo: 'inversor', comprado: true })];
+  p.compra.itens = [item('m', { tipo: 'modulo', comprado: true, documento_id: 'd-1' }), item('i', { tipo: 'inversor', comprado: true, documento_id: 'd-1' })];
   return p;
 };
 
@@ -74,7 +74,7 @@ beforeEach(() => {
 describe('B2: o "Falta" da escalada não cobra item opcional', () => {
   it('na Compra, o kit pendente aparece e o "material elétrico" (opcional) não', async () => {
     const p = obraPrivadaVazia();
-    p.compra.itens = [item('m', { tipo: 'modulo' }), item('i', { tipo: 'inversor', comprado: true })];
+    p.compra.itens = [item('m', { tipo: 'modulo' }), item('i', { tipo: 'inversor', comprado: true, documento_id: 'd-1' })];
     h.privadas.set(7, p);
     const falta = await faltaDaObra(obraDe(7, 4), new Map());
     expect(falta).toHaveLength(1);

@@ -52,7 +52,7 @@ const limpo = (s: unknown): string => String(s ?? '').replace(/\s+/g, ' ').trim(
 const reais = (c: number): string => `R$ ${(c / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
 
 /** "SAJ 6K": marca e modelo sem repetir a marca; sem marca, o modelo; sem modelo, a descrição. */
-const nomeDoEquip = (l: EquipLinha): string => {
+export const nomeDoEquip = (l: EquipLinha): string => {
   const modelo = limpo(l.modelo) || limpo(l.descricao);
   const marca = limpo(l.marca);
   return marca && !modelo.toLowerCase().includes(marca.toLowerCase()) ? `${marca} ${modelo}` : modelo;

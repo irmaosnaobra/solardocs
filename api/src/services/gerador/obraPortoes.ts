@@ -13,22 +13,27 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { CargaObra, EstadoObra, FonteItens, ItemObra, NivelItem, ObraPrivada } from './jornadaObra';
 import { normalizarCpf, placaValida, CHAVES_CHECKLIST, SLOTS_FOTO_ENTREGA } from './obraDocs';
-import { listaE, serieDoInversor, statusDoKit, statusDoMaterial, textoDoKit } from './compraKit';
+import { listaE, semDocumento, serieDoInversor, statusDoKit, statusDoMaterial, textoDoKit, textoSemDocumento } from './compraKit';
 
 const item = (chave: string, texto: string, feito: boolean, nivel: NivelItem, grupo: 'portao' | 'fechamento' = 'portao'): ItemObra =>
   ({ chave, bloco: 'portao', texto, feito, nivel, grupo });
 
 // ── Compra ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export const portaoCompra = (p: ObraPrivada): boolean => statusDoKit(p.compra.itens, p.compra.documentos).completo;
+// Módulo e inversor só valem como COMPRADOS com pelo menos um documento ligado (orçamento, pedido ou NF): `statusDoKit` cobra. A estrutura e o material
+// com tique não seguram o portão: o que falta de documento neles aparece no item amarelo `documento` e o fechamento só mostra o aviso amarelo `documento` (a trava dura é este portão).
+export const portaoCompra = (p: ObraPrivada): boolean => statusDoKit(p.compra.itens, p.compra.documentos, p.compra.compras).completo;
 
 export function itensDaCompra(p: ObraPrivada): ItemObra[] {
-  const kit = statusDoKit(p.compra.itens, p.compra.documentos);
+  const kit = statusDoKit(p.compra.itens, p.compra.documentos, p.compra.compras);
   const mat = statusDoMaterial(p.compra.itens, p.compra.documentos);
-  return [
+  const out = [
     item('kit', textoDoKit(kit), kit.completo, 'obrigatorio'),
     item('eletrico', mat.total ? `Material elétrico comprado (${mat.comprados} de ${mat.total})` : 'Material elétrico: nenhum item na lista', mat.completo, 'opcional'),
   ];
+  const resto = semDocumento(p.compra.itens, p.compra.documentos, p.compra.compras).filter((i) => i.tipo !== 'modulo' && i.tipo !== 'inversor');
+  if (resto.length) out.push(item('documento', textoSemDocumento(resto), false, 'opcional'));
+  return out;
 }
 
 // ── Logística ─────────────────────────────────────────────────────────────────────────────────────────────────────────

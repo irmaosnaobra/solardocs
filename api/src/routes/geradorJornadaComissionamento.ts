@@ -40,7 +40,7 @@ export async function planilhaDaObra(g: GuardaObra, f: Fase2): Promise<{ resulta
     titularConta: v('titular_conta'), telefone: String(g.card.cliente_telefone ?? ''),
     endereco: c.endereco_instalacao, cidade: c.cidade, uf: c.uf, concessionaria: v('concessionaria'),
     valorCentavos: venda && venda.valor_centavos > 0 ? venda.valor_centavos : null, formasDePagamento: (venda?.pagamento ?? []).map((x) => x.forma),
-    equip: equipamentoFinal(f.privada.compra.itens, equipPropostaDe(f), f.privada.compra.documentos, f.privada.entrega.monitoramento.serie), excedente: f.js?.etapas[1].excedente === 'sim',
+    equip: equipamentoFinal(f.privada.compra.itens, equipPropostaDe(f), f.privada.compra.documentos, f.privada.entrega.monitoramento.serie, f.privada.compra.compras), excedente: f.js?.etapas[1].excedente === 'sim',
     liberadaEm: f.privada.liberacao.passos.liberada?.data ?? null,
   });
   const resultado = await enviarParaPlanilha(f.din.lig.venda ?? null, colunas);

@@ -11,9 +11,10 @@ import { lerJornadaComVersao } from '../services/gerador/jornadaSolarBanco';
 import { lerObraPrivada } from '../services/gerador/jornadaObraBanco';
 import { rateioDoCadastro } from '../services/gerador/jornadaSolar';
 import { equipamentoDaProposta } from '../services/gerador/trelloVendaSolar';
+import { equipamentoFinal } from '../services/gerador/equipamentoFinal';
 import { CATALOGO, SLOTS_FORA_DO_RELATORIO, dadosVendaSolar, montarRelatorio, slotsDoRegistro } from '../services/gerador/docsCliente';
 import {
-  TETO_RELATORIO_BYTES, caminhoRelatorioJson, caminhoRelatorioPdf, kitVendido, relatorioFinalHtml, resumoDaVistoria,
+  TETO_RELATORIO_BYTES, caminhoRelatorioJson, caminhoRelatorioPdf, kitComprado, kitVendido, relatorioFinalHtml, resumoDaVistoria,
   type EntradaRelatorio, type MetaRelatorio,
 } from '../services/gerador/relatorioFinal';
 import type { CardVendido } from '../services/gerador/fichaEletroposto';
@@ -85,6 +86,8 @@ export async function entradaDoRelatorio(g: QuemGera, larguraFoto: '31%' | '15%'
   return {
     cliente: ctx.cliente, codigo: lig.venda, emitidoEm, secoes: rel.secoes as EntradaRelatorio['secoes'],
     kit: kitVendido(equipProp, proposta ? (proposta.dados as Record<string, unknown>).kwp : null, estado?.etapas[1].kit_texto),
+    // O kit comprado (a Compra da obra, com fornecedor e NF) ao lado do vendido; sem compra, `null` e o relatório sai como antes.
+    kitComprado: obra ? kitComprado(equipamentoFinal(obra.compra.itens, equipProp, obra.compra.documentos, obra.entrega.monitoramento.serie, obra.compra.compras)) : null,
     excedente: { tem: ex === null ? null : ex === 'sim', linhas: cad && ex === 'sim' ? rateioDoCadastro(cad as never).map((l) => ({ papel: l.papel, uc: l.uc, titular: l.titular, pct: l.pct })) : [] },
     vistoria: resumoDaVistoria(obra?.vistoria ?? null), documentos, fotos, larguraFoto,
   };

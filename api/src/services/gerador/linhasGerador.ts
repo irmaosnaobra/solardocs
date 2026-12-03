@@ -27,6 +27,8 @@ import { lerRegistrosDeCodigos, type RegistroCodigo } from './vendaSolarRegistro
 import { lerCadastros, nomeDaHomologacao, nomeDaHomologacaoDecidida, type Cadastro } from './cadastroVenda';
 import { cidadeUfDoEndereco, criadoEmDoCartao, equipamentoDaProposta, temBeneficiaria } from './trelloVendaSolar';
 import { caixaNormal, melhorGrafia } from './caixaNormal';
+import { nomeDoEquip } from './planilhaContratos';
+import type { EquipLinha } from './equipamentoFinal';
 import type { CardVendido } from './fichaEletroposto';
 import type { Derivada, ModoGerador } from './gestaoClientes';
 
@@ -149,6 +151,46 @@ export function concessionariaDaVenda(texto: string, uf: string): string {
   return limpa(texto, 80);
 }
 
+/** O equipamento COMPRADO (as linhas de `equipamentoFinal` que vieram da Compra), que vale sobre a proposta e o dossiê: o equipamento final é o comprado. */
+export interface EquipDaCompra { modulos: readonly EquipLinha[]; inversores: readonly EquipLinha[] }
+
+const textoDoEquip = (l: EquipLinha): string => {
+  const base = limpa(l.modelo) || limpa(l.descricao);
+  const marca = limpa(l.marca);
+  return marca && !base.toLowerCase().includes(marca.toLowerCase()) ? `${marca} ${base}` : base;
+};
+const somaQtd = (ls: readonly EquipLinha[]): number => Math.round(ls.reduce((s, l) => s + (l.quantidade ?? 0), 0));
+
+/**
+ * Sobrepõe T, U, V, X e Z (quantidade e modelo da placa, potência, quantidade e modelo do inversor) com o que foi COMPRADO. Só a categoria que tem item
+ * comprado; a outra segue com o dossiê e a proposta. Dois modelos diferentes na mesma categoria deixam o modelo (e a potência, na placa) vazios: a
+ * quantidade soma. Só mexe em `v` (nada é gravado).
+ */
+function aplicarCompra(v: Record<string, string>, c: EquipDaCompra): void {
+  const mods = c.modulos.filter((l) => l.origem === 'compra');
+  if (mods.length) {
+    const qtd = somaQtd(mods);
+    if (qtd > 0) v.qtd_placa = String(qtd);
+    if (new Set(mods.map((m) => nomeDoEquip(m).toLowerCase())).size > 1) { delete v.modelo_placa; delete v.pot_placa; } else {
+      const m = mods[0];
+      const w = m.potencia_w ?? (Number(/(\d{3,4})\s*wp?\b/i.exec(`${limpa(m.modelo)} ${limpa(m.descricao)}`)?.[1]) || null);
+      const modelo = caixaNormal(modeloDaPlaca(textoDoEquip(m), w), { equipamento: true });
+      if (modelo) { v.modelo_placa = modelo; if (w) v.pot_placa = String(w); else delete v.pot_placa; }
+    }
+  }
+  const invs = c.inversores.filter((l) => l.origem === 'compra');
+  if (invs.length) {
+    const qtd = somaQtd(invs);
+    if (qtd > 0) v.qtd_inversor = String(qtd);
+    if (new Set(invs.map((i) => nomeDoEquip(i).toLowerCase())).size > 1) delete v.modelo_inversor; else {
+      const i = invs[0];
+      const t = textoDoEquip(i);
+      const modelo = caixaNormal(modeloDoInversor(i.potencia_kw && !/\d\s*k/i.test(t) ? `${t} ${comVirgula(i.potencia_kw)}K` : t), { equipamento: true });
+      if (modelo) v.modelo_inversor = modelo;
+    }
+  }
+}
+
 /** O que a linha precisa da proposta ligada (vendida e do papel de quem pede). */
 export interface PropostaDaLinha {
   codigo: string; vendido: boolean; valor_vendido: number | null; forma_pagamento: string | null;
@@ -166,6 +208,8 @@ export function montarDerivada(e: {
   card: CardVendido; cad: Cadastro | null; proposta: PropostaDaLinha | null;
   /** O cartão do Trello ligado, SÓ quando confiável (criado depois da fase 1, escolhido, ou adotado pelo alocador). */
   trelloCard: string | null; socio: boolean;
+  /** O equipamento comprado (a Compra da obra), quando quem monta a linha o leu: vale sobre a proposta e o dossiê. Ausente = como sempre. */
+  equipCompra?: EquipDaCompra | null;
 }): Record<string, string> {
   const { card, cad, proposta: p } = e;
   const v: Record<string, string> = {};
@@ -229,6 +273,7 @@ export function montarDerivada(e: {
   const qtdInv = doDossie(dc.qtd_inversor, eq?.qtdInversor ?? null);
   if (qtdInv) v.qtd_inversor = String(qtdInv);
   poe('modelo_inversor', caixaNormal(modeloDoInversor(limpa(dc.marca_inversor) || eq?.inversor || ''), { equipamento: true }));
+  if (e.equipCompra) aplicarCompra(v, e.equipCompra);
   poe('modelo_voltagem_inversor', voltagemDoInversor(campo(cad, 'uc_fornecimento') || limpa(p?.fase)));
 
   if (cad && temBeneficiaria(cad)) v.excedentes = 'Tem Excedente';
@@ -383,6 +428,7 @@ export async function derivarPares(pares: readonly ParGerador[], ctx: ContextoDe
     const dono = ctx.socio || podeVer(ctx.nome, String(card.vendedor_nome ?? ''));
     const valores = !dono && modo !== 'junta'
       ? {}
+      // Sem `equipCompra` de propósito: esta grade lê todos os clientes e não faz leitura da obra; o equipamento comprado só entra no manifesto do backup.
       : montarDerivada({
         card, cad, proposta, socio: ctx.socio,
         // CADASTRO TRELLO só do cartão confiável (nascido depois da fase 1) ou do número adotado do Trello pelo alocador.

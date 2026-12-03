@@ -38,6 +38,13 @@ export interface ResumoMescla {
 const MAX_ITENS = 80;
 const MAX_COMPRAS = 20;
 const MAX_DOCUMENTOS = 40;
+/** Os anexos sem leitura (itens 0) têm teto próprio: não expulsam documento lido e a lista não cresce sem limite. */
+const MAX_ANEXOS_SEM_LEITURA = 40;
+function limitarDocumentos(docs: DocumentoCompra[]): DocumentoCompra[] {
+  const lidos = new Set(docs.filter((d) => d.itens !== 0).slice(-MAX_DOCUMENTOS));
+  const anexos = new Set(docs.filter((d) => d.itens === 0).slice(-MAX_ANEXOS_SEM_LEITURA));
+  return docs.filter((d) => lidos.has(d) || anexos.has(d));
+}
 
 /** O tipo do documento a partir do que a leitura disse: XML é sempre nota; a IA diz nota_fiscal, cupom, pedido, orcamento ou outro (outro vale como orçamento: não marca comprado). */
 export function tipoDoDocumento(lida: { tipo?: string; origem?: string }): TipoDocumento {
@@ -99,7 +106,22 @@ function itemNovo(l: ItemLido, doc: DocLido, arq: ArquivoLido, docId: string, co
 }
 
 /** O sha já foi lido nesta obra? (a decisão de não ler de novo vale antes de gastar a IA) */
-export const jaLido = (p: ObraPrivada, sha256: string): boolean => p.compra.documentos.some((d) => d.sha256 === sha256);
+export const jaLido = (p: ObraPrivada, sha256: string): boolean => p.compra.documentos.some((d) => d.sha256 === sha256 && !ehAnexoSemLeitura(d));
+
+/**
+ * O arquivo anexado cuja leitura falhou (foto ruim, IA fora do ar, sem itens): fica guardado como documento da compra, SEM itens (`itens: 0`), para o
+ * portão da Compra contar "documento ligado" sem travar quem não pode digitar. O tipo é o mais neutro da união (`orcamento`); a tela e o relatório o
+ * chamam de "documento anexado". Um anexo destes vale para a obra toda (não está preso a um item), e uma leitura boa do mesmo arquivo o substitui.
+ */
+export const ehAnexoSemLeitura = (d: Pick<DocumentoCompra, 'itens'>): boolean => d.itens === 0;
+export function anexarSemLeitura(p: ObraPrivada, arq: ArquivoLido, ctx: Pick<ContextoMescla, 'por' | 'agora' | 'novoId'>): ObraPrivada {
+  if (p.compra.documentos.some((d) => d.sha256 === arq.sha256)) return p;
+  const documento: DocumentoCompra = {
+    id: ctx.novoId('d'), tipo: 'orcamento', nome: arq.nome.slice(0, 120), sha256: arq.sha256, path: arq.path, fornecedor: '', numero: '', data: null,
+    total_centavos: null, itens: 0, origem: 'ia', compra_id: null, em: ctx.agora, por: ctx.por,
+  };
+  return { ...p, compra: { ...p.compra, documentos: limitarDocumentos([...p.compra.documentos, documento]) } };
+}
 
 const alvoDe = (itens: readonly ItemCompra[], usados: ReadonlySet<string>, l: ItemLido): number => {
   const tipo = tipoDaDescricao(l.descricao);
@@ -186,7 +208,7 @@ export function aplicarDocumentoNaCompra(p0: ObraPrivada, doc: DocLido, arq: Arq
   }
   const documento: DocumentoCompra = {
     id: docId, tipo: doc.tipo, nome: arq.nome.slice(0, 120), sha256: arq.sha256, path: arq.path, fornecedor: doc.fornecedor.slice(0, 80), numero: doc.numero.slice(0, 40),
-    data: doc.data, total_centavos: doc.total_centavos, itens: doc.itens.length, origem: doc.origem, compra_id: compraId, em: ctx.agora, por: ctx.por,
+    data: doc.data, total_centavos: doc.total_centavos, itens: Math.min(doc.itens.length, 200), origem: doc.origem, compra_id: compraId, em: ctx.agora, por: ctx.por,
   };
-  return { privada: { ...p, compra: { itens, compras, documentos: [...p.compra.documentos, documento].slice(-MAX_DOCUMENTOS) } }, resumo };
+  return { privada: { ...p, compra: { itens, compras, documentos: limitarDocumentos([...p.compra.documentos.filter((d) => !(ehAnexoSemLeitura(d) && d.sha256 === arq.sha256)), documento]) } }, resumo };
 }

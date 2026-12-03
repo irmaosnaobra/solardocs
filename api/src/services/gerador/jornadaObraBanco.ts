@@ -326,9 +326,16 @@ function documentoNormal(v: unknown): DocumentoCompra | null {
   if (!o || !id || !tipo || !em || !sha) return null;
   return {
     id, tipo, nome: txt(o.nome, 120), sha256: sha, path: typeof o.path === 'string' ? o.path.slice(0, 300) : '', fornecedor: txt(o.fornecedor, 80),
-    numero: txt(o.numero, 40), data: ymd(o.data), total_centavos: centavos(o.total_centavos), itens: inteiro(o.itens, 0, 200) ?? 0,
+    numero: txt(o.numero, 40), data: ymd(o.data), total_centavos: centavos(o.total_centavos), itens: inteiro(o.itens, 0, 200) ?? (typeof o.itens === 'number' && o.itens > 200 ? 200 : 0),   // documento lido com mais de 200 itens fica em 200, nunca em 0 (0 = anexo sem leitura)
     origem: o.origem === 'xml' ? 'xml' : 'ia', compra_id: idCurto(o.compra_id) || null, em, por: nome(o.por),
   };
+}
+
+/** Os 40 últimos documentos LIDOS mais os 40 últimos anexos sem leitura (itens 0): o mesmo teto de `compraLeitura.ts`, na ordem em que estavam. */
+function tetoDosDocumentos(docs: DocumentoCompra[]): DocumentoCompra[] {
+  const lidos = new Set(docs.filter((d) => d.itens !== 0).slice(-40));
+  const anexos = new Set(docs.filter((d) => d.itens === 0).slice(-40));
+  return docs.filter((d) => lidos.has(d) || anexos.has(d));
 }
 
 function compraNormal(v: unknown): CompraObra | null {
@@ -452,7 +459,7 @@ export function normalizarObraPrivada(value: unknown): ObraPrivada {
     regra_comissao: regraNormal(o.regra_comissao),
     compra: {
       itens: lista(cp.itens).map(itemNormal).filter((x): x is ItemCompra => !!x).slice(0, 80), compras: lista(cp.compras).map(compraNormal).filter((x): x is CompraObra => !!x).slice(0, 20),
-      documentos: lista(cp.documentos).map(documentoNormal).filter((x): x is DocumentoCompra => !!x).slice(-40),
+      documentos: tetoDosDocumentos(lista(cp.documentos).map(documentoNormal).filter((x): x is DocumentoCompra => !!x)),
     },
     logistica: { cargas: lista(lg.cargas).map(cargaNormal).filter((x): x is CargaObra => !!x).slice(0, 12) },
     obra: { plano, diario, checklist, equipe: { combinado_centavos: centavos(eq.combinado_centavos), descricao: txt(eq.descricao, 160) } },

@@ -127,10 +127,10 @@ function compra11(): { p: ObraPrivada; ls: LancamentoObra[] } {
     { id: 'c-1', fornecedor: 'Distribuidora Solar Centro', cidade: 'Uberlândia', data: '2026-10-15', forma: 'boleto', nota_chega: 'com_a_carga', nota: null },
     { id: 'c-2', fornecedor: 'Elétrica Central', cidade: 'Uberlândia', data: '2026-10-16', forma: 'cartao', nota_chega: 'anexada', nota: null },
   ];
-  const pago = (id: string, i: number) => item(id, { comprado: true, compra_id: 'c-1', fornecedor: 'Distribuidora Solar Centro', valor_centavos: 100_000, data: '2026-10-15', descricao: `kit ${i}` });
+  const pago = (id: string, i: number) => item(id, { comprado: true, documento_id: 'd-1', compra_id: 'c-1', fornecedor: 'Distribuidora Solar Centro', valor_centavos: 100_000, data: '2026-10-15', descricao: `kit ${i}` });
   p.compra.itens = [
     ...[1, 2, 3, 4, 5].map((i) => pago(`i-${i}`, i)),
-    ...[6, 7, 8, 9, 10, 11].map((i) => item(`i-${i}`, { comprado: true, compra_id: 'c-2', fornecedor: 'Elétrica Central', valor_centavos: 15_000, data: '2026-10-16' })),
+    ...[6, 7, 8, 9, 10, 11].map((i) => item(`i-${i}`, { comprado: true, documento_id: 'd-1', compra_id: 'c-2', fornecedor: 'Elétrica Central', valor_centavos: 15_000, data: '2026-10-16' })),
   ];
   return { p, ls: [lanc('c-1', 500_000)] };
 }

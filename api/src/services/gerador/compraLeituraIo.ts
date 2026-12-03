@@ -21,7 +21,7 @@ import { ehRecusa } from './jornadaSolarBanco';
 import {
   buscarNotaViva, gravarRegistroNota, liberarRegistroNota, lerObraPrivada, mudarObraPrivada, obraPrivadaVazia, reservarChaveNfe,
 } from './jornadaObraBanco';
-import { aplicarDocumentoNaCompra, compraExistenteDoDocumento, jaLido, tipoDoDocumento, type ContextoMescla, type DocLido, type ResumoMescla } from './compraLeitura';
+import { anexarSemLeitura, aplicarDocumentoNaCompra, compraExistenteDoDocumento, jaLido, tipoDoDocumento, type ContextoMescla, type DocLido, type ResumoMescla } from './compraLeitura';
 
 export const cotaDaCompra = (card: number): Cota => ({ caminho: `vendasolar/${card}.leitura-compra.json`, trava: `leitura-compra:${card}`, limite: MAX_LEITURAS_POR_HORA });
 
@@ -32,9 +32,10 @@ const hojeBr = (): string => diaDeBrasilia(Date.now());
 
 export type SaidaCompra =
   | { http: 200; resultado: 'lido'; leitura: 'xml' | 'ia'; resumo: ResumoMescla; fornecedor: string; numero: string; data: string | null }
-  | { http: 200; resultado: 'repetido' | 'nao_e_documento' | 'sem_itens' | 'cota' | 'falhou'; mensagem: string }
+  | { http: 200; resultado: 'repetido' | 'nao_e_documento' | 'sem_itens' | 'cota' | 'falhou'; mensagem: string; /** o arquivo ficou guardado como documento da compra (a leitura não deu itens) */ anexado?: true }
   | { http: number; resultado: 'erro'; error: string; mensagem: string; dono?: { card: number; id: string } };
 
+const MSG_FALHOU = 'Não consegui ler agora. O arquivo ficou anexado e conta como documento; para preencher os itens, anexe de novo mais tarde ou digite à mão.';
 const erro = (http: number, error: string, mensagem: string, extra: object = {}): SaidaCompra => ({ http, resultado: 'erro', error, mensagem, ...extra });
 const nomeLimpo = (v: unknown): string => String(typeof v === 'string' ? v : 'arquivo').replace(/[\u0000-\u001f\u007f]/g, ' ').split(/[\\/]/).pop()!.trim().slice(0, 120) || 'arquivo';
 
@@ -82,9 +83,19 @@ export async function lerEGravarArquivoDaCompra(g: QuemLe, entrada: EntradaArqui
   // Já lido nesta obra: não lê, não grava, não gasta cota.
   if (jaLido((await lerObraPrivada(g.id)) ?? obraPrivadaVazia(), sha)) return { http: 200, resultado: 'repetido', mensagem: 'Este arquivo já foi lido nesta obra.' };
 
+  // A leitura falhou (foto ruim, IA fora do ar, sem itens): o arquivo fica guardado como documento da compra, SEM itens inventados, para o portão contar
+  // "documento ligado" (quem não pode digitar não pode ficar preso). Só nesta obra aberta, dentro da trava da conta.
+  const anexarSemItens = (resultado: 'falhou' | 'sem_itens', mensagem: string): Promise<SaidaCompra> =>
+    comTrava(`fin_conta:${g.id}`, g.nome, async (): Promise<SaidaCompra> => {
+      if (!(await obraAbertaParaIa(g.id))) return erro(409, 'obra_fechada', 'Esta obra não aceita mais leitura.');
+      await mudarObraPrivada(g.id, g.nome, 'compra', null, (p) => anexarSemLeitura(p, { nome, sha256: sha, path: arquivo.path }, { por: g.nome, agora: agora(), novoId }));
+      return { http: 200, resultado, mensagem, anexado: true };
+    });
   let origem: 'xml' | 'ia' = 'ia';
   let lida: Record<string, unknown> | null = null;
   let reservado = false;
+  let falha: { resultado: 'falhou'; mensagem: string } | null = null;
+  let naoEDocumento = false;
   if (lidaXml && lidaXml.ok) { origem = 'xml'; lida = { ...lidaXml.nota }; }
   else {
     const cota = cotaDaCompra(g.id);
@@ -93,13 +104,16 @@ export async function lerEGravarArquivoDaCompra(g: QuemLe, entrada: EntradaArqui
     reservado = true;
     try {
       const nota = await lerNota({ bytes, media_type: arquivo.tipo, hojeBr: hojeBr() });
-      if (!nota.ok) { await devolver(cota, g.nome, sha); return { http: 200, resultado: 'falhou', mensagem: 'Não consegui ler agora. Anexe de novo mais tarde ou digite à mão.' }; }
-      if (!nota.eh_documento) return { http: 200, resultado: 'nao_e_documento', mensagem: 'Este arquivo não parece orçamento, pedido nem nota fiscal.' };
-      lida = { ...nota.nota };
-    } catch { if (reservado) await devolver(cota, g.nome, sha); return { http: 200, resultado: 'falhou', mensagem: 'Não consegui ler agora. Anexe de novo mais tarde ou digite à mão.' }; }
+      if (!nota.ok) { await devolver(cota, g.nome, sha); falha = { resultado: 'falhou', mensagem: MSG_FALHOU }; }
+      // O que a leitura diz que NÃO é documento de compra não vira documento nem libera o portão (senão qualquer arquivo destrava a etapa 4).
+      else if (!nota.eh_documento) naoEDocumento = true;
+      else lida = { ...nota.nota };
+    } catch { if (reservado) await devolver(cota, g.nome, sha); falha = { resultado: 'falhou', mensagem: MSG_FALHOU }; }
   }
+  if (naoEDocumento) return { http: 200, resultado: 'nao_e_documento', mensagem: 'Este arquivo não parece orçamento, pedido nem nota fiscal. Envie o documento certo.' };
+  if (falha) return anexarSemItens(falha.resultado, falha.mensagem);
   const doc = docLido(lida!, origem);
-  if (!doc.itens.some((i) => i.descricao)) return { http: 200, resultado: 'sem_itens', mensagem: 'Li o arquivo, mas não achei itens. Digite à mão.' };
+  if (!doc.itens.some((i) => i.descricao)) return anexarSemItens('sem_itens', 'Li o arquivo, mas não achei itens. Ele ficou anexado e conta como documento; digite os itens à mão.');
 
   // A leitura fica guardada ao lado do arquivo (o mesmo formato do comprovante da nota), para o "Trocar a nota" e a conferência de sempre.
   await gravarLeituraDoArquivo(arquivo.path, {

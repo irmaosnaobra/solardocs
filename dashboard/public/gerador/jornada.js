@@ -2465,7 +2465,12 @@
     var vo = (d.dados_cliente && d.dados_cliente.venda_origem) || {};
     // O equipamento FINAL é o comprado (19/11/2026). Antes da compra, a proposta, com a etiqueta "da proposta".
     var ef = d.equipamento_final && d.equipamento_final.origem === 'compra' ? d.equipamento_final : null;
-    function txtEq(ls) { return (ls || []).map(function (x) { return (x.quantidade ? String(x.quantidade).replace('.', ',') + ' x ' : '') + (x.descricao || [x.marca, x.modelo].filter(Boolean).join(' ')); }).join('; '); }
+    // Onde foi comprado: "· Fornecedor" por item; se todos os itens vierem do mesmo fornecedor, uma vez só no fim.
+    function txtEq(ls) {
+      ls = ls || []; var forns = ls.map(function (x) { return x.fornecedor || ''; }); var igual = forns.length > 1 && forns[0] && forns.every(function (f) { return f === forns[0]; });
+      var t = ls.map(function (x, i) { return (x.quantidade ? String(x.quantidade).replace('.', ',') + ' x ' : '') + (x.descricao || [x.marca, x.modelo].filter(Boolean).join(' ')) + (!igual && forns[i] ? ' · ' + forns[i] : ''); }).join('; ');
+      return t && igual ? t + ' · todos: ' + forns[0] : t;
+    }
     var orgP = d.equipamento_final && d.equipamento_final.origem === 'proposta' ? 'da proposta' : '';
     [['Placas', ef ? txtEq(ef.modulos) : txtKit(kv.placas), 'placas'], ['Inversor', ef ? txtEq(ef.inversores) : txtKit(kv.inversor), 'inversor']].forEach(function (x) {
       var r = linhaRes(x[0], x[1], !!conf(d, x[2]), '', 'v-' + x[2], null, x[2]);

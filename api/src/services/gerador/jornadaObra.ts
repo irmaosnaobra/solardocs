@@ -10,7 +10,7 @@ import { ehDiaUtil, etapaAtualDoEstado, situacaoComPrazo, somarDiasUteis, type E
 import type { LancamentoObra, Livro, Pendencia } from './jornadaDinheiro';
 import { normalizarCpf, placaValida } from './obraDocs';
 import { itensDaEtapaNova } from './obraPortoes';
-import { itensQueContam } from './compraKit';
+import { itensQueContam, nomeDoItem, semDocumento } from './compraKit';
 
 // ── Equipes ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -362,6 +362,12 @@ export function itensDaEtapaObra(n: number, f: FonteItens): ItemObra[] {
   if (n === 8) {
     const ps = p.liberacao.passos;
     const comArquivo = (x: PassoLiberacao | null): boolean => !!x && !!x.data && existe(x.arquivo_id);
+    const semDoc = semDocumento(p.compra.itens, p.compra.documentos, p.compra.compras);
+    const semNf = p.compra.compras.filter((c) => !c.nota && p.compra.itens.some((i) => i.compra_id === c.id && i.comprado));
+    // Avisos amarelos (nunca travam o fechamento): item sem documento e compra sem NF. A trava dura de documento é só o portão da etapa 4.
+    const avisos: ItemObra[] = [...(semDoc.length ? [it('documento', `Aviso: item sem orçamento, pedido ou NF: ${semDoc.map(nomeDoItem).join(', ')}. Não trava.`, false, 'opcional', 'fechamento')] : []),
+      ...(semNf.length
+      ? [it('nf', `Aviso: compra sem NF (${semNf.map((c) => c.fornecedor || 'sem fornecedor').join(', ')}). Não trava.`, false, 'opcional', 'fechamento')] : [])];
     return [
       it('pedido', 'Pedido com protocolo e print', !!f.jo?.pedido && comArquivo(ps.pedido)),
       it('vistoria', 'Vistoria aprovada', comArquivo(ps.vistoria)),
@@ -369,6 +375,7 @@ export function itensDaEtapaObra(n: number, f: FonteItens): ItemObra[] {
       it('liberacao', 'Liberação com data e print', comArquivo(ps.liberada)),
       it('dinheiro', 'A receber e a pagar zerados, com os comprovantes', f.livro.fechamento.pode_fechar_sem_material, 'obrigatorio', 'fechamento'),
       it('material', `Todo o material comprado, com origem, valor e data (${mat.com_origem} de ${mat.total})`, mat.total > 0 && mat.com_origem === mat.total, 'obrigatorio', 'fechamento'),
+      ...avisos,
       it('avarias', 'Avarias resolvidas', p.logistica.cargas.every((c) => !c.avaria.tem || c.avaria.resolvida), 'obrigatorio', 'fechamento'),
     ];
   }

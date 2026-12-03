@@ -364,6 +364,30 @@ describe('falhas que não marcam erro_parcial', () => {
     expect(m.clientes.find((x) => x.codigo === '0068')?.linha_planilha).toMatchObject({ A: '#0068' });
   });
 
+  it('compra que falha (rede, JSON torto): só a linha_planilha desse cliente some; sem erro_parcial e o resto intacto; obra ausente segue normal', async () => {
+    const com = await montarManifesto(deps(trelloFake(ESTAGIO), { compra: async () => { throw new Error('json torto'); } }));
+    const c = com.clientes.find((x) => x.codigo === '0067')!;
+    expect('linha_planilha' in c).toBe(false);
+    expect(c.erro_parcial).toBeUndefined();
+    expect(c.trello?.lista).toBe('Vistoria Liberada - Dez');
+    expect(c.dados.cadastro).toMatchObject({ nome: 'Charley Souza' });
+    expect(JSON.stringify(com)).not.toContain('json torto');
+    // Compra síncrona que lança também não derruba.
+    const sinc = await montarManifesto(deps(trelloFake(ESTAGIO), { compra: (() => { throw new Error('boom'); }) as never }));
+    expect('linha_planilha' in sinc.clientes.find((x) => x.codigo === '0067')!).toBe(false);
+    // Sem `.obra.json` (a dep devolve null): a linha sai como sempre, com o equipamento da proposta.
+    const sem = await montarManifesto(deps(trelloFake(ESTAGIO), { compra: async () => null }));
+    const s0 = sem.clientes.find((x) => x.codigo === '0067')!;
+    expect(s0.erro_parcial).toBeUndefined();
+    expect(s0.linha_planilha).toMatchObject({ [letraDaChave('modelo_inversor')!]: 'SAJ 3K', [letraDaChave('qtd_placa')!]: '6' });
+    // Com a compra lida: vale o comprado.
+    const ok = await montarManifesto(deps(trelloFake(ESTAGIO), { compra: async () => ({
+      modulos: [{ descricao: 'Módulo', quantidade: 8, marca: 'Jinko', modelo: 'Jinko 620W', potencia_w: 620, potencia_kw: null, origem: 'compra', item_id: 'm', serie: '', fornecedor: '', documento: '' }],
+      inversores: [],
+    }) }));
+    expect(ok.clientes.find((x) => x.codigo === '0067')!.linha_planilha).toMatchObject({ [letraDaChave('qtd_placa')!]: '8', [letraDaChave('modelo_placa')!]: 'Jinko 620W', [letraDaChave('modelo_inversor')!]: 'SAJ 3K' });
+  });
+
   it('montarLinhaPlanilha que lança: sem linha_planilha e sem erro_parcial', async () => {
     const card = {
       id: 1814, cliente_nome: 'Charley Souza', cidade: 'Araguari mg', vendedor_nome: 'Cristiano', created_by: 'x', status: 'fechou', created_at: '2026-11-20T10:00:00Z',

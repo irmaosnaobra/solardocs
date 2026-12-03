@@ -20,7 +20,7 @@ import type { Cadastro } from './cadastroVenda';
 import type { Rotulos } from './docsRotulos';
 import type { RegistroGestao } from './gestaoClientes';
 import type { CardVendido } from './fichaEletroposto';
-import { cidadeUfDoCard, nomeCurto } from './linhasGerador';
+import { cidadeUfDoCard, nomeCurto, type EquipDaCompra } from './linhasGerador';
 import { melhorGrafia } from './caixaNormal';
 import { cidadeUfDoEndereco, localDoCartao, titularDaVenda, tituloDoCartao } from './trelloVendaSolar';
 import { ARQUIVOS_SOLAR } from './dossieVenda';
@@ -60,6 +60,8 @@ export interface DepsBackup {
   assinarFichas(caminhos: string[], segundos: number): Promise<Map<string, string>>;
   /** URL assinada de um arquivo de `dossie-vendas`; null se não assinou. */
   assinarDossie(path: string, segundos: number): Promise<string | null>;
+  /** O equipamento COMPRADO do cliente (a Compra da obra), só leitura e uma por cliente; null = sem compra. Ausente nas deps antigas. */
+  compra?(card: number): Promise<EquipDaCompra | null>;
 }
 
 export interface ArquivoManifesto {
@@ -173,10 +175,13 @@ async function umCliente(reg: RegistroCodigo, lote: Lote, deps: DepsBackup, parc
   const cardAgenda = lote.cards.get(card) ?? null;
   const lig = lote.ligacoes.get(card) ?? null;
 
-  const [cad, docs, rot] = await Promise.all([
+  let compraFalhou = false;
+  const [cad, docs, rot, compra] = await Promise.all([
     tenta<Cadastro | null>(() => deps.cadastro(card), null),
     tenta<RegistroDocs | null>(() => deps.docs(card), null),
     tenta<Rotulos | null>(() => deps.rotulos(card), null),
+    // A compra é opcional: se a leitura falhar (rede, JSON torto), só a `linha_planilha` deste cliente sai nesta rodada (como a das propostas); o resto segue e NÃO vira `erro_parcial`.
+    deps.compra ? Promise.resolve().then(() => deps.compra!(card)).catch(() => { compraFalhou = true; return null; }) : Promise.resolve(null),
   ]);
   const prop = lig?.proposta ? lote.propostas.get(lig.proposta) ?? null : null;
   const propostaValida = prop && prop.vendido ? prop : null;   // a mesma regra da ficha: só proposta vendida mostra o dossiê
@@ -274,9 +279,10 @@ async function umCliente(reg: RegistroCodigo, lote: Lote, deps: DepsBackup, parc
   let linha: Record<string, string> | null = null;
   try {
     if (lote.linhaIndisponivel && lig?.proposta) throw new Error('sem_proposta');
+    if (compraFalhou) throw new Error('sem_compra');
     const p = lig?.proposta ? lote.propostasLinha.get(lig.proposta) ?? null : null;
     linha = montarLinhaPlanilha({
-      codigo: reg.codigo, cartaoId, cad, origem: lote.origens.get(card) ?? null, proposta: p && p.vendido ? p : null, trello: leuTrello ? trello : null,
+      codigo: reg.codigo, cartaoId, cad, origem: lote.origens.get(card) ?? null, proposta: p && p.vendido ? p : null, trello: leuTrello ? trello : null, compra,
       card: cardAgenda ?? { id: card, cliente_nome: null, cliente_telefone: null, cidade: null, vendedor_nome: null, created_by: null, status: null, created_at: null },
     });
   } catch { linha = null; }

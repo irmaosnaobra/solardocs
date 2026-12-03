@@ -8,6 +8,8 @@ import { lerCardsPorIds, lerTodasLigacoes } from './vendaSolarHub';
 import { lerRegistros, lerRegistrosDoGerador } from './gestaoClientesBanco';
 import { lerCadastro } from './cadastroVenda';
 import { lerRotulos } from './docsRotulos';
+import { lerObraPrivada } from './jornadaObraBanco';
+import { equipamentoFinal } from './equipamentoFinal';
 import { lerDocsComVersao, assinarVarios } from './docsClienteBanco';
 import { lerProposta, assinar, ARQUIVOS_SOLAR } from './dossieVenda';
 import { equipamentoDaProposta } from './trelloVendaSolar';
@@ -83,6 +85,15 @@ export const depsReais: DepsBackup = {
   cadastro: (card) => lerCadastro(card, 'vendasolar'),
   docs: async (card) => (await lerDocsComVersao('vendasolar', String(card))).reg,
   rotulos: (card) => lerRotulos('vendasolar', String(card)),
+  /** O equipamento COMPRADO (só as linhas que vieram da Compra): UMA leitura do JSON da obra por cliente, nada é gravado. */
+  async compra(card) {
+    const p = await lerObraPrivada(card);
+    if (!p || !p.compra.itens.length) return null;
+    const ef = equipamentoFinal(p.compra.itens, null, p.compra.documentos, '', p.compra.compras);
+    const modulos = ef.modulos.filter((l) => l.origem === 'compra');
+    const inversores = ef.inversores.filter((l) => l.origem === 'compra');
+    return modulos.length || inversores.length ? { modulos, inversores } : null;
+  },
 
   async dossie(proposta) {
     const p = await lerProposta(proposta);
