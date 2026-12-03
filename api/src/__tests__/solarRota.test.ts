@@ -97,23 +97,30 @@ describe('o caminho (regras de 08/10)', () => {
     expect(d.caminho).toBe('curioso');
     expect(d.candidatos).toEqual([]);
   });
-  // 23/11/2026: o lead solar é dividido por conta de luz. Sem a lista por déficit (função pura), vale a ordem da tabela do grupo:
-  // conta de R$ 800 para cima = Nilce, Thiago, Diego; abaixo = Nilce, Giovanna. A visita fica só como informação.
-  it('acima de 1.000 kWh, acima de 90 pontos e até 150 km de Uberlândia: ligação do grupo maior (a visita fica só como informação)', () => {
-    expect(caminhoPelasRespostas({ conta: '1200_mais', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Thiago', 'Diego'] });
-    expect(caminhoPelasRespostas({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Thiago', 'Diego'] });
-    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Thiago', 'Diego'], qualifica: 'vistoria' });
+  // 03/12/2026: o lead solar é dividido por conta de luz. Sem a lista por déficit (função pura), vale a ordem da tabela do grupo:
+  // abaixo de R$ 800 = Nilce, Giovanna; de R$ 800 a R$ 2.000 = só a Nilce; acima de R$ 2.000 = Thiago, Diego e a Nilce de reserva.
+  // A visita fica só como informação.
+  it('acima de 1.000 kWh, acima de 90 pontos e até 150 km de Uberlândia: ligação do grupo do meio, só a Nilce (a visita fica só como informação)', () => {
+    expect(caminhoPelasRespostas({ conta: '1200_mais', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'] });
+    expect(caminhoPelasRespostas({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'] });
+    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'], qualifica: 'vistoria' });
   });
-  it('acima de 1.000 kWh sem os 90 pontos: ligação do grupo maior, sem informação de visita', () => {
-    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Uberlândia', ...MORNO })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Thiago', 'Diego'], qualifica: null });
+  it('acima de 1.000 kWh sem os 90 pontos: ligação do grupo do meio, sem informação de visita', () => {
+    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Uberlândia', ...MORNO })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'], qualifica: null });
   });
-  it('acima de 1.000 kWh e 90 pontos, mas longe de Uberlândia: grupo maior, sem informação de visita (Caldas Novas fica a 173 km)', () => {
-    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Caldas Novas', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Thiago', 'Diego'], qualifica: null });
-    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Patos de Minas', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Thiago', 'Diego'], qualifica: null });
+  it('acima de 1.000 kWh e 90 pontos, mas longe de Uberlândia: grupo do meio, sem informação de visita (Caldas Novas fica a 173 km)', () => {
+    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Caldas Novas', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'], qualifica: null });
+    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Patos de Minas', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'], qualifica: null });
   });
-  it('a faixa da conta decide o grupo: abaixo de R$ 800 é Nilce e Giovanna; de R$ 800 para cima, Nilce, Thiago e Diego; sem sorteio de treino', () => {
+  it('acima de R$ 2.000: Thiago e Diego, com a Nilce de reserva no fim', () => {
+    const d = caminhoPelasRespostas({ conta: '2000_5000', cidade: 'Uberlândia', ...QUENTE });
+    expect(d).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Diego', 'Nilce'] });
+    expect(d.motivo).toContain('acima de R$ 2.000');
+  });
+  it('a faixa da conta decide o grupo: abaixo de R$ 800 é Nilce e Giovanna; de R$ 800 a R$ 2.000, só a Nilce; sem sorteio de treino', () => {
+    expect(caminhoPelasRespostas({ conta: '800_1200', cidade: 'Uberaba', ...MORNO }).motivo).toContain('de R$ 800 a R$ 2.000');
     expect(caminhoPelasRespostas({ conta: '400_800', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Giovanna'] });
-    expect(caminhoPelasRespostas({ conta: '800_1200', cidade: 'Uberaba', ...MORNO })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Thiago', 'Diego'] });
+    expect(caminhoPelasRespostas({ conta: '800_1200', cidade: 'Uberaba', ...MORNO })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'] });
     expect(caminhoPelasRespostas({ conta: 'ate400', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Giovanna'] });
     for (let i = 0; i < 40; i++) {
       const d = caminhoPelasRespostas({ conta: '400_800', cidade: 'Uberlândia', ...QUENTE }, `3499000${String(1000 + i)}`);

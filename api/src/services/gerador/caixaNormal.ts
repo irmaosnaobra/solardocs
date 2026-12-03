@@ -6,6 +6,7 @@
 // Regras: valor que já tem alguma minúscula foi digitado de propósito e NÃO muda; nunca inventa acento.
 // ─────────────────────────────────────────────────────────────────────────────
 import { nomeComparavel } from './nomesComparaveis';
+import { grafiaDaCidade } from './cidadesComAcento';
 
 /** Quantas palavras (fora as preposições) do titular entram no título do cartão e na pasta: "Daiana Rodrigues". */
 export const PALAVRAS_DO_TITULAR_NO_TITULO = 2;
@@ -75,4 +76,15 @@ export function melhorGrafia(principal: string, ...outras: Array<string | null |
   const chave = nomeComparavel(principal);
   const limpas = [principal, ...outras.filter((o): o is string => typeof o === 'string' && !!o.trim() && nomeComparavel(o) === chave)].map(semPontas);
   return limpas.find(temAcento) ?? limpas.find(temMinuscula) ?? semPontas(principal);
+}
+
+/**
+ * `melhorGrafia` para CIDADE: se a grafia escolhida entre as fontes AINDA não tem letra acentuada nem minúscula (veio toda em maiúsculas
+ * da conta de luz, "UBERLANDIA"), consulta o dicionário de cidades que levam acento (`grafiaDaCidade`) e usa "Uberlândia". Cidade que
+ * já veio com acento ou com minúsculas fica como está, e cidade fora do dicionário também (não inventa acento).
+ */
+export function melhorGrafiaDaCidade(principal: string, ...outras: Array<string | null | undefined>): string {
+  const g = melhorGrafia(principal, ...outras);
+  if (temAcento(g) || temMinuscula(g)) return g;
+  return grafiaDaCidade(g) ?? g;
 }

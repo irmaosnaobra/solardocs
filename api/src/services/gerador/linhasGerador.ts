@@ -26,7 +26,7 @@ import { cartaoConfiavel } from './vendaSolarCodigo';
 import { lerRegistrosDeCodigos, type RegistroCodigo } from './vendaSolarRegistro';
 import { lerCadastros, nomeDaHomologacao, nomeDaHomologacaoDecidida, type Cadastro } from './cadastroVenda';
 import { cidadeUfDoEndereco, criadoEmDoCartao, equipamentoDaProposta, temBeneficiaria } from './trelloVendaSolar';
-import { caixaNormal, melhorGrafia } from './caixaNormal';
+import { caixaNormal, melhorGrafiaDaCidade } from './caixaNormal';
 import { nomeDoEquip } from './planilhaContratos';
 import type { EquipLinha } from './equipamentoFinal';
 import type { CardVendido } from './fichaEletroposto';
@@ -240,7 +240,7 @@ export function montarDerivada(e: {
     cidade = UFS.has(ufPonto) && ufPonto !== ufProposta ? '' : limpa(p?.cliente_cidade);
   }
   // A grafia com acento da proposta ou do card vale sobre a da conta de luz em maiúsculas ("UBERLANDIA" -> "Uberlândia").
-  poe('cidade', caixaNormal(cidade ? melhorGrafia(cidade, p?.cliente_cidade, cidadeUfDoCard(card.cidade).cidade) : ''));
+  poe('cidade', caixaNormal(cidade ? melhorGrafiaDaCidade(cidade, p?.cliente_cidade, cidadeUfDoCard(card.cidade).cidade) : ''));
   poe('uf', uf);
   poe('concessionaria', concessionariaDaVenda(campo(cad, 'concessionaria'), uf));
 
