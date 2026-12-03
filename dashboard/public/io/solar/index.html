@@ -331,8 +331,11 @@ function caminhoAtual(){ return srv && srv.caminho ? srv.caminho : (R.conta ? 'r
 // ── Dados ─────────────────────────────────────────────────────────────────────
 // A 3ª coluna das contas é a MESMA do servidor (FAIXAS_CONTA em solarRota.ts), o meio da faixa, só para as dicas "cerca de R$ X por
 // ano" ANTES do diagnóstico (é a conta do próprio cliente, não preço de nada).
-// 23/11/2026: 4 faixas. Abaixo de R$ 400 com consumo que não vai subir (aumento 'nao') o servidor descarta (motivo 'conta').
-const CONTAS = [['ate400','Menos de R$ 400',200],['400_800','R$ 400 a R$ 800',600],['800_1200','R$ 800 a R$ 1.200',1000],['1200_mais','Acima de R$ 1.200',1201]];
+// 03/12/2026: 5 faixas, as mesmas da bio (/io/interesse). A de cima começa em R$ 2.000 porque acima disso o lead vai para o grupo alto.
+// Abaixo de R$ 400 com consumo que não vai subir (aumento 'nao') o servidor descarta (motivo 'conta').
+const CONTAS = [['ate400','Menos de R$ 400',200],['400_800','R$ 400 a R$ 800',600],['800_1200','R$ 800 a R$ 1.200',1000],['1200_2000','R$ 1.200 a R$ 2.000',1600],['2000_mais','Acima de R$ 2.000',2001]];
+// Faixa aberta em cima: o meio não existe, vale o piso. '1200_mais' é a faixa antiga (até 03/12/2026).
+const PISO_CONTA = { '2000_mais':2000, '1200_mais':1200 };
 const CONTA_DEPOIS = 99; // valor fixo do dono; só usado na dica do prazo (o resultado vem do servidor)
 const BLOCO_CLIENTE = { imovel:'Seu imóvel', dor:'Sua conta hoje', desejo:'Seus planos', diag:'Seu diagnóstico' };
 const ORDEM_BLOCOS = ['imovel','dor','desejo','diag'];
@@ -366,7 +369,7 @@ const conc = () => ehMG() ? 'a CEMIG' : 'a companhia de energia';
 const concNa = () => ehMG() ? 'na CEMIG' : 'na companhia de energia';
 const contaMes = () => { const c = CONTAS.find(c => c[0] === R.conta); return c ? c[2] : 0; };
 // Valor da conta em N meses, para as dicas. Na faixa de cima o meio não existe: vira "mais de" pelo piso, nunca um número menor que o real.
-const contaTxt = (meses, menos) => R.conta === '1200_mais' ? 'mais de ' + brl(Math.max(0, 1200 - (menos || 0)) * meses) : 'cerca de ' + brl(Math.max(0, contaMes() - (menos || 0)) * meses);
+const contaTxt = (meses, menos) => PISO_CONTA[R.conta] ? 'mais de ' + brl(Math.max(0, PISO_CONTA[R.conta] - (menos || 0)) * meses) : 'cerca de ' + brl(Math.max(0, contaMes() - (menos || 0)) * meses);
 
 // ── Passos ────────────────────────────────────────────────────────────────────
 // ops = [valor, texto na tela, texto curto]. Os valores são os que o servidor, a nota e a Duda leem.
@@ -381,7 +384,7 @@ const P = [
  { id:'cidade', b:'imovel', campo:'cidade', tipo:'cidade', q:'Em qual cidade fica o imóvel?',
    dica:() => R.conta ? `Isso dá ${contaTxt(12)} por ano só de conta de luz.` : '' },
  { id:'grupoa', b:'imovel', campo:'grupoa', q:'A sua conta tem a linha "Demanda contratada"?', sub:'Ela aparece na conta de quem é atendido em alta tensão.',
-   quando:() => R.tipo && R.tipo !== 'casa' && R.conta === '1200_mais',
+   quando:() => R.tipo && R.tipo !== 'casa' && ['1200_2000','2000_mais','1200_mais'].includes(R.conta),   // conta acima de R$ 1.200
    ops:[['sim','Sim, tem','sim'],['nao','Não tem','não'],['naosei','Não sei','não sabe']] },
  { id:'telhado', b:'imovel', campo:'telhado', q:() => rural() ? 'Onde as placas vão ficar?' : 'Como é o telhado?',
    dica:() => cidadeEhLista() ? `Boa notícia: ${cidadeNome()} tem sol forte o ano todo.` : '',
@@ -549,8 +552,8 @@ function telaResultado(){
   const solo = R.telhado === 'solo';
   const temEco = !!g && g.economia_mes != null && g.economia_ano != null;   // Grupo A: o servidor devolve economia null
   const eco = temEco ? brl(g.economia_mes) : '', ecoAno = temEco ? brl(g.economia_ano) : '';
-  // Faixa aberta em cima ("Acima de R$ 1.200"): todo número do diagnóstico é um PISO e a frase diz "mais de", nunca um valor cravado.
-  const piso = !!g && (g.piso === true || R.conta === '1200_mais');
+  // Faixa aberta em cima ("Acima de R$ 2.000", ou a antiga "Acima de R$ 1.200"): todo número do diagnóstico é um PISO e a frase diz "mais de", nunca um valor cravado.
+  const piso = !!g && (g.piso === true || !!PISO_CONTA[R.conta]);
   const cerca = piso ? 'mais de' : 'cerca de', maisDe = piso ? 'mais de ' : '', MaisDe = piso ? 'Mais de ' : '';
   const linhaDor = ({
     sobe: 'Você disse que a conta sobe todo ano. Com as placas, a maior parte da energia passa a ser sua, e o reajuste pesa só no que sobra.',
