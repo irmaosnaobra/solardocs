@@ -52,7 +52,7 @@ import {
   decidirRamo, registrarClasse, registrarHater, tratarReclamacao, tratarPergunta, tratarOfensivoOuReclamacao,
   tratarPerguntaPendente, tratarInteresseIncerto, marcarPendenteFalha, EXCLUSAO_PADRAO_RECLAMACAO, type ComentarioCtx, type Desfecho,
 } from './igComentarioClasses';
-import { enviarAviso, podeOcultar, pausarOcultar, publicasEnviadasNaHora, tetoPubOkHora, diaBR } from './igAvisos';
+import { enviarAviso, inserirEventoComentario, podeOcultar, pausarOcultar, publicasEnviadasNaHora, tetoPubOkHora, diaBR } from './igAvisos';
 
 // Lidos na hora (não no import): o teto e os tempos podem ser ajustados por env sem redeploy de código,
 // e os testes mexem neles.
@@ -756,7 +756,8 @@ async function comentarioPorClasse(p: {
 
   if (ramo === 'hater') {
     const escondido = await tratarHostil(p.hostilCtx(hostil.hostil ? hostil : { tipo: 'hater_ia', termo: r.motivo }));
-    await registrarHater(cc, hostil.hostil ? motivoLista : `ia:${r.motivo}`, escondido);
+    // Crítica ao produto (tipo 'critica') nunca vai para ig_haters: a lista das 20h é "para bloquear à mão".
+    if (!(hostil.hostil && hostil.tipo === 'critica')) await registrarHater(cc, hostil.hostil ? motivoLista : `ia:${r.motivo}`, escondido);
     await registrarClasse(cc, r, ramo, false);
     return fim;
   }
@@ -821,6 +822,9 @@ export async function handleComment(value: any, contaOuId?: IgConta | string): P
   // Spam é a exceção: é objetivo (link, golpe) e continua oculto direto, sem WhatsApp, como no fluxo de hoje.
   if (hostil.hostil && (!classesOn || hostil.tipo === 'spam')) {
     await tratarHostil(hostilCtx(hostil));
+    // Com as classes ligadas o spam não passa pelo classificador: grava a linha de classe SEM pendência, senão a
+    // varredura o acha "sem classe" 10 min depois e ele entra no cartão "N pendentes".
+    if (classesOn) await inserirEventoComentario({ ref: commentId, raw: { conta: conta.ig_user_id, ramo: 'spam', classe: null, avisado: false }, classe: null, confianca: null, pendente: false });
     return;
   }
 

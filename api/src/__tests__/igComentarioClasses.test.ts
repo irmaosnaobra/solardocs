@@ -971,3 +971,44 @@ describe('R4-4: tratarHostil com pessoa e contaId (caminho do Facebook)', () => 
     expect(sendWhatsApp).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('R5: spam e crítica da outra conta (NEXUS) com as classes ligadas', () => {
+  const nx: IgConta = { id: 2, ig_user_id: 'NX', token: 'tk-nx', padrao: false, pausa_humano_horas: null, marca: 'nexus' };
+  beforeEach(() => { process.env.IG_CLASSES_ON = 'true'; process.env.IG_OCULTAR_HOSTIL = 'true'; });
+
+  it('spam: grava a classe SEM pendência; a varredura e o cartão não acham nada e o WhatsApp não toca', async () => {
+    (banco.tabelas.system_state ??= []).push(
+      { key: 'ig_classes_desde', value: new Date(Date.now() - 3600_000).toISOString(), updated_at: new Date(Date.now() - 3600_000).toISOString() },
+      { key: 'ig_classes_visto', value: '1', updated_at: new Date().toISOString() });
+    await handleComment(comentario('sp1', 'veja', 'P5'), nx);
+    expect(classificarClasse).not.toHaveBeenCalled();                      // spam não passa pela IA
+    expect(fetchSpy).toHaveBeenCalled();                                   // foi ocultado (o token da NEXUS)
+    const ev = eventos('comment_classe').filter(e => e.ref === 'sp1');
+    expect(ev).toHaveLength(1);
+    expect(ev[0]).toMatchObject({ pendente_manual: false, raw: { ramo: 'spam' } });
+    if (!(banco.tabelas.ig_events ?? []).some(e => e.tipo === 'comment' && e.ref === 'sp1'))
+      (banco.tabelas.ig_events ??= []).push({ id: 'csp', tipo: 'comment', ref: 'sp1', raw: { id: 'sp1', from: { id: 'P5' }, text: 'veja' }, criado_em: new Date().toISOString() });
+    vi.setSystemTime(Date.now() + 15 * 60_000);
+    const r: any = await rodadaPendentesIg();
+    expect(r.varredura).toEqual({ marcados: 0 });
+    expect(r.cartao).toEqual({ pulou: 'sem_pendentes' });
+    expect(eventos('comment_classe').filter(e => e.pendente_manual)).toHaveLength(0);
+    expect(sendWhatsApp).not.toHaveBeenCalled();
+  });
+
+  it('crítica ao produto que a IA classifica como hater: avisa, não oculta e NÃO entra em ig_haters', async () => {
+    diz(cls('hater', 0.95));
+    await handleComment(comentario('cr1', 'isso é um lixo', 'P6'), nx);
+    expect(haters()).toHaveLength(0);
+    expect(fetchSpy).not.toHaveBeenCalled();                               // não ocultou
+    expect(zaps()).toHaveLength(1);                                        // o aviso saiu
+    expect(zaps()[0]).toContain('Crítica ao produto');
+    expect(eventos('comment_classe').filter(e => e.ref === 'cr1')).toHaveLength(1);
+  });
+
+  it('o xingamento de verdade da outra conta continua indo para ig_haters', async () => {
+    diz(cls('hater', 0.95));
+    await handleComment(comentario('xi1', 'seus filhos da puta', 'P7'), nx);
+    expect(haters()).toHaveLength(1);
+  });
+});
