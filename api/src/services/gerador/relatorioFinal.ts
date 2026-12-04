@@ -30,6 +30,18 @@ export interface KitVendido {
 }
 
 /**
+ * O kit em texto ("14 × Canadian CS7N 590 W", "1 × Growatt 10K"); '' no item que o equipamento não traz. A potência só entra se o nome do modelo ainda não a traz
+ * ("Canadian 550 W" + 550 W vira "550 W 550 W"): a mesma guarda de `docsCliente`.
+ */
+export function textoDoKit(e: EquipamentoProposta | null): { placas: string; inversor: string } {
+  const q = (n: number | null): string => (n ? `${n} × ` : '');
+  return {
+    placas: e ? `${q(e.qtdPlacas)}${[e.modeloPlaca, e.potPlaca && !/\d\s*w/i.test(e.modeloPlaca) ? `${e.potPlaca} W` : ''].filter(Boolean).join(' ')}`.trim().replace(/\s*×$/, '') : '',
+    inversor: e ? `${q(e.qtdInversor)}${e.inversor}`.trim().replace(/\s*×$/, '') : '',
+  };
+}
+
+/**
  * O kit vendido, item a item: o kit editado da venda (`kitEditado`) > a proposta ligada completa > o texto escrito à mão (`kitTexto`) > a proposta incompleta.
  * `faltando` lista o que não tem dado completo nem texto. `kwpDados` é o kWp gravado na proposta, se houver. Sem proposta, só o texto ou o kit editado.
  * Com as placas editadas o kWp é quantidade x potência da edição (ou da proposta, se o modelo é o mesmo); sem potência conhecida fica null, nunca o kWp velho da proposta.
@@ -38,12 +50,7 @@ export function kitVendido(
   proposta: EquipamentoProposta | null, kwpDados: unknown, kitTexto?: { placas?: string; inversor?: string } | null, kitEditado?: KitEditado | null,
 ): KitVendido {
   const e = kitEfetivo(proposta, kitEditado);
-  const q = (n: number | null): string => (n ? `${n} × ` : '');
-  const daProposta = {
-    // A potência só entra se o nome do modelo ainda não a traz ("Canadian 550 W" + 550 W vira "550 W 550 W"): a mesma guarda de `docsCliente`.
-    placas: e ? `${q(e.qtdPlacas)}${[e.modeloPlaca, e.potPlaca && !/\d\s*w/i.test(e.modeloPlaca) ? `${e.potPlaca} W` : ''].filter(Boolean).join(' ')}`.trim().replace(/\s*×$/, '') : '',
-    inversor: e ? `${q(e.qtdInversor)}${e.inversor}`.trim().replace(/\s*×$/, '') : '',
-  };
+  const daProposta = textoDoKit(e);
   const completo = { placas: !!(e?.qtdPlacas && e.modeloPlaca), inversor: !!(e?.qtdInversor && e.inversor) };
   const texto = (k: 'placas' | 'inversor'): string => (kitTexto?.[k] ?? '').trim();
   const faltando: Array<'placas' | 'inversor'> = [];

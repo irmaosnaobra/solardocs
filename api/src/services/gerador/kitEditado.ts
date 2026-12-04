@@ -47,6 +47,23 @@ function inversorDe(v: unknown): NonNullable<KitEditado['inversor']> | null {
   return qtd === null || modelo === null ? null : { qtd, modelo };
 }
 
+/**
+ * Qual campo do kit está errado, para a tela marcar o certo: 'qtd', 'modelo' ou 'potencia' (o primeiro, em placas e depois inversor).
+ * Formato fora do esperado (chave desconhecida, item que não é objeto) = undefined: o erro é do pedido, não de um campo.
+ */
+export function campoInvalidoDoKit(raw: unknown): 'qtd' | 'modelo' | 'potencia' | undefined {
+  const o = obj(raw);
+  if (!o || !soChaves(o, ['placas', 'inversor'])) return undefined;
+  for (const [item, chaves] of [['placas', ['qtd', 'modelo', 'potencia_w']], ['inversor', ['qtd', 'modelo']]] as const) {
+    const it = obj(o[item]);
+    if (!it || !soChaves(it, chaves)) continue;
+    if (inteiro(it.qtd, 1, KIT_QTD_MAX) === null) return 'qtd';
+    if (modeloDe(it.modelo) === null) return 'modelo';
+    if (it.potencia_w !== undefined && it.potencia_w !== null && inteiro(it.potencia_w, 1, KIT_POTENCIA_MAX) === null) return 'potencia';
+  }
+  return undefined;
+}
+
 /** Valida o `kit` do corpo do PUT. Devolve o pedido, ou null quando algo está fora do formato (a rota responde 400). `{}` é um pedido vazio. */
 export function lerPatchKit(raw: unknown): PatchKit | null {
   const o = obj(raw);

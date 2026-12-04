@@ -78,9 +78,8 @@ function pedidos(v: unknown): Record<string, { em: string; por: string }> {
   return r;
 }
 function papel(v: unknown): PapelGerado | null {
-  const o = obj(v);
-  const em = o ? dataIso(o.gerado_em) : null;
-  return o && em ? { gerado_em: em, por: nome(o.por) } : null;
+  const o = obj(v), em = o ? dataIso(o.gerado_em) : null;
+  return o && em ? { gerado_em: em, por: nome(o.por), ...(typeof o.base === 'string' && /^[0-9a-f]{16,64}$/.test(o.base) ? { base: o.base } : {}), ...(o.guardado === true ? { guardado: true as const } : {}) } : null;
 }
 export function normalizarJornada(card: number, value: unknown): EstadoJornada | null {
   const o = obj(value);

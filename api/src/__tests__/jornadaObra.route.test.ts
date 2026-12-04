@@ -277,6 +277,14 @@ const THIAGO = 'Bearer tk-thiago';
 const DIEGO = 'Bearer tk-diego';
 const AGORA = '2026-11-05T15:00:00.000Z';
 const get = (url: string, auth = NILCE) => request(app).get(`/gerador${url}`).set('Authorization', auth);
+/** A trava do servidor (04/12/2026): contrato e procuração só saem com a venda e o cliente confirmados. */
+const confirmarVenda = async (card: number, auth: string = GIOVANNA): Promise<void> => {
+  for (const chave of ['nome', 'endereco', 'placas', 'inversor', 'valor', 'pagamento']) {
+    const r = await request(app).post(`/gerador/jornada-solar/obra/${card}/confirmar`).set('Authorization', auth)
+      .send({ chave, confirmar: true, ...(chave === 'placas' || chave === 'inversor' ? { texto: '14 x Canadian 590 W' } : {}) });
+    expect(r.status, `confirmar ${chave}: ${JSON.stringify(r.body)}`).toBe(200);
+  }
+};
 const post = (url: string, corpo: unknown, auth = NILCE) => request(app).post(`/gerador${url}`).set('Authorization', auth).send(corpo as object);
 const put = (url: string, corpo: unknown, auth = NILCE) => request(app).put(`/gerador${url}`).set('Authorization', auth).send(corpo as object);
 
@@ -1400,6 +1408,7 @@ describe('a lista e o papel', () => {
   });
   it('conta fechada: o contrato guardado não é regravado (409) e `gerar_papeis` fica falso', async () => {
     h.cad = { nome: 'Marcos Vinícius Andrade', cpf_cnpj: '000.000.000-00', endereco: 'Rua Exemplo, 100', cidade: 'Uberlândia', uf: 'MG', endereco_ponto: 'Rua Exemplo, 100' };
+    await confirmarVenda(SOLAR);
     expect((await post(`/jornada-solar/obra/${SOLAR}/papel`, { tipo: 'contrato', empresa: { telefone: '(34) 90000-0000' } }, GIOVANNA)).status).toBe(200);
     const antes = JSON.stringify(privadaGravada(SOLAR)!.contrato);
     expect((await get(`/jornada-solar/obra/${SOLAR}`, GIOVANNA)).body.pode.gerar_papeis).toBe(true);
@@ -1432,6 +1441,7 @@ describe('a lista e o papel', () => {
 
   it('gerar o contrato grava as garantias, o kit e o emitente no `obra.json`', async () => {
     h.cad = { nome: 'Marcos Vinícius Andrade', cpf_cnpj: '000.000.000-00', endereco: 'Rua Exemplo, 100', cidade: 'Uberlândia', uf: 'MG', endereco_ponto: 'Rua Exemplo, 100, Uberlândia-MG' };
+    await confirmarVenda(SOLAR);
     const r2 = await post(`/jornada-solar/obra/${SOLAR}/papel`, { tipo: 'contrato', empresa: { telefone: '(34) 90000-0000' } }, GIOVANNA);
     expect(r2.status).toBe(200);
     expect(r2.body.aviso).toBeUndefined();

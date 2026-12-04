@@ -33,7 +33,8 @@ export type AcaoHistorico = typeof ACOES_HISTORICO[number];
 export type TipoPapel = 'contrato' | 'procuracao' | 'recibo';
 export const TIPOS_PAPEL: readonly TipoPapel[] = ['contrato', 'procuracao', 'recibo'];
 
-export interface PapelGerado { gerado_em: string; por: string }
+/** `base`: impressão digital dos dados na hora de gerar (ausente no papel antigo). `guardado`: a cópia do papel está no bucket (`papelGuardado.ts`). */
+export interface PapelGerado { gerado_em: string; por: string; base?: string; guardado?: true }
 export interface EtapaBase { aberta_em: string | null; concluida_em: string | null; concluida_por: string }
 /** Confirmação de um dado da etapa 1: `marca` é o hash do valor no momento (mudou o valor, a confirmação deixa de valer). */
 export interface Confirmacao { em: string; por: string; marca: string }
@@ -320,6 +321,8 @@ export interface EntradaItens {
   estado: EstadoJornada | null;
   /** O espelho do cartão do Trello (`trello_homolog:<card>`): só o que a etapa 3 precisa. Ausente = o item "parecer aprovado" fica por fazer (quando há cartão). */
   homolog?: { parecer_aprovado: boolean } | null;
+  /** O contrato ou a procuração gerados já não batem com os dados de agora (cliente, kit ou valor mudaram): o item volta a ficar por fazer. */
+  papelDesatualizado?: { contrato?: boolean; procuracao?: boolean };
 }
 
 export function valorPagamentoFecha(v: PrivadoJornada['venda']): boolean {
@@ -493,8 +496,8 @@ export function itensDaEtapa(n: number, f: EntradaItens): ItemEtapa[] {
     if (fin === 'proprio') itens.push({ chave: 'proposta_banco', bloco: 'venda', texto: 'Proposta de banco preenchida', feito: bancoPreenchido(f.obra?.banco) });
     // O papel assinado anexado prova que o papel existiu: obra antiga fez o papel fora do sistema e só anexou o assinado. O contrato feito fora da plataforma (`contrato_externo`) também fecha o item.
     itens.push(
-      { chave: 'papel_contrato', bloco: 'papeis', texto: 'Contrato gerado', feito: !!papeis?.contrato || tem('contrato_assinado') || tem('contrato_externo') },
-      { chave: 'papel_procuracao', bloco: 'papeis', texto: 'Procuração gerada', feito: !!papeis?.procuracao || tem('procuracao') },
+      { chave: 'papel_contrato', bloco: 'papeis', texto: 'Contrato gerado', feito: (!!papeis?.contrato && !f.papelDesatualizado?.contrato) || tem('contrato_assinado') || tem('contrato_externo') },
+      { chave: 'papel_procuracao', bloco: 'papeis', texto: 'Procuração gerada', feito: (!!papeis?.procuracao && !f.papelDesatualizado?.procuracao) || tem('procuracao') },
     );
     // Primeiro se pede a lista de documentos ao cliente, depois se anexa: cada item fecha quando o ARQUIVO existe (o tique de pedido continua
     // gravado em `etapas[1].pedidos`, mas não é mais item).
