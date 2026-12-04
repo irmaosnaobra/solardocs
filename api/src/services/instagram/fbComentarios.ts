@@ -385,6 +385,8 @@ export async function varrerComentariosFacebook(): Promise<{ respondidos: number
         await tratarHostil({
           canal: 'Facebook', commentId: c.id, quem: c.fromName || 'sem nome', texto: c.message, h,
           ocultar: (id) => ocultarComentarioFb(id, token),
+          // Mesmas travas do Instagram (só valem com IG_CLASSES_ON): 1 aviso por pessoa por dia, 12/h, teto de ocultar.
+          pessoa: String(c.fromId || c.id), contaId: `fb:${PAGE_ID}`,
         });
         continue;
       }
