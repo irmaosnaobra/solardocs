@@ -298,6 +298,60 @@ describe('tratarHostil: crítica e spam', () => {
   });
 });
 
+describe('ocultar automático só na NEXUS (sem IG_OCULTAR_HOSTIL)', () => {
+  const com = (texto: string, id = 'c1') => ({ id, text: texto, from: { id: 'P9', username: 'ana' }, media: { id: 'M1' } });
+  const rodar = async (texto: string, conta: IgConta) => {
+    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+    await handleComment(com(texto), conta);
+    const usadas = f.mock.calls.map(c => String(c[0]));
+    f.mockRestore();
+    return usadas.filter(u => u.includes('hide=true'));
+  };
+
+  it('NEXUS: xingamento oculta com o token da NEXUS', async () => {
+    const o = await rodar('Quem compra é trouxa', contaNX);
+    expect(o).toHaveLength(1);
+    expect(o[0]).toContain('tk-nx');
+    expect(o[0]).not.toContain('tk-io');
+  });
+
+  it('NEXUS: spam oculta com o token da NEXUS e não manda WhatsApp', async () => {
+    const o = await rodar('Привет, как дела', contaNX);
+    expect(o).toHaveLength(1);
+    expect(o[0]).toContain('tk-nx');
+    expect(sendWhatsApp).not.toHaveBeenCalled();
+  });
+
+  it('NEXUS: crítica NÃO oculta', async () => {
+    const o = await rodar('esses carros são vendidos a preço lixo lá fora', contaNX);
+    expect(o).toHaveLength(0);
+  });
+
+  it('NEXUS sem token: não oculta (e não usa o token da IO)', async () => {
+    const o = await rodar('Quem compra é trouxa', { ...contaNX, token: undefined as any });
+    expect(o).toHaveLength(0);
+  });
+
+  it('IO: xingamento NÃO oculta (como hoje)', async () => {
+    const o = await rodar('seus ladrões, golpe, otário', contaIO);
+    expect(o).toHaveLength(0);
+  });
+
+  it('IO com IG_OCULTAR_HOSTIL=true: oculta (como hoje)', async () => {
+    process.env.IG_OCULTAR_HOSTIL = 'true';
+    const o = await rodar('seus ladrões, golpe, otário', contaIO);
+    expect(o).toHaveLength(1);
+  });
+
+  it('tratarHostil direto: sempreOcultar oculta xingamento, mas não crítica', async () => {
+    const ocultar = vi.fn(async () => {});
+    await tratarHostil({ canal: 'x', commentId: 'c1', quem: '@x', texto: 't', h: { tipo: 'xingamento' }, ocultar, sempreOcultar: true });
+    expect(ocultar).toHaveBeenCalledTimes(1);
+    await tratarHostil({ canal: 'x', commentId: 'c2', quem: '@x', texto: 't', h: { tipo: 'critica' }, ocultar, sempreOcultar: true });
+    expect(ocultar).toHaveBeenCalledTimes(1);
+  });
+});
+
 // ── 5) IA só no que sobra ─────────────────────────────────────────────────────────────────────────────
 describe('IA de interesse só no que sobra (outra conta)', () => {
   const interesse = (conta: string | null) => linha('i', { ...(conta ? { conta_ig_id: conta } : {}), match_tipo: 'interesse', palavras_chave: ['preco'], ia_contexto: 'Minicarros.' });
