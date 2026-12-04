@@ -751,8 +751,9 @@ export async function handleComment(value: any, contaOuId?: IgConta | string): P
     await tratarHostil({
       canal: conta.padrao ? 'Instagram' : `Instagram (${conta.marca || conta.ig_user_id})`,
       commentId, quem: username ? '@' + username : 'sem @', texto: text, h: hostil,
-      // Outra conta oculta com o token DELA (o padrão de tratarHostil usaria o da IO).
+      // Outra conta oculta com o token DELA (o padrão de tratarHostil usaria o da IO). Pedido do dono (04/12/2026): ocultar automático só na NEXUS, sem depender de IG_OCULTAR_HOSTIL (sem token não há como ocultar).
       ...(!conta.padrao && conta.token ? { ocultar: (id: string) => ocultarComentario(id, conta.token!) } : {}),
+      sempreOcultar: !conta.padrao && !!conta.token,
     });
     return;
   }
@@ -1112,12 +1113,14 @@ export async function tratarHostil(p: {
   canal: string; commentId: string; quem: string; texto: string;
   h: { tipo?: string; termo?: string };
   ocultar?: (commentId: string) => Promise<void>;
+  /** Oculta mesmo sem IG_OCULTAR_HOSTIL (só a NEXUS usa; crítica continua sem ocultar). */
+  sempreOcultar?: boolean;
 }): Promise<void> {
   await logEvent('hostil', p.commentId, { canal: p.canal, quem: p.quem, texto: p.texto, tipo: p.h.tipo, termo: p.h.termo });
 
   let ocultado = false;
   // Crítica ao produto ("preço lixo") avisa o dono mas NÃO oculta: é opinião, não ofensa. Spam oculta como hoje, sem WhatsApp.
-  if (p.h.tipo !== 'critica' && (process.env.IG_OCULTAR_HOSTIL || '').trim() === 'true') {
+  if (p.h.tipo !== 'critica' && (p.sempreOcultar || (process.env.IG_OCULTAR_HOSTIL || '').trim() === 'true')) {
     try {
       if (p.ocultar) { await p.ocultar(p.commentId); ocultado = true; }
       else {
