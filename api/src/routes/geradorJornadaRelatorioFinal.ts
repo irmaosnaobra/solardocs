@@ -7,7 +7,8 @@ import { lerCadastro } from '../services/gerador/cadastroVenda';
 import { lerProposta } from '../services/gerador/dossieVenda';
 import { assinarVarios } from '../services/gerador/docsClienteBanco';
 import { gravarArquivoBruto, gravarJsonBruto } from '../services/gerador/cadastroVendaBanco';
-import { lerJornadaComVersao } from '../services/gerador/jornadaSolarBanco';
+import { lerJornadaComVersao, lerPrivadoJornada } from '../services/gerador/jornadaSolarBanco';
+import { kitEfetivo } from '../services/gerador/kitEditado';
 import { lerObraPrivada } from '../services/gerador/jornadaObraBanco';
 import { rateioDoCadastro } from '../services/gerador/jornadaSolar';
 import { equipamentoDaProposta } from '../services/gerador/trelloVendaSolar';
@@ -32,7 +33,7 @@ export interface QuemGera { nome: string; socio: boolean; card: CardVendido }
 const ddmmaaaa = (iso: string): string => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
 const FOTOS_DA_VISTORIA: ReadonlyArray<[string, string]> = [['fachada', 'Fachada'], ['padrao', 'Padrão de entrada'], ['disjuntor', 'Disjuntor'], ['medidor', 'Medidor']];
 /** Slots que NUNCA entram no relatório final, mesmo que apareçam no catálogo: o contrato assinado e o recibo; `outros` (conteúdo desconhecido) também fica fora. */
-const SLOTS_FORA_DO_FINAL: ReadonlySet<string> = new Set(['contrato_assinado', 'recibo', 'outros']);
+const SLOTS_FORA_DO_FINAL: ReadonlySet<string> = new Set(['contrato_assinado', 'contrato_externo', 'recibo', 'outros']);
 
 /** Monta a entrada do relatório (HTML por `relatorioFinalHtml`). Erros de leitura sobem. */
 export async function entradaDoRelatorio(g: QuemGera, larguraFoto: '31%' | '15%' = '31%'): Promise<EntradaRelatorio> {
@@ -44,7 +45,10 @@ export async function entradaDoRelatorio(g: QuemGera, larguraFoto: '31%' | '15%'
     lerObraPrivada(card.id).catch((e) => { logErro('obra', e); return null; }), lerJornadaComVersao(card.id),
   ]);
   const proposta = lig.proposta ? await lerProposta(lig.proposta).catch((e) => { logErro('proposta', e); return null; }) : null;
-  const equipProp = proposta ? equipamentoDaProposta({ qtd_placas: proposta.qtd_placas, inversor: proposta.inversor, qtd_inversor: proposta.qtd_inversor, dados: proposta.dados }) : null;
+  const equipProposta = proposta ? equipamentoDaProposta({ qtd_placas: proposta.qtd_placas, inversor: proposta.inversor, qtd_inversor: proposta.qtd_inversor, dados: proposta.dados }) : null;
+  // O kit editado da venda (a venda real) vale sobre a proposta: o relatório leva o que foi vendido. O kit não é dinheiro.
+  const kitDaVenda = (await lerPrivadoJornada(card.id).catch((e) => { logErro('privado da jornada', e); return null; }))?.venda?.kit;
+  const equipProp = kitEfetivo(equipProposta, kitDaVenda);
   const planilha = await equipamentoDoCardParaRelatorio(g.nome, g.socio, card, lig).catch((e) => { logErro('equipamento', e); return null; });
   const emitidoEm = new Date().toISOString();
   const rel = montarRelatorio({ linha: 'vendasolar', codigo: lig.venda ?? String(card.id), cliente: ctx.cliente, emitidoEm, dados: dadosVendaSolar(cad, planilha, ctx.cliente), documentos: [] });
@@ -85,7 +89,7 @@ export async function entradaDoRelatorio(g: QuemGera, larguraFoto: '31%' | '15%'
   const ex = estado?.etapas[1].excedente ?? null;
   return {
     cliente: ctx.cliente, codigo: lig.venda, emitidoEm, secoes: rel.secoes as EntradaRelatorio['secoes'],
-    kit: kitVendido(equipProp, proposta ? (proposta.dados as Record<string, unknown>).kwp : null, estado?.etapas[1].kit_texto),
+    kit: kitVendido(equipProposta, proposta ? (proposta.dados as Record<string, unknown>).kwp : null, estado?.etapas[1].kit_texto, kitDaVenda),
     // O kit comprado (a Compra da obra, com fornecedor e NF) ao lado do vendido; sem compra, `null` e o relatório sai como antes.
     kitComprado: obra ? kitComprado(equipamentoFinal(obra.compra.itens, equipProp, obra.compra.documentos, obra.entrega.monitoramento.serie, obra.compra.compras)) : null,
     excedente: { tem: ex === null ? null : ex === 'sim', linhas: cad && ex === 'sim' ? rateioDoCadastro(cad as never).map((l) => ({ papel: l.papel, uc: l.uc, titular: l.titular, pct: l.pct })) : [] },

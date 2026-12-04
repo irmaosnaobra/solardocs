@@ -15,6 +15,7 @@ import { nomeSimples } from './solarObras';
 import { lerJsonBruto, gravarJsonBruto, comTrava } from './cadastroVendaBanco';
 import { marcaIa } from './jornadaSolarMarcaIa';
 import { normalizarLiberacoes } from './jornadaLiberacao';
+import { normalizarKit } from './kitEditado';
 import {
   ACOES_HISTORICO, CHAVES_CONFIRMAR, CHAVES_PEDIDO, FALHAS_NUMERO, FINANCIAMENTOS, FORMAS_PAGAMENTO, MOTIVOS_ESPERA, type TipoFinanciamento,
   type AcaoHistorico, type Confirmacao, type EstadoJornada, type FalhaNumero, type FormaPagamento, type MotivoEspera, type PapelGerado, type PrivadoJornada,
@@ -296,6 +297,7 @@ export function normalizarPrivado(value: unknown): PrivadoJornada {
       if (!eo || !em) continue;
       editado.push({ em, por: nome(eo.por), campos: (Array.isArray(eo.campos) ? eo.campos : []).filter((c): c is string => typeof c === 'string').map((c) => txt(c, 30)).slice(0, 10) });
     }
+    const kit = normalizarKit(v.kit);
     venda = {
       valor_centavos: valor,
       pagamento,
@@ -306,6 +308,7 @@ export function normalizarPrivado(value: unknown): PrivadoJornada {
       combinado_por: nome(v.combinado_por),
       combinado_em: dataIso(v.combinado_em) ?? '',
       editado: editado.slice(-30),
+      ...(kit ? { kit } : {}),
       ...marcaIa(v.ia),
     };
   }

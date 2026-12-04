@@ -83,7 +83,7 @@ describe('catálogo da vendasolar', () => {
     expect(cat.map((i) => i.chave)).toEqual([
       'documento_titular', 'comprovante_endereco_comprador', 'documento_titular_uc', 'documento_financiamento', 'comprovante_endereco_financiamento',
       'documento_outra_pessoa', 'documento_avalista', 'comprovante_endereco_avalista', 'conta_luz', 'conta_luz_beneficiaria', 'documento_imovel', 'fachada', 'padrao', 'disjuntor', 'medidor',
-      'datasheet_modulo', 'datasheet_inversor', 'kmz', 'contrato_assinado', 'procuracao', 'orcamento',
+      'datasheet_modulo', 'datasheet_inversor', 'kmz', 'contrato_assinado', 'contrato_externo', 'procuracao', 'orcamento',
       'art', 'art_comprovante', 'projeto_comprovante', 'protocolo', 'parecer_acesso',
       'cert_modulo', 'cert_inversor', 'log_documento', 'log_conferencia', 'log_avaria', 'log_assinatura', 'obra_foto', 'ent_vista_geral', 'ent_arranjo', 'ent_inversor', 'ent_quadro', 'ent_aterramento', 'ent_padrao', 'ent_etiquetas', 'ent_local_limpo', 'ent_termo_assinado', 'ent_extra', 'lib_pedido', 'lib_vistoria', 'lib_medidor', 'lib_liberacao', 'lib_exigencia', 'pos_geracao', 'pos_conta', 'outros',
     ]);
@@ -119,7 +119,7 @@ describe('catálogo da vendasolar', () => {
   it('vários: contratante, titular da homologação, financiamento, avalista, outra pessoa, beneficiária, imóvel e outros; os demais aceitam um só', () => {
     const varios = cat.filter((i) => i.varios).map((i) => i.chave).sort();
     expect(varios).toEqual([
-      'cert_inversor', 'cert_modulo', 'conta_luz_beneficiaria', 'datasheet_inversor', 'datasheet_modulo', 'documento_avalista', 'documento_financiamento', 'documento_imovel', 'documento_outra_pessoa', 'documento_titular', 'documento_titular_uc', 'ent_extra', 'lib_exigencia',
+      'cert_inversor', 'cert_modulo', 'conta_luz_beneficiaria', 'contrato_externo', 'datasheet_inversor', 'datasheet_modulo', 'documento_avalista', 'documento_financiamento', 'documento_imovel', 'documento_outra_pessoa', 'documento_titular', 'documento_titular_uc', 'ent_extra', 'lib_exigencia',
       'log_assinatura', 'log_avaria', 'log_conferencia', 'log_documento', 'obra_foto', 'outros',
     ]);
     // O álbum da obra aceita 400 fotos e o teto da venda solar é 600; os outros catálogos seguem em 100.
@@ -350,11 +350,13 @@ describe('leitura por IA da vendasolar', () => {
   });
   it('o prompt cobre cada item do catálogo, a média do consumo, as vagas de beneficiária e não pede o percentual', () => {
     // Os 5 itens da homologação (Jornada, fase 1) não são lidos pela IA: ficam fora do prompt.
-    const naoLidos = ['kmz', 'art', 'art_comprovante', 'projeto_comprovante', 'protocolo', 'parecer_acesso', 'cert_modulo', 'cert_inversor', 'log_documento', 'log_conferencia', 'log_avaria', 'log_assinatura', 'obra_foto', 'ent_vista_geral', 'ent_arranjo', 'ent_inversor', 'ent_quadro', 'ent_aterramento', 'ent_padrao', 'ent_etiquetas', 'ent_local_limpo', 'ent_termo_assinado', 'ent_extra', 'lib_pedido', 'lib_vistoria', 'lib_medidor', 'lib_liberacao', 'lib_exigencia', 'pos_geracao', 'pos_conta'];
+    const naoLidos = ['kmz', 'contrato_externo', 'art', 'art_comprovante', 'projeto_comprovante', 'protocolo', 'parecer_acesso', 'cert_modulo', 'cert_inversor', 'log_documento', 'log_conferencia', 'log_avaria', 'log_assinatura', 'obra_foto', 'ent_vista_geral', 'ent_arranjo', 'ent_inversor', 'ent_quadro', 'ent_aterramento', 'ent_padrao', 'ent_etiquetas', 'ent_local_limpo', 'ent_termo_assinado', 'ent_extra', 'lib_pedido', 'lib_vistoria', 'lib_medidor', 'lib_liberacao', 'lib_exigencia', 'pos_geracao', 'pos_conta'];
     for (const i of CATALOGO.vendasolar.filter((x) => x.chave !== 'outros' && !naoLidos.includes(x.chave))) {
       expect(SISTEMA_CADASTRO_SOLAR, i.chave).toContain(`"${i.chave}":`);
       expect(DESCRICAO_DOS_ITENS_SOLAR[i.chave], i.chave).toBeTruthy();
     }
+    expect(SISTEMA_CADASTRO_SOLAR).not.toContain('contrato_externo');   // o contrato feito fora da plataforma não é lido nem classificado pela IA
+    expect(SLOTS_LIDOS_SOLAR).not.toContain('contrato_externo');
     expect(SISTEMA_CADASTRO_SOLAR).toContain('consumo_medio_kwh');
     expect(SISTEMA_CADASTRO_SOLAR).toContain('MÉDIA');
     expect(SISTEMA_CADASTRO_SOLAR).toContain('benef_5_');

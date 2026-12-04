@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────
 import { assinarArquivoBruto, lerJsonBruto } from './cadastroVendaBanco';
 import type { EquipamentoProposta } from './trelloVendaSolar';
+import { kitEfetivo, type KitEditado } from './kitEditado';
 import type { VistoriaObra } from './jornadaObra';
 import type { EquipamentoFinal, EquipLinha } from './equipamentoFinal';
 
@@ -24,13 +25,19 @@ export interface KitVendido {
   placas: string; inversor: string; kwp: number | null; faltando: Array<'placas' | 'inversor'>;
   /** Os itens que vieram do texto escrito à mão (`kit_texto`): a tela mostra o texto com Editar. */
   manual: Array<'placas' | 'inversor'>;
+  /** Os itens que vieram do kit EDITADO da venda (`venda.kit`, a venda real): valem mais que a proposta e que o texto. */
+  editado: Array<'placas' | 'inversor'>;
 }
 
 /**
- * O kit vendido: placas e inversor vêm da proposta ligada ou, se ela não traz quantidade e marca, do texto escrito à mão (`kitTexto`).
- * `faltando` lista o que não tem dado completo nem texto. `kwpDados` é o kWp gravado na proposta, se houver. Sem proposta, só o texto.
+ * O kit vendido, item a item: o kit editado da venda (`kitEditado`) > a proposta ligada completa > o texto escrito à mão (`kitTexto`) > a proposta incompleta.
+ * `faltando` lista o que não tem dado completo nem texto. `kwpDados` é o kWp gravado na proposta, se houver. Sem proposta, só o texto ou o kit editado.
+ * Com as placas editadas o kWp é quantidade x potência da edição (ou da proposta, se o modelo é o mesmo); sem potência conhecida fica null, nunca o kWp velho da proposta.
  */
-export function kitVendido(e: EquipamentoProposta | null, kwpDados: unknown, kitTexto?: { placas?: string; inversor?: string } | null): KitVendido {
+export function kitVendido(
+  proposta: EquipamentoProposta | null, kwpDados: unknown, kitTexto?: { placas?: string; inversor?: string } | null, kitEditado?: KitEditado | null,
+): KitVendido {
+  const e = kitEfetivo(proposta, kitEditado);
   const q = (n: number | null): string => (n ? `${n} × ` : '');
   const daProposta = {
     // A potência só entra se o nome do modelo ainda não a traz ("Canadian 550 W" + 550 W vira "550 W 550 W"): a mesma guarda de `docsCliente`.
@@ -41,7 +48,9 @@ export function kitVendido(e: EquipamentoProposta | null, kwpDados: unknown, kit
   const texto = (k: 'placas' | 'inversor'): string => (kitTexto?.[k] ?? '').trim();
   const faltando: Array<'placas' | 'inversor'> = [];
   const manual: Array<'placas' | 'inversor'> = [];
+  const editado: Array<'placas' | 'inversor'> = [];
   const escolhe = (k: 'placas' | 'inversor'): string => {
+    if (kitEditado?.[k]) { editado.push(k); return daProposta[k]; }
     if (completo[k]) return daProposta[k];
     if (texto(k)) { manual.push(k); return texto(k); }
     faltando.push(k);
@@ -50,8 +59,9 @@ export function kitVendido(e: EquipamentoProposta | null, kwpDados: unknown, kit
   const placas = escolhe('placas');
   const inversor = escolhe('inversor');
   const dados = Number(kwpDados);
-  const kwp = Number.isFinite(dados) && dados > 0 ? dados : (e?.qtdPlacas && e.potPlaca ? Math.round(e.qtdPlacas * e.potPlaca) / 1000 : null);
-  return { placas, inversor, kwp, faltando, manual };
+  const calculado = e?.qtdPlacas && e.potPlaca ? Math.round(e.qtdPlacas * e.potPlaca) / 1000 : null;
+  const kwp = kitEditado?.placas ? calculado : (Number.isFinite(dados) && dados > 0 ? dados : calculado);
+  return { placas, inversor, kwp, faltando, manual, editado };
 }
 
 /** O kit COMPRADO (o equipamento final): uma linha por item com fornecedor e documento, e o que mudou em relação ao contrato. Sem dinheiro. */

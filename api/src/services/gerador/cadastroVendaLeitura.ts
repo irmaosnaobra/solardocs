@@ -40,6 +40,8 @@ export const SLOTS_LIDOS: readonly string[] = CATALOGO.eletroposto.filter((i) =>
 /** Datasheet é ficha do fabricante, não documento de pessoa: a IA não lê e não gasta vaga do teto de arquivos lidos. */
 const SLOTS_NAO_LIDOS_SOLAR: ReadonlySet<string> = new Set([
   'datasheet_modulo', 'datasheet_inversor', 'kmz',
+  // Contrato feito fora da plataforma (etapa 1): a IA não o lê e não preenche a venda a partir dele.
+  'contrato_externo',
   // Pós-venda e álbum da conclusão (19/11/2026): a primeira conta depois da liberação não é a conta da unidade geradora.
   'pos_geracao', 'pos_conta', 'ent_extra',
   // Jornada, fase 1: papel de homologação e comprovante não são lidos pela IA.
@@ -156,7 +158,7 @@ const camposPedidosDa = (linha: LinhaLeitura): readonly string[] => (linha === '
 
 /** As chaves do catálogo que valem como "tipo" de um arquivo (todas menos `outros`), com o nome de cada uma. */
 const TIPOS_DO_CATALOGO = CATALOGO.eletroposto.filter((i) => i.chave !== 'outros');
-const TIPOS_DO_CATALOGO_SOLAR = CATALOGO.vendasolar.filter((i) => i.chave !== 'outros');
+const TIPOS_DO_CATALOGO_SOLAR = CATALOGO.vendasolar.filter((i) => i.chave !== 'outros' && i.chave !== 'contrato_externo');
 const tiposDa = (linha: LinhaLeitura) => (linha === 'vendasolar' ? TIPOS_DO_CATALOGO_SOLAR : TIPOS_DO_CATALOGO);
 const TIPOS_PARA_O_PROMPT = TIPOS_DO_CATALOGO.map((i) => `"${i.chave}" (${i.rotulo})`).join(', ');
 

@@ -209,7 +209,7 @@ describe('fornecedor e documento no equipamento final', () => {
 describe('relatório final: "Kit comprado" ao lado do "Kit vendido"', () => {
   const base = (o: Partial<EntradaRelatorio> = {}): EntradaRelatorio => ({
     cliente: 'Ana Souza', codigo: '#0061', emitidoEm: '2026-12-03T12:00:00.000Z', secoes: [],
-    kit: { placas: '14 × Canadian CS7N 590 W', inversor: '1 × Growatt 10K', kwp: 8.26, faltando: [], manual: [] },
+    kit: { placas: '14 × Canadian CS7N 590 W', inversor: '1 × Growatt 10K', kwp: 8.26, faltando: [], manual: [], editado: [] },
     excedente: { tem: null, linhas: [] }, vistoria: [], documentos: [], fotos: [], larguraFoto: '31%', ...o,
   });
   const compraDeVerdade = (): ReturnType<typeof equipamentoFinal> => equipamentoFinal([

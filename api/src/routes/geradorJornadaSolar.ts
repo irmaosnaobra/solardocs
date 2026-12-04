@@ -49,6 +49,7 @@ import { podeLerTudo } from '../services/gerador/leituraGravacao';
 import { SEM_LEITURA, leituraDaObra } from '../services/gerador/leituraPendente';
 import { kitVendido, lerRelatorioFinal } from '../services/gerador/relatorioFinal';
 import { equipamentoFinal } from '../services/gerador/equipamentoFinal';
+import { MSG_POTENCIA_PLACAS, aplicarPatchKit, faltaPotencia, kitEfetivo, kitIgual, lerPatchKit } from '../services/gerador/kitEditado';
 import { lerAjustes, lerResumoDoDinheiro } from '../services/gerador/jornadaDinheiroBanco';
 import { podeVerValorDaObra } from '../services/gerador/jornadaDinheiro';
 import { CAMPOS_CONTRATO, bancoSemValor, etapaAtualCompleta, obraMaterializada, type CompraObra, type ContratoObra, type DocumentoCompra, type EstadoObra, type ItemCompra } from '../services/gerador/jornadaObra';
@@ -240,7 +241,7 @@ function vendaOrigem(v: PrivadoJornada['venda']): Record<'valor' | 'pagamento' |
 
 /** A venda sem o dinheiro: fica o que a tela usa de quem não vê valor (prazo, kit e quem combinou, quando). */
 function vendaSemDinheiro(v: PrivadoJornada['venda']): Record<string, unknown> | null {
-  return v ? { prazo_prometido: v.prazo_prometido, kit_confirmado: v.kit_confirmado, combinado_por: v.combinado_por, combinado_em: v.combinado_em } : null;
+  return v ? { prazo_prometido: v.prazo_prometido, kit_confirmado: v.kit_confirmado, combinado_por: v.combinado_por, combinado_em: v.combinado_em, ...(v.kit ? { kit: v.kit } : {}) } : null;
 }
 
 const vendedorDe = (card: CardVendido, estado: EstadoJornada | null): string => nomeSimples(card.vendedor_nome) || estado?.vendedor || '';
@@ -731,10 +732,10 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
       },
       protocolo: l.estado?.etapas[3].protocolo ?? null, engenheiro: l.estado?.etapas[3].engenheiro ?? null,
       excedente: l.estado?.etapas[1].excedente ?? null,
-      // O kit que foi VENDIDO (a proposta ligada), para a Fase 1 mostrar: texto das placas e do inversor e o kWp; null sem proposta.
-      kit_vendido: kitVendido(equip, kwpDados, l.estado?.etapas[1].kit_texto),
+      // O kit que foi VENDIDO (o kit editado da venda > a proposta ligada > o texto), para a Fase 1 mostrar: texto das placas e do inversor, o kWp e `editado` (o que veio da edição).
+      kit_vendido: kitVendido(equip, kwpDados, l.estado?.etapas[1].kit_texto, l.privado?.venda?.kit),
       // O equipamento FINAL (o Resumo): o que foi comprado quando há item comprado, senão a proposta (`origem` e `etiqueta` dizem qual). Sem valor de dinheiro.
-      equipamento_final: equipamentoFinal(l.obra?.itens ?? [], equip, l.obra?.documentos ?? [], l.obra?.serie ?? '', l.obra?.compras ?? []),
+      equipamento_final: equipamentoFinal(l.obra?.itens ?? [], kitEfetivo(equip, l.privado?.venda?.kit), l.obra?.documentos ?? [], l.obra?.serie ?? '', l.obra?.compras ?? []),
       // Etapa 1: o que está confirmado (só com a marca em dia), os pedidos ao cliente ticados, a resposta do financiamento, a % da vistoria e a
       // conferência de CPF do excedente (ok null = sem CPF dos dois lados; a regra de nome decide).
       // O que o formulário de vistoria e a proposta de banco da etapa 1 precisam (o mesmo `dados`, `versoes` e `pode.secoes` do GET .../fase2): os PUTs
@@ -755,7 +756,7 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
       trello_auto: estadoTrelloAuto(entradaDe(l, l.estado), !!l.lig.venda),
       papeis: l.estado?.etapas[2].papeis ?? { contrato: null, procuracao: null, recibo: null },
       rateio_conferido: l.estado?.etapas[3].rateio ?? null,
-      slots: Object.fromEntries(['fachada', 'padrao', 'disjuntor', 'medidor', 'conta_luz', 'documento_titular', 'documento_titular_uc', 'contrato_assinado', 'procuracao',
+      slots: Object.fromEntries(['fachada', 'padrao', 'disjuntor', 'medidor', 'conta_luz', 'documento_titular', 'documento_titular_uc', 'contrato_assinado', 'contrato_externo', 'procuracao',
         'conta_luz_beneficiaria', 'datasheet_modulo', 'datasheet_inversor', 'kmz', 'art', 'art_comprovante', 'projeto_comprovante', 'protocolo', 'parecer_acesso'].map((s) => [s === 'documento_titular' ? 'documento' : s, l.slots.has(s)])),
       // Link do endereço no lugar do KMZ (01/12/2026): `slots.kmz` já vem true com ele.
       links: Object.fromEntries(Object.entries(l.links).map(([k, v]) => [k, { url: v.url, em: v.em }])),
@@ -853,6 +854,9 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
   const prazo = b.prazo_prometido === undefined || b.prazo_prometido === null ? '' : textoLimpo(b.prazo_prometido, MAX_PRAZO);
   const nota = b.nota === undefined || b.nota === null ? '' : textoLimpo(b.nota, MAX_NOTA, true);
   if (desconto === undefined || prazo === null || nota === null || (b.kit_confirmado !== undefined && typeof b.kit_confirmado !== 'boolean')) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
+  // O kit editado (a venda real): ausente = não mexe no que está gravado; `placas: null` ou `inversor: null` remove só aquele item.
+  const patchKit = b.kit === undefined ? undefined : lerPatchKit(b.kit);
+  if (patchKit === null) { res.status(400).json({ ok: false, error: 'Confira o kit: quantidade de 1 a 9999, modelo de 1 a 120 letras e potência de 1 a 2000 W.' }); return; }
   try {
     const l = await ler(g, false);
     const pode = podeDe(g, l, posicaoDe(l));
@@ -872,10 +876,20 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
     if (!pode.editar_venda) {
       // Quem corrige o kit mas não edita a venda também aperta "Confirmar a venda": se o corpo vem IGUAL ao gravado (nada de dinheiro, prazo, nota nem kit mudou), é um 200 sem gravar.
       const igual = !!venda0 && venda0.valor_centavos === valor && pagamentoIgual(venda0.pagamento, pagamento) && venda0.desconto_centavos === desconto
-        && venda0.prazo_prometido === prazo && venda0.nota === nota && venda0.kit_confirmado === kitPedido;
+        && venda0.prazo_prometido === prazo && venda0.nota === nota && venda0.kit_confirmado === kitPedido
+        && kitIgual(venda0.kit, aplicarPatchKit(venda0.kit, patchKit));
       if (igual && pode.confirmar) { res.json({ ok: true, venda: venda0 }); return; }
       res.status(403).json({ ok: false, error: 'Você não pode editar o valor desta venda agora.' }); return;
     }
+    // Placas editadas de outro modelo (ou sem proposta com modelo) exigem a potência: sem ela o kWp do contrato ficaria em branco.
+    if (patchKit?.placas) {
+      const prop = l.lig.proposta ? await lerProposta(l.lig.proposta).catch((): null => null) : null;
+      const equipProp = prop ? equipamentoDaProposta({ qtd_placas: prop.qtd_placas, inversor: prop.inversor, qtd_inversor: prop.qtd_inversor, dados: prop.dados }) : null;
+      if (faltaPotencia(patchKit.placas, equipProp)) { res.status(400).json({ ok: false, error: MSG_POTENCIA_PLACAS }); return; }
+    }
+    // Kit mudou com o contrato já gerado: o contrato guardado ficou com o kit de antes. Só avisa (não regera nada sozinho).
+    const kitMudou = !kitIgual(venda0?.kit, aplicarPatchKit(venda0?.kit, patchKit));
+    const contratoGerado = kitMudou && (!!l.estado?.etapas[2].papeis.contrato || !!(await lerObraPrivada(g.id).catch((): null => null))?.contrato);
     const agora = new Date().toISOString();
     const completoAntes = blocoVendaCompleto(l.lig, l.privado);
     const novo = await mudarPrivadoJornada(g.id, g.nome, (p) => {
@@ -884,6 +898,8 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
         valor_centavos: valor, pagamento, desconto_centavos: desconto, prazo_prometido: prazo, nota, kit_confirmado: kitPedido,
         combinado_por: ant?.combinado_por || g.nome, combinado_em: ant?.combinado_em || agora, editado: ant?.editado ?? [],
       };
+      const kitNovo = aplicarPatchKit(ant?.kit, patchKit);
+      if (kitNovo) venda.kit = kitNovo;
       if (ant) {
         const campos: string[] = [];
         // Quem salva a venda aceita o que a leitura por IA gravou: `venda` é montada sem a marca `ia` (os dados passam a valer como da pessoa).
@@ -893,6 +909,9 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
         if (ant.prazo_prometido !== prazo) campos.push('prazo');
         if (ant.nota !== nota) campos.push('nota');
         if (ant.kit_confirmado !== kitPedido) campos.push('kit');
+        // O kit editado entra por item (como valor e pagamento): 'placas' e 'inversor' (o 'kit' acima é a confirmação antiga).
+        if (JSON.stringify(ant.kit?.placas ?? null) !== JSON.stringify(kitNovo?.placas ?? null)) campos.push('placas');
+        if (JSON.stringify(ant.kit?.inversor ?? null) !== JSON.stringify(kitNovo?.inversor ?? null)) campos.push('inversor');
         if (campos.length) venda.editado = [...venda.editado, { em: agora, por: g.nome, campos }].slice(-30);
       }
       return { ...p, venda };
@@ -908,6 +927,7 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
     await marcarVendaCompleta(g.id, g.nome, completoAntes);
     // Kit confirmado pode ter completado o bloco equipamento da etapa 3: o cartão do Trello sai sozinho (segundo plano, idempotente).
     if (kitPedido) dispararTrelloAutomatico(g.card, { nome: g.nome, socio: g.socio });
+    if (contratoGerado) aviso = [aviso, 'O contrato já foi gerado antes desta mudança no kit. Gere o contrato de novo.'].filter(Boolean).join(' ');
     res.json({ ok: true, venda: novo.venda, ...(aviso ? { aviso } : {}) });
   } catch (err) {
     falhou(res, 'venda', err);
@@ -1358,7 +1378,11 @@ export function camposDoContratoDaObra(
   l: { proposta: Leitura['proposta'] }, v: (k: string) => string, venda: PrivadoJornada['venda'],
 ): Record<string, string | number> {
   const prop = l.proposta;
-  const equip = prop ? equipamentoDaProposta({ qtd_placas: prop.qtd_placas, inversor: prop.inversor, qtd_inversor: prop.qtd_inversor, dados: prop.dados }) : null;
+  // O kit VENDIDO: o kit editado da venda (a venda real) por cima da proposta ligada, item a item. Sem edição, é a proposta, como sempre foi.
+  const daProposta = prop ? equipamentoDaProposta({ qtd_placas: prop.qtd_placas, inversor: prop.inversor, qtd_inversor: prop.qtd_inversor, dados: prop.dados }) : null;
+  const equip = kitEfetivo(daProposta, venda?.kit);
+  // A geração prometida (`mediaMensalGerada`) é a do sistema da PROPOSTA: com placas editadas que mudam o kWp (quantidade ou potência), vai em branco em vez de prometer a do sistema anterior.
+  const kwpMudou = !!venda?.kit?.placas && (equip?.qtdPlacas !== daProposta?.qtdPlacas || equip?.potPlaca !== daProposta?.potPlaca);
   const dados = (prop?.dados ?? {}) as Record<string, unknown>;
   const kwp = equip?.qtdPlacas && equip.potPlaca ? equip.qtdPlacas * equip.potPlaca / 1000 : null;
   const gen = Number(dados.mediaMensalGerada);
@@ -1371,7 +1395,7 @@ export function camposDoContratoDaObra(
     prazo_projeto_dias: '5', prazo_aprovacao_dias: '40', prazo_instalacao_dias: String(dados.prazoInstalacao ?? '10'),
     garantia_modulos_anos: String(dados.garPaineis ?? '25'), garantia_inversor_anos: String(dados.garInv ?? '10'),
     garantia_instalacao_anos: String(dados.garInstalacao ?? '1'), garantia_instalacao_unidade: 'anos',
-    geracao_media_kwh: Number.isFinite(gen) && gen > 0 ? String(Math.round(gen)) : '',
+    geracao_media_kwh: !kwpMudou && Number.isFinite(gen) && gen > 0 ? String(Math.round(gen)) : '',
     foro_cidade: 'Uberlândia', endereco_instalacao: v('endereco_ponto'), versao_garantia: 2, garantia_resposta_dias: '2',
   };
 }
@@ -1467,7 +1491,7 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
       ...empresa, nome: 'AIOROS LTDA', cnpj: '63.636.043/0001-88', nome_fantasia: 'AIOROS GROUP LTDA', cidade: empresa.cidade || 'Uberlândia', uf: empresa.uf || 'MG',
     };
     const prop = l.proposta;
-    const equip = prop ? equipamentoDaProposta({ qtd_placas: prop.qtd_placas, inversor: prop.inversor, qtd_inversor: prop.qtd_inversor, dados: prop.dados }) : null;
+    const equip = kitEfetivo(prop ? equipamentoDaProposta({ qtd_placas: prop.qtd_placas, inversor: prop.inversor, qtd_inversor: prop.qtd_inversor, dados: prop.dados }) : null, venda?.kit);   // o kWp do recibo é o do kit vendido
     const dados = (prop?.dados ?? {}) as Record<string, unknown>;
     const ano = new Date().getFullYear();
     let texto: string;

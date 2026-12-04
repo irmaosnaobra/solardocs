@@ -1153,6 +1153,26 @@ describe('prévia', () => {
     expect(JSON.stringify([...h.linhas.entries()])).toBe(antes);
     expect(h.dossie.size).toBe(3);
   });
+  it('kit editado da venda: a descrição do cartão traz o kit EDITADO (a engenharia homologa o que o contrato diz); sem edição, igual a antes', async () => {
+    venda201();
+    const sem = await trello(201, { previa: true });
+    expect(sem.body.descricao).toContain('**18 - Canadian CS7N 600W**');
+    const privado = (kit: unknown) => h.cad.set('vendasolar/201.jornada.json', Buffer.from(JSON.stringify({
+      v: 1, cancelamento: null, descancelamentos: [], trazidas: [],
+      venda: { valor_centavos: 100, pagamento: [{ forma: 'pix', valor_centavos: 100, obs: '' }], desconto_centavos: null, prazo_prometido: 'x', nota: '', kit_confirmado: false, combinado_por: 'nilce', combinado_em: '2026-10-20T10:00:00.000Z', editado: [], ...(kit ? { kit } : {}) },
+    })));
+    privado(undefined);   // venda gravada, sem edição: a mesma descrição de antes
+    expect((await trello(201, { previa: true })).body.descricao).toBe(sem.body.descricao);
+    privado({ placas: { qtd: 10, modelo: 'Jinko Tiger', potencia_w: 550 }, inversor: { qtd: 2, modelo: 'SAJ 5K' } });
+    const com = await trello(201, { previa: true });
+    expect(com.body.descricao).toContain('**10 - Jinko Tiger 550W**');
+    expect(com.body.descricao).toContain('**2 - SAJ 5K**');
+    expect(com.body.descricao).not.toContain('Canadian CS7N');
+    privado({ inversor: { qtd: 2, modelo: 'SAJ 5K' } });   // só o inversor editado: as placas seguem as da proposta
+    const so = await trello(201, { previa: true });
+    expect(so.body.descricao).toContain('**18 - Canadian CS7N 600W**');
+    expect(so.body.descricao).toContain('**2 - SAJ 5K**');
+  });
   it('de um cartão que já existe: comentário no lugar da descrição, o que marcaria, e sem escrever', async () => {
     venda201();
     const id = idFixo(3);
