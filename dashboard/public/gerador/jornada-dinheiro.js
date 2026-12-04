@@ -66,7 +66,7 @@
     var d = O().dados; var e = d && d.etapas && d.etapas[n - 1];
     return e ? e.nome : '';
   }
-  /** O nome da etapa como a página do cliente mostra (19/11/2026): a etapa 1 da api são os passos 1 e 2, e assim por diante. */
+  /** O nome da etapa como a página do cliente mostra (04/12/2026): a etapa 1 da api é o passo 1, a 2 os passos 2 e 3, e assim por diante. */
   function rotEtapa(n) { var h = H(); return h.rotEtapa ? h.rotEtapa(n) : 'Etapa ' + n + (nomeEtapa(n) ? ' · ' + nomeEtapa(n) : ''); }
 
   var TIPOS_LIDOS = { pix: 'Pix', ted: 'TED', boleto: 'Boleto', cartao: 'Cartão', dinheiro: 'Dinheiro', recibo: 'Recibo', nota_fiscal: 'Nota fiscal', cupom: 'Cupom' };
@@ -650,7 +650,7 @@
         var le = h.el('label', 'jor-din-etapa', 'Etapa');
         refs.etapa_in = h.el('select', 'jor-sel'); refs.etapa_in.name = 'etapa';
         var abertas = Math.min(8, h.atual() || 1);
-        // As etapas 7 e 8 da api têm o mesmo nome (Passo 9): uma opção só, com o valor da primeira.
+        // As etapas 7 e 8 da api têm o mesmo nome (Passo 8): uma opção só, com o valor da primeira.
         var rotAnt = ''; var valDe = {};
         for (var x = 1; x <= abertas; x++) {
           var rx = rotEtapa(x);

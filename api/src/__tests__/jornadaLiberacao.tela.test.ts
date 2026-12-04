@@ -88,8 +88,9 @@ function montar(o: Record<string, any>): Cena {
   vm.createContext(ctx);
   const nomes = ['el', 'add', 'btn', 'api', 'msgDe', 'toast', 'nomeBonito', 'ddmm', 'dataCurta', 'plural', 'minus', 'juntar', 'opc', 'fecharDlg', 'escDlg', 'dialogo', 'forcarDialogo',
     'faltaDaEtapa', 'fraseFalta', 'quemConclui', 'etapaFeita', 'atualEtapa', 'etapasMescladas', 'rodapePasso', 'botaoLiberarObra', 'liberacaoDoPasso', 'faixaLiberada',
-    'termoDialogo', 'termoEtapa', 'termoObra'];
-  const vars = ['FALTA_ROT', 'TERMO_TEXTO'];
+    'termoDialogo', 'termoEtapa', 'termoObra', ...(o.mais ?? [])];
+  const vars = ['FALTA_ROT', 'TERMO_TEXTO', ...(o.maisVars ?? [])];
+  Object.assign(ctx, o.stubs ?? {});
   vm.runInContext(`var O = ${JSON.stringify({ card: 777, dados: o.dados ?? { etapa_atual: 1 }, fase2: o.fase2 ?? null, msg: '' })};\n${vars.map(extrair).join('\n')}\n${nomes.map(extrair).join('\n')}\n`, ctx);
   cena.ctx = ctx;
   return cena;
@@ -283,8 +284,8 @@ describe('o termo (diálogo)', () => {
 describe('o botão: só com `pode.liberar`', () => {
   const rodape = (c: Cena, pode: Record<string, unknown>) => {
     const e = { ...etapa1 };
-    const p = { id: 'p2', num: 2, titulo: 'Contrato e procuração', etapa: 1, api: true };
-    const prox = { id: 'p3', num: 3, titulo: 'Assinaturas', etapa: 2, livre: true };
+    const p = { id: 'p1', num: 1, titulo: 'Documentos', etapa: 1, api: true };
+    const prox = { id: 'p3', num: 2, titulo: 'Contrato e assinaturas', etapa: 2, livre: true };
     Object.assign(c.ctx, { D: { pode }, P: p, M: { lista: [p, prox], ets: [e, { n: 2, nome: 'Assinaturas' }] } });
     return vm.runInContext('rodapePasso(D, P, M)', c.ctx) as No;
   };
@@ -293,7 +294,7 @@ describe('o botão: só com `pode.liberar`', () => {
   it('etapas 1 a 3: aparece ao lado do "Concluir" desabilitado quando a etapa está em `pode.liberar`; sem ela (ou em outra etapa), não', () => {
     const c = montar({ dados: { etapa_atual: 1, etapas: [etapa1] } });
     const com = rodape(c, { concluir: [1], liberar: [1] });
-    expect(rotulos(com)).toEqual(['Concluir e ir para o passo 3', 'Liberar a próxima etapa por minha conta']);
+    expect(rotulos(com)).toEqual(['Concluir e ir para o passo 2', 'Liberar a próxima etapa por minha conta']);
     const principal = com.achar_todos('button')[0];
     expect(principal.disabled).toBe(true);   // a sequência segue travada por padrão
     const link = com.achar_todos('button')[1];
@@ -301,7 +302,7 @@ describe('o botão: só com `pode.liberar`', () => {
     link.click();
     expect(c.corpoDoc.achar('.jor-dlg')).not.toBeNull();
     for (const pode of [{ concluir: [1], liberar: [] }, { concluir: [1] }, { concluir: [1], liberar: [2, 3] }, { concluir: [], liberar: [] }]) {
-      expect(rotulos(rodape(c, pode))).toEqual(['Concluir e ir para o passo 3']);
+      expect(rotulos(rodape(c, pode))).toEqual(['Concluir e ir para o passo 2']);
     }
   });
 
@@ -336,7 +337,7 @@ describe('a faixa da etapa liberada', () => {
   it('diz quem liberou, quando, o motivo e o que ficou pendente, sempre como texto (nunca HTML)', () => {
     const c = montar({});
     const lb = { etapa: 1, em: '2026-12-03T15:00:00.000Z', por: 'diego', motivo: 'Urgência <img src=x onerror=alert(1)>', pendentes: ['Telefone do cliente', 'Valor <b>da</b> venda'] };
-    Object.assign(c.ctx, { P: { id: 'p2', etapa: 1, api: true }, M: { ets: [{ n: 1, liberacao: lb }] } });
+    Object.assign(c.ctx, { P: { id: 'p1', etapa: 1, api: true }, M: { ets: [{ n: 1, liberacao: lb }] } });
     const f = vm.runInContext('faixaLiberada(P, M)', c.ctx) as No;
     const ps = f.achar_todos('p').map((p) => p.textContent);
     expect(ps).toEqual(['Liberada por Diego em 03/12: Urgência <img src=x onerror=alert(1)>', 'Pendente: Telefone do cliente, Valor <b>da</b> venda']);
@@ -347,10 +348,10 @@ describe('a faixa da etapa liberada', () => {
   });
   it('sem liberação (ou passo que não é da api), não há faixa; sem pendentes, só a primeira linha; obra usa a etapa do passo', () => {
     const c = montar({});
-    Object.assign(c.ctx, { P: { id: 'p2', etapa: 1, api: true }, M: { ets: [{ n: 1 }] } });
+    Object.assign(c.ctx, { P: { id: 'p1', etapa: 1, api: true }, M: { ets: [{ n: 1 }] } });
     expect(vm.runInContext('faixaLiberada(P, M)', c.ctx)).toBeNull();
-    Object.assign(c.ctx, { P: { id: 'p1', etapa: 1 }, M: { ets: [{ n: 1, liberacao: { em: '2026-12-03T15:00:00.000Z', por: 'x', motivo: 'm', pendentes: [] } }] } });
-    expect(vm.runInContext('faixaLiberada(P, M)', c.ctx)).toBeNull();   // p1 não é o passo que conclui a etapa
+    Object.assign(c.ctx, { P: { id: 'p3', etapa: 2 }, M: { ets: [{ n: 1 }, { n: 2, liberacao: { em: '2026-12-03T15:00:00.000Z', por: 'x', motivo: 'm', pendentes: [] } }] } });
+    expect(vm.runInContext('faixaLiberada(P, M)', c.ctx)).toBeNull();   // o p3 fecha pelos itens na tela, não pela api: sem faixa
     const ets = [4, 5, 6, 7].map((n) => ({ n, ...(n === 5 ? { liberacao: { etapa: 5, em: '2026-12-03T15:00:00.000Z', por: 'diego', motivo: 'Kit já está na obra', pendentes: [] } } : {}) }));
     Object.assign(c.ctx, { P: { id: 'logistica', obra: true, api: true, etapas: [5], etapa: 5 }, M: { ets: [{ n: 1 }, { n: 2 }, { n: 3 }, ...ets] } });
     const f = vm.runInContext('faixaLiberada(P, M)', c.ctx) as No;
@@ -437,10 +438,6 @@ describe('itens com vários arquivos na linha de documentos (frente e verso)', (
   });
 });
 
-describe('o cache do service worker sobe junto', () => {
-  it('sw.js está na v492', () => { expect(SW).toContain("gerador-propostas-v492"); });
-});
-
 describe('"Sua comissão" só para quem vendeu (04/12/2026)', () => {
   const ctx: Record<string, any> = {};
   vm.createContext(ctx);
@@ -460,4 +457,135 @@ describe('"Sua comissão" só para quem vendeu (04/12/2026)', () => {
     expect(f({ sou_vendedor: true, pode: { editar_venda: true } }, { ...com, nome: 'outra' }, e1)).toBe(false);
     expect(f({ sou_vendedor: true, pode: { editar_venda: true } }, null, e1)).toBe(false);
   });
+});
+
+// ── A etapa 1 em 4 passos (04/12/2026): o passo 1 junta documentos, venda fechada, cliente e papéis ──────────────────────
+describe('o passo 1 novo', () => {
+  const vazio = () => undefined;
+  const etapas3 = [1, 2, 3].map((n) => ({ n, nome: `E${n}`, falta: 0, itens: [] }));
+
+  it('os passos são numerados de 1 a 4 pela posição; as abas da obra viram 5 a 8; o id antigo p2 abre o p1', () => {
+    const c = montar({ dados: { etapa_atual: 1, etapas: etapas3 }, mais: ['modelo', 'abaAtual', 'passoPorId', 'ehComissionamento'], maisVars: ['ABAS_OBRA'],
+      stubs: { corpoP1: vazio, corpoP3: vazio, corpoP4: vazio, corpoP5: vazio, corpoAbaObra: vazio, pendentesDe: () => [], faltaDoP3: () => ['x'] } });
+    const m = vm.runInContext('modelo(O.dados)', c.ctx) as { lista: Array<{ id: string; num: number; titulo: string; etapa: number }>; atual: string };
+    expect(m.lista.map((p) => [p.id, p.num])).toEqual([['p1', 1], ['p3', 2], ['p4', 3], ['p5', 4], ['e4', 5], ['e5', 6], ['e6', 7], ['e7', 8]]);
+    expect(m.lista.map((p) => p.titulo).slice(0, 4)).toEqual(['Documentos', 'Contrato e assinaturas', 'Vistoria', 'Homologação']);
+    expect(m.lista.filter((p) => p.id === 'p2')).toEqual([]);
+    expect(m.lista.map((p) => p.etapa).slice(0, 4)).toEqual([1, 2, 2, 3]);
+    expect(m.atual).toBe('p1');
+    expect(vm.runInContext('abaAtual("p2")', c.ctx)).toBe('p1');
+    expect(vm.runInContext('abaAtual("p3")', c.ctx)).toBe('p3');
+    expect(vm.runInContext('ehComissionamento({ id: "e7" })', c.ctx)).toBe(true);
+    expect(vm.runInContext('ehComissionamento({ id: "e6" })', c.ctx)).toBe(false);
+  });
+
+  it('a ordem dos blocos: Venda fechada, Documentos do cliente, Cliente, Contrato e procuração', () => {
+    const marca = (k: string) => (cx: No) => { const n = new No('section'); n.id = k; cx.appendChild(n); };
+    const c = montar({ dados: { etapa_atual: 1, etapas: etapas3 }, mais: ['corpoP1'], maisVars: ['BLOCOS_P1'],
+      stubs: { linhaLendo: () => null, pendentesDe: () => [], blocoVendaFechada: marca('venda'), blocoDocumentos: marca('documentos'), blocoCliente: marca('cliente'), blocoContrato: marca('papeis') } });
+    const cx = new No('div'); Object.assign(c.ctx, { CX: cx });
+    vm.runInContext('corpoP1(CX)', c.ctx);
+    expect(cx.achar_todos('section').map((n) => n.id)).toEqual(['venda', 'documentos', 'cliente', 'papeis']);
+    expect(vm.runInContext('BLOCOS_P1', c.ctx)).toEqual(['venda', 'documentos', 'cliente', 'papeis']);
+  });
+
+  describe('gerar o contrato e a procuração', () => {
+    const cena = () => {
+      const gerados: string[] = [];
+      const c = montar({ mais: ['motivoGerar', 'linhaPapel', 'contratoVelho', 'temSlot', 'marcaFalta', 'etq', 'etqFalta', 'negar'],
+        stubs: { vendaConfirmada: (d: any) => !!d.vok, clienteConfirmado: (d: any) => !!d.cok, exigido: () => true, quadroDoCard: () => null, irPara: vazio,
+          gerarPapel: (t: string) => { gerados.push(t); }, enviarPapel: vazio } });
+      return { c, gerados };
+    };
+    const linha = (c: Cena, d: unknown, tipo: string) => {
+      Object.assign(c.ctx, { D: d, T: tipo });
+      return vm.runInContext('(function () { var m = motivoGerar(D); return { m: m, l: linhaPapel(D, T, { motivo: m, motivoId: "jor-mot-gerar" }) }; })()', c.ctx) as { m: string; l: No };
+    };
+    const base = (x: Record<string, unknown>) => ({ pode: { gerar_papeis: true }, papeis: {}, slots: {}, ...x });
+
+    it('desabilitado com o motivo escrito até a venda fechada e o cliente estarem confirmados', () => {
+      const { c, gerados } = cena();
+      const casos: Array<[Record<string, unknown>, string]> = [
+        [{}, 'Para gerar, confirme antes a venda fechada e os dados do cliente.'],
+        [{ vok: true }, 'Para gerar, confirme antes os dados do cliente.'],
+        [{ cok: true }, 'Para gerar, confirme antes a venda fechada.'],
+      ];
+      for (const [x, motivo] of casos) {
+        for (const tipo of ['contrato', 'procuracao']) {
+          const { m, l } = linha(c, base(x), tipo);
+          expect(m).toBe(motivo);
+          const g = l.achar_todos('button')[0];
+          expect(g.textContent).toBe(tipo === 'contrato' ? 'Gerar o contrato' : 'Gerar a procuração');
+          expect(g.disabled).toBe(true);
+          expect(g.getAttribute('aria-describedby')).toBe('jor-mot-gerar');
+          g.click();
+        }
+      }
+      expect(gerados).toEqual([]);
+      const sem = linha(c, { ...base({ vok: true, cok: true }), pode: {} }, 'contrato');
+      expect(sem.m).toBe('Você não tem permissão para gerar os papéis.');
+    });
+
+    it('confirmados: o Gerar liga; a procuração traz o modelo; gerado vira Ver e imprimir e Enviar ao cliente', () => {
+      const { c, gerados } = cena();
+      const ok = linha(c, base({ vok: true, cok: true }), 'contrato');
+      expect(ok.m).toBe('');
+      const g = ok.l.achar_todos('button')[0];
+      expect(g.disabled).toBe(false);
+      g.click();
+      expect(gerados).toEqual(['contrato']);
+      const pr = linha(c, base({ vok: true, cok: true }), 'procuracao');
+      expect(pr.l.achar('select')!.getAttribute('aria-label')).toBe('Modelo da procuração');
+      const feito = linha(c, base({ vok: true, cok: true, papeis: { contrato: { gerado_em: '2026-12-04T13:00:00.000Z', por: 'nilce' } } }), 'contrato');
+      expect(feito.l.achar_todos('button').map((b) => b.textContent)).toEqual(['Ver e imprimir', 'Enviar ao cliente']);
+      expect(feito.l.achar('.jor-etq')!.textContent).toBe('Gerado em 04/12');
+    });
+
+    it('a venda mudou depois do contrato gerado: pede para gerar de novo', () => {
+      const { c } = cena();
+      const d = base({ vok: true, cok: true, papeis: { contrato: { gerado_em: '2026-12-04T13:00:00.000Z' } }, venda: { editado: [{ em: '2026-12-04T15:00:00.000Z', campos: ['placas'] }] } });
+      const { l } = linha(c, d, 'contrato');
+      expect(l.achar_todos('button').map((b) => b.textContent)).toEqual(['Gerar de novo', 'Enviar ao cliente']);
+      expect(l.achar('.jor-pp-av')!.textContent).toBe('A venda mudou depois que o contrato foi gerado. Gere o contrato de novo.');
+    });
+
+    it('contrato feito fora anexado: não pede para gerar, mostra "Feito fora, anexado"', () => {
+      const { c } = cena();
+      const { l } = linha(c, base({ vok: true, cok: true, slots: { contrato_externo: { em: '2026-12-04T13:00:00.000Z' } } }), 'contrato');
+      expect(l.achar('.jor-etq')!.textContent).toBe('Feito fora, anexado');
+      expect(l.achar_todos('button').map((b) => b.textContent)).toEqual(['Gerar mesmo assim']);
+    });
+  });
+
+  describe('o rodapé do passo 1 fecha a etapa 1 da api', () => {
+    const rodape = (c: Cena, e: Record<string, unknown>) => {
+      const p = { id: 'p1', num: 1, titulo: 'Documentos', etapa: 1, api: true };
+      const prox = { id: 'p3', num: 2, titulo: 'Contrato e assinaturas', etapa: 2 };
+      Object.assign(c.ctx, { D: { pode: { concluir: [1] } }, P: p, M: { lista: [p, prox], ets: [e, { n: 2, nome: 'E2' }] } });
+      return vm.runInContext('rodapePasso(D, P, M)', c.ctx) as No;
+    };
+    it('com pendência: o Concluir fica desligado e diz o que falta', () => {
+      const c = montar({ dados: { etapa_atual: 1, etapas: [etapa1] }, mais: ['concluir'] });
+      const r = rodape(c, etapa1);
+      const b = r.achar_todos('button')[0];
+      expect(b.textContent).toBe('Concluir e ir para o passo 2');
+      expect(b.disabled).toBe(true);
+      expect(b.getAttribute('aria-describedby')).toBe('jor-pe-motivo');
+      expect(r.textContent).toContain('Para concluir, falta:');
+    });
+    it('completa: o Concluir chama a etapa 1 da api', async () => {
+      const e = { ...etapa1, falta: 0, itens: etapa1.itens.map((i) => ({ ...i, feito: true })) };
+      const c = montar({ dados: { etapa_atual: 1, etapas: [e] }, mais: ['concluir'], stubs: { desenharObra: vazio, window: { Jornada: { extras: {} } } } });
+      const b = rodape(c, e).achar_todos('button')[0];
+      expect(b.disabled).toBe(false);
+      b.click();
+      await esperar();
+      expect(c.chamadas.map((x) => [x.rota, x.metodo, x.corpo])).toEqual([['/gerador/jornada-solar/obra/777/etapa', 'POST', { etapa: 1 }]]);
+      expect(c.recargas.length).toBe(1);
+    });
+  });
+});
+
+describe('o cache do service worker sobe junto', () => {
+  it('sw.js está na v493', () => { expect(SW).toContain("gerador-propostas-v493"); });
 });
