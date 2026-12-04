@@ -102,10 +102,20 @@ describe('classificarInteresse (booleano)', () => {
   it('com IG_CLASSES_ON, o COMENTÁRIO deriva da classe (teto próprio ig_classe:)', async () => {
     process.env.IG_CLASSES_ON = 'true';
     h.create = vi.fn(async () => resposta({ classe: 'interesse', confianca: 0.9, motivo: 'pede preço' }));
-    expect(await classificarInteresse(pedido)).toBe(true);
+    expect(await classificarInteresse({ ...pedido, padrao: true })).toBe(true);
     h.create = vi.fn(async () => resposta({ classe: 'pergunta', confianca: 0.9, motivo: 'dúvida' }));
-    expect(await classificarInteresse(pedido)).toBe(false);
+    expect(await classificarInteresse({ ...pedido, padrao: true })).toBe(false);
     expect((banco.tabelas.system_state ?? []).filter(x => x.key.startsWith('ig_classe:'))).toHaveLength(2);
+  });
+
+  it('R6: a NEXUS (padrao false, ou sem o campo) segue o classificador booleano de hoje e não gasta o teto de 400', async () => {
+    process.env.IG_CLASSES_ON = 'true';
+    for (const extra of [{ padrao: false }, {}]) {
+      h.create = vi.fn(async () => resposta({ interesse: true }));
+      expect(await classificarInteresse({ ...pedido, ...extra })).toBe(true);
+      expect(h.create.mock.calls[0][0].output_config.format.schema.required).toEqual(['interesse']);
+    }
+    expect((banco.tabelas.system_state ?? []).filter(x => x.key.startsWith('ig_classe:'))).toHaveLength(0);
   });
 
   it('R2: a DM segue o classificador booleano de hoje (esquema booleano, livro ig_ia:, sem gastar o teto de 400)', async () => {

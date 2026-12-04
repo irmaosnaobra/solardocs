@@ -52,7 +52,7 @@ import {
   decidirRamo, registrarClasse, registrarHater, tratarReclamacao, tratarPergunta, tratarOfensivoOuReclamacao,
   tratarPerguntaPendente, tratarInteresseIncerto, marcarPendenteFalha, EXCLUSAO_PADRAO_RECLAMACAO, type ComentarioCtx, type Desfecho,
 } from './igComentarioClasses';
-import { enviarAviso, inserirEventoComentario, podeOcultar, pausarOcultar, publicasEnviadasNaHora, tetoPubOkHora, diaBR } from './igAvisos';
+import { enviarAviso, podeOcultar, pausarOcultar, publicasEnviadasNaHora, tetoPubOkHora, diaBR } from './igAvisos';
 
 // Lidos na hora (não no import): o teto e os tempos podem ser ajustados por env sem redeploy de código,
 // e os testes mexem neles.
@@ -345,7 +345,7 @@ async function automacaoPorInteresse(
   if (!livres.length) return null;
   // `interesseJa`: com IG_CLASSES_ON o handleComment já classificou o comentário (uma chamada só); não classifica de novo.
   const sim = ctx.interesseJa !== undefined ? ctx.interesseJa : await classificarInteresse({
-    texto, origem: ctx.origem, conta: ctx.conta.ig_user_id,
+    texto, origem: ctx.origem, conta: ctx.conta.ig_user_id, padrao: ctx.conta.padrao,
     contexto: livres.map(a => a.ia_contexto).find(c => c && c.trim()) || null,
   });
   return sim ? escolher(livres, gatilho, texto, ctx.mediaId, ctx.adId, true) : null;
@@ -756,8 +756,7 @@ async function comentarioPorClasse(p: {
 
   if (ramo === 'hater') {
     const escondido = await tratarHostil(p.hostilCtx(hostil.hostil ? hostil : { tipo: 'hater_ia', termo: r.motivo }));
-    // Crítica ao produto (tipo 'critica') nunca vai para ig_haters: a lista das 20h é "para bloquear à mão".
-    if (!(hostil.hostil && hostil.tipo === 'critica')) await registrarHater(cc, hostil.hostil ? motivoLista : `ia:${r.motivo}`, escondido);
+    await registrarHater(cc, hostil.hostil ? motivoLista : `ia:${r.motivo}`, escondido);
     await registrarClasse(cc, r, ramo, false);
     return fim;
   }
@@ -797,7 +796,11 @@ export async function handleComment(value: any, contaOuId?: IgConta | string): P
   const ehAnuncio = (value?.media?.media_product_type || '') === 'AD' || !!adId;
   if (!commentId || !fromId) return;
   if (await jaVisto(commentId)) return;
-  await logEvent('comment', commentId, value);
+  // IG_CLASSES_ON vale SÓ para a conta padrão (IO). Outra conta (NEXUS) segue o fluxo de antes, byte a byte: nada do
+  // caminho novo roda para ela (nem classes, nem ig_haters, nem travas de aviso, nem varredura).
+  const classesOn = classesLigadas() && conta.padrao;
+  // Com as classes ligadas o evento carrega a conta (a varredura só olha comentário da IO). Desligada ou NEXUS: o raw de sempre.
+  await logEvent('comment', commentId, classesOn ? { ...value, ig_conta: ownIgId } : value);
 
   // Anti-eco: a conta comenta no próprio post ("Digita ELETROPOSTO nos comentários")
   // e isso batia palavra-chave — o robô respondia a si mesmo e ainda postava
@@ -808,23 +811,20 @@ export async function handleComment(value: any, contaOuId?: IgConta | string): P
   // QUALQUER texto, então sem este corte "vocês são picaretas" ganhava um
   // "Show! O Eletroposto é uma oportunidade…" de resposta.
   const hostil = classificarHostil(text, { outraConta: !conta.padrao });
-  const classesOn = classesLigadas();                                        // IG_CLASSES_ON: desligada, nada de novo roda
   const cc: ComentarioCtx = { conta, commentId, fromId: String(fromId), username, mediaId, texto: text };
   const hostilCtx = (h: { tipo?: string; termo?: string }) => ({
     canal: conta.padrao ? 'Instagram' : `Instagram (${conta.marca || conta.ig_user_id})`,
     commentId, quem: username ? '@' + username : 'sem @', texto: text, h,
-    pessoa: String(fromId), contaId: conta.ig_user_id,                       // só usados com IG_CLASSES_ON (aviso 1/pessoa/dia, teto de ocultar)
+    // Só com IG_CLASSES_ON na conta da IO (aviso 1/pessoa/dia, teto de ocultar). A NEXUS não leva: `travas` fica falso.
+    ...(classesOn ? { pessoa: String(fromId), contaId: conta.ig_user_id } : {}),
     // Outra conta oculta com o token DELA (o padrão de tratarHostil usaria o da IO). Pedido do dono (04/12/2026): ocultar automático só na NEXUS, sem depender de IG_OCULTAR_HOSTIL (sem token não há como ocultar).
     ...(!conta.padrao && conta.token ? { ocultar: (id: string) => ocultarComentario(id, conta.token!) } : {}),
     sempreOcultar: !conta.padrao && !!conta.token,
   });
   // Com as classes ligadas a lista fixa NÃO esconde sozinha: a IA decide antes (ver comentarioPorClasse).
-  // Spam é a exceção: é objetivo (link, golpe) e continua oculto direto, sem WhatsApp, como no fluxo de hoje.
+  // Spam (só existe para a outra conta, que não roda as classes) é objetivo e continua oculto direto, sem WhatsApp.
   if (hostil.hostil && (!classesOn || hostil.tipo === 'spam')) {
     await tratarHostil(hostilCtx(hostil));
-    // Com as classes ligadas o spam não passa pelo classificador: grava a linha de classe SEM pendência, senão a
-    // varredura o acha "sem classe" 10 min depois e ele entra no cartão "N pendentes".
-    if (classesOn) await inserirEventoComentario({ ref: commentId, raw: { conta: conta.ig_user_id, ramo: 'spam', classe: null, avisado: false }, classe: null, confianca: null, pendente: false });
     return;
   }
 
@@ -1609,7 +1609,7 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
       enviados++;
       // Só agora avisa publicamente "olha no direct" — a DM realmente saiu.
       // Com IG_CLASSES_ON: 20 ou mais public_reply enviadas na última hora = o "olha no direct" fica de fora (a DM já saiu).
-      if (item.tipo === 'private_reply' && item.payload?.pub_ok && !(classesLigadas() && await publicasEnviadasNaHora(contaIgId) >= tetoPubOkHora())) {
+      if (item.tipo === 'private_reply' && item.payload?.pub_ok && !(classesLigadas() && !contaIgId && await publicasEnviadasNaHora(contaIgId) >= tetoPubOkHora())) {
         await enqueue({ tipo: 'public_reply', automation_id: item.automation_id, recipient: item.recipient, payload: { text: item.payload.pub_ok, origem: item.payload.origem }, needs_window: false }, contaIgId);
       }
       // …e agora começa a contar 1h pro lembrete. Aqui, e não no comentário,

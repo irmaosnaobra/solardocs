@@ -169,13 +169,25 @@ export async function publicasEnviadasNaHora(contaIgId: string | null): Promise<
   } catch { return 0; }
 }
 
+/** ig_user_id da conta padrão (IO, ig_config id 1). Falha ou ausente = null (quem chama não filtra). */
+async function contaIo(): Promise<string | null> {
+  try {
+    const { data } = await supabase.from('ig_config').select('ig_user_id').eq('id', 1).maybeSingle();
+    const v = (data as any)?.ig_user_id;
+    return v ? String(v) : null;
+  } catch { return null; }
+}
+export { contaIo };
+
 // ── cartão "N pendentes" e varredura (rodam no cron de 5 min, só com IG_CLASSES_ON) ─────────────────
 async function cartaoPendentes(): Promise<{ pulou?: string; n?: number }> {
   const { data: u } = await supabase.from('system_state').select('value').eq('key', 'ig_cartao_ultimo').maybeSingle();
   const desde = typeof (u as any)?.value === 'string' ? (u as any).value : new Date(Date.now() - 24 * HORA_MS).toISOString();
   const agoraIso = new Date().toISOString();
   const { data } = await supabase.from('ig_events').select('raw').eq('pendente_manual', true).gte('criado_em', desde).limit(500);
-  const n = ((data || []) as any[]).filter(r => r?.raw?.avisado !== true).length;     // quem já teve aviso solto não entra de novo
+  const io = await contaIo();
+  // Só a conta da IO; quem já teve aviso solto não entra de novo.
+  const n = ((data || []) as any[]).filter(r => r?.raw?.avisado !== true && !(io && r?.raw?.conta && String(r.raw.conta) !== io)).length;
   if (!n) return { pulou: 'sem_pendentes' };
   if (!(await tomarVagaRolante('ig_cartao', CARTAO_MS))) return { pulou: 'cedo' };
   const r = await enviarAviso({
@@ -197,9 +209,13 @@ async function varrerSemClasse(): Promise<{ pulou?: string; marcados?: number }>
   const desde = Math.max(Date.now() - 2 * HORA_MS, Date.parse(String((d as any)?.value ?? '')) || 0);
   const { data: cs } = await supabase.from('ig_events').select('ref,raw,criado_em').eq('tipo', 'comment')
     .gte('criado_em', new Date(desde).toISOString()).lte('criado_em', new Date(Date.now() - 10 * 60 * 1000).toISOString()).limit(300);
-  const { data: contas } = await supabase.from('ig_config').select('ig_user_id');
+  const { data: contas } = await supabase.from('ig_config').select('id,ig_user_id');
   const proprias = new Set(((contas || []) as any[]).map(c => String(c.ig_user_id)));
-  const candidatos = ((cs || []) as any[]).filter(c => c.ref && !proprias.has(String(c?.raw?.from?.id)));
+  const io = ((contas || []) as any[]).find(c => Number(c.id) === 1)?.ig_user_id;
+  // Só comentário da IO: o webhook marca `ig_conta` no evento quando as classes estão ligadas e a conta é a padrão.
+  // Sem a marca (NEXUS, ou gravado com a chave desligada) a varredura nunca o toca.
+  const candidatos = ((cs || []) as any[]).filter(c => c.ref && c?.raw?.ig_conta && (!io || String(c.raw.ig_conta) === String(io))
+    && !proprias.has(String(c?.raw?.from?.id)));
   const feitos = new Set<string>();
   for (let i = 0; i < candidatos.length; i += 100) {
     const refs = candidatos.slice(i, i + 100).map(c => c.ref);

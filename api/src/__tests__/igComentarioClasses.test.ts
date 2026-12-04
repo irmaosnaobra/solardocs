@@ -456,23 +456,6 @@ describe('pergunta (IG_PERGUNTA_IA_ON)', () => {
       expect(publicas()).toHaveLength(0);
       expect(zaps()).toHaveLength(1);
     });
-
-    it('R5: conta que não é a padrão e está sem token não usa o da IO: pendente, sem FAQ e sem fila', async () => {
-      faq('NX'); iaFaq(7);
-      const nx: IgConta = { id: 2, ig_user_id: 'NX', padrao: false, pausa_humano_horas: null, marca: 'nexus' };
-      await hc(comentario('c1', 'vocês atendem em Uberaba?'), nx);
-      expect(h.faqCreate).not.toHaveBeenCalled();
-      expect(publicas()).toHaveLength(0);
-      expect(zaps()[0]).toContain('Pergunta sem resposta');
-      expect(zaps()[0]).toContain('(sem link; mídia M1)');                  // sem token próprio, não pede o permalink com o token da IO
-    });
-
-    it('conta de fora COM token: a resposta entra na fila marcada com a conta dela', async () => {
-      faq('NX'); iaFaq(7);
-      const nx: IgConta = { id: 2, ig_user_id: 'NX', token: 'tk-nx', padrao: false, pausa_humano_horas: null, marca: 'nexus' };
-      await hc(comentario('c1', 'vocês atendem em Uberaba?'), nx);
-      expect(publicas()[0]).toMatchObject({ conta_ig_id: 'NX' });
-    });
   });
 });
 
@@ -671,7 +654,7 @@ describe('R6: interesse sem confiança mínima', () => {
 
 describe('R3: comentário que o webhook gravou e não classificou', () => {
   const comentarioGravado = (ref: string, de: string, minutosAtras: number) =>
-    (banco.tabelas.ig_events ??= []).push({ id: 'e' + ref, tipo: 'comment', ref, raw: { id: ref, from: { id: de }, text: 'oi' }, criado_em: new Date(Date.now() - minutosAtras * 60_000).toISOString() });
+    (banco.tabelas.ig_events ??= []).push({ id: 'e' + ref, tipo: 'comment', ref, raw: { id: ref, from: { id: de }, text: 'oi', ig_conta: IO }, criado_em: new Date(Date.now() - minutosAtras * 60_000).toISOString() });
 
   it('a varredura marca pendente_manual (nunca responde): só o das últimas 2 h, sem classe, com mais de 10 min e de outra pessoa', async () => {
     process.env.IG_CLASSES_ON = 'true';
@@ -921,7 +904,7 @@ describe('R4-6: teto cheio sai com UMA leitura e guarda 60 s', () => {
 describe('R4-8 e R4-9: varredura', () => {
   beforeEach(() => { process.env.IG_CLASSES_ON = 'true'; });
   const gravado = (ref: string, minutosAtras: number) =>
-    (banco.tabelas.ig_events ??= []).push({ id: 'e' + ref, tipo: 'comment', ref, raw: { id: ref, from: { id: 'P' + ref }, text: 'oi' }, criado_em: new Date(Date.now() - minutosAtras * 60_000).toISOString() });
+    (banco.tabelas.ig_events ??= []).push({ id: 'e' + ref, tipo: 'comment', ref, raw: { id: ref, from: { id: 'P' + ref }, text: 'oi', ig_conta: IO }, criado_em: new Date(Date.now() - minutosAtras * 60_000).toISOString() });
 
   it('R4-8: o corte é 10 min (7 min fica de fora, 12 min entra)', async () => {
     (banco.tabelas.system_state ??= []).push(
@@ -972,43 +955,73 @@ describe('R4-4: tratarHostil com pessoa e contaId (caminho do Facebook)', () => 
   });
 });
 
-describe('R5: spam e crítica da outra conta (NEXUS) com as classes ligadas', () => {
+describe('R6: as 5 classes valem SÓ para a conta da IO; a NEXUS fica como no main', () => {
   const nx: IgConta = { id: 2, ig_user_id: 'NX', token: 'tk-nx', padrao: false, pausa_humano_horas: null, marca: 'nexus' };
-  beforeEach(() => { process.env.IG_CLASSES_ON = 'true'; process.env.IG_OCULTAR_HOSTIL = 'true'; });
+  const hides = () => fetchSpy.mock.calls.map((c: any[]) => String(c[0])).filter((u: string) => u.includes('hide=true'));
+  beforeEach(() => { process.env.IG_CLASSES_ON = 'true'; process.env.IG_PERGUNTA_IA_ON = 'true'; process.env.IG_OCULTAR_HOSTIL = 'true'; });
 
-  it('spam: grava a classe SEM pendência; a varredura e o cartão não acham nada e o WhatsApp não toca', async () => {
+  it('comentário da NEXUS com classes ligadas: não chama a IA de classes nem a FAQ, não grava classe e não faz fila de pergunta', async () => {
+    faq('NX'); iaFaq(7); diz(cls('pergunta', 0.95));
+    await handleComment(comentario('n1', 'vocês atendem em Uberaba?', 'P1'), nx);
+    await handleComment(comentario('n2', 'quero meu dinheiro de volta', 'P2'), nx);
+    expect(classificarClasse).not.toHaveBeenCalled();
+    expect(h.faqCreate).not.toHaveBeenCalled();
+    expect(eventos('comment_classe')).toHaveLength(0);
+    expect(publicas()).toHaveLength(0);
+    expect(zaps()).toHaveLength(0);
+  });
+
+  it('o evento do comentário da NEXUS não ganha a marca da conta: a varredura nunca o pega e o cartão não conta', async () => {
     (banco.tabelas.system_state ??= []).push(
       { key: 'ig_classes_desde', value: new Date(Date.now() - 3600_000).toISOString(), updated_at: new Date(Date.now() - 3600_000).toISOString() },
       { key: 'ig_classes_visto', value: '1', updated_at: new Date().toISOString() });
-    await handleComment(comentario('sp1', 'veja', 'P5'), nx);
-    expect(classificarClasse).not.toHaveBeenCalled();                      // spam não passa pela IA
-    expect(fetchSpy).toHaveBeenCalled();                                   // foi ocultado (o token da NEXUS)
-    const ev = eventos('comment_classe').filter(e => e.ref === 'sp1');
-    expect(ev).toHaveLength(1);
-    expect(ev[0]).toMatchObject({ pendente_manual: false, raw: { ramo: 'spam' } });
-    if (!(banco.tabelas.ig_events ?? []).some(e => e.tipo === 'comment' && e.ref === 'sp1'))
-      (banco.tabelas.ig_events ??= []).push({ id: 'csp', tipo: 'comment', ref: 'sp1', raw: { id: 'sp1', from: { id: 'P5' }, text: 'veja' }, criado_em: new Date().toISOString() });
+    (banco.tabelas.ig_config ??= []).push({ id: 1, ig_user_id: IO, access_token: 'tk', ativo: true }, { id: 2, ig_user_id: 'NX', access_token: 'tk-nx', ativo: true });
+    await handleComment(comentario('n3', 'bom dia', 'P3'), nx);
+    const ev = eventos('comment').find(e => e.ref === 'n3')!;
+    expect(ev.raw).not.toHaveProperty('ig_conta');
     vi.setSystemTime(Date.now() + 15 * 60_000);
     const r: any = await rodadaPendentesIg();
     expect(r.varredura).toEqual({ marcados: 0 });
     expect(r.cartao).toEqual({ pulou: 'sem_pendentes' });
-    expect(eventos('comment_classe').filter(e => e.pendente_manual)).toHaveLength(0);
+    expect(eventos('comment_classe')).toHaveLength(0);
     expect(sendWhatsApp).not.toHaveBeenCalled();
   });
 
-  it('crítica ao produto que a IA classifica como hater: avisa, não oculta e NÃO entra em ig_haters', async () => {
-    diz(cls('hater', 0.95));
-    await handleComment(comentario('cr1', 'isso é um lixo', 'P6'), nx);
-    expect(haters()).toHaveLength(0);
-    expect(fetchSpy).not.toHaveBeenCalled();                               // não ocultou
-    expect(zaps()).toHaveLength(1);                                        // o aviso saiu
-    expect(zaps()[0]).toContain('Crítica ao produto');
-    expect(eventos('comment_classe').filter(e => e.ref === 'cr1')).toHaveLength(1);
+  it('o mesmo comentário da IO tem a marca; o da NEXUS sem classe (gravado à mão) é ignorado pela varredura', async () => {
+    (banco.tabelas.system_state ??= []).push(
+      { key: 'ig_classes_desde', value: new Date(Date.now() - 3600_000).toISOString(), updated_at: new Date(Date.now() - 3600_000).toISOString() },
+      { key: 'ig_classes_visto', value: '1', updated_at: new Date().toISOString() });
+    (banco.tabelas.ig_config ??= []).push({ id: 1, ig_user_id: IO, access_token: 'tk', ativo: true }, { id: 2, ig_user_id: 'NX', access_token: 'tk-nx', ativo: true });
+    diz(cls('conversa', 0.9));
+    await handleComment(comentario('io1', 'bom dia', 'P4'), conta);
+    expect(eventos('comment').find(e => e.ref === 'io1')!.raw).toMatchObject({ ig_conta: IO });
+    (banco.tabelas.ig_events ??= []).push({ id: 'nx-manual', tipo: 'comment', ref: 'nx-manual', raw: { id: 'nx-manual', from: { id: 'P5' }, text: 'oi', ig_conta: 'NX' }, criado_em: new Date(Date.now() - 20 * 60_000).toISOString() });
+    (banco.tabelas.ig_events ??= []).push({ id: 'nx-sem', tipo: 'comment', ref: 'nx-sem', raw: { id: 'nx-sem', from: { id: 'P6' }, text: 'oi' }, criado_em: new Date(Date.now() - 20 * 60_000).toISOString() });
+    vi.setSystemTime(Date.now() + 15 * 60_000);
+    const r: any = await rodadaPendentesIg();
+    expect(r.varredura).toEqual({ marcados: 0 });
   });
 
-  it('o xingamento de verdade da outra conta continua indo para ig_haters', async () => {
-    diz(cls('hater', 0.95));
-    await handleComment(comentario('xi1', 'seus filhos da puta', 'P7'), nx);
-    expect(haters()).toHaveLength(1);
+  it('o resumo das 20h lista só haters da IO', async () => {
+    process.env.IG_HATERS_RESUMO_ON = 'true';
+    (banco.tabelas.ig_config ??= []).push({ id: 1, ig_user_id: IO, access_token: 'tk', ativo: true });
+    const hoje = new Date(Date.UTC(2026, 11, 4, 23, 30)); // 20h30 em Brasília
+    (banco.tabelas.ig_haters ??= []).push(
+      { id: 'a', conta: IO, ig_user_id: '1', username: 'io_hater', criado_em: hoje.toISOString() },
+      { id: 'b', conta: 'NX', ig_user_id: '2', username: 'nx_hater', criado_em: hoje.toISOString() });
+    vi.setSystemTime(hoje);
+    expect(await resumoDiarioHaters(hoje)).toMatchObject({ ok: true, enviados: 1 });
+    expect(zaps()[0]).toContain('io_hater');
+    expect(zaps()[0]).not.toContain('nx_hater');
+  });
+
+  it('hater da NEXUS: oculta com o token dela e avisa pelo WhatsApp de sempre; não entra em ig_haters nem usa as travas novas', async () => {
+    await handleComment(comentario('n4', 'seus filhos da puta', 'P7'), nx);
+    await handleComment(comentario('n5', 'seus filhos da puta', 'P7'), nx);          // mesma pessoa: sem trava de 1 por dia, como hoje
+    expect(hides()).toHaveLength(2);
+    expect(hides()[0]).toContain('tk-nx');
+    expect(zaps()).toHaveLength(2);
+    expect(haters()).toHaveLength(0);
+    expect((banco.tabelas.system_state ?? []).filter(r => /^ig_(hater_aviso|aviso_vaga|ocultar|classe)/.test(String(r.key)))).toHaveLength(0);
   });
 });

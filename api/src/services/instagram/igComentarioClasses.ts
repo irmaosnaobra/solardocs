@@ -20,7 +20,7 @@ import { getIgConfig, permalinkDaMidia, type IgConta } from './igClient';
 import { carregarFaq, responderPorFaq } from './igFaq';
 import type { ResultadoClasse } from './igClasse';
 import {
-  HORA_MS, diaBR, reivindicar, soltar, tomarVagaRolante, vagasRolantes, enviarAviso, inserirEventoComentario, tetoPerguntaHora,
+  HORA_MS, diaBR, reivindicar, soltar, tomarVagaRolante, vagasRolantes, enviarAviso, inserirEventoComentario, tetoPerguntaHora, contaIo,
 } from './igAvisos';
 
 export type Ramo = 'hater' | 'reclamacao' | 'pergunta' | 'pergunta_pendente' | 'interesse' | 'interesse_incerto' | 'conversa' | 'falha' | 'pendente_hostil';
@@ -205,8 +205,9 @@ export async function resumoDiarioHaters(agora: Date = new Date()): Promise<{ ok
   if (horaBR(agora) !== 20) return { ok: true, pulou: 'fora_da_hora' };
   const hoje = new Date(agora.getTime() - 3 * 3600 * 1000).toISOString().slice(0, 10);
   try {
-    const { data } = await supabase.from('ig_haters').select('conta,ig_user_id,username,bloqueado_manual')
-      .gte('criado_em', `${hoje}T03:00:00.000Z`).limit(500);
+    const io = await contaIo();                                               // a lista é só da IO (a NEXUS nunca entra)
+    const q = supabase.from('ig_haters').select('conta,ig_user_id,username,bloqueado_manual').gte('criado_em', `${hoje}T03:00:00.000Z`);
+    const { data } = await (io ? q.eq('conta', io) : q).limit(500);
     const vistos = new Set<string>();
     const linhas: string[] = [];
     for (const h of (data || []) as any[]) {
