@@ -66,6 +66,8 @@ import { enviarAgendaProxima } from '../services/agenda/agendaProximaDigest';
 import { syncLeadsMeta, realinharAgendamentosLeadMeta } from '../services/agenda/leadsMetaService';
 import { syncSocialWindsor } from '../services/agenda/socialWindsorService';
 import { coletaDiariaIg } from '../services/instagram/igMedidor';
+import { resumoDiarioHaters } from '../services/instagram/igComentarioClasses';
+import { rodadaPendentesIg } from '../services/instagram/igAvisos';
 import { runDunning } from '../services/dunningService';
 import { runDisputeWatch, preverDefesa } from '../services/disputeWatcher';
 import { syncStripePlans } from '../services/stripeSyncService';
@@ -595,7 +597,11 @@ router.get('/eletroposto-agenda', async (req: Request, res: Response) => {
 router.get('/ig-drain', async (req: Request, res: Response) => {
   if (!verifyCronSecret(req, res)) return;
   try {
-    res.json({ ok: true, ...(await drainIgQueue()) });
+    const drenagem = await drainIgQueue();
+    // Com IG_CLASSES_ON: a cada 5 min, o cartão "N pendentes" (a cada 10 min, no teto de avisos) e a varredura de
+    // comentário que o webhook gravou e não classificou (vira pendente, nunca resposta). Desligada, devolve null.
+    const pendentes = await rodadaPendentesIg();
+    res.json({ ok: true, ...drenagem, ...(pendentes ? { pendentes } : {}) });
   } catch (err: any) {
     logger.error('cron', 'ig-drain falhou', err);
     res.status(500).json({ error: 'Cron failed', detail: String(err?.message || err) });
@@ -1628,6 +1634,7 @@ router.get('/master', async (req: Request, res: Response) => {
     ['lembrete-followup',           () => runLembreteFollowupTick()],
     ['reagenda-solar',              () => runReagendaSolarTick()], // solar: nao_atendeu volta pra agenda (rede de seguranca do tick de 2 min) // rede de segurança: se o tick de 2 min morrer, o master ainda entrega 1 lembrete por pessoa
     ['sync-social-windsor',         () => syncSocialWindsor()],      // métricas IG+TikTok → aba Redes do gerador
+    ['ig-haters-resumo',            () => resumoDiarioHaters()],     // lista dos haters do dia por WhatsApp, 20h de Brasília, só com IG_HATERS_RESUMO_ON=true; lista vazia não manda; nunca lança
     ['ig-medidor',                  () => coletaDiariaIg()],         // medidor do @irmaosnaobra__: 1x/dia, só na hora 6 de Brasília, só leitura (IG_MEDIDOR_LIGADO); nunca lança
     ['insights-prewarm',             () => getInsights(true)],
     // cleanup-pro-docs saiu do master em 28/10/2026: nenhum documento é mais apagado.

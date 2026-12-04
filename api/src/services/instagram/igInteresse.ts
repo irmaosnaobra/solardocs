@@ -21,6 +21,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { supabase } from '../../utils/supabase';
 import { logger } from '../../utils/logger';
+import { classesLigadas, classificarClasse } from './igClasse';
 
 export const MODELO_INTERESSE = 'claude-opus-5-5';
 const BETA_FALLBACK = 'server-side-fallback-2026-07-01';
@@ -63,6 +64,9 @@ export interface PedidoInteresse {
 
 /** A pessoa demonstrou interesse? Qualquer falha = false (e fica registrado, sem o texto). */
 export async function classificarInteresse(p: PedidoInteresse): Promise<boolean> {
+  // Com IG_CLASSES_ON (04/12/2026) o booleano do COMENTÁRIO deriva do classificador de 5 classes (teto próprio de 400).
+  // DM (origem 'dm') e a chave desligada seguem o corpo de sempre, byte a byte, no teto de 150 de sempre.
+  if (classesLigadas() && p.origem === 'comentario') return (await classificarClasse(p)).classe === 'interesse';
   const t0 = Date.now();
   const base = { conta: p.conta || null, origem: p.origem };
   const falhou = async (motivo: string): Promise<false> => {

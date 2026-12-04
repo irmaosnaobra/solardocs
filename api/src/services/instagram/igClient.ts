@@ -225,6 +225,16 @@ export async function pessoaSegue(igsid: string, token: string): Promise<boolean
   } catch { return null; }
 }
 
+/** Link do post (permalink) pelo id da mídia, só leitura. null = não deu (erro, timeout, anúncio sem permalink). */
+export async function permalinkDaMidia(mediaId: string, token: string): Promise<string | null> {
+  try {
+    const p = new URLSearchParams({ fields: 'permalink', access_token: token });
+    const r = await fetch(`${GRAPH}/${mediaId}?${p.toString()}`, { signal: AbortSignal.timeout(5000) });
+    const j = await r.json() as any;
+    return r.ok && typeof j?.permalink === 'string' ? j.permalink : null;
+  } catch { return null; }
+}
+
 /** Resposta da Meta a um envio. message_id só vem quando ela ACEITOU e criou a mensagem. */
 export interface EnvioResposta { message_id?: string; recipient_id?: string; id?: string; [k: string]: any }
 

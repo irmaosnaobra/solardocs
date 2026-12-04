@@ -4,6 +4,8 @@ import { logger } from '../../../utils/logger';
 import { REGRAS_REDES } from '../../chefe/regulamento';
 import { getIgConfig, replyToComment } from '../../instagram/igClient';
 import { chaveRespostaGenteIg } from '../../instagram/igEngine';
+import { classesLigadas } from '../../instagram/igClasse';
+import { limparPendente } from '../../instagram/igComentarioClasses';
 import { responderComentarioFb, chaveRespostaGenteFb } from '../../instagram/fbComentarios';
 import { dadosDoComentario } from './caixa';
 import {
@@ -231,6 +233,8 @@ export async function responderComentario(p: {
     return sem(502, 'nao_saiu');
   }
   await gravarValor(carimbo!, { ...registro, estado: 'enviado', resposta_id: respostaId });
+  // A equipe respondeu: o comentário deixa de ficar pendente (IG_CLASSES_ON; sem ela não existe pendente).
+  if (rede === 'instagram' && classesLigadas()) await limparPendente(id);
   return {
     ok: true, http: 200, motivo: 'enviada', mensagem: 'Resposta enviada.', resposta_id: respostaId,
     ...(autorDesconhecido ? { autor_desconhecido: true } : {}),

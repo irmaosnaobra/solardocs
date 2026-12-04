@@ -8,7 +8,7 @@ type Linha = Record<string, any>;
 export interface Banco {
   tabelas: Record<string, Linha[]>;
   /** Devolve um código de erro para falhar a operação (ou null). */
-  falha: ((tabela: string, op: string) => string | null) | null;
+  falha: ((tabela: string, op: string, carga?: any) => string | null) | null;
   /** Roda uma vez antes da próxima leitura com `eq` (simula outra chamada no meio). */
   noMeio: (() => void) | null;
   /** Liga o relógio do SERVIDOR: todo update grava um updated_at próprio (o do cliente é ignorado), como o banco de verdade pode fazer. */
@@ -72,7 +72,7 @@ class Consulta {
   maybeSingle(): this { this.uma = true; return this; }
 
   private executar(): { data: any; error: any } {
-    const falha = this.db.falha?.(this.tabela, this.op);
+    const falha = this.db.falha?.(this.tabela, this.op, this.carga);
     if (falha) return { data: null, error: { code: falha, message: 'VALOR-SECRETO-NO-ERRO' } };
     const tab = (this.db.tabelas[this.tabela] ??= []);
     const chave = this.tabela === 'system_state' ? 'key' : 'id';

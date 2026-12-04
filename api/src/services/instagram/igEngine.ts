@@ -47,6 +47,12 @@ import { classificarFalha } from './igFalha';
 import { classificarHostil } from './igHostil';
 import { responderComIa, conversaAtiva } from './igIa';
 import { classificarInteresse } from './igInteresse';
+import { classesLigadas, classificarClasse } from './igClasse';
+import {
+  decidirRamo, registrarClasse, registrarHater, tratarReclamacao, tratarPergunta, tratarOfensivoOuReclamacao,
+  tratarPerguntaPendente, tratarInteresseIncerto, marcarPendenteFalha, EXCLUSAO_PADRAO_RECLAMACAO, type ComentarioCtx, type Desfecho,
+} from './igComentarioClasses';
+import { enviarAviso, podeOcultar, pausarOcultar, publicasEnviadasNaHora, tetoPubOkHora, diaBR } from './igAvisos';
 
 // Lidos na hora (não no import): o teto e os tempos podem ser ajustados por env sem redeploy de código,
 // e os testes mexem neles.
@@ -59,6 +65,7 @@ const tetoPorHora = (): number => Number(process.env.IG_MAX_POR_HORA || 180);
  */
 export const chaveRespostaGenteIg = (commentId: string): string => `ig_sent:gente:${commentId}`;
 const MAX_POR_TICK = 15;
+const MAX_PERGUNTAS_TICK = 3;
 // Intervalo entre envios SORTEADO (2 a 6 s): cadência fixa de máquina é o que o antibot da Meta enxerga.
 const spacingMin = (): number => Number(process.env.IG_SPACING_MIN_MS ?? 2000);
 const spacingMax = (): number => Number(process.env.IG_SPACING_MAX_MS ?? 6000);
@@ -310,7 +317,7 @@ async function reservaViva(a: Automation, pessoaId: string, prazoMs: number | nu
  */
 async function automacaoPorInteresse(
   autos: Automation[], gatilho: Gatilho, texto: string,
-  ctx: { mediaId?: string | null; adId?: string | null; pessoa: string; conta: IgConta; origem: 'comentario' | 'dm' },
+  ctx: { mediaId?: string | null; adId?: string | null; pessoa: string; conta: IgConta; origem: 'comentario' | 'dm'; interesseJa?: boolean },
 ): Promise<Automation | null> {
   const t = norm(texto);
   const candidatas = autos.filter(a => {
@@ -336,7 +343,8 @@ async function automacaoPorInteresse(
     if (!(await reservaViva(a, ctx.pessoa, prazo))) livres.push(a);
   }
   if (!livres.length) return null;
-  const sim = await classificarInteresse({
+  // `interesseJa`: com IG_CLASSES_ON o handleComment já classificou o comentário (uma chamada só); não classifica de novo.
+  const sim = ctx.interesseJa !== undefined ? ctx.interesseJa : await classificarInteresse({
     texto, origem: ctx.origem, conta: ctx.conta.ig_user_id,
     contexto: livres.map(a => a.ia_contexto).find(c => c && c.trim()) || null,
   });
@@ -723,6 +731,58 @@ async function humanoAtivo(conta: IgConta, pessoaId: string): Promise<boolean> {
   } catch { return false; }
 }
 
+/**
+ * Roteamento do comentário POR CLASSE (só com IG_CLASSES_ON=true). A classe vem ANTES de qualquer automação: nem a
+ * palavra solta ("quero"), nem a automação fixada em post, nem a rede de anúncio mandam DM sem a classe `interesse`.
+ *   • lista fixa do igHostil bateu: a IA decide. reclamação = avisa, não esconde; hater = tratarHostil; falha ou
+ *     dúvida = NÃO esconde, fica pendente e avisa.
+ *   • hater / reclamação / pergunta: ramos de igComentarioClasses; conversa e confiança baixa = silêncio.
+ *   • IA falhou (sem chave, teto, timeout…): silêncio, salvo palavra de interesse de linha por palavra (nunca `qualquer`)
+ *     sem palavra de `palavras_excluir`; aí segue o fluxo de interesse de hoje.
+ *   • exclusão padrão de reclamação ("dinheiro de volta"…) cala qualquer rota de DM de venda.
+ */
+async function comentarioPorClasse(p: {
+  conta: IgConta; cc: ComentarioCtx; autos: Automation[]; hostil: { hostil: boolean; tipo?: string; termo?: string };
+  hostilCtx: (h: { tipo?: string; termo?: string }) => Parameters<typeof tratarHostil>[0];
+  mediaId: string | null; adId: string | null; ehAnuncio: boolean;
+}): Promise<{ fim: true } | { fim: false; a: Automation | null }> {
+  const { conta, cc, autos, hostil, mediaId, adId } = p;
+  const text = cc.texto;
+  const contexto = autos.map(x => x.ia_contexto).find(c => c && c.trim()) || null;
+  const r = await classificarClasse({ texto: text, origem: 'comentario', conta: conta.ig_user_id, contexto });
+  const ramo = decidirRamo(r, hostil.hostil);
+  const motivoLista = `lista:${hostil.tipo}${hostil.termo ? ':' + hostil.termo : ''}`;
+  const fim = { fim: true } as const;
+
+  if (ramo === 'hater') {
+    const escondido = await tratarHostil(p.hostilCtx(hostil.hostil ? hostil : { tipo: 'hater_ia', termo: r.motivo }));
+    await registrarHater(cc, hostil.hostil ? motivoLista : `ia:${r.motivo}`, escondido);
+    await registrarClasse(cc, r, ramo, false);
+    return fim;
+  }
+  if (ramo === 'reclamacao' || ramo === 'pergunta' || ramo === 'pergunta_pendente' || ramo === 'pendente_hostil' || ramo === 'interesse_incerto') {
+    const d: Desfecho = ramo === 'pergunta' ? await tratarPergunta(cc, contexto)
+      : ramo === 'pergunta_pendente' ? await tratarPerguntaPendente(cc)
+      : ramo === 'reclamacao' ? await tratarReclamacao(cc)
+      : ramo === 'interesse_incerto' ? await tratarInteresseIncerto() : await tratarOfensivoOuReclamacao(cc);
+    await registrarClasse(cc, r, ramo, d.pendente, d.avisado);
+    return fim;
+  }
+
+  await registrarClasse(cc, r, ramo, false);
+  if (excluiu(norm(text), EXCLUSAO_PADRAO_RECLAMACAO)) return fim;
+  if (ramo === 'falha') {
+    // Só a palavra de interesse de linha por palavra (as `qualquer` e a rede de anúncio ficam de fora).
+    const a = escolher(autos.filter(x => x.match_tipo !== 'qualquer'), 'comment', text, mediaId, adId);
+    return a ? { fim: false, a } : fim;
+  }
+  if (ramo !== 'interesse') return fim;                                      // conversa: silêncio
+  const a = escolher(autos, 'comment', text, mediaId, adId)
+    || await automacaoPorInteresse(autos, 'comment', text, { mediaId, adId, pessoa: cc.fromId, conta, origem: 'comentario', interesseJa: true })
+    || decidirComentario(autos, { texto: text, mediaId, adId, ehAnuncio: p.ehAnuncio, semRede: !conta.padrao });
+  return a ? { fim: false, a } : fim;
+}
+
 // ── COMENTÁRIO ────────────────────────────────────────────────────────────────
 export async function handleComment(value: any, contaOuId?: IgConta | string): Promise<void> {
   const conta = paraConta(contaOuId);
@@ -747,24 +807,37 @@ export async function handleComment(value: any, contaOuId?: IgConta | string): P
   // QUALQUER texto, então sem este corte "vocês são picaretas" ganhava um
   // "Show! O Eletroposto é uma oportunidade…" de resposta.
   const hostil = classificarHostil(text, { outraConta: !conta.padrao });
-  if (hostil.hostil) {
-    await tratarHostil({
-      canal: conta.padrao ? 'Instagram' : `Instagram (${conta.marca || conta.ig_user_id})`,
-      commentId, quem: username ? '@' + username : 'sem @', texto: text, h: hostil,
-      // Outra conta oculta com o token DELA (o padrão de tratarHostil usaria o da IO). Pedido do dono (04/12/2026): ocultar automático só na NEXUS, sem depender de IG_OCULTAR_HOSTIL (sem token não há como ocultar).
-      ...(!conta.padrao && conta.token ? { ocultar: (id: string) => ocultarComentario(id, conta.token!) } : {}),
-      sempreOcultar: !conta.padrao && !!conta.token,
-    });
+  const classesOn = classesLigadas();                                        // IG_CLASSES_ON: desligada, nada de novo roda
+  const cc: ComentarioCtx = { conta, commentId, fromId: String(fromId), username, mediaId, texto: text };
+  const hostilCtx = (h: { tipo?: string; termo?: string }) => ({
+    canal: conta.padrao ? 'Instagram' : `Instagram (${conta.marca || conta.ig_user_id})`,
+    commentId, quem: username ? '@' + username : 'sem @', texto: text, h,
+    pessoa: String(fromId), contaId: conta.ig_user_id,                       // só usados com IG_CLASSES_ON (aviso 1/pessoa/dia, teto de ocultar)
+    // Outra conta oculta com o token DELA (o padrão de tratarHostil usaria o da IO). Pedido do dono (04/12/2026): ocultar automático só na NEXUS, sem depender de IG_OCULTAR_HOSTIL (sem token não há como ocultar).
+    ...(!conta.padrao && conta.token ? { ocultar: (id: string) => ocultarComentario(id, conta.token!) } : {}),
+    sempreOcultar: !conta.padrao && !!conta.token,
+  });
+  // Com as classes ligadas a lista fixa NÃO esconde sozinha: a IA decide antes (ver comentarioPorClasse).
+  // Spam é a exceção: é objetivo (link, golpe) e continua oculto direto, sem WhatsApp, como no fluxo de hoje.
+  if (hostil.hostil && (!classesOn || hostil.tipo === 'spam')) {
+    await tratarHostil(hostilCtx(hostil));
     return;
   }
 
   const autos = await loadAutomations(conta);
   // Telefone vira lead no CRM (solar/eletroposto) só na conta padrão: lead da NEXUS não entra no rodízio da IO.
   const tel = conta.padrao ? telefoneDe(text) : null;
-  // Ordem: linha direta (palavras) → interesse por IA → rede de segurança (só a conta padrão).
-  const a = escolher(autos, 'comment', text, mediaId, adId)
-    || await automacaoPorInteresse(autos, 'comment', text, { mediaId, adId, pessoa: String(fromId), conta, origem: 'comentario' })
-    || decidirComentario(autos, { texto: text, mediaId, adId, ehAnuncio, semRede: !conta.padrao });
+  let a: Automation | null;
+  if (classesOn) {
+    const rc = await comentarioPorClasse({ conta, cc, autos, hostil, hostilCtx, mediaId, adId, ehAnuncio });
+    if (rc.fim) return;                                                      // silêncio, ou o ramo já tratou
+    a = rc.a;
+  } else {
+    // Ordem: linha direta (palavras) → interesse por IA → rede de segurança (só a conta padrão).
+    a = escolher(autos, 'comment', text, mediaId, adId)
+      || await automacaoPorInteresse(autos, 'comment', text, { mediaId, adId, pessoa: String(fromId), conta, origem: 'comentario' })
+      || decidirComentario(autos, { texto: text, mediaId, adId, ehAnuncio, semRede: !conta.padrao });
+  }
   if (!a) return;
 
   if (conta.padrao) await upsertContact(fromId, username, a.id, false);       // outra conta não grava em ig_contacts (ver abrirJanela)
@@ -1115,34 +1188,52 @@ export async function tratarHostil(p: {
   ocultar?: (commentId: string) => Promise<void>;
   /** Oculta mesmo sem IG_OCULTAR_HOSTIL (só a NEXUS usa; crítica continua sem ocultar). */
   sempreOcultar?: boolean;
-}): Promise<void> {
+  /** Só com IG_CLASSES_ON: quem comentou (claim de aviso 1 por pessoa por dia) e a conta (teto de ocultar por hora). */
+  pessoa?: string; contaId?: string;
+}): Promise<boolean> {
   await logEvent('hostil', p.commentId, { canal: p.canal, quem: p.quem, texto: p.texto, tipo: p.h.tipo, termo: p.h.termo });
 
+  const travas = classesLigadas() && !!p.contaId;
   let ocultado = false;
+  let barrado = false;                                                       // o teto de ocultar da conta segurou
   // Crítica ao produto ("preço lixo") avisa o dono mas NÃO oculta: é opinião, não ofensa. Spam oculta como hoje, sem WhatsApp.
   if (p.h.tipo !== 'critica' && (p.sempreOcultar || (process.env.IG_OCULTAR_HOSTIL || '').trim() === 'true')) {
-    try {
-      if (p.ocultar) { await p.ocultar(p.commentId); ocultado = true; }
-      else {
-        const cfg = await getIgConfig();
-        if (cfg?.access_token) { await ocultarComentario(p.commentId, cfg.access_token); ocultado = true; }
+    // Com as classes ligadas: no máximo 30 por hora por conta (o excedente fica só em ig_haters) e, depois de erro de
+    // limite da Meta, 15 min de parada.
+    if (travas && !(await podeOcultar(p.contaId!))) barrado = true;
+    else {
+      try {
+        if (p.ocultar) { await p.ocultar(p.commentId); ocultado = true; }
+        else {
+          const cfg = await getIgConfig();
+          if (cfg?.access_token) { await ocultarComentario(p.commentId, cfg.access_token); ocultado = true; }
+        }
+      } catch (err) {
+        logger.error('ig', 'ocultar comentário falhou', err);
+        if (travas && classificarFalha(String((err as any)?.message || err)) === 'limite') await pausarOcultar(p.contaId!);
       }
-    } catch (err) { logger.error('ig', 'ocultar comentário falhou', err); }
+    }
   }
 
-  if (p.h.tipo === 'spam') return;
+  if (p.h.tipo === 'spam') return ocultado;                                 // spam: oculta (se ligado) e não avisa
+  const texto =
+    `*COMENTÁRIO HOSTIL* (${p.canal})\n\n` +
+    `*De:* ${p.quem}\n` +
+    `*Disse:* ${p.texto.slice(0, 300)}\n` +
+    `*Tipo:* ${p.h.tipo || 'hostil'}${p.h.termo ? ` ("${p.h.termo}")` : ''}\n\n` +
+    (p.h.tipo === 'critica' ? '_Crítica ao produto: o comentário ficou visível (não foi ocultado). Sem DM de venda._'
+      : ocultado ? '_Comentário ocultado e sem DM._'
+      : barrado ? '_Sem DM de venda. Limite de ocultar por hora ou parada da Meta: ficou só no registro de haters._'
+      : '_Sem DM de venda. Ocultar está desligado (IG_OCULTAR_HOSTIL)._');
+  if (travas && p.pessoa) {
+    // 1 por pessoa por dia, 12/h corridos, 90 s entre dois; o que não sair fica em ig_haters (e na lista das 20h).
+    await enviarAviso({ chavePessoa: `ig_hater_aviso:${p.contaId}:${p.pessoa}:${diaBR()}`, texto });
+    return ocultado;
+  }
   try {
-    await sendWhatsApp(
-      (process.env.IO_INDICACOES_NOTIFY || '34991360223').trim(),
-      `*COMENTÁRIO HOSTIL* (${p.canal})\n\n` +
-      `*De:* ${p.quem}\n` +
-      `*Disse:* ${p.texto.slice(0, 300)}\n` +
-      `*Tipo:* ${p.h.tipo || 'hostil'}${p.h.termo ? ` ("${p.h.termo}")` : ''}\n\n` +
-      (p.h.tipo === 'critica' ? '_Crítica ao produto: o comentário ficou visível (não foi ocultado). Sem DM de venda._'
-        : ocultado ? '_Comentário ocultado e sem DM._' : '_Sem DM de venda. Ocultar está desligado (IG_OCULTAR_HOSTIL)._'),
-      'io',
-    );
+    await sendWhatsApp((process.env.IO_INDICACOES_NOTIFY || '34991360223').trim(), texto, 'io');
   } catch (err) { logger.error('ig', 'aviso de hostil falhou', err); }
+  return ocultado;
 }
 
 /**
@@ -1275,11 +1366,17 @@ async function liberarReservaPessoa(item: any): Promise<void> {
   }
 }
 
+/** Resposta pública de PERGUNTA (tem faq_id) que falhou de vez: o comentário volta a ser pendente para a equipe. */
+async function perguntaFalhouDeVez(item: any): Promise<void> {
+  if (item?.tipo === 'public_reply' && item?.payload?.faq_id != null && item.recipient) await marcarPendenteFalha(String(item.recipient));
+}
+
 async function adiarPorLimite(item: any, erro: string): Promise<void> {
   const tentativas = (item.tentativas || 0) + 1;                     // o claim já contou esta
   if (tentativas >= MAX_TENTATIVAS_LIMITE) {
     await supabase.from('ig_queue').update({ status: 'failed', erro: ('limite_meta_esgotado: ' + erro).slice(0, 300) }).eq('id', item.id);
     await liberarReservaPessoa(item);
+    await perguntaFalhouDeVez(item);
   } else {
     await supabase.from('ig_queue').update({
       status: 'pending', enviar_apos: new Date(Date.now() + ADIAR_LIMITE_MS).toISOString(), erro: ('limite_meta: ' + erro).slice(0, 300),
@@ -1294,7 +1391,15 @@ async function adiarPorLimite(item: any, erro: string): Promise<void> {
  */
 async function limparLivrosCurtos(): Promise<void> {
   const lim = (ms: number): string => new Date(Date.now() - ms).toISOString();
-  for (const [padrao, ms] of [['ig_bot_mid:%', 2 * 3600 * 1000], ['ig_ia:%', 3 * 24 * 3600 * 1000]] as const) {
+  const TRES_DIAS = 3 * 24 * 3600 * 1000;
+  const lista: Array<readonly [string, number]> = [['ig_bot_mid:%', 2 * 3600 * 1000], ['ig_ia:%', TRES_DIAS]];
+  // Livros do motor de classes (só existem com IG_CLASSES_ON): limpeza de 3 dias.
+  if (classesLigadas()) {
+    for (const k of ['ig_classe:', 'ig_faq_ia:', 'ig_perg_pessoa:', 'ig_perg_faq:', 'ig_perg_vaga:', 'ig_pend_aviso:', 'ig_hater_aviso:',
+      'ig_haters_resumo:', 'ig_haters_resumo_t:', 'ig_aviso_vaga:', 'ig_aviso_gap', 'ig_aviso_pausa', 'ig_ocultar:', 'ig_ocultar_pausa:',
+      'ig_cartao', 'ig_varre']) lista.push([k + '%', TRES_DIAS]);
+  }
+  for (const [padrao, ms] of lista) {
     try {
       const { error } = await supabase.from('system_state').delete().like('key', padrao).lte('updated_at', lim(ms));
       if (error) logger.error('ig', `limpar ${padrao} falhou`, error);
@@ -1336,8 +1441,11 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
       .in('tipo', ['private_reply', 'public_reply']).order('criado_em', { ascending: true }).limit(MAX_POR_TICK * 4),
   ]);
   const porChegada = (a: any, b: any): number => String(a.criado_em).localeCompare(String(b.criado_em));
+  // Resposta pública de pergunta (tem faq_id): no máximo 3 por rodada; o resto fica pending para a próxima (antiban).
+  let perguntasNaRodada = 0;
   const fila = [...((conv.data as any[]) || []), ...((com.data as any[]) || [])]
     .sort((a, b) => (grupoDaFila(a) - grupoDaFila(b)) || porChegada(a, b))
+    .filter(x => !(x.tipo === 'public_reply' && x.payload?.faq_id != null && ++perguntasNaRodada > MAX_PERGUNTAS_TICK))
     .slice(0, MAX_POR_TICK);
   if (fila.length === 0) return { enviados: 0, pulados: 0, reason: padraoCheio ? 'teto_hora' : 'fila_vazia' };
   // Só a conta padrão na fila e o teto dela cheio: não envia nada (como sempre foi).
@@ -1368,6 +1476,7 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
     const conta = await contaDoItem(item);
     if (!conta) {
       await supabase.from('ig_queue').update({ status: 'failed', erro: 'conta_inativa_ou_inexistente' }).eq('id', item.id);
+      await perguntaFalhouDeVez(item);
       pulados++;
       continue;
     }
@@ -1495,7 +1604,8 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
       await logEvent('sent', item.id, { tipo: item.tipo, recipient: item.recipient, message_id: resp?.message_id || null });
       enviados++;
       // Só agora avisa publicamente "olha no direct" — a DM realmente saiu.
-      if (item.tipo === 'private_reply' && item.payload?.pub_ok) {
+      // Com IG_CLASSES_ON: 20 ou mais public_reply enviadas na última hora = o "olha no direct" fica de fora (a DM já saiu).
+      if (item.tipo === 'private_reply' && item.payload?.pub_ok && !(classesLigadas() && await publicasEnviadasNaHora(contaIgId) >= tetoPubOkHora())) {
         await enqueue({ tipo: 'public_reply', automation_id: item.automation_id, recipient: item.recipient, payload: { text: item.payload.pub_ok, origem: item.payload.origem }, needs_window: false }, contaIgId);
       }
       // …e agora começa a contar 1h pro lembrete. Aqui, e não no comentário,
@@ -1515,6 +1625,7 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
       }
       await supabase.from('ig_queue').update({ status: 'failed', erro: msgErr.slice(0, 300) }).eq('id', item.id);
       logger.error('ig', `envio ${item.tipo} falhou`, err);
+      await perguntaFalhouDeVez(item);
       // DM não entrou (comentário de anúncio costuma barrar): pede publicamente
       // pra pessoa chamar no direct, que aí a janela abre pelo lado dela.
       if (item.tipo === 'private_reply' && item.payload?.pub_fail) {
