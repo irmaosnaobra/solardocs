@@ -1,6 +1,6 @@
 import type { Fase2 } from './geradorJornadaObra';
 import { logErroJornada, type GuardaObra } from './geradorJornadaGuarda';
-import { CURTOS_ETAPA, NOMES_ETAPA, concluiPorDaEtapa, donosDaEtapa, iniciais, podeConcluir } from '../services/gerador/jornadaSolar';
+import { CURTOS_ETAPA, NOMES_ETAPA, concluiPorDaEtapa, donosDaEtapa, iniciais, podeConcluir, podeFecharConta } from '../services/gerador/jornadaSolar';
 import { ehRecusa, type Recusa } from '../services/gerador/jornadaSolarBanco';
 import { etapaAtualCompleta, itensDaEtapaObra, prazoDaEtapaObra, situacaoObra, type ObraPrivada } from '../services/gerador/jornadaObra';
 import { mudarObra, mudarObraPrivada, normalizarObraPrivada, obraVazia } from '../services/gerador/jornadaObraBanco';
@@ -37,7 +37,7 @@ export function finalDoComissionamento(g: GuardaObra, f: Fase2): { aberta: boole
   const aberta = !f.din.cancelada && !f.din.fechada && atual !== null && (atual === 7 || atual === 8);
   const falta = !aberta ? [] : ([7, 8] as const).filter((n) => !f.joView?.etapas[n].concluida_em)
     .flatMap((n) => itensParaQuem(n, f, g)).filter((i) => !i.feito && i.nivel === 'obrigatorio');
-  const pode = aberta && podeConcluir(g.nome, 8, f.vend);
+  const pode = aberta && podeFecharConta(g.nome, f.vend);
   return { aberta, pode, falta, pronto: aberta && falta.length === 0 };
 }
 

@@ -108,6 +108,13 @@ export const DONOS_ETAPA: Record<number, readonly string[] | 'vendedor'> = {
 export const CONCLUI_ETAPA: Record<number, readonly string[] | 'vendedor'> = { ...DONOS_ETAPA, 2: ['thiago', 'diego'], 4: ['thiago'] };
 /** Donos de etapa em TODAS as obras: veem todas (SPEC 15, 18.1 item 1). */
 export const DONOS_FIXOS: ReadonlySet<string> = new Set(['giovanna', 'thiago', 'diego']);
+/**
+ * Quem AGE em todas as etapas (1 a 9) de TODAS as obras, além do dono de cada etapa e do ADM (decisão do dono, 04/12/2026: "pode liberar a Giovanna em todas as
+ * etapas do cliente"). Entra em `quemConclui`: por isso `podeConcluir` e `concluiPorDaEtapa` ("Quem conclui este passo") passam a incluí-la em toda etapa.
+ * `DONOS_ETAPA` segue decidindo o aviso "É sua", quem é notificado e quem aparece como dono. O que é só do ADM continua só do ADM, e fechar a conta da obra
+ * (botão final do Comissionamento) também: ver `podeFecharConta`.
+ */
+export const AGEM_EM_TODAS: readonly string[] = ['giovanna'];
 export const ETAPAS_DA_FASE_1 = [1, 2, 3] as const;
 
 /** Quem NÃO é gente no histórico: a leitura (materialização), a sonda e o vazio. Os robôs e o corte da Jornada usam a mesma lista. */
@@ -134,11 +141,27 @@ export function veObra(nome: string, vendedor: string): boolean {
 }
 
 /** Quem conclui a etapa `n`, em minúscula e sem acento (a etapa 1 e a 9 são do vendedor; sem vendedor conhecido, a lista é vazia). */
-const quemConclui = (n: number, vendedor: string): string[] | null => {
+const quemConclui = (n: number, vendedor: string, comExtras = true): string[] | null => {
   const c = CONCLUI_ETAPA[n];
   if (c === undefined) return null;
-  return c === 'vendedor' ? (nomeSimples(vendedor) ? [nomeSimples(vendedor)] : []) : [...c];
+  const donos = c === 'vendedor' ? (nomeSimples(vendedor) ? [nomeSimples(vendedor)] : []) : [...c];
+  return comExtras ? [...donos, ...AGEM_EM_TODAS.filter((x) => !donos.includes(x))] : donos;
 };
+
+/**
+ * Fechar a conta da obra (o botão final do Comissionamento conclui a 7 e a 8 e fecha o dinheiro; a planilha leva o valor da venda): a regra de antes de
+ * 04/12/2026, sem `AGEM_EM_TODAS`. Decisão do dono: dinheiro continua só de quem conclui a etapa 8 (o ADM e o dono dela), nunca da Giovanna só por agir nas etapas.
+ */
+export function podeFecharConta(nome: string, vendedor: string): boolean {
+  const meu = minusc(nome);
+  return ehAdm(meu) || (quemConclui(8, vendedor, false) ?? []).includes(meu);
+}
+
+/** Quem pode AGIR na etapa `n` (esperar, gravar a seção): o ADM, o dono da etapa e quem age em todas (`AGEM_EM_TODAS`). Não serve para avisar ninguém: isso é `donosDaEtapa`. */
+export function podeAgirNaEtapa(nome: string, n: number, vendedor: string): boolean {
+  const meu = minusc(nome);
+  return ehAdm(meu) || AGEM_EM_TODAS.includes(meu) || donosDaEtapa(n, vendedor).includes(meu);
+}
 
 /** O ADM conclui qualquer etapa (20/11/2026), além de quem a etapa tem por dono. Etapa que não existe não conclui. */
 export function podeConcluir(nome: string, n: number, vendedor: string): boolean {

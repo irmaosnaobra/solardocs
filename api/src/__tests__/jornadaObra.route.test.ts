@@ -237,7 +237,7 @@ vi.mock('../services/gerador/financeiroArquivos', async (orig) => {
 
 import { mountFinanceiro } from '../routes/geradorFinanceiro';
 import { mountJornadaDinheiro } from '../routes/geradorJornadaDinheiro';
-import { mountJornadaObra } from '../routes/geradorJornadaObra';
+import { mountJornadaObra, podeGerarBook } from '../routes/geradorJornadaObra';
 import { sincronizarAposAnexo } from '../routes/geradorJornadaSincronia';
 import { mountJornadaCompra } from '../routes/geradorJornadaCompra';
 import { mountJornadaComissionamento } from '../routes/geradorJornadaComissionamento';
@@ -497,11 +497,11 @@ describe('GET fase2 e a seção Compra', () => {
     expect((await put(F2(SOLAR, '/vistoria'), { versao: 3, dados: v }, DIEGO)).status).toBe(403);
   });
 
-  it('quem mexe em cada seção: o Diego não grava a liberação; o Thiago só o plano da obra; a Nilce só a vistoria da dela; conta fechada e venda cancelada travam', async () => {
+  it('quem mexe em cada seção: o Diego não grava a liberação (a Giovanna grava todas desde 04/12/2026); o Thiago só o plano da obra; a Nilce só a vistoria da dela; conta fechada e venda cancelada travam', async () => {
     expect((await put(F2(SOLAR, '/liberacao'), { versao: 0, dados: { passos: {} } }, DIEGO)).status).toBe(403);
     expect((await put(F2(SOLAR, '/liberacao'), { versao: 0, dados: { passos: {} } }, THIAGO)).status).toBe(200);
     expect((await put(F2(SOLAR, '/logistica'), { versao: 0, dados: { cargas: [] } }, THIAGO)).status).toBe(200);   // o ADM mexe em tudo
-    expect((await put(F2(SOLAR, '/entrega'), { versao: 0, dados: {} }, GIOVANNA)).status).toBe(403);
+    expect((await put(F2(SOLAR, '/entrega'), { versao: 0, dados: {} }, GIOVANNA)).status).toBe(200);   // 04/12/2026: a Giovanna grava a seção de qualquer etapa (era 403)
     expect((await put(F2(SOLAR, '/vistoria'), { versao: 0, dados: { data: '2026-09-16', concl: 'ok', obs: 'Telhado em bom estado' } }, NILCE)).status).toBe(200);
     expect(privadaGravada(SOLAR)!.vistoria).toMatchObject({ concl: 'ok', obs: 'Telhado em bom estado' });
     expect((await put(F2(ALHEIA, '/vistoria'), { versao: 0, dados: {} }, NILCE)).status).toBe(404);
@@ -974,9 +974,17 @@ describe('fechamento só com tudo em zero', () => {
     // O dono da 8 é o Thiago: o Diego não conclui.
     h.linhas.set(diego, guardada);
     expect((await post(CONCLUIR(), {}, DIEGO)).status).toBe(403);
+    // 04/12/2026: a Giovanna age em todas as etapas, mas fechar a conta (dinheiro) segue só do ADM: 403, e a conta não fecha.
+    expect((await post(CONCLUIR(), {}, GIOVANNA)).status).toBe(403);
+    expect(joGravado(SOLAR).fechada).toBeNull();
+    expect((await get(F2(SOLAR), GIOVANNA)).body.pode.finalizar).toBe(false);
+    expect((await get(F2(SOLAR), THIAGO)).body.pode.finalizar).toBe(true);
     const ok = await post(CONCLUIR(), {}, THIAGO);
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ ok: true, etapa_atual: 9, fechada: { por: 'thiago' } });
+    // A planilha de novo (leva o valor da venda) também só para quem fecha: Giovanna 403, ADM 200.
+    expect((await post(`/jornada-solar/obra/${SOLAR}/planilha`, {}, GIOVANNA)).status).toBe(403);
+    expect((await post(`/jornada-solar/obra/${SOLAR}/planilha`, {}, THIAGO)).status).toBe(200);
     expect(joGravado(SOLAR).fechada).not.toBeNull();
     expect(joGravado(SOLAR).historico.map((x: any) => x.acao)).toEqual(expect.arrayContaining(['concluir', 'fechar']));
     // Fechada: o lançamento seguinte dá 409, e a venda não muda.
@@ -1465,15 +1473,17 @@ describe('o Book em PDF no servidor', () => {
   const URL_PDF = `/jornada-solar/obra/${SOLAR}/book/pdf`;
   beforeEach(() => { h.pdfTam = []; h.pdfFechou = 0; h.pdfHtmls = []; h.pdfFalha = false; });
 
-  it('sem permissão (a Giovanna vê a obra, mas não gera o Book): 403 com a frase; o ADM, o Diego e quem vendeu geram', async () => {
+  it('quem gera o Book: o ADM, o Diego, quem vendeu e (desde 04/12/2026) a Giovanna; quem não é nenhum deles leva false em podeGerarBook', async () => {
     preparar();
     h.pdfTam = [1000, 1000, 1000];
-    const g = await post(URL_PDF, {}, GIOVANNA);
-    expect(g.status).toBe(403);
-    expect(g.body.error).toBe('Você não pode gerar o Book desta obra.');
-    expect(h.pdfHtmls).toHaveLength(0);
-    expect(h.priv.has(`vendasolar/${SOLAR}.book.json`)).toBe(false);
-    for (const quem of [THIAGO, DIEGO, NILCE]) expect((await post(URL_PDF, {}, quem)).status).toBe(200);
+    for (const quem of [GIOVANNA, THIAGO, DIEGO, NILCE]) expect((await post(URL_PDF, {}, quem)).status).toBe(200);
+    const guarda = (nome: string, adm = false) => ({ nome, adm }) as unknown as Parameters<typeof podeGerarBook>[0];
+    expect(podeGerarBook(guarda('carla'), 'nilce')).toBe(false);
+    expect(podeGerarBook(guarda('carla'), '')).toBe(false);
+    expect(podeGerarBook(guarda('giovanna'), 'nilce')).toBe(true);
+    expect(podeGerarBook(guarda('nilce'), 'nilce')).toBe(true);
+    expect(podeGerarBook(guarda('diego'), 'nilce')).toBe(true);
+    expect(podeGerarBook(guarda('thiago', true), 'nilce')).toBe(true);
   });
 
   it('com trava, 409 com a lista e sem navegador aberto; o GET sem o PDF dá 404', async () => {
@@ -2416,5 +2426,61 @@ describe('equipamento sempre editável (conta fechada trava só o dinheiro)', ()
     expect(privadaGravada(SOLAR)!.compra.itens[0].serie).toBe('SN-123');
     expect((await put(url, { versao: r2.body.versoes.compra, dados: { itens, compras } }, NILCE)).status).toBe(403);
     expect((await put(F2(SOLAR, '/logistica'), { versao: 0, dados: { cargas: [] } }, DIEGO)).status).toBe(409);
+  });
+});
+
+describe('a Giovanna age em todas as etapas da obra (04/12/2026)', () => {
+  const URL = `/jornada-solar/obra/${SOLAR}/etapa-obra`;
+  const motivo = 'Cliente com urgência: o kit já está na obra';
+
+  it('etapa 5 (do Diego): pode liberar e esperar, as seções de 4 a 8 abrem, e liberar por termo dá 200 com o nome dela; o que é do ADM e o cofre seguem fechados', async () => {
+    semearJo(SOLAR, () => undefined, 5);
+    const g = (await get(F2(SOLAR), GIOVANNA)).body;
+    expect(g.pode.liberar).toEqual([5]);
+    expect(g.pode.esperar).toBe(true);
+    expect(g.pode.secoes).toEqual(expect.arrayContaining(['compra', 'logistica', 'obra', 'entrega', 'liberacao']));
+    expect(g.pode.forcar).toBe(false);
+    expect(g.pode.fechar).toBe(false);
+    expect(g.pode.reabrir).toBe(false);
+    expect(g.pode.cofre_gravar).toBe(false);
+    expect(g.pode.book_gerar).toBe(true);
+    expect((await put(`/jornada-solar/obra/${SOLAR}/cofre`, { senha: 'Sen#ha-Secreta-9' }, GIOVANNA)).status).toBe(403);
+    expect((await post(`/jornada-solar/obra/${SOLAR}/dinheiro/reabrir`, { motivo: 'Preciso corrigir' }, GIOVANNA)).status).toBe(403);
+    expect((await post(URL, { etapa: 5, forcar: true }, GIOVANNA)).status).toBe(400);   // sem o termo, como o Diego
+    const ok = await post(URL, { etapa: 5, forcar: true, aceite: true, motivo }, GIOVANNA);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ ok: true, forcada: true, etapa_atual: 6 });
+    expect(joGravado(SOLAR).etapas['5']).toMatchObject({ concluida_por: 'giovanna' });
+    expect(privadaGravada(SOLAR)!.forcadas).toMatchObject([{ por: 'giovanna', etapa: 5, motivo, aceite: true }]);
+  });
+
+  it('a espera de 4 a 8 e as seções gravam para a Giovanna; um usuário sem papel (Nilce, vendedora) segue com 403, e o Diego e o Thiago seguem como antes', async () => {
+    semearJo(SOLAR);
+    expect((await post(`/jornada-solar/obra/${SOLAR}/esperar-obra`, { motivo: 'fornecedor', ate: '2026-11-10' }, NILCE)).status).toBe(403);
+    expect((await post(`/jornada-solar/obra/${SOLAR}/esperar-obra`, { motivo: 'fornecedor', ate: '2026-11-10' }, GIOVANNA)).status).toBe(200);
+    expect((await post(`/jornada-solar/obra/${SOLAR}/esperar-obra`, { voltar: true }, GIOVANNA)).status).toBe(200);
+    expect((await put(F2(SOLAR, '/logistica'), { versao: 0, dados: { cargas: [] } }, NILCE)).status).toBe(403);
+    expect((await put(F2(SOLAR, '/logistica'), { versao: 0, dados: { cargas: [] } }, GIOVANNA)).status).toBe(200);
+    expect((await get(F2(SOLAR), NILCE)).body.pode.secoes).not.toContain('logistica');
+    expect((await get(F2(SOLAR), DIEGO)).body.pode.secoes).toEqual(expect.arrayContaining(['logistica', 'entrega']));
+    expect((await get(F2(SOLAR), DIEGO)).body.pode.secoes).not.toContain('liberacao');
+    expect((await get(F2(SOLAR), THIAGO)).body.pode.forcar).toBe(true);
+    expect((await put(F2(SOLAR, '/liberacao'), { versao: 0, dados: { passos: {} } }, DIEGO)).status).toBe(403);
+  });
+
+  it('dinheiro continua como antes: a Giovanna vê os mesmos valores do ADM e quem não via segue sem ver; o botão final (fecha a conta) não aparece para ela', async () => {
+    semearJo(SOLAR, () => undefined, 7);
+    semearPrivada(SOLAR, (p) => { p.obra.equipe.combinado_centavos = 250_000; });
+    // `dinheiro_aberto` desligado: só ADM e Giovanna veem o livro
+    const aj = normalizarAjustes({ ...AJUSTES_PADRAO, dinheiro_aberto: false, editado_em: AGORA, editado_por: 'thiago' })!;
+    h.linhas.set('jornada_solar_ajustes', { updated_at: 'a0', value: jsonb({ ...aj, sig: assinarAjustes(aj) }) });
+    const campo = async (auth: string) => (await get(F2(SOLAR), auth)).body.dados.obra.equipe.combinado_centavos;
+    expect(await campo(THIAGO)).toBe(250_000);
+    expect(await campo(GIOVANNA)).toBe(250_000);   // já via (podeVerLivroDaObra): igual ao ADM, nem mais, nem menos
+    expect(await campo(DIEGO)).toBeNull();
+    expect(await campo(NILCE)).toBeNull();
+    for (const [auth, finalizar] of [[THIAGO, true], [GIOVANNA, false], [NILCE, false], [DIEGO, false]] as const) {
+      expect((await get(F2(SOLAR), auth)).body.pode.finalizar, `finalizar de ${auth}`).toBe(finalizar);
+    }
   });
 });

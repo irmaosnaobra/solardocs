@@ -438,5 +438,26 @@ describe('itens com vários arquivos na linha de documentos (frente e verso)', (
 });
 
 describe('o cache do service worker sobe junto', () => {
-  it('sw.js está na v491', () => { expect(SW).toContain("gerador-propostas-v491"); });
+  it('sw.js está na v492', () => { expect(SW).toContain("gerador-propostas-v492"); });
+});
+
+describe('"Sua comissão" só para quem vendeu (04/12/2026)', () => {
+  const ctx: Record<string, any> = {};
+  vm.createContext(ctx);
+  vm.runInContext(extrair('mostraSuaComissao'), ctx);
+  const com = { papel: 'venda', nome: 'nilce', valor_centavos: 100_000, pb: 300 };
+  const e1 = { n: 1, dono: [{ nome: 'nilce', iniciais: 'NI' }] };
+  const mostra = (d: any) => (vm.runInContext('mostraSuaComissao', ctx) as (...a: any[]) => boolean)(d, com, e1);
+
+  it('o vendedor vê; a Giovanna (que edita a venda de outra pessoa) e o ADM não veem; sem editar a venda, nem o vendedor', () => {
+    expect(mostra({ sou_vendedor: true, pode: { editar_venda: true } })).toBe(true);
+    expect(mostra({ sou_vendedor: false, pode: { editar_venda: true } })).toBe(false);   // Giovanna / ADM
+    expect(mostra({ pode: { editar_venda: true } })).toBe(false);                        // servidor antigo: não mostra
+    expect(mostra({ sou_vendedor: true, pode: { editar_venda: false } })).toBe(false);
+  });
+  it('só a comissão do dono da etapa 1 conta', () => {
+    const f = vm.runInContext('mostraSuaComissao', ctx) as (...a: any[]) => boolean;
+    expect(f({ sou_vendedor: true, pode: { editar_venda: true } }, { ...com, nome: 'outra' }, e1)).toBe(false);
+    expect(f({ sou_vendedor: true, pode: { editar_venda: true } }, null, e1)).toBe(false);
+  });
 });
