@@ -144,13 +144,13 @@ export const CATALOGO: Record<Linha, readonly ItemDoc[]> = {
   vendasolar: [
     // Os papéis (21/10/2026): o contratante (as chaves `documento_titular` e `comprovante_endereco_comprador` ficam, só mudou o
     // rótulo), o titular da homologação (`documento_titular_uc`, a conta de luz e a usina no nome dele) e o titular do financiamento.
-    it('documento_titular', 'CNH ou documento do contratante', 'ambos', true),
+    it('documento_titular', 'CNH ou documento do contratante', 'ambos', true, true),
     it('comprovante_endereco_comprador', 'Comprovante de endereço do contratante', 'ambos', false),
     it('documento_titular_uc', 'CNH ou documento do titular da homologação', 'ambos', false, true),
-    it('documento_financiamento', 'CNH ou documento do titular do financiamento', 'ambos', false),
+    it('documento_financiamento', 'CNH ou documento do titular do financiamento', 'ambos', false, true),
     it('comprovante_endereco_financiamento', 'Comprovante de endereço do titular do financiamento', 'ambos', false),
     it('documento_outra_pessoa', 'Documento de outra pessoa (cônjuge, sócio, representante)', 'ambos', false, true),
-    it('documento_avalista', 'CNH ou documento pessoal do avalista', 'ambos', false),
+    it('documento_avalista', 'CNH ou documento pessoal do avalista', 'ambos', false, true),
     it('comprovante_endereco_avalista', 'Comprovante de endereço do avalista', 'ambos', false),
     it('conta_luz', 'Conta de luz da unidade geradora (onde vão as placas)', 'ambos', true),
     it('conta_luz_beneficiaria', 'Conta de luz da unidade que recebe o excedente', 'ambos', false, true),

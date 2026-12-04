@@ -116,10 +116,10 @@ describe('catálogo da vendasolar', () => {
     }
     expect(mimeServeAoItem(itemDoCatalogo('vendasolar', 'conta_luz')!, 'application/pdf')).toBe(true);
   });
-  it('vários: outra pessoa, titular da homologação, beneficiária, imóvel e outros; os demais aceitam um só', () => {
+  it('vários: contratante, titular da homologação, financiamento, avalista, outra pessoa, beneficiária, imóvel e outros; os demais aceitam um só', () => {
     const varios = cat.filter((i) => i.varios).map((i) => i.chave).sort();
     expect(varios).toEqual([
-      'cert_inversor', 'cert_modulo', 'conta_luz_beneficiaria', 'datasheet_inversor', 'datasheet_modulo', 'documento_imovel', 'documento_outra_pessoa', 'documento_titular_uc', 'ent_extra', 'lib_exigencia',
+      'cert_inversor', 'cert_modulo', 'conta_luz_beneficiaria', 'datasheet_inversor', 'datasheet_modulo', 'documento_avalista', 'documento_financiamento', 'documento_imovel', 'documento_outra_pessoa', 'documento_titular', 'documento_titular_uc', 'ent_extra', 'lib_exigencia',
       'log_assinatura', 'log_avaria', 'log_conferencia', 'log_documento', 'obra_foto', 'outros',
     ]);
     // O álbum da obra aceita 400 fotos e o teto da venda solar é 600; os outros catálogos seguem em 100.
@@ -623,7 +623,7 @@ describe('titulares da venda solar: contratante, homologação e financiamento',
     for (const k of ['documento_titular', 'comprovante_endereco_comprador', 'documento_titular_uc']) expect(itemDoCatalogo('vendasolar', k), k).toBeTruthy();   // arquivo já enviado segue no lugar
     for (const k of ['documento_financiamento', 'comprovante_endereco_financiamento']) {
       const i = itemDoCatalogo('vendasolar', k)!;
-      expect(i).toMatchObject({ aceita: 'ambos', obrigatorio: false, varios: false });
+      expect(i).toMatchObject({ aceita: 'ambos', obrigatorio: false, varios: k === 'documento_financiamento' });   // o documento aceita frente e verso; o comprovante, um só
       expect(itemDoCatalogo('eletroposto', k), k).toBeNull();                    // o eletroposto não recebe nada disto
       expect(SLOTS_FORA_DO_RELATORIO.has(k), k).toBe(true);                      // dado pessoal de terceiro: fora do relatório de engenharia
       expect(SLOTS_LIDOS_SOLAR).toContain(k);

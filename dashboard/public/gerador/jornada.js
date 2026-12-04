@@ -3436,7 +3436,7 @@
   }
   // ── Item que aceita vários arquivos na linha de um documento (ex.: identidade, frente e verso) ──
   // Quem diz se o item aceita vários é o servidor (docs.slots[].varios, do catálogo docsCliente). Antes do quadro carregar, vale esta lista.
-  var SLOTS_VARIOS = ['documento_titular_uc', 'documento_outra_pessoa', 'documento_imovel'];
+  var SLOTS_VARIOS = ['documento_titular', 'documento_titular_uc', 'documento_financiamento', 'documento_avalista', 'documento_outra_pessoa', 'documento_imovel'];
   function slotVarios(chave) {
     var st = quadroDoCard();
     var s = (st && st.docs && Array.isArray(st.docs.slots)) ? st.docs.slots.filter(function (x) { return x && x.chave === chave; })[0] : null;

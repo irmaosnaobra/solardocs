@@ -364,20 +364,21 @@ describe('itens com vários arquivos na linha de documentos (frente e verso)', (
     replaceChildren() { this.children = []; }
   }
   /** `anexo` é trocado por um bloco simples (o anexo comum já tem as suas provas); o resto vem do jornada.js de verdade. */
-  function linha(o: { arquivos?: any[]; varios?: boolean; dossie?: any[]; origem?: string }) {
+  function linha(o: { arquivos?: any[]; varios?: boolean; dossie?: any[]; origem?: string; slot?: string }) {
+    const slot = o.slot ?? 'documento_titular_uc';
     const doc = { createElement: (t: string) => new NoV(t), createTextNode: (t: string) => String(t) };
     const ctx: Record<string, any> = { document: doc, console, String, Array, Object, Promise, Math, Number, JSON, RegExp, setTimeout, Date, PEDIDOS: [], ACEITA_PADRAO: 'image/*,application/pdf' };
     ctx.anexo = (slot: string, rot: string, tem: boolean, opts: any) => { const b = new NoV('div'); b.className = 'jor-anexo'; b.attrs['data-id'] = String(opts?.id ?? ''); b.attrs['data-rot'] = rot; b.attrs['data-tem'] = String(tem); return b; };
     ctx.enviarArquivo = () => undefined;
     vm.createContext(ctx);
-    const st = { id: '7', carregando: false, docs: { pode: true, slots: o.varios === undefined ? [] : [{ chave: 'documento_titular_uc', varios: o.varios }], arquivos: o.arquivos ?? [], dossie: { arquivos: o.dossie ?? [] } } };
-    vm.runInContext(`var O = ${JSON.stringify({ card: 7, dados: { origem_slots: o.origem ? { documento_titular_uc: o.origem } : {} }, ocupSlot: {}, erroSlot: {} })};\nvar vdcEst = ${JSON.stringify(st)};\n`
+    const st = { id: '7', carregando: false, docs: { pode: true, slots: o.varios === undefined ? [] : [{ chave: slot, varios: o.varios }], arquivos: o.arquivos ?? [], dossie: { arquivos: o.dossie ?? [] } } };
+    vm.runInContext(`var O = ${JSON.stringify({ card: 7, dados: { origem_slots: o.origem ? { [slot]: o.origem } : {} }, ocupSlot: {}, erroSlot: {} })};\nvar vdcEst = ${JSON.stringify(st)};\n`
       + ['SLOTS_VARIOS'].map(extrair).join('\n') + '\n'
       + ['el', 'quadroDoCard', 'arquivoDoSlot', 'slotVarios', 'botaoAdicionar', 'anexoDoSlot'].map(extrair).join('\n'), ctx);
-    return vm.runInContext('anexoDoSlot("documento_titular_uc", "Documento do titular", true)', ctx) as No;
+    return vm.runInContext(`anexoDoSlot(${JSON.stringify(slot)}, "Documento do titular", true)`, ctx) as No;
   }
   const botoes = (r: No) => r.achar_todos('button').filter((b) => b.className.includes('jor-anexo-mais'));
-  const f = (id: number) => ({ id, slot: 'documento_titular_uc', nome: `arq${id}.jpg` });
+  const f = (id: number, slot = 'documento_titular_uc') => ({ id, slot, nome: `arq${id}.jpg` });
 
   it('2 arquivos do card: 2 anexos (cada um com o seu id) e 1 botão "Adicionar outro arquivo"', () => {
     const r = linha({ arquivos: [f(1), f(2)], varios: true });
@@ -410,11 +411,32 @@ describe('itens com vários arquivos na linha de documentos (frente e verso)', (
     expect(botoes(r)).toHaveLength(0);
   });
 
+  it('documento_titular (CNH do contratante) com 2 arquivos: 2 anexos e 1 botão "Adicionar outro arquivo"', () => {
+    const r = linha({ slot: 'documento_titular', arquivos: [f(1, 'documento_titular'), f(2, 'documento_titular')], varios: true });
+    expect(r.achar_todos('.jor-anexo').map((a) => a.getAttribute('data-id'))).toEqual(['1', '2']);
+    expect(botoes(r)).toHaveLength(1);
+    expect(botoes(r)[0].textContent).toBe('Adicionar outro arquivo (ex.: verso)');
+  });
+
+  // Quadro sem o campo `varios` (antes de carregar): quem decide é a lista de reserva SLOTS_VARIOS do jornada.js.
+  it.each(['documento_titular', 'documento_financiamento', 'documento_avalista'])('%s sem a flag varios no quadro (lista de reserva): 2 arquivos, 2 anexos e 1 botão "Adicionar outro arquivo"', (slot) => {
+    const r = linha({ slot, arquivos: [f(1, slot), f(2, slot)] });
+    expect(r.achar_todos('.jor-anexo').map((a) => a.getAttribute('data-id'))).toEqual(['1', '2']);
+    expect(botoes(r)).toHaveLength(1);
+    expect(botoes(r)[0].textContent).toBe('Adicionar outro arquivo (ex.: verso)');
+  });
+
+  it('documento_financiamento com varios: false explícito (servidor antigo): 1 anexo e sem botão, mesmo estando na lista de reserva', () => {
+    const r = linha({ slot: 'documento_financiamento', arquivos: [f(1, 'documento_financiamento')], varios: false });
+    expect(r.achar_todos('.jor-anexo')).toHaveLength(1);
+    expect(botoes(r)).toHaveLength(0);
+  });
+
   it('a lista de reserva (antes do quadro) inclui documento_imovel', () => {
     expect(FONTE).toContain("'documento_outra_pessoa', 'documento_imovel']");
   });
 });
 
 describe('o cache do service worker sobe junto', () => {
-  it('sw.js está na v490', () => { expect(SW).toContain("gerador-propostas-v490"); });
+  it('sw.js está na v491', () => { expect(SW).toContain("gerador-propostas-v491"); });
 });
