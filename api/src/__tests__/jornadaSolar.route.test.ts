@@ -202,7 +202,7 @@ import { mountJornadaSolar, concluirEtapa3PeloTrello } from '../routes/geradorJo
 import { homologarObra } from '../routes/geradorJornadaHomolog';
 import { alocarCodigoSolar } from '../services/gerador/vendaSolarCodigo';
 import { assinarJornada, normalizarJornada, reiniciarLogsDaJornada } from '../services/gerador/jornadaSolarBanco';
-import { estadoMaterializado, type EstadoJornada } from '../services/gerador/jornadaSolar';
+import { donosDaEtapa, estadoMaterializado, type EstadoJornada } from '../services/gerador/jornadaSolar';
 import { assinarLigacao, invalidarCachesHub, reiniciarLogsDoHub } from '../services/gerador/vendaSolarHub';
 import { eventosDoCard } from '../services/io/jornadaMensagensPuro';
 import type { CardVendido } from '../services/gerador/fichaEletroposto';
@@ -474,15 +474,15 @@ describe('venda e proposta', () => {
 });
 
 describe('concluir a etapa', () => {
-  it('item faltando dá 409 com a lista; quem não é dono leva 403; Diego conclui a 2 (o par assinado e a vistoria 80%) e a 3 abre; Giovanna já não conclui a 2; a etapa 2 sem número tenta o número uma vez', async () => {
+  it('item faltando dá 409 com a lista; quem não é dono leva 403; Diego conclui a 2 (o par assinado e a vistoria 80%) e a 3 abre; Giovanna passa da barra de dono em qualquer etapa (04/12/2026); a etapa 2 sem número tenta o número uma vez', async () => {
     semear(304);
     const falta = await post('/jornada-solar/obra/304/etapa', { etapa: 1 });
     expect(falta.status).toBe(409);
     expect(falta.body).toMatchObject({ precisa: 'itens' });
     expect(falta.body.falta.length).toBeGreaterThan(5);
-    expect((await post('/jornada-solar/obra/304/etapa', { etapa: 1 }, GIOVANNA)).status).toBe(403);
+    expect((await post('/jornada-solar/obra/304/etapa', { etapa: 1 }, GIOVANNA)).status).toBe(409);   // obra da Nilce: Giovanna passa da barra de dono e cai nos itens que faltam
     expect((await post('/jornada-solar/obra/304/etapa', { etapa: 2 }, DIEGO)).status).toBe(409);   // não é a da vez
-    expect((await post('/jornada-solar/obra/304/etapa', { etapa: 2 }, GIOVANNA)).status).toBe(403);   // a etapa 2 saiu da Giovanna (20/11)
+    expect((await post('/jornada-solar/obra/304/etapa', { etapa: 2 }, GIOVANNA)).status).toBe(409);   // idem: não é a da vez (04/12/2026: não é mais 403)
     expect((await post('/jornada-solar/obra/304/etapa', { etapa: 2 }, NILCE)).status).toBe(403);
     semear(304, concluida1);
     expect((await post('/jornada-solar/obra/304/etapa', { etapa: 2 }, DIEGO)).status).toBe(409);   // faltam o contrato e a procuração assinados
@@ -520,13 +520,13 @@ describe('quem conclui (20/11/2026)', () => {
     const t = await obra(304, THIAGO);
     expect(t.body.pode.concluir).toEqual([1]);   // o botão do ADM deixa de ficar cinza
     const quem = t.body.etapas.map((e: any) => e.conclui_por);
-    expect(quem[0]).toEqual(['Nilce']);           // etapa 1: o vendedor
-    expect(quem[1]).toEqual(['Thiago', 'Diego']); // etapa 2 (passos 3 e 4)
-    expect(quem[2]).toEqual(['Thiago']);
-    expect(quem[3]).toEqual(['Thiago']);          // das etapas 4 em diante também vem
+    expect(quem[0]).toEqual(['Nilce', 'Giovanna']);           // etapa 1: o vendedor (e a Giovanna, que age em todas desde 04/12/2026)
+    expect(quem[1]).toEqual(['Thiago', 'Diego', 'Giovanna']); // etapa 2 (passos 3 e 4)
+    expect(quem[2]).toEqual(['Thiago', 'Giovanna']);
+    expect(quem[3]).toEqual(['Thiago', 'Giovanna']);          // das etapas 4 em diante também vem
     expect(quem).toHaveLength(9);
     semear(304, concluida1);
-    expect((await obra(304, GIOVANNA)).body.pode.concluir).toEqual([]);
+    expect((await obra(304, GIOVANNA)).body.pode.concluir).toEqual([2]);   // obra da Nilce: a Giovanna conclui a da vez (04/12/2026)
     expect((await obra(304, DIEGO)).body.pode.concluir).toEqual([2]);
   });
 });
@@ -847,18 +847,22 @@ describe('fases 1 a 3 (18/11/2026): permissões e o Trello automático', () => {
     const outra = await put('/jornada-solar/obra/304/venda', { ...venda, pagamento: [{ forma: 'pix', valor_centavos: 3890000, obs: 'outra' }] }, GIOVANNA);
     expect(outra.status).toBe(409);
   });
-  it('quem corrige o kit mas não edita a venda (Giovanna com a etapa 1 aberta) aperta "Confirmar a venda": corpo igual ao gravado dá 200 sem gravar; com mudança, 403', async () => {
+  it('Giovanna com a etapa 1 aberta numa obra que não é dela edita a venda (04/12/2026: antes só confirmava, e uma mudança dava 403); quem não é dono nem ADM segue com 403 numa mudança', async () => {
     semear(304); cadastroBase();
-    expect((await obra(304, GIOVANNA)).body.pode).toMatchObject({ confirmar: true, editar_venda: false });
+    expect((await obra(304, GIOVANNA)).body.pode).toMatchObject({ confirmar: true, editar_venda: true, confirmar_kit: true });
+    expect((await obra(304, DIEGO)).body.pode).toMatchObject({ editar_venda: false, confirmar_kit: false });
     const antes = h.priv.get('vendasolar/304.jornada.json');
     const igual = { valor_centavos: 3890000, pagamento: [{ forma: 'pix', valor_centavos: 3890000, obs: '' }], prazo_prometido: 'x', nota: '', kit_confirmado: false, placas: '16 x Jinko 620 W' };
     const ok = await put('/jornada-solar/obra/304/venda', igual, GIOVANNA);
     expect(ok.status).toBe(200);
     expect(ok.body.venda).toMatchObject({ valor_centavos: 3890000, prazo_prometido: 'x' });
-    expect(h.priv.get('vendasolar/304.jornada.json')).toBe(antes);
-    expect((await put('/jornada-solar/obra/304/venda', { ...igual, prazo_prometido: 'y' }, GIOVANNA)).status).toBe(403);
-    expect((await put('/jornada-solar/obra/304/venda', { ...igual, valor_centavos: 3900000, pagamento: [{ forma: 'pix', valor_centavos: 3900000, obs: '' }] }, GIOVANNA)).status).toBe(403);
-    expect(h.priv.get('vendasolar/304.jornada.json')).toBe(antes);
+    const gravado = h.priv.get('vendasolar/304.jornada.json');   // quem edita a venda grava (a Giovanna agora edita): `antes` já não vale
+    expect(gravado).not.toBeUndefined();
+    expect((await put('/jornada-solar/obra/304/venda', { ...igual, prazo_prometido: 'y' }, DIEGO)).status).toBe(403);
+    expect(h.priv.get('vendasolar/304.jornada.json')).toBe(gravado);
+    const muda = await put('/jornada-solar/obra/304/venda', { ...igual, prazo_prometido: 'y' }, GIOVANNA);
+    expect(muda.status).toBe(200);
+    expect(JSON.parse(h.priv.get('vendasolar/304.jornada.json')!).venda).toMatchObject({ prazo_prometido: 'y', valor_centavos: 3890000 });
   });
   it('kit: confirmar na etapa 3 funciona (Giovanna), o PUT pede o Trello automático, e o GET diz pode.confirmar_kit só até a etapa 3 concluir', async () => {
     semear(304, na3); cadastroBase();
@@ -1688,15 +1692,13 @@ describe('liberar a próxima etapa por minha conta (termo, 03/12/2026)', () => {
     expect((await post('/jornada-solar/obra/305/liberar', { etapa: 1, aceite: true, motivo: 'y'.repeat(300) })).status).toBe(200);
   });
 
-  it('quem não conclui a etapa leva 403 (Giovanna e Diego na 1, Nilce e Giovanna na 2); o ADM libera; venda cancelada 409', async () => {
+  it('quem não conclui a etapa leva 403 (Diego na 1, Nilce na 2); o ADM libera; venda cancelada 409', async () => {
     semear(304);
-    expect((await post(URL, { etapa: 1, ...termo }, GIOVANNA)).status).toBe(403);
     expect((await post(URL, { etapa: 1, ...termo }, DIEGO)).status).toBe(403);
-    expect((await obra(304, GIOVANNA)).body.pode.liberar).toEqual([]);
+    expect((await obra(304, DIEGO)).body.pode.liberar).toEqual([]);
     expect((await obra(304, THIAGO)).body.pode.liberar).toEqual([1]);   // o ADM conclui qualquer etapa
     semear(304, concluida1);
     expect((await post(URL, { etapa: 2, ...termo }, NILCE)).status).toBe(403);
-    expect((await post(URL, { etapa: 2, ...termo }, GIOVANNA)).status).toBe(403);
     semear(304, (e) => { e.cancelada = { em: AGORA, por: 'thiago', etapa: 1, com_numero: false }; });
     expect((await post(URL, { etapa: 1, ...termo })).status).toBe(409);
     expect(h.priv.has('vendasolar/304.jornada.json')).toBe(false);
@@ -1823,5 +1825,109 @@ describe('liberar a próxima etapa por minha conta (termo, 03/12/2026)', () => {
     expect(JSON.stringify(n)).toBe(JSON.stringify(normalizarJornada(10, JSON.parse(JSON.stringify(e)))));
     expect(Object.keys(n).sort()).toEqual(['cancelada', 'card', 'esperando', 'etapas', 'historico', 'numero', 'origem', 'v', 'vendedor', 'vendido_em', 'vendido_por']);   // nenhum campo novo no estado assinado
     expect(assinarJornada(10, n)).toBe('1f151c2d6b3f8219f750a183a4d9abc6fb7854503ae4588e4d5a60f74131434b');
+  });
+});
+
+describe('a Giovanna age em todas as etapas de qualquer obra (04/12/2026)', () => {
+  const URL = '/jornada-solar/obra/304/liberar';   // a obra 304 é da Nilce
+  const termo = { aceite: true, motivo: 'Cliente com urgência: a Cemig já aprovou por telefone' };
+  const concluida2 = (e: EstadoJornada): void => { concluida1(e); e.etapas[2].concluida_em = AGORA; e.etapas[2].concluida_por = 'diego'; e.etapas[3].aberta_em = AGORA; };
+  const privadoGravado = (id: number): any => JSON.parse(h.priv.get(`vendasolar/${id}.jornada.json`) as string);
+
+  it('libera por termo a 1, a 2 e a 3 de uma obra que não é dela (200), com o nome dela no histórico e a lista de pendências gravada', async () => {
+    semear(304);
+    const g1 = await obra(304, GIOVANNA);
+    expect(g1.body.pode.concluir).toEqual([1]);
+    expect(g1.body.pode.liberar).toEqual([1]);
+    expect(g1.body.pode.esperar).toBe(true);
+    const r1 = await post(URL, { etapa: 1, ...termo }, GIOVANNA);
+    expect(r1.status).toBe(200);
+    expect(r1.body.pendentes.length).toBeGreaterThan(5);
+    expect(estadoGravado(304)!.etapas[1].concluida_por).toBe('giovanna');
+    expect(privadoGravado(304).liberacoes[0]).toMatchObject({ etapa: 1, por: 'giovanna' });
+    semear(304, concluida1);
+    expect((await obra(304, GIOVANNA)).body.pode.liberar).toEqual([2]);
+    expect((await post(URL, { etapa: 2, ...termo }, GIOVANNA)).status).toBe(200);
+    semear(304, concluida2);
+    expect((await obra(304, GIOVANNA)).body.pode.liberar).toEqual([3]);
+    expect((await post(URL, { etapa: 3, ...termo }, GIOVANNA)).status).toBe(200);
+    expect(estadoGravado(304)!.etapas[3].concluida_por).toBe('giovanna');
+  });
+
+  it('conclui a etapa 2 de uma obra da Nilce pelo caminho normal (itens completos, 200), e a conclusão fica no nome dela', async () => {
+    semear(304, concluida1);
+    anexos(304, ['contrato_assinado', 'procuracao', 'documento_titular', 'conta_luz', 'fachada', 'padrao', 'disjuntor', 'medidor']);
+    const v80 = { data: '2026-11-18', quem: 'Nilce', acomp: 'Marcos', concl: 'ok', obs: 'ok', telhado: { tipo: 'a', estado: 'b', orient: 'c', incl: 'd', area: 'e', sombra: 'f', estr: 'g', acesso: 'h' }, entrada: { padrao: 'a', tensao: 'b', disj: 'c', apto: 'd', aterr: 'e', quadro: 'f' }, inversor: { local: 'a', dist: '', abrig: '', wifi: '' } };
+    h.priv.set('vendasolar/304.obra.json', JSON.stringify({ v: 1, vistoria: v80 }));
+    const ok = await post('/jornada-solar/obra/304/etapa', { etapa: 2 }, GIOVANNA);
+    expect(ok.status).toBe(200);
+    expect(estadoGravado(304)!.etapas[2].concluida_por).toBe('giovanna');
+  });
+
+  it('espera: a Giovanna põe a obra de outro vendedor em espera na etapa da vez; quem não é dono nem ADM leva 403', async () => {
+    semear(304);
+    const b = { motivo: 'cliente', ate: '2026-11-09' };
+    expect((await post('/jornada-solar/obra/304/esperar', b, CARLA)).status).toBe(404);   // Carla nem enxerga a obra
+    expect((await post('/jornada-solar/obra/304/esperar', b, DIEGO)).status).toBe(403);   // Diego vê tudo, mas a 1 não é dele
+    expect((await post('/jornada-solar/obra/304/esperar', b, GIOVANNA)).status).toBe(200);
+    expect(estadoGravado(304)!.esperando).toMatchObject({ motivo: 'cliente', por: 'giovanna' });
+    expect((await post('/jornada-solar/obra/304/esperar', { voltar: true }, GIOVANNA)).status).toBe(200);
+    expect(estadoGravado(304)!.esperando).toBeNull();
+  });
+
+  it('o usuário comum (sem papel: nem vendedor, nem dono, nem ADM) segue com 403 em concluir e liberar, em qualquer etapa; pode.* vazio', async () => {
+    for (const mut of [undefined, concluida1, concluida2]) {
+      semear(304, mut);
+      const etapa = mut === undefined ? 1 : mut === concluida1 ? 2 : 3;
+      const semPapel = etapa === 1 ? DIEGO : NILCE;   // vê a obra e não é dono dessa etapa
+      expect((await post('/jornada-solar/obra/304/etapa', { etapa }, semPapel)).status).toBe(403);
+      expect((await post(URL, { etapa, ...termo }, semPapel)).status).toBe(403);
+      const c = await obra(304, semPapel);
+      expect(c.body.pode.concluir).toEqual([]);
+      expect(c.body.pode.liberar).toEqual([]);
+      expect([403, 404]).toContain((await post('/jornada-solar/obra/304/etapa', { etapa }, CARLA)).status);   // quem nem enxerga a obra
+      expect([403, 404]).toContain((await post(URL, { etapa, ...termo }, CARLA)).status);
+    }
+  });
+
+  it('regressão por papel: o vendedor conclui/libera a 1; o Diego e o Thiago seguem como antes (Diego 403 na 1 e libera a 2; Thiago ADM libera a 1)', async () => {
+    semear(304);
+    expect((await obra(304, NILCE)).body.pode.liberar).toEqual([1]);
+    expect((await post(URL, { etapa: 1, ...termo }, DIEGO)).status).toBe(403);
+    expect((await obra(304, DIEGO)).body.pode.concluir).toEqual([]);
+    expect((await obra(304, THIAGO)).body.pode.liberar).toEqual([1]);
+    expect((await post(URL, { etapa: 1, ...termo }, NILCE)).status).toBe(200);
+    semear(304, concluida1);
+    expect((await obra(304, DIEGO)).body.pode.concluir).toEqual([2]);
+    expect((await obra(304, NILCE)).body.pode.concluir).toEqual([]);
+  });
+
+  it('só do ADM continua só do ADM: a Giovanna não descancela, não cria número novo (com o par assinado, passando por pode.numero) e não usa /trazer; o aviso "É sua" segue indo para os donos de sempre', async () => {
+    semear(304, (e) => { e.cancelada = { em: AGORA, por: 'thiago', etapa: 1, com_numero: false }; });
+    const desc = await post('/jornada-solar/obra/304/descancelar', { motivo: 'Voltou' }, GIOVANNA);
+    expect(desc.status).toBe(403);
+    expect(desc.body.error).toBe('Só o administrador desfaz o cancelamento.');
+    // Número novo: com o par assinado, `pode.numero` vale para a Giovanna; quem barra é a regra "só o ADM cria o número novo".
+    semear(304, concluida1);
+    anexos(304, ['contrato_assinado', 'procuracao']);
+    expect((await obra(304, GIOVANNA)).body.pode).toMatchObject({ numero: true, numero_novo: false });
+    const novo = await post('/jornada-solar/obra/304/numero', { novo: true }, GIOVANNA);
+    expect(novo.status).toBe(403);
+    expect(novo.body.error).toBe('Só o administrador cria o número novo.');
+    expect(h.aloc.chamadas).toHaveLength(0);
+    const trazer = await post('/jornada-solar/obra/304/trazer', { motivo: 'Preciso trazer de volta' }, GIOVANNA);
+    expect(trazer.status).toBe(403);
+    expect(trazer.body.error).toBe('Só o administrador traz uma venda para a jornada.');
+    // A tela só escreve "Sua comissão" para quem vendeu: o servidor diz quem é o vendedor.
+    expect((await obra(304, NILCE)).body.sou_vendedor).toBe(true);
+    expect((await obra(304, GIOVANNA)).body.sou_vendedor).toBe(false);
+    expect((await obra(304, THIAGO)).body.sou_vendedor).toBe(false);
+    semear(304, concluida1);
+    expect((await post(URL, { etapa: 2, ...termo }, GIOVANNA)).status).toBe(200);
+    const ev = eventosDoCard({ card: 304, js: estadoGravado(304), jo: null, vendedor: 'nilce' }, new Date(AGORA), { venda: '2026-11-01T00:00:00.000Z', etapa: '2026-11-01T00:00:00.000Z', fila: '2026-11-01T00:00:00.000Z', liberacao: null, aniversario: null });
+    expect(ev[0]).toMatchObject({ tipo: 'sua', etapa: 3, por: 'giovanna', para: ['thiago'] });   // quem libera mudou; quem recebe o aviso não
+    expect(donosDaEtapa(2, 'nilce')).toEqual(['giovanna']);
+    expect(donosDaEtapa(3, 'nilce')).toEqual(['thiago']);
+    expect(donosDaEtapa(1, 'nilce')).toEqual(['nilce']);
   });
 });

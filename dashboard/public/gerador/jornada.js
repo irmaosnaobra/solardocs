@@ -2512,6 +2512,10 @@
   // ── O Resumo ────────────────────────────────────────────────────────────────────────────────────────────────
   /** O bloco de Comissões do Resumo aparece a partir da etapa 2, com o dinheiro visível. Fora disso, "Sua comissão" fica na venda. */
   function comissoesNaTela() { return atualEtapa() >= 2 && !!O.dinheiro && O.dinheiro.visivel !== false && !!(window.Jornada.dinheiro && window.Jornada.dinheiro.blocoComissoes); }
+  /** "Sua comissão" é só de quem vendeu: o servidor manda `sou_vendedor`. Quem apenas edita a venda (a Giovanna, o ADM) não vê a comissão da vendedora como se fosse dela. */
+  function mostraSuaComissao(d, com, e1) {
+    return !!(com && e1 && e1.dono && e1.dono[0] && com.nome === e1.dono[0].nome && d.sou_vendedor === true && d.pode && d.pode.editar_venda);
+  }
   function abaResumo(c, d, m) {
     var ll = linhaLendo(d); if (ll) c.appendChild(ll);
     var g = el('div', 'jor-res-g');
@@ -2623,7 +2627,7 @@
       box.appendChild(fx);
     }
     var com = (d.comissoes || []).filter(function (x) { return x.papel === 'venda'; })[0];
-    if (com && e1 && e1.dono && e1.dono[0] && com.nome === e1.dono[0].nome && d.pode.editar_venda && !comissoesNaTela()) {
+    if (mostraSuaComissao(d, com, e1) && !comissoesNaTela()) {
       box.appendChild(el('p', 'jor-nota', 'Sua comissão: ' + reais(com.valor_centavos) + ' (' + (com.pb / 100) + '% do vendido). Paga depois que a entrada entrar.'));
     }
     // A proposta e a venda da planilha ligadas a este card (ligar, desligar).

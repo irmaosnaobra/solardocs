@@ -7,7 +7,7 @@ import {
 } from './geradorJornadaObra';
 import { finalDoComissionamento } from './geradorJornadaObraEtapas';
 import { comTrava } from '../services/gerador/cadastroVendaBanco';
-import { podeConcluir } from '../services/gerador/jornadaSolar';
+import { podeFecharConta } from '../services/gerador/jornadaSolar';
 import { ehRecusa } from '../services/gerador/jornadaSolarBanco';
 import { mudarObra, obraVazia } from '../services/gerador/jornadaObraBanco';
 import { aplicarPortoes } from '../services/gerador/obraPortoes';
@@ -23,7 +23,7 @@ import { podeVerValorDaObra } from '../services/gerador/jornadaDinheiro';
 //   POST /jornada-solar/obra/:card/comissionamento/concluir   "Concluir e preencher a planilha": conclui a 7 e a 8, fecha a conta e tenta a planilha
 //   POST /jornada-solar/obra/:card/planilha                   tenta a planilha de novo (obra já concluída), sem mexer em mais nada
 //
-// Quem pode: quem hoje conclui a etapa 8 (`podeConcluir`). Portão: tudo obrigatório das etapas 7 e 8 que ainda não estavam concluídas, mais o
+// Quem pode: quem fecha a conta (`podeFecharConta`: o ADM e o dono da etapa 8; a Giovanna age nas outras etapas, mas dinheiro segue só do ADM). Portão: tudo obrigatório das etapas 7 e 8 que ainda não estavam concluídas, mais o
 // fechamento (todo material comprado, a receber e a pagar zerados, comprovantes pela regra do livro, avarias resolvidas). A planilha NUNCA desfaz a
 // conclusão: falhou, a resposta traz o status e a lista "Coluna: valor" para colar à mão. Valor e forma de pagamento só vão à lista de quem vê o valor da venda.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -67,7 +67,7 @@ export function mountJornadaComissionamento(router: Router): void {
       if (f.din.fechada) { res.status(409).json({ ok: false, error: MSG_FECHADA }); return; }
       const fin = finalDoComissionamento(g, f);
       if (!fin.aberta) { res.status(409).json({ ok: false, error: 'Esta obra ainda não está no Comissionamento.' }); return; }
-      if (!podeConcluir(g.nome, 8, f.vend)) { res.status(403).json({ ok: false, error: 'Só o dono conclui a etapa.' }); return; }
+      if (!podeFecharConta(g.nome, f.vend)) { res.status(403).json({ ok: false, error: 'Só o dono conclui a etapa.' }); return; }
       if (fin.falta.length) {
         res.status(409).json({
           ok: false, precisa: 'itens', falta: fin.falta.map((i) => ({ chave: i.chave, texto: i.texto, grupo: i.grupo })),
@@ -103,7 +103,7 @@ export function mountJornadaComissionamento(router: Router): void {
       const f = await lerFase2(g);
       if (f.din.cancelada) { res.status(409).json({ ok: false, error: 'Venda cancelada.' }); return; }
       if (!f.jo?.etapas[8].concluida_em) { res.status(409).json({ ok: false, error: 'A obra ainda não foi concluída.' }); return; }
-      if (!podeConcluir(g.nome, 8, f.vend)) { res.status(403).json({ ok: false, error: 'Só o dono conclui a etapa.' }); return; }
+      if (!podeFecharConta(g.nome, f.vend)) { res.status(403).json({ ok: false, error: 'Só o dono conclui a etapa.' }); return; }
       const p = await planilhaDaObra(g, f);
       res.json({ ok: true, planilha: { ...p.resultado, colunas: p.colunas, aviso: p.aviso } });
     } catch (err) { if (!res.headersSent) falhouJornada(res, 'planilha', err); }

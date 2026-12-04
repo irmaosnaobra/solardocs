@@ -13,7 +13,7 @@ import { equipamentoDaProposta } from '../services/gerador/trelloVendaSolar';
 import { limparHtmlPapel } from '../services/gerador/htmlPapelSeguro';
 import { lerCardsSolarVendidos, lerTodasLigacoes } from '../services/gerador/vendaSolarHub';
 import {
-  MOTIVOS_ESPERA, ROTULO_ESPERA, ddmm, deduzirEtapa, donosDaEtapa, estadoMaterializado, etapaAtualDoEstado, podeConcluir, somarDiasUteis, veObra,
+  AGEM_EM_TODAS, MOTIVOS_ESPERA, ROTULO_ESPERA, ddmm, deduzirEtapa, donosDaEtapa, estadoMaterializado, etapaAtualDoEstado, podeAgirNaEtapa, podeFecharConta, somarDiasUteis, veObra,
   type EstadoJornada, type MotivoEspera,
 } from '../services/gerador/jornadaSolar';
 import { ehRecusa, lerPrivadoJornada, mudarJornada, type Recusa } from '../services/gerador/jornadaSolarBanco';
@@ -202,8 +202,8 @@ export async function bookPodeSair(g: GuardaObra): Promise<boolean> {
   return podeGerarBook(g, f.vend) && trava(f).length === 0;
 }
 
-/** Quem gera o Book em PDF: o ADM, o Diego (dono da entrega) e quem vendeu a obra. */
-export const podeGerarBook = (g: GuardaObra, vendedor: string): boolean => g.adm || g.nome === 'diego' || (!!vendedor && g.nome === vendedor);
+/** Quem gera o Book em PDF: o ADM, o Diego (dono da entrega), quem age em todas as etapas (Giovanna) e quem vendeu a obra. */
+export const podeGerarBook = (g: GuardaObra, vendedor: string): boolean => g.adm || g.nome === 'diego' || agemEmTodas(g) || (!!vendedor && g.nome === vendedor);
 
 /** O Book só sai com a trava limpa (a mesma do `pode.book` da fase 2). A resposta do GET do Book não leva `cliente`, `cidade` nem `caminhos`. */
 async function dadosDoBook(g: GuardaObra, lida?: Fase2): Promise<{ trava: string[] } | DadosBook> {
@@ -231,6 +231,9 @@ async function dadosDoBook(g: GuardaObra, lida?: Fase2): Promise<{ trava: string
 
 // ── Quem mexe em quê ──────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Quem age em todas as etapas de todas as obras (`AGEM_EM_TODAS`): faz o que o dono de cada etapa faz. */
+const agemEmTodas = (g: GuardaObra): boolean => AGEM_EM_TODAS.includes(g.nome);
+
 export function podeSecao(g: GuardaObra, f: Fase2, secao: string): boolean {
   // A conta fechada (a etapa 8 fecha) trava o dinheiro e as etapas 4 a 8; o pós-venda (etapa 9) nasce justamente depois dela.
   if (f.din.cancelada || (f.din.fechada && secao !== 'posvenda' && secao !== 'compra')) return false;   // a Compra segue aberta só para o equipamento
@@ -239,11 +242,11 @@ export function podeSecao(g: GuardaObra, f: Fase2, secao: string): boolean {
   switch (secao) {
     case 'vistoria': return eh || g.nome === 'giovanna' || g.adm;   // vale já na etapa 1 (o relatório de vistoria é item da Venda)
     case 'banco': return g.nome === 'giovanna' || eh || g.adm;
-    case 'compra': return noPosVenda && (g.nome === 'thiago' || g.nome === 'diego' || g.adm);
-    case 'logistica': return noPosVenda && (g.nome === 'diego' || g.adm);
-    case 'obra': return noPosVenda && (g.nome === 'diego' || g.nome === 'thiago' || g.adm);
-    case 'entrega': return noPosVenda && (g.nome === 'diego' || g.adm);
-    case 'liberacao': return noPosVenda && (g.nome === 'thiago' || g.adm);
+    case 'compra': return noPosVenda && (g.nome === 'thiago' || g.nome === 'diego' || agemEmTodas(g) || g.adm);
+    case 'logistica': return noPosVenda && (g.nome === 'diego' || agemEmTodas(g) || g.adm);
+    case 'obra': return noPosVenda && (g.nome === 'diego' || g.nome === 'thiago' || agemEmTodas(g) || g.adm);
+    case 'entrega': return noPosVenda && (g.nome === 'diego' || agemEmTodas(g) || g.adm);
+    case 'liberacao': return noPosVenda && (g.nome === 'thiago' || agemEmTodas(g) || g.adm);
     // Pós-venda: só com a etapa 9 aberta (a 8 concluída). Giovanna, ADM e o dono da etapa 9 (quem vendeu).
     case 'posvenda': return f.etapa === 9 && (g.nome === 'giovanna' || g.adm || donosDaEtapa(9, f.vend).includes(g.nome));
     default: return false;
@@ -299,8 +302,8 @@ export async function corpoFase2(g: GuardaObra, extra: Record<string, unknown> =
     pode: {
       // Nenhuma etapa tem botão Concluir (a lista segue no contrato, vazia); o `finalizar` é o botão único "Concluir e preencher a planilha" do Comissionamento. As 4 a 7 abrem sozinhas.
       concluir: [] as number[],
-      finalizar: final.pode, finalizar_pronto: final.pronto, planilha: !f.din.cancelada && podeConcluir(g.nome, 8, f.vend) && !!f.jo?.etapas[8].concluida_em,
-      esperar: aberta && (g.adm || donosDaEtapa(atual as number, f.vend).includes(g.nome)),
+      finalizar: final.pode, finalizar_pronto: final.pronto, planilha: !f.din.cancelada && podeFecharConta(g.nome, f.vend) && !!f.jo?.etapas[8].concluida_em,
+      esperar: aberta && podeAgirNaEtapa(g.nome, atual as number, f.vend),
       // Só o ADM: abre a próxima etapa da obra que ficou presa (POST etapa-obra com `forcar: true`).
       forcar: podeForcarAbertura(g, f),
       // As etapas (4 a 7) que esta pessoa pode liberar por termo ("por minha conta"): a da vez, com pendência no portão, que ela concluiria (dono ou ADM).
@@ -308,7 +311,7 @@ export async function corpoFase2(g: GuardaObra, extra: Record<string, unknown> =
       // Editar o equipamento dos itens da Compra (descrição, marca, modelo, potência, quantidade, garantias, série): vale até com a conta fechada.
       equipamento: podeSecao(g, f, 'compra'),
       secoes, nota: !f.din.fechada && (secoes.includes('compra') || secoes.includes('logistica')),
-      cofre_gravar: !f.din.cancelada && !f.din.fechada && (g.nome === 'diego' || g.adm) && atual !== null && atual >= 4,
+      cofre_gravar: !f.din.cancelada && !f.din.fechada && (g.nome === 'diego' || g.adm) && atual !== null && atual >= 4,   // o cofre guarda senha: segue do Diego e do ADM (a Giovanna age nas etapas, mas não grava credencial)
       cofre_revelar: g.socio,
       fechar: g.adm && !!f.jo?.etapas[8].concluida_em && !f.jo?.fechada && !f.din.cancelada,
       reabrir: g.adm && !!f.jo?.fechada,
@@ -373,7 +376,7 @@ function aplicarSecao(secao: SecaoObra, p: ObraPrivada, dadosBrutos: Record<stri
     const itens = lista(d.itens).slice(0, 80).map((i) => {
       const o = obj(i) ?? {};
       const ex = p.compra.itens.find((x) => x.id === o.id);
-      const pode6 = (g.adm || g.nome === 'diego') && etapa6Aberta;
+      const pode6 = (g.adm || g.nome === 'diego' || agemEmTodas(g)) && etapa6Aberta;
       return {
         ...o, id: ex ? ex.id : novoId('i'), criado_por: ex?.criado_por ?? g.nome, criado_em: ex?.criado_em ?? agora,
         // 'arquivo' é do servidor (a leitura): quem digita nem cria item com essa origem, nem muda a de um que já existe (o item só orçado não conta).
@@ -680,7 +683,7 @@ export function mountJornadaObra(router: Router): void {
       if (f.din.fechada) { res.status(409).json({ ok: false, error: MSG_FECHADA }); return; }
       const n = f.etapa;
       if (n === null || n < 4 || n > 8) { res.status(409).json({ ok: false, error: 'Esta etapa não aceita espera.' }); return; }
-      if (!(g.adm || donosDaEtapa(n, f.vend).includes(g.nome))) { res.status(403).json({ ok: false, error: 'Você não pode pôr esta obra em espera agora.' }); return; }
+      if (!podeAgirNaEtapa(g.nome, n, f.vend)) { res.status(403).json({ ok: false, error: 'Você não pode pôr esta obra em espera agora.' }); return; }
       const hoje = hojeBr();
       if (!voltar) {
         let teto = somarDiasUteis(hoje, 5);

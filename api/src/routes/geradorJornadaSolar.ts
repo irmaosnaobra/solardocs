@@ -34,7 +34,7 @@ import type { CardVendido } from '../services/gerador/fichaEletroposto';
 import {
   CURTOS_ETAPA, DONOS_FIXOS, blocoVendaCompleto, FINANCIAMENTOS, FORMAS_PAGAMENTO, MOTIVOS_ESPERA, NOMES_ETAPA, TIPOS_PAPEL, ROTULO_ESPERA,
   comissoesDaVenda, confirmadosValidos, kitCompleto, TEXTO_KIT_MAX, TEXTO_KIT_MIN, ddmm, deduzirEtapa, ehChaveConfirmar, ehChavePedido, excedenteCpf, marcaDoValor, valorConfirmavel, vistoriaPct, confirmacaoValida, donosDaEtapa, estadoMaterializado, estadoTrelloAuto, etapaAtualDoEstado, iniciais, itensDaEtapa, marcaDoRateio,
-  concluiPorDaEtapa, podeConcluir, prazoDaEtapa, rateioDoCadastro, situacao, somarDiasUteis, totalDoRateio, veObra,
+  concluiPorDaEtapa, podeAgirNaEtapa, podeConcluir, prazoDaEtapa, rateioDoCadastro, situacao, somarDiasUteis, totalDoRateio, veObra,
   type EntradaItens, type EstadoJornada, type FormaPagamento, type MotivoEspera, type PrivadoJornada, type Situacao, type TipoFinanciamento, type TipoPapel,
 } from '../services/gerador/jornadaSolar';
 import {
@@ -282,10 +282,10 @@ function podeDe(g: Guarda, l: Leitura, pos: Posicao) {
     concluir: !cancelada && no123 && podeConcluir(g.nome, etapa as number, vend) ? [etapa as number] : [],
     cancelar: !cancelada && (g.adm || (!l.lig.venda && (ehVend || giov))),
     descancelar: cancelada && g.adm,
-    esperar: !cancelada && no123 && (g.adm || donosDaEtapa(etapa as number, vend).includes(g.nome)),
+    esperar: !cancelada && no123 && podeAgirNaEtapa(g.nome, etapa as number, vend),
     // "Ler tudo": a IA lê todos os documentos do card e completa o cadastro e os dados da venda (só o que está vazio). Quem vendeu, a Giovanna e o ADM.
     ler_tudo: podeLerTudo(g, vend, cancelada),
-    editar_venda: !cancelada && (e1Aberta ? (ehVend || g.adm) : (e1Feita && (giov || g.adm))),
+    editar_venda: !cancelada && (e1Aberta ? (ehVend || giov || g.adm) : (e1Feita && (giov || g.adm))),
     gerar_papeis: !cancelada && !l.obraEstado?.fechada && (giov || ehVend || g.adm),
     // Excedente, financiamento e pedidos: com a etapa 1 aberta, vendedor, Giovanna e ADM; com ela concluída, só Giovanna e ADM completam o que ficou pendente (só grava o dado, não reabre a etapa).
     marcar_excedente: !cancelada && !l.obraEstado?.fechada && (e1Aberta ? (ehVend || giov || g.adm) : (e1Gravada && (giov || g.adm))),
@@ -294,8 +294,8 @@ function podeDe(g: Guarda, l: Leitura, pos: Posicao) {
     // O relatório final em PDF: dono da obra, sócios e quem tem a etapa de qualquer obra.
     relatorio_final: !cancelada && (ehVend || g.adm || DONOS_FIXOS.has(g.nome)),
     // Confirmar o kit (etapa 3): as mesmas pessoas de `editar_venda` (a regra de quem mexe na venda não muda), enquanto a etapa 3 não conclui.
-    confirmar_kit: !cancelada && !l.obraEstado?.fechada && e3Aberta && (e1Aberta ? (ehVend || g.adm) : (giov || g.adm)),
-    etapa3: !cancelada && (g.nome === 'thiago' || g.adm) && etapa === 3,
+    confirmar_kit: !cancelada && !l.obraEstado?.fechada && e3Aberta && ((e1Aberta && ehVend) || giov || g.adm),
+    etapa3: !cancelada && (g.nome === 'thiago' || giov || g.adm) && etapa === 3,
     numero: !cancelada && (giov || ehVend || g.adm) && par && !l.lig.venda,
     numero_novo: g.adm && nEstado === 'confirmar',
     ligar_proposta: !cancelada && (ehVend || g.adm) && e1Aberta,
@@ -639,7 +639,8 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
     // Obra cancelada ou com a conta fechada não lê (a finalizada nem chega aqui: responde antes, só para leitura).
     const leitura = pode.ler_tudo ? await leituraDaObra({ card: { id: g.id, cliente_nome: g.card.cliente_nome }, nome: g.nome, arquivos: l.arquivos, aberta: !l.estado?.cancelada && !l.obraEstado?.fechada }) : SEM_LEITURA;
     const nEstado = estadoDoNumero(l);
-    const giovOuVend = g.nome === 'giovanna' || (!!vend && g.nome === vend);
+    const ehVendedorDaObra = !!vend && g.nome === vend;
+    const giovOuVend = g.nome === 'giovanna' || ehVendedorDaObra;
     const liberacoes = liberacoesDe(l.privado, null);
     const liberar: number[] = [];   // as etapas (1 a 3) que esta pessoa pode liberar por termo: a da vez, com pendência, que ela concluiria
     const etapas: Array<Record<string, unknown>> = [];
@@ -688,6 +689,7 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
       cancelada: l.estado?.cancelada ? { ...l.estado.cancelada, motivo: l.privado?.cancelamento?.motivo ?? '' } : null,
       esperando: l.estado?.esperando ?? null,
       pode: { ...pode, liberar },
+      sou_vendedor: ehVendedorDaObra,   // a tela só escreve "Sua comissão" para quem vendeu (quem apenas edita a venda não)
       liberacoes,
       leitura,
       etapas,
