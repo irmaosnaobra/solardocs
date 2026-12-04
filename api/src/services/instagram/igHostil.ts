@@ -16,7 +16,9 @@
 // silencia cliente de verdade.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type TipoHostil = 'xingamento' | 'acusacao' | 'ameaca';
+// `critica` e `spam` só existem para outra conta (NEXUS, 04/12/2026): crítica ao produto avisa e não oculta; spam
+// oculta (se IG_OCULTAR_HOSTIL) e não manda WhatsApp.
+export type TipoHostil = 'xingamento' | 'acusacao' | 'ameaca' | 'critica' | 'spam';
 
 export interface Hostilidade {
   hostil: boolean;
@@ -62,11 +64,57 @@ function achar(texto: string, lista: string[]): string | null {
   return null;
 }
 
-export function classificarHostil(texto: string): Hostilidade {
-  const t = norm(texto);
+// Outra conta (NEXUS): "lixo" deixa de ser xingamento (vira crítica ao produto) e entram mais três.
+const XINGAMENTO_OUTRA = [...XINGAMENTO.filter(x => x !== 'lixo'), 'trouxa', 'luladrao', 'gangue'];
+
+/** Escrita com número ("0t4r10", "m3rd4"): só nas palavras que misturam letra e número. "171" e "2026" ficam como estão. */
+function destrocarNumeros(t: string): string {
+  return t.split(' ').map(w => (/[a-z]/.test(w) && /\d/.test(w)
+    ? w.replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a') : w)).join(' ').trim();
+}
+
+const NAO_LATINO = /[\p{Script=Arabic}\p{Script=Cyrillic}\p{Script=Hebrew}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Devanagari}]/gu;
+const LATINO = /\p{Script=Latin}/gu;
+/**
+ * Telefone com "+" que NÃO é brasileiro: de 10 a 15 dígitos depois do "+", sem começar com 55 e sem cara de número
+ * brasileiro digitado com "+" no lugar do DDI ("+34 99123-4567" é DDD 34 + celular; "+34 3234-5678" é DDD + fixo).
+ */
+function temTelefoneEstrangeiro(texto: string): boolean {
+  for (const m of texto.match(/\+[\s\d().-]*/g) || []) {
+    const d = m.replace(/\D/g, '');
+    if (d.length < 10 || d.length > 15 || d.startsWith('55')) continue;
+    if (d.length === 11 && /^[1-9][1-9]9/.test(d)) continue;          // DDD + celular
+    if (d.length === 10 && /^[1-9][1-9][2-5]/.test(d)) continue;      // DDD + fixo
+    return true;
+  }
+  return false;
+}
+
+/** Spam da outra conta: alfabeto não latino, telefone de outro país, ou só "veja". Devolve o motivo. */
+function achaSpam(texto: string): string | null {
+  const naoLatinas = (texto.match(NAO_LATINO) || []).length;
+  if (naoLatinas > 0 && naoLatinas > (texto.match(LATINO) || []).length) return 'alfabeto nao latino';
+  if (temTelefoneEstrangeiro(texto)) return 'telefone estrangeiro';
+  if (norm(texto) === 'veja') return 'veja';
+  return null;
+}
+
+export function classificarHostil(texto: string, opts?: { outraConta?: boolean }): Hostilidade {
+  if (!opts?.outraConta) return classificarComum(texto, norm(texto), XINGAMENTO);
+
+  const t = destrocarNumeros(norm(texto));
+  const base = t ? classificarComum(texto, t, XINGAMENTO_OUTRA) : { hostil: false };
+  if (base.hostil) return base;
+  if (t && achar(t, ['lixo'])) return { hostil: true, tipo: 'critica', termo: 'lixo' };
+  const motivo = achaSpam(texto || '');
+  if (motivo) return { hostil: true, tipo: 'spam', termo: motivo };
+  return { hostil: false };
+}
+
+function classificarComum(texto: string, t: string, xingamentos: string[]): Hostilidade {
   if (!t) return { hostil: false };
 
-  const x = achar(t, XINGAMENTO);
+  const x = achar(t, xingamentos);
   if (x) return { hostil: true, tipo: 'xingamento', termo: x };
 
   const am = achar(t, AMEACA);

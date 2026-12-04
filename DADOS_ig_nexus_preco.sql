@@ -1,0 +1,10 @@
+-- 04/12/2026 (Gerador). JÁ RODADO. Ordem do dono: quem pergunta preço na NEXUS recebe resposta especial
+-- (aguardando a liberação 100% nas normas brasileiras, já bem avançada; siga e cadastre na bio; a gente liga)
+-- e a DM com card de botão para /nexus/interesse. Frase do dono travada: "O preço depende da liberação 100% no Brasil."
+-- Regra da NEXUS (memória nexus-contexto-real-04-12): sempre com "Hoje ele roda só em área particular fechada ao público";
+-- nunca data, prazo, "em breve", "enquanto isso", "quem segue sabe primeiro".
+-- 2 linhas criado_por = 'nexus-preco-20261204', match 'contem' (sem IA):
+--   prioridade 15, comentário: 4 respostas públicas + card + sequência 5/30 min;
+--   prioridade 25, DM/story: card, 1 vez a cada 72 h.
+-- Palavras: preco, valor, valores, custa, custo, quanto fica, quanto sai, quanto ta, quanto esta, orcamento, parcela, financia, r$, barato.
+-- REVERTER: delete from ig_automations where criado_por = 'nexus-preco-20261204';

@@ -584,8 +584,8 @@ describe.each([['conta padrão (IO)', contaIO, null], ['NEXUS', contaNX, NX]] as
     // IA diz que não
     banco.reiniciar(); banco.tabelas.ig_config = [{ id: 1, ig_user_id: IO, access_token: 'tk-io', ativo: true }];
     vi.mocked(classificarInteresse).mockClear(); vi.mocked(classificarInteresse).mockResolvedValue(false);
-    await handleMessage(msg('lindo carro, parabéns', 'P3'), mk());
-    await handleComment(comentario('c9', 'lindo carro, parabéns', 'P4'), mk());
+    await handleMessage(msg('que lindo carro, parabéns', 'P3'), mk());
+    await handleComment(comentario('c9', 'que lindo carro, parabéns', 'P4'), mk());
     expect(classificarInteresse).toHaveBeenCalledTimes(2);
     expect(fila().filter(r => r.tipo === 'dm' || r.tipo === 'private_reply')).toHaveLength(0);
   });
@@ -689,7 +689,7 @@ describe('C3 — um card (ou sequência) por pessoa e conta a cada 72 h', () => 
     await drainIgQueue();                                           // card + agenda a sequência
     expect(dms().filter(r => r.automation_id === 'toque')).toHaveLength(1);
     const antes = fila().length;
-    await handleMessage({ sender: { id: 'P1' }, message: { mid: 'm2', text: 'obrigado!' } }, contaNX());
+    await handleMessage({ sender: { id: 'P1' }, message: { mid: 'm2', text: 'tem na cor azul?' } }, contaNX());
     expect(fila()).toHaveLength(antes);                              // a linha "qualquer" tem card: travado
     expect((banco.tabelas.ig_events ?? []).some(e => e.tipo === 'dedup_card')).toBe(true);
   });
@@ -832,7 +832,7 @@ describe('C9 — palavra inteira nas linhas interesse e em palavras_excluir', ()
     await handleMessage(msg('qual o valor?', 'P1'), contaNX());
     expect(dms()).toHaveLength(1);
     expect(classificarInteresse).not.toHaveBeenCalled();
-    await handleMessage(msg('vai valorizar bastante', 'P2'), contaNX());
+    await handleMessage(msg('isso vai valorizar bastante', 'P2'), contaNX());
     expect(classificarInteresse).toHaveBeenCalledTimes(1);             // não casou pela lista: foi pra IA (que diz false)
     expect(dms()).toHaveLength(1);
   });

@@ -1,4 +1,5 @@
 -- ─────────────────────────────────────────────────────────────────────────────
+-- JÁ RODADO em 04/12/2026 com o ig_user_id 17841421838204105 (@nexusimportacoes_), e ig_config id 2 ligado (ativo, marca nexus, pausa 24 h).
 -- DADOS: fluxo novo do Instagram da NEXUS (@nexusimportacoes_). Projeto GERADOR (ancecdfqfwlaujknizof).
 -- NÃO RODADO por quem escreveu. SÓ DEPOIS de a NEXUS conectar pelo OAuth e o @ ser conferido (a linha nasce
 -- desligada em ig_config). Rode o bloco do ig_config (principal) ao fim deste arquivo SÓ DEPOIS destas linhas.
@@ -8,7 +9,7 @@
 --
 -- Mesmas 3 linhas da IO, com conta_ig_id = o ig_user_id da NEXUS:
 --   toque (10): DM exata "quero o link" → card com link + sequência 5 min e 30 min;
---   comentário (20): interesse (lista + IA) → resposta pública sorteada + DM de toque com quick reply;
+--   comentário (20): interesse (lista + IA) → resposta pública sorteada + DM com card (botão de link direto) + sequência (03/12: quick reply não aparece como botão);
 --   DM direta (30): match 'qualquer' (toda DM recebe o card), no máximo 1 vez a cada 72 h por pessoa.
 -- Prioridade: MENOR número ganha. Lista de palavras da NEXUS sem "modelos" e "detalhes" (a IA decide).
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -54,13 +55,13 @@ with
   )
 insert into ig_automations
   (criado_por, nome, ativo, conta_ig_id, gatilhos, match_tipo, palavras_chave, palavras_excluir, prioridade, ia_contexto,
-   respostas_publicas, dm_boas_vindas, quick_reply, gate_off, lembrete_1h_off)
+   respostas_publicas, dm_boas_vindas, botao_rotulo, link_url, sequencia, gate_off, lembrete_1h_off)
 select
-  'fluxo-novo-nexus-20261202', 'NEXUS | comentário (resposta pública + toque)', true, (select ig from _p),
+  'fluxo-novo-nexus-20261202', 'NEXUS | comentário (resposta pública + card)', true, (select ig from _p),
   '{"comment":true,"story":false,"dm":false}'::jsonb, 'interesse', array['quero', 'eu quero', 'quero sim', 'kero', 'kero um', 'quero saber', 'quero um', 'queria um', 'preciso de um', 'tenho interesse', 'interesse', 'interessado', 'interessada', 'meu sonho', 'sonho', 'preco', 'valor', 'valores', 'qual o valor', 'quanto custa', 'qto custa', 'qnt custa', 'quanto fica', 'quanto sai', 'quanto e', 'como compro', 'como comprar', 'onde compra', 'onde comprar', 'onde vende', 'vende?', 'revenda', 'revender', 'revendedor', 'frota', 'catalogo', 'catalago', 'informacao', 'informacoes', 'imformacao', 'mais informacoes', 'info', 'infos', 'me chama', 'manda no direct', 'pode mandar', 'como funciona'], array['nao quero', 'nao quero um', 'nao queria', 'nao tenho interesse', 'nao tenho interesse nenhum', 'sem interesse', 'nao me interessa', 'para de mandar', 'pare de mandar', 'nao mande', 'nao envie', 'descadastrar', 'cancelar', 'sorteio'], 20, 'NEXUS Importações: minicarros elétricos (5 modelos) e triciclo GTS, para uso próprio, frota ou revenda',
   array['Você acabou de receber uma mensagem nossa na sua DM, obrigado!', 'Obrigado pelo comentário! Já te enviamos uma mensagem na DM.', 'Confira sua DM, acabamos de te mandar uma mensagem. Valeu!', 'Sua DM tem uma mensagem nossa esperando por você, obrigado!', 'Obrigado pelo interesse! Olha lá na sua DM, te enviamos uma mensagem.', 'Mandamos uma mensagem na sua DM agora mesmo, é só conferir. Obrigado!'],
-  'Obrigado pelo comentário! 🚗' || chr(10) || 'Toque no botão abaixo e te mando o link para você se cadastrar.',
-  jsonb_build_object('rotulo', 'Quero o link', 'automacao_id', r2.id::text, 'texto_sem_botao', 'Responda QUERO aqui que eu te mando o link.'),
+  'Obrigado pelo comentário! 👋 Aqui é a NEXUS Importações' || chr(10) || 'Cadastre pelo botão e a equipe entra em contato com prioridade.',
+  'Quero me cadastrar', 'https://solardoc.app/nexus/interesse', (select j from seq),
   true, true
 from r2;
 

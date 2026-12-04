@@ -165,11 +165,31 @@ const telefoneDe = (texto: string): string | null => {
   return digits.length >= 10 ? digits : null;
 };
 
+/**
+ * Tipos `palavra` e `palavra_pergunta` (NEXUS, 04/12/2026): palavra/expressão inteira, mas a borda só é exigida do lado
+ * em que o termo é letra/número ("r$" casa "R$ 50" e "r$50"). Espaços do termo viram `\s+`. Não substitui o `temExpr`.
+ */
+function temPalavra(t: string, kw: string): boolean {
+  const e = norm(kw);
+  if (!e) return false;
+  const esq = /^[a-z0-9]/.test(e) ? '(^|[^a-z0-9])' : '';
+  const dir = /[a-z0-9]$/.test(e) ? '(?![a-z0-9])' : '';
+  return new RegExp(esq + e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + dir).test(t);
+}
+
+/** 3 ou mais letras iguais seguidas viram 1 ("queroooo" → "quero"). Só linhas de outra conta (conta_ig_id preenchido). */
+const semRepeticao = (t: string): string => t.replace(/([a-z])\1{2,}/g, '$1');
+
+/** Palpite de valor ("uns 80 mil", "R$ 50", "2026", "1.500"): sem "?" não é pergunta de preço. Recebe o texto normalizado. */
+const RE_VALOR = [/\d[\d.,]*\s*(mil|k)\b/, /r\$\s*\d/, /\d{4,}/, /\d{1,3}\.\d{3}/];
+
 /** Casou? E com que especificidade (tamanho da palavra que casou — pro desempate). */
-function matchKeyword(text: string, kws: string[], tipo: string, excluir?: string[] | null, interesseIa?: boolean): { ok: boolean; peso: number } {
-  const t = norm(text);
+function matchKeyword(text: string, kws: string[], tipo: string, excluir?: string[] | null, interesseIa?: boolean, outraConta?: boolean): { ok: boolean; peso: number } {
+  const tn = norm(text);
+  // Linha de outra conta ignora letra repetida ("queroooo"); o texto sem a colagem também vale para o excluir.
+  const t = outraConta ? semRepeticao(tn) : tn;
   // "nao quero" não pode casar a automação de "quero". Mesma normalização do match (minúsculas, sem acento).
-  if (excluiu(t, excluir)) return { ok: false, peso: 0 };
+  if (excluiu(t, excluir) || (t !== tn && excluiu(tn, excluir))) return { ok: false, peso: 0 };
   if (tipo === 'qualquer') return { ok: true, peso: 0 };
   const lista = (kws || []).map(norm).filter(Boolean);
   // INTERESSE: exclusão já passou (acima); palavra da lista casa sem IA (atalho barato); o resto é da IA, que o
@@ -178,6 +198,22 @@ function matchKeyword(text: string, kws: string[], tipo: string, excluir?: strin
     let peso = 0;
     for (const k of lista) if (temExpr(t, k) && k.length > peso) peso = k.length;
     return peso > 0 ? { ok: true, peso } : { ok: !!interesseIa, peso: 0 };
+  }
+  if (tipo === 'palavra' || tipo === 'palavra_pergunta') {
+    if (tipo === 'palavra_pergunta') {
+      if ((text || '').trim().length > 140) return { ok: false, peso: 0 };
+      // Palpite = sem "?" e sem palavra de pergunta, com número de valor. Telefone sai antes (não é valor).
+      const semTel = t.replace(new RegExp(RE_TELEFONE.source, 'g'), ' ');
+      const perguntou = t.includes('?') || ['qual', 'quanto', 'qto', 'qnt'].some(q => temExpr(t, q));
+      if (!perguntou && RE_VALOR.some(re => re.test(semTel))) return { ok: false, peso: 0 };
+    }
+    const inteira = soPalavras(t);
+    let peso = 0;
+    for (const k of lista) {
+      const casou = k.startsWith('=') ? (!!soPalavras(k.slice(1)) && inteira === soPalavras(k.slice(1))) : temPalavra(t, k);
+      if (casou && k.length > peso) peso = k.length;
+    }
+    return { ok: peso > 0, peso };
   }
   if (!lista.length) return { ok: false, peso: 0 };
   if (tipo === 'exato') return { ok: lista.includes(t), peso: t.length };
@@ -217,7 +253,7 @@ function escolher(autos: Automation[], gatilho: Gatilho, texto: string, mediaId?
     const alvos = [a.post_id, ...(a.midias || [])].filter(Boolean) as string[];
     const casaAlvo = alvos.some(x => x === mediaId || x === adId);
     if (alvos.length && !casaAlvo) continue;                    // fixada em OUTRA mídia
-    const { ok, peso } = matchKeyword(texto, a.palavras_chave, a.match_tipo, a.palavras_excluir, interesseIa);
+    const { ok, peso } = matchKeyword(texto, a.palavras_chave, a.match_tipo, a.palavras_excluir, interesseIa, !!String(a.conta_ig_id || '').trim());
     if (!ok) continue;
     const score = (casaAlvo ? 1_000_000 : 0) + (1000 - Math.min(a.prioridade, 999)) * 1000 + peso;
     if (score > melhorScore) { melhorScore = score; melhor = a; }
@@ -285,6 +321,14 @@ async function automacaoPorInteresse(
     return true;
   });
   if (!candidatas.length) return null;
+  // Outra conta (NEXUS): a IA só pega o que sobra de verdade — texto curto demais ("top demais"), @menções e link não gastam IA.
+  if (!ctx.conta.padrao) {
+    if ((texto || '').length >= 400) return null;
+    const semMencao = (texto || '').replace(/@\S+/g, ' ').replace(/https?:\/\/\S+|www\.\S+/gi, ' ');
+    const palavrasComLetra = soPalavras(semMencao).split(' ').filter(w => /[a-z]/.test(w));
+    // 4 palavras ou mais, ou uma pergunta curta ("tem em Uberlândia?"): 2 palavras com "?".
+    if (!(palavrasComLetra.length >= 4 || (texto.includes('?') && palavrasComLetra.length >= 2))) return null;
+  }
   const livres: Automation[] = [];
   for (const a of candidatas) {
     const prazo = ctx.origem === 'comentario' ? DEDUP_PESSOA_MS
@@ -515,6 +559,17 @@ function pedeParar(texto: string): boolean {
   if (!n) return false;
   return PARAR_EXATO.has(n) || PARAR_CONTEM.some(x => temExpr(n, x));
 }
+/** Palavras de quem só está confirmando ("já fiz", "ok obrigado"). Mensagem feita SÓ delas não ganha card na outra conta. */
+const CONFIRMACAO = new Set(['sim', 'ja', 'fiz', 'feito', 'ok', 'okay', 'blz', 'beleza', 'obrigado', 'obrigada', 'obg', 'brigado', 'brigada',
+  'valeu', 'vlw', 'certo', 'ta', 'to', 'bom', 'show', 'top', 'joia', 'cadastrei', 'cadastrado', 'cadastrada', 'cadastro', 'me', 'o', 'meu',
+  'eu', 'acredito', 'acho', 'que', 'sigo', 'segui', 'seguindo', 'estou', 'sou', 'muito', 'mt', 'mto', 'de', 'nada', 'perfeito', 'otimo',
+  'legal', 'massa', 'pronto', 'isso']);
+function soConfirmacao(texto: string): boolean {
+  const n = semRepeticao(soPalavras(texto));
+  if (!n) return false;                       // só emoji: segue o fluxo de hoje
+  const ws = n.split(' ');
+  return ws.length <= 8 && ws.every(w => CONFIRMACAO.has(w));
+}
 /** Detecta o pedido de parar e grava o opt-out. true = é pedido de parar (o fluxo PARA ali, sem resposta). */
 async function registrarOptout(conta: IgConta, _autos: Automation[], texto: string, pessoaId: string, mid: string | null): Promise<boolean> {
   if (!pedeParar(texto)) return false;
@@ -691,7 +746,7 @@ export async function handleComment(value: any, contaOuId?: IgConta | string): P
   // Hostil não recebe DM de venda. As automações fixadas em anúncio casam com
   // QUALQUER texto, então sem este corte "vocês são picaretas" ganhava um
   // "Show! O Eletroposto é uma oportunidade…" de resposta.
-  const hostil = classificarHostil(text);
+  const hostil = classificarHostil(text, { outraConta: !conta.padrao });
   if (hostil.hostil) {
     await tratarHostil({
       canal: conta.padrao ? 'Instagram' : `Instagram (${conta.marca || conta.ig_user_id})`,
@@ -827,8 +882,11 @@ export async function handleMessage(m: any, contaOuId: IgConta | string): Promis
     // Pediu pra parar (ou caiu numa palavra de exclusão da conta): grava o opt-out e fica em silêncio.
     if (await registrarOptout(conta, autosC, text, String(senderId), mid || null)) return;
     // Hostil não recebe card (o comentário já tinha este corte; a DM não).
-    const hostilDm = classificarHostil(text);
+    const hostilDm = classificarHostil(text, { outraConta: true });
     if (hostilDm.hostil) { await logEvent('hostil', mid || null, { canal: 'dm', conta: conta.ig_user_id, tipo: hostilDm.tipo }); return; }
+    // Só confirmação ("já fiz", "ok obrigado") não ganha card nem fila: registra e fica em silêncio.
+    // O toque de botão (quick_reply com payload) segue o fluxo de sempre, mesmo que o rótulo seja "Sim".
+    if (!m?.message?.quick_reply?.payload && soConfirmacao(text)) { await logEvent('dm_confirmacao', mid || null, { conta: conta.ig_user_id, pessoa: String(senderId) }); return; }
     const gatC: Gatilho = isStory ? 'story' : 'dm';
     const aC = automacaoDoToque(autosC, m) || escolher(autosC, gatC, text)
       || await automacaoPorInteresse(autosC, gatC, text, { pessoa: String(senderId), conta, origem: 'dm' });
@@ -1058,7 +1116,8 @@ export async function tratarHostil(p: {
   await logEvent('hostil', p.commentId, { canal: p.canal, quem: p.quem, texto: p.texto, tipo: p.h.tipo, termo: p.h.termo });
 
   let ocultado = false;
-  if ((process.env.IG_OCULTAR_HOSTIL || '').trim() === 'true') {
+  // Crítica ao produto ("preço lixo") avisa o dono mas NÃO oculta: é opinião, não ofensa. Spam oculta como hoje, sem WhatsApp.
+  if (p.h.tipo !== 'critica' && (process.env.IG_OCULTAR_HOSTIL || '').trim() === 'true') {
     try {
       if (p.ocultar) { await p.ocultar(p.commentId); ocultado = true; }
       else {
@@ -1068,6 +1127,7 @@ export async function tratarHostil(p: {
     } catch (err) { logger.error('ig', 'ocultar comentário falhou', err); }
   }
 
+  if (p.h.tipo === 'spam') return;
   try {
     await sendWhatsApp(
       (process.env.IO_INDICACOES_NOTIFY || '34991360223').trim(),
@@ -1075,7 +1135,8 @@ export async function tratarHostil(p: {
       `*De:* ${p.quem}\n` +
       `*Disse:* ${p.texto.slice(0, 300)}\n` +
       `*Tipo:* ${p.h.tipo || 'hostil'}${p.h.termo ? ` ("${p.h.termo}")` : ''}\n\n` +
-      (ocultado ? '_Comentário ocultado e sem DM._' : '_Sem DM de venda. Ocultar está desligado (IG_OCULTAR_HOSTIL)._'),
+      (p.h.tipo === 'critica' ? '_Crítica ao produto: o comentário ficou visível (não foi ocultado). Sem DM de venda._'
+        : ocultado ? '_Comentário ocultado e sem DM._' : '_Sem DM de venda. Ocultar está desligado (IG_OCULTAR_HOSTIL)._'),
       'io',
     );
   } catch (err) { logger.error('ig', 'aviso de hostil falhou', err); }

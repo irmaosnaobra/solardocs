@@ -1,0 +1,30 @@
+-- ─────────────────────────────────────────────────────────────────────────────
+-- DADOS: regras da NEXUS tiradas do estudo de 04/12/2026 (estudo-nexus-2026-12-04.md, seção 6). Projeto GERADOR.
+-- Linha do comentário da NEXUS: id 390710c3-bb31-4269-8de8-756477c6040a (criado_por fluxo-novo-nexus-20261202).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- PARTE A — JÁ RODADA em 04/12/2026 (não depende de código): interesse ganha 9 palavras e 2 exclusões.
+-- update ig_automations a set
+--   palavras_chave = (select array_agg(distinct x) from unnest(a.palavras_chave || array['ansioso','ansiosa','expectativa','aguardando','na lista','me avisa','enterese','queru','qro']) x),
+--   palavras_excluir = (select array_agg(distinct x) from unnest(a.palavras_excluir || array['quero ver','quero so ver']) x)
+-- where id = '390710c3-bb31-4269-8de8-756477c6040a';
+-- REVERTER A:
+-- update ig_automations set
+--   palavras_chave = array(select x from unnest(palavras_chave) x where x not in ('ansioso','ansiosa','expectativa','aguardando','na lista','me avisa','enterese','queru','qro')),
+--   palavras_excluir = array(select x from unnest(palavras_excluir) x where x not in ('quero ver','quero so ver'))
+-- where id = '390710c3-bb31-4269-8de8-756477c6040a';
+
+-- PARTE B — SÓ DEPOIS do deploy do código com o match_tipo 'palavra_pergunta' (branch feat/ig-nexus-regras).
+-- As 2 linhas de preço (criado_por 'nexus-preco-20261204') passam para palavra inteira com filtro de palpite,
+-- e a linha de interesse do comentário perde as palavras de preço (palpite e texto longo vão para a IA).
+-- begin;
+-- update ig_automations set match_tipo = 'palavra_pergunta',
+--   palavras_chave = array['preco','precos','valor','valores','vlr','custa','quanto custa','quanto vai custar','quanto fica','quanto sai','quanto e','quanto ta','quanto esta','qto','qnt','orcamento','parcela','parcelas','parcelado','parcelamento','financia','financiamento','financiar','financiado','r$','=quanto']
+-- where criado_por = 'nexus-preco-20261204';
+-- update ig_automations set
+--   palavras_chave = array(select x from unnest(palavras_chave) x where x not in ('preco','valor','valores','qual o valor','quanto custa','qto custa','qnt custa','quanto fica','quanto sai','quanto e'))
+-- where id = '390710c3-bb31-4269-8de8-756477c6040a';
+-- commit;
+-- REVERTER B: match_tipo 'contem' e a lista antiga
+--   ('preco','valor','valores','custa','custo','quanto fica','quanto sai','quanto ta','quanto esta','orcamento','parcela','financia','r$','barato')
+--   nas linhas 'nexus-preco-20261204', e devolver as 10 palavras de preço à linha 390710c3.
