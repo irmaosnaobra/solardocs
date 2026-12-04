@@ -797,6 +797,10 @@ export async function handleMessage(m: any, contaOuId: IgConta | string): Promis
     if (conta.pausa_humano_horas) await registrarEcoHumano(conta, m);
     return;
   }
+  // Aviso de leitura, reação e mensagem apagada chegam em entry.messaging SEM `message`. Na Meta eles não abrem a
+  // janela de 24 h, então não podem abrir a nossa nem disparar card ou sequência (daria "outside of allowed window").
+  // Anexo sem texto (foto, figurinha, reel, menção em story) TEM `message` e segue abrindo a janela.
+  if (!m?.message || m.message.is_deleted) return;
   if (mid && await jaVisto(mid)) return;
   if (mid) await logEvent('message', mid, m);
 
