@@ -497,10 +497,10 @@ describe('catálogo e envio', () => {
     expect((await post('/clientes/vendasolar/201/docs/upload-url', { slot: 'documento_titular_uc', mime: 'image/jpeg', bytes: 5 })).status).toBe(200);
     // mover entre itens da linha, renomear, remover
     const id = chave.arquivos[0].id;
-    expect((await request(app).patch(`/gerador/clientes/vendasolar/201/docs/${id}`).set('Authorization', NILCE).send({ slot: 'documento_titular', rotulo: 'CNH da Ana' })).status).toBe(200);
-    expect((await docs(201)).body.arquivos[0]).toMatchObject({ slot: 'documento_titular', rotulo: 'CNH da Ana', rotulo_fonte: 'manual' });
+    expect((await request(app).patch(`/gerador/clientes/vendasolar/201/docs/${id}`).set('Authorization', NILCE).send({ slot: 'comprovante_endereco_comprador', rotulo: 'CNH da Ana' })).status).toBe(200);
+    expect((await docs(201)).body.arquivos[0]).toMatchObject({ slot: 'comprovante_endereco_comprador', rotulo: 'CNH da Ana', rotulo_fonte: 'manual' });
     // item de um só arquivo ocupado
-    expect((await post('/clientes/vendasolar/201/docs/upload-url', { slot: 'documento_titular', mime: 'image/jpeg', bytes: 5 })).status).toBe(409);
+    expect((await post('/clientes/vendasolar/201/docs/upload-url', { slot: 'comprovante_endereco_comprador', mime: 'image/jpeg', bytes: 5 })).status).toBe(409);
     expect(h.cad.has('vendasolar/201.docs.json')).toBe(true);
     expect((await del(`/clientes/vendasolar/201/docs/${id}`)).status).toBe(200);
     expect((await docs(201)).body.arquivos).toEqual([]);
@@ -519,6 +519,66 @@ describe('catálogo e envio', () => {
     const rel = await get('/clientes/vendasolar/201/relatorio');
     expect(rel.status).toBe(200);
     expect(rel.body.documentos.filter((d: any) => d.slot === 'documento_titular_uc').map((d: any) => d.arquivo).sort()).toEqual(['2-documento-com-foto-1', '2-documento-com-foto-2']);
+  });
+  it('contratante, titular da homologação e avalista aceitam vários arquivos: o relatório numera -1/-2 sem colisão e só um dos dois documentos com foto entra', async () => {
+    await ligar(201, { proposta: 'P1' });
+    const mandar = async (slot: string, n: number): Promise<void> => {
+      for (let i = 0; i < n; i++) {
+        const caminho = `vendasolar/201/${globalThis.crypto.randomUUID()}.jpg`;
+        h.objetos.set(caminho, JPG);
+        const reg = await post('/clientes/vendasolar/201/docs', { slot, caminho, nome: `${slot}-${i}.jpg` });
+        expect(reg.status, `${slot} ${i}`).toBe(200);
+      }
+    };
+    for (const slot of ['documento_titular', 'documento_titular_uc', 'documento_avalista', 'documento_financiamento']) await mandar(slot, 2);
+    const chave = h.linhas.get('docs_cliente:vendasolar:201')!.value as { arquivos: any[] };
+    for (const slot of ['documento_titular', 'documento_titular_uc', 'documento_avalista', 'documento_financiamento']) expect(chave.arquivos.filter((a) => a.slot === slot), slot).toHaveLength(2);
+    const nomes = async (): Promise<Record<string, string[]>> => {
+      const rel = await get('/clientes/vendasolar/201/relatorio');
+      expect(rel.status).toBe(200);
+      const todos = rel.body.documentos.map((d: any) => d.arquivo);
+      expect(new Set(todos).size).toBe(todos.length);   // nenhum nome repetido
+      const por: Record<string, string[]> = {};
+      for (const d of rel.body.documentos) (por[d.slot] ??= []).push(d.arquivo);
+      for (const k of Object.keys(por)) por[k].sort();
+      return por;
+    };
+    // homologação no nome do contratante: entra o documento dele (frente e verso); o do titular da homologação sobra e fica de fora
+    expect((await put('/clientes/vendasolar/201/cadastro', { campos: { nome: 'Ana Souza', homologacao_mesmo: 'contratante' } })).status).toBe(200);
+    let por = await nomes();
+    expect(por.documento_titular).toEqual(['2-documento-com-foto-1', '2-documento-com-foto-2']);
+    expect(por.documento_titular_uc).toBeUndefined();
+    // homologação em nome de outra pessoa: entra o documento dela; o do contratante sai
+    expect((await put('/clientes/vendasolar/201/cadastro', { campos: { nome: 'Ana Souza', titular_conta: 'maria souza', homologacao_mesmo: 'outra_pessoa' } })).status).toBe(200);
+    por = await nomes();
+    expect(por.documento_titular_uc).toEqual(['2-documento-com-foto-1', '2-documento-com-foto-2']);
+    expect(por.documento_titular).toBeUndefined();
+    // avalista e titular do financiamento são dado de terceiro: nunca vão ao relatório de engenharia
+    expect(por.documento_avalista).toBeUndefined();
+    expect(por.documento_financiamento).toBeUndefined();
+  });
+  it('botão "Adicionar outro arquivo": documento_titular e documento_avalista obtêm 200 no upload-url do 1º e do 2º arquivo, e o 2º é gravado', async () => {
+    for (const slot of ['documento_titular', 'documento_avalista']) {
+      for (const ordem of ['1º', '2º']) {
+        const u = await post('/clientes/vendasolar/201/docs/upload-url', { slot, mime: 'image/jpeg', bytes: JPG.length });
+        expect(u.status, `${slot} ${ordem} upload-url`).toBe(200);
+        h.objetos.set(u.body.caminho, JPG);
+        const reg = await post('/clientes/vendasolar/201/docs', { slot, caminho: u.body.caminho, nome: `${slot}-${ordem}.jpg` });
+        expect(reg.status, `${slot} ${ordem} gravar`).toBe(200);
+      }
+    }
+    const chave = h.linhas.get('docs_cliente:vendasolar:201')!.value as { arquivos: any[] };
+    for (const slot of ['documento_titular', 'documento_avalista']) expect(chave.arquivos.filter((a) => a.slot === slot), slot).toHaveLength(2);
+  });
+  it('item que continua de um arquivo só (comprovante_endereco_comprador): o 2º upload-url é recusado com 409 (slot ocupado)', async () => {
+    const slot = 'comprovante_endereco_comprador';
+    const u = await post('/clientes/vendasolar/201/docs/upload-url', { slot, mime: 'image/jpeg', bytes: JPG.length });
+    expect(u.status).toBe(200);
+    h.objetos.set(u.body.caminho, JPG);
+    expect((await post('/clientes/vendasolar/201/docs', { slot, caminho: u.body.caminho })).status).toBe(200);
+    const segundo = await post('/clientes/vendasolar/201/docs/upload-url', { slot, mime: 'image/jpeg', bytes: JPG.length });
+    expect(segundo.status).toBe(409);
+    expect(segundo.body.ok).toBe(false);
   });
   it('KMZ do local: aceita .kmz e .kml (inclusive zip/octet-stream com a extensão certa), recusa o resto e SÓ vale neste item', async () => {
     const up = (slot: string, corpo: Record<string, unknown>) => post('/clientes/vendasolar/201/docs/upload-url', { slot, bytes: 50, ...corpo });
