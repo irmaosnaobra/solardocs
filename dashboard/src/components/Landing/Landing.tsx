@@ -250,6 +250,11 @@ const DEPOIMENTOS: {
    e' o mesmo comportamento de quando o array estava vazio. */
 const DEPOIMENTOS_NO_AR = DEPOIMENTOS.filter((d) => d.liberado);
 
+/* Quantos aparecem antes do "Ver mais" (05/12/2026, funil v2). Onze falas
+   seguidas empurravam o resto da pagina ~7 mil px pra baixo no celular; tres
+   provam, e quem quer mais abre na mesma pagina, sem sair dali. */
+const DEPOIMENTOS_VISIVEIS = 3;
+
 const TELAS = [
   { img: '/tela/doc-proposta-a4.webp',   imgMobile: '/tela/doc-proposta-a4-mobile.webp',
     titulo: 'Orçamento de 1 página',
@@ -257,7 +262,7 @@ const TELAS = [
 
   { img: '/tela/doc-proposta.webp',      imgMobile: '/tela/doc-proposta-mobile.webp',
     titulo: 'Proposta comercial',
-    texto: 'Economia em 25 anos, conta antes e depois e geração mês a mês — na marca da empresa.' },
+    texto: 'Economia em 25 anos, conta antes e depois e geração mês a mês, na marca da empresa.' },
 
   { img: '/tela/doc-contrato.webp',      imgMobile: '/tela/doc-contrato-mobile.webp',
     titulo: 'Contrato de compra e venda',
@@ -265,7 +270,7 @@ const TELAS = [
 
   { img: '/tela/doc-procuracao.webp',    imgMobile: '/tela/doc-procuracao-mobile.webp',
     titulo: 'Procuração pra concessionária',
-    texto: 'Com UC, concessionária e os poderes certos — no padrão que passa de primeira.' },
+    texto: 'Com UC, concessionária e os poderes certos, no padrão que passa de primeira.' },
 
   { img: '/tela/doc-recibo.webp',        imgMobile: '/tela/doc-recibo-mobile.webp',
     titulo: 'Recibo de pagamento',
@@ -464,7 +469,7 @@ export default function Landing() {
     router.push(`/auth?${qs.toString()}`);
   }
 
-  const ctaLabel = checkoutLoading ? 'Abrindo checkout...' : `Assinar agora — R$ ${PRICE}/mês`;
+  const ctaLabel = checkoutLoading ? 'Abrindo checkout...' : `Assinar agora: R$ ${PRICE}/mês`;
 
   // ---- Carrossel das folhas. É webp e não GIF de propósito: um GIF de tela
   // cheia dá 2 a 5 MB cada e mata o carregamento no 4G — aqui cada folha tem
@@ -475,6 +480,17 @@ export default function Landing() {
   // congelava na hora. Pausa nenhuma agora; quem quiser fixar uma folha clica
   // no pontinho, que troca o slide e o giro segue dali.
   const [slide, setSlide] = useState(0);
+  const [depoTodos, setDepoTodos] = useState(false);
+  const depoPrimeiroExtra = useRef<HTMLElement>(null);
+  function abrirDepoimentos() {
+    trackEvent('cta_click', { label: 'depoimentos_ver_mais' });
+    setDepoTodos(true);
+  }
+  // O botão some ao abrir: o foco vai pro primeiro card novo, senão quem navega
+  // por teclado cai no topo da página.
+  useEffect(() => {
+    if (depoTodos) depoPrimeiroExtra.current?.focus({ preventScroll: true });
+  }, [depoTodos]);
   useEffect(() => {
     const id = setInterval(() => setSlide(s => (s + 1) % TELAS.length), 1500);
     return () => clearInterval(id);
@@ -550,7 +566,7 @@ export default function Landing() {
                 Proposta clara, pronta na hora. <strong>Você fecha mais.</strong>
               </span>
               <span className={styles.varMarca}>
-                O melhor Gerador de Proposta do Brasil — <strong>com a sua marca</strong>.
+                O melhor Gerador de Proposta do Brasil, <strong>com a sua marca</strong>.
               </span>
               <span className={styles.varCrm}>
                 Você paga o CRM inteiro. <strong>E só usa a proposta.</strong>
@@ -589,25 +605,25 @@ export default function Landing() {
                   falando com um so', que e' o ganho de quem vem marcado.
 
                   Os valores citados ficam DENTRO da faixa que o card de preco ja'
-                  anuncia (R$ 100 a R$ 300). Nao inventar numero novo aqui: duas
+                  anuncia (R$ 150 a R$ 300, decisao do Thiago em 05/12/2026). Nao inventar numero novo aqui: duas
                   faixas diferentes na mesma pagina derrubam as duas. */}
+              {/* Texto do redator (funil v2, 05/12/2026), palavra por palavra. */}
               <span className={styles.varPadrao}>
-                Chega de pagar R$ 150, R$ 200, R$ 300 por mês numa plataforma — ou de montar na
-                planilha e remendar no Word. A sua proposta sai com a cara da sua empresa e com os
-                números que o cliente entende sozinho. R$ 67 por mês.
+                Chega de formatar no Word. Proposta e contrato com a sua logo, no celular, direto no
+                WhatsApp do cliente. Sem pagar R$ 150 a R$ 300 por mês.
               </span>
               <span className={styles.varMarca}>
-                A proposta sai com o número escrito — quanto ele paga hoje, quanto vai pagar e em
-                quanto tempo se paga — numa folha só, do celular, com o cliente ainda na sua frente.
+                A proposta sai com o número escrito: quanto ele paga hoje, quanto vai pagar e em
+                quanto tempo se paga, numa folha só, do celular, com o cliente ainda na sua frente.
               </span>
               <span className={styles.varCrm}>
                 São R$ 67 por mês só pelo gerador de proposta. Quanto ele paga hoje, quanto vai pagar
-                e em quanto tempo se paga — escrito numa folha só, do celular, com o cliente ainda na
+                e em quanto tempo se paga, escrito numa folha só, do celular, com o cliente ainda na
                 sua frente.
               </span>
               <span className={styles.varPlanilha}>
                 Aqui ela sai na hora, do celular: quanto ele paga hoje, quanto vai pagar e em quanto
-                tempo se paga, numa folha só. R$ 67 por mês — sem planilha, sem Word, sem template
+                tempo se paga, numa folha só. R$ 67 por mês, sem planilha, sem Word, sem template
                 quebrando.
               </span>
             </p>
@@ -619,7 +635,7 @@ export default function Landing() {
                 src="/hero-orcamento.webp"
                 width={1400}
                 height={760}
-                alt="Orçamento de 1 página gerado no SolarDoc, com a sua marca — no notebook e no celular"
+                alt="Orçamento de 1 página gerado no SolarDoc, com a sua marca, no notebook e no celular"
                 loading="eager"
               />
             </div>
@@ -715,7 +731,7 @@ export default function Landing() {
               {/* NÃO prometer que o dono responde o suporte: quem atende no
                   WhatsApp é o time/agente, não o Thiago e o Diego. */}
               <span>
-                Feito por <b>Thiago e Diego</b>, integradores solares —
+                Feito por <b>Thiago e Diego</b>, integradores solares:
                 {' '}nasceu dentro da operação deles, não numa startup de software.
               </span>
             </div>
@@ -809,7 +825,7 @@ export default function Landing() {
                 </li>
               </ul>
               <p className={styles.rodaEmNota}>
-                Abre no navegador — <b>nada pra instalar</b>. Se quiser, dá pra fixar na tela
+                Abre no navegador, <b>nada pra instalar</b>. Se quiser, dá pra fixar na tela
                 inicial do celular e usar como aplicativo.
               </p>
             </div>
@@ -851,14 +867,20 @@ export default function Landing() {
 
           {DEPOIMENTOS_NO_AR.length > 0 && (
             <div
+              id="depoimentos"
               className={`${styles.depoGrid} ${DEPOIMENTOS_NO_AR.length < 3 ? styles.depoGridPoucos : ''}`}
             >
+              {/* Os escondidos JA' nascem no HTML (display:none): o useReveal so'
+                  observa o que existe na montagem, e card criado depois ficaria
+                  invisivel pra sempre. Abrir e' tirar a classe. */}
               {DEPOIMENTOS_NO_AR.map((d, i) => (
                 <article
                   key={d.nome}
-                  className={`${styles.depoCard} ${d.destaque ? styles.depoDestaque : ''}`}
+                  ref={i === DEPOIMENTOS_VISIVEIS ? depoPrimeiroExtra : undefined}
+                  tabIndex={i === DEPOIMENTOS_VISIVEIS ? -1 : undefined}
+                  className={`${styles.depoCard} ${d.destaque ? styles.depoDestaque : ''} ${!depoTodos && i >= DEPOIMENTOS_VISIVEIS ? styles.depoOculto : ''}`}
                   data-reveal
-                  style={{ transitionDelay: `${0.05 * i}s` }}
+                  style={{ transitionDelay: `${0.05 * (i % DEPOIMENTOS_VISIVEIS)}s` }}
                 >
                   <div className={styles.depoLogo}>
                     {/* Altura fixa de 60: todas as fontes sao webp de 120 de altura,
@@ -880,6 +902,21 @@ export default function Landing() {
                   </div>
                 </article>
               ))}
+            </div>
+          )}
+
+          {!depoTodos && DEPOIMENTOS_NO_AR.length > DEPOIMENTOS_VISIVEIS && (
+            <div className={styles.depoMaisWrap}>
+              <button
+                type="button"
+                className={styles.depoMais}
+                onClick={abrirDepoimentos}
+                aria-expanded={depoTodos}
+                aria-controls="depoimentos"
+              >
+                Ver mais {DEPOIMENTOS_NO_AR.length - DEPOIMENTOS_VISIVEIS} depoimentos
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
+              </button>
             </div>
           )}
 
@@ -905,6 +942,16 @@ export default function Landing() {
               <div className={styles.statN}>985</div>
               <div className={styles.statL}>Documentos gerados nos últimos 30 dias</div>
             </div>
+          </div>
+
+          {/* BOTAO DEPOIS DAS PROVAS (05/12/2026, funil v2). Antes dele o proximo
+              botao da pagina so' vinha nos modulos, umas cinco telas abaixo: quem
+              se convencia lendo os clientes nao tinha onde clicar. Rola pra
+              oferta, igual ao do topo, pra pessoa escolher cartao ou Pix. */}
+          <div className={styles.provaCta} data-reveal>
+            <button type="button" className={styles.finalCtaBtn} onClick={() => scrollToPlans('provas')}>
+              Quero começar por R$ {PRICE}/mês →
+            </button>
           </div>
         </div>
       </section>
@@ -965,7 +1012,7 @@ export default function Landing() {
               <h3 className={styles.diffH}>Com a sua marca</h3>
               <p className={styles.diffP}>
                 Sua logo, sua cor, seu nome em <b>todos os documentos</b>. O cliente abre o PDF e
-                vê a cara da sua empresa — confia antes de você falar.
+                vê a cara da sua empresa. Confia antes de você falar.
               </p>
             </div>
             <div className={styles.diffCard} data-reveal style={{ transitionDelay: '0.05s' }}>
@@ -985,7 +1032,7 @@ export default function Landing() {
               <div className={styles.diffIcon}><svg viewBox="0 0 24 24"><path d="M8 4h7l4 4v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M15 4v4h4"/><path d="M5 8v11a1 1 0 0 0 1 1h9"/></svg></div>
               <h3 className={styles.diffH}>8 documentos num lugar só</h3>
               <p className={styles.diffP}>
-                Proposta, contrato, procuração, financiamento, recibo, vistoria — <b>tudo o que o
+                Proposta, contrato, procuração, financiamento, recibo, vistoria: <b>tudo o que o
                 integrador precisa</b> pra fechar, do orçamento à assinatura.
               </p>
             </div>
@@ -993,7 +1040,7 @@ export default function Landing() {
               <div className={styles.diffIcon}><svg viewBox="0 0 24 24"><path d="M4 9h16"/><path d="M12 3 4 7v2h16V7z"/><path d="M6 9v8M10 9v8M14 9v8M18 9v8"/><path d="M3 21h18"/></svg></div>
               <h3 className={styles.diffH}>Aceito nas concessionárias</h3>
               <p className={styles.diffP}>
-                Procurações padronizadas pra passar de primeira na <b>CEMIG, Enel, CPFL, Energisa</b>
+                Procurações padronizadas pra passar de primeira na <b>CEMIG, Enel, CPFL, Energisa</b>{' '}
                 e nas principais do Brasil. Menos retrabalho, homologa mais rápido.
               </p>
             </div>
@@ -1010,7 +1057,7 @@ export default function Landing() {
               <h3 className={styles.diffH}>O dono mesmo usa</h3>
               <p className={styles.diffP}>
                 Sem advogado, sem secretária, sem escritório. Foi feito pra <b>quem toca a empresa
-                sozinho</b> — abre, cadastra, gera e envia.
+                sozinho</b>: abre, cadastra, gera e envia.
               </p>
             </div>
             {/* AS DUAS FERRAMENTAS SAÍRAM DA PÁGINA EM 19/08/2026 (ordem do
@@ -1029,7 +1076,7 @@ export default function Landing() {
               preço, tudo dentro — que é o que a página inteira passou a defender. */}
           <div className={styles.diffResumo} data-reveal>
             <div className={styles.diffResumoTopo}>
-              <b>Um preço, e a plataforma inteira</b> — sem letra miúda
+              <b>Um preço, e a plataforma inteira</b>, sem letra miúda
             </div>
             <p className={styles.diffResumoP}>
               Não tem plano de entrada com metade das coisas, não tem cobrança por
@@ -1055,7 +1102,7 @@ export default function Landing() {
               <div className={styles.howNum}>1</div>
               <h3 className={styles.howH}>Configure a sua marca</h3>
               <p className={styles.howP}>
-                Sobe a logo, escolhe a cor da empresa e pronto — <b>uma vez só</b>. Todo documento
+                Sobe a logo, escolhe a cor da empresa e pronto, <b>uma vez só</b>. Todo documento
                 que você gerar já sai com a sua identidade.
               </p>
             </div>
@@ -1063,7 +1110,7 @@ export default function Landing() {
               <div className={styles.howNum}>2</div>
               <h3 className={styles.howH}>Cadastre o cliente</h3>
               <p className={styles.howP}>
-                Preenche os dados da venda — ou <b>escaneia a conta de luz</b> e a plataforma puxa o
+                Preenche os dados da venda, ou <b>escaneia a conta de luz</b> e a plataforma puxa o
                 cliente pra você. Sem digitar tudo à mão.
               </p>
             </div>
@@ -1102,7 +1149,7 @@ export default function Landing() {
           </h2>
           <p className={styles.sectionSub} data-reveal>
             Não é um gerador de contrato. É a papelada e a operação da venda solar inteira,
-            do orçamento à entrega da obra — item por item, é isto aqui. Tudo o que está
+            do orçamento à entrega da obra. Item por item, é isto aqui. Tudo o que está
             nesta lista <b>vem na assinatura</b>.
           </p>
 
@@ -1172,7 +1219,7 @@ export default function Landing() {
           {/* CTA no meio da página — a pessoa acabou de ver o tamanho da coisa. */}
           <div className={styles.modsCta} data-reveal>
             <button onClick={() => goToCheckout('modulos')} className={styles.offerBtn} disabled={checkoutLoading}>
-              {checkoutLoading ? 'Abrindo checkout...' : `Quero tudo isso — R$ ${PRICE}/mês`}
+              {checkoutLoading ? 'Abrindo checkout...' : `Quero tudo isso: R$ ${PRICE}/mês`}
             </button>
             <button type="button" onClick={() => abrirPix('modulos')} className={styles.pixSecBtn}>
               Pagar no Pix
@@ -1198,7 +1245,7 @@ export default function Landing() {
                 em 19/08 (as das ferramentas), então o número virou nove e o
                 destino final da frase mudou junto — contar errado uma coisa que
                 a pessoa pode conferir rolando é o pior tipo de erro numa LP. */}
-            Nove páginas em A4, do orçamento à vistoria da obra — geradas pelo próprio
+            Nove páginas em A4, do orçamento à vistoria da obra, geradas pelo próprio
             sistema. Repare na cor: o documento sai com a marca <b>da sua empresa</b>,
             não com a nossa.
           </p>
@@ -1216,7 +1263,7 @@ export default function Landing() {
                     <source media="(max-width: 760px)" srcSet={t.imgMobile} />
                     <img
                       src={t.img}
-                      alt={`${t.titulo} — tela do SolarDoc`}
+                      alt={`${t.titulo}, tela do SolarDoc`}
                       width={1400}
                       height={880}
                       loading={i === 0 ? 'eager' : 'lazy'}
@@ -1284,11 +1331,11 @@ export default function Landing() {
             <div className={styles.compareCol} data-reveal style={{ transitionDelay: '0.08s' }}>
               <div className={styles.compareTitle}>Na plataforma que você já paga</div>
               <ul className={styles.compareList}>
-                <li><span className={`${styles.compareIcon} ${styles.compareMid}`}>~</span> R$ 100 a R$ 300 por mês</li>
+                <li><span className={`${styles.compareIcon} ${styles.compareMid}`}>~</span> R$ 150 a R$ 300 por mês</li>
                 <li><span className={`${styles.compareIcon} ${styles.compareMid}`}>~</span> Do sistema inteiro, você abre o gerador de proposta</li>
                 <li><span className={`${styles.compareIcon} ${styles.compareMid}`}>~</span> O resto você configurou uma vez e não voltou</li>
                 <li><span className={`${styles.compareIcon} ${styles.compareNo}`}>✕</span> O preço não cai porque você usa menos</li>
-                <li><span className={`${styles.compareIcon} ${styles.compareNo}`}>✕</span> Migrar dá trabalho — e é por isso que você continua lá</li>
+                <li><span className={`${styles.compareIcon} ${styles.compareNo}`}>✕</span> Migrar dá trabalho, e é por isso que você continua lá</li>
               </ul>
             </div>
 
@@ -1309,8 +1356,8 @@ export default function Landing() {
               AFIRMADA POR NOS, nunca preco de uma marca. Se um dia virar print
               de fatura que cliente mandou, ai' sim vira dado.
 
-              O NUMERO E' UM SO' NA PAGINA: 100-300, igual ao que o card de preco
-              ja' dizia. O Thiago falou 170-450 em conversa; subir os dois juntos
+              O NUMERO E' UM SO' NA PAGINA: 150-300 (decisao do Thiago em 05/12/2026),
+              nos tres lugares: subheadline, este quadro e o card de preco. O Thiago falou 170-450 em conversa; subir os dois juntos
               e' decisao dele, mas duas faixas diferentes na mesma pagina destroem
               as duas — o leitor nao escolhe a maior, ele para de acreditar. */}
           <p className={styles.compareNota} data-reveal>
@@ -1351,7 +1398,7 @@ export default function Landing() {
             <div className={styles.foundersText}>
               <p>
                 A gente é o <b>Thiago e o Diego</b>, irmãos, do Triângulo Mineiro. Trabalhamos com
-                energia solar — e o SolarDoc nasceu de um problema que era nosso: <b>a venda esfriava
+                energia solar, e o SolarDoc nasceu de um problema que era nosso: <b>a venda esfriava
                 esperando papel</b>. Proposta no Word, contrato remendado, procuração recusada na
                 concessionária, tarde inteira perdida.
               </p>
@@ -1362,7 +1409,7 @@ export default function Landing() {
               </p>
               <p className={styles.foundersKicker}>
                 Cada tela dessa plataforma passou por uma venda nossa antes de virar produto. Se
-                tem alguma coisa aqui, é porque fez falta em obra — não porque ficou bonito no
+                tem alguma coisa aqui, é porque fez falta em obra, não porque ficou bonito no
                 projeto.
               </p>
             </div>
@@ -1381,7 +1428,7 @@ export default function Landing() {
           </h2>
           <p className={styles.sectionSub} data-reveal>
             A plataforma inteira, completa desde o primeiro minuto, por <b>R$ {PRICE} por mês</b>.
-            Sem degrau, sem versão capada e sem fidelidade — cancela quando quiser.
+            Sem degrau, sem versão capada e sem fidelidade. Cancela quando quiser.
           </p>
 
           {/* DOIS CARDS SEPARADOS, e o anual mostrando o valor que a Stripe vai
@@ -1394,18 +1441,18 @@ export default function Landing() {
             <div className={styles.offer}>
               <div className={styles.offerTag}>Mensal</div>
 
-              <div className={styles.offerName}>SolarDoc Pro — mês a mês</div>
+              <div className={styles.offerName}>SolarDoc Pro: mês a mês</div>
               <div className={styles.offerAnchor}>
-                Software de proposta solar no mercado: <b>R$ 100 a R$ 300/mês</b>
+                Software de proposta solar no mercado: <b>R$ 150 a R$ 300/mês</b>
               </div>
               <div className={styles.offerPrice}>
                 <span>R$</span>{PRICE}<small>/mês</small>
               </div>
               <div className={styles.offerCobranca}>
-                Cobrado <b>todo mês</b> no cartão, R$ {PRICE} por vez
+                Cobrado <b>todo mês</b>, R$ {PRICE} por vez. Cartão ou Pix.
               </div>
               <div className={styles.offerPerDay}>
-                dá <b>R$ {PRICE_DIA} por dia</b> — menos que o combustível de uma visita
+                dá <b>R$ {PRICE_DIA} por dia</b>, menos que o combustível de uma visita
               </div>
 
               <button
@@ -1418,15 +1465,21 @@ export default function Landing() {
               <button type="button" onClick={() => abrirPix('oferta')} className={styles.pixSecBtn}>
                 Pagar no Pix
               </button>
+              {/* Garantia colada nos dois botoes (funil v2): quem chega pela VSL em
+                  /#planos ve preco, botoes e garantia na mesma tela. */}
+              <p className={styles.offerGarantia}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                Garantia de 7 dias: não serviu, devolvemos o valor integral.
+              </p>
 
               <div className={styles.offerFoot}>
                 Liberou o pagamento, você já cria a senha e entra.
                 <br />
-                Sem fidelidade — cancela sozinho em <b>Minha conta → Gerenciar assinatura</b>.
+                Sem fidelidade: cancela sozinho em <b>Minha conta → Gerenciar assinatura</b>.
               </div>
 
               <ul className={styles.offerList}>
-                <li><b>Documentos ilimitados</b> — sem teto no mês</li>
+                <li><b>Documentos ilimitados</b>, sem teto no mês</li>
                 <li>Os <b>8 tipos de documento</b> com a sua logo e a sua cor</li>
                 <li>Proposta solar completa pronta pra enviar no WhatsApp</li>
                 <li>Procurações aceitas nas principais concessionárias</li>
@@ -1435,7 +1488,7 @@ export default function Landing() {
                     é o cliente descobrindo por dentro, depois de pagar. */}
                 <li>Cadastro de clientes e de prestadores parceiros</li>
                 <li>Escaneia a conta de luz e preenche o cliente sozinho</li>
-                <li><b>Histórico salvo pra sempre</b> — acha qualquer contrato depois</li>
+                <li><b>Histórico salvo pra sempre</b>: acha qualquer contrato depois</li>
                 <li>Atualizações e recursos novos inclusos, sem pagar mais</li>
                 <li>Suporte no WhatsApp e no chat de dentro da plataforma</li>
               </ul>
@@ -1480,7 +1533,7 @@ export default function Landing() {
               alt="A proposta de 1 página gerada no SolarDoc, aberta no notebook e no celular"
               loading="lazy"
             />
-            <figcaption>É isto que sai — no seu computador e no seu celular, com a sua marca.</figcaption>
+            <figcaption>É isto que sai, no seu computador e no seu celular, com a sua marca.</figcaption>
           </figure>
 
           {/* Garantia de 7 dias — mesma política que a Sol (suporte) já informa
@@ -1506,7 +1559,7 @@ export default function Landing() {
             <div>
               <b>Não precisa cancelar a sua.</b> Pega a próxima proposta que cair na sua mão e faz
               nas duas. Se a nossa não sair primeiro, e mais fácil do seu cliente entender, você fica
-              onde está — os 10 primeiros documentos são de graça.
+              onde está.
             </div>
           </div>
 
@@ -1534,20 +1587,20 @@ export default function Landing() {
               <li>
                 <span className={styles.afterNum}>1</span>
                 <div>
-                  <b>Passa o cartão</b> — checkout da Stripe, cobrança na hora. Leva 1 minuto.
+                  <b>Passa o cartão</b>: checkout da Stripe, cobrança na hora. Leva 1 minuto.
                 </div>
               </li>
               <li>
                 <span className={styles.afterNum}>2</span>
                 <div>
-                  <b>Cria sua senha</b> — a tela já abre pra isso. Se fechar a aba antes, o link
+                  <b>Cria sua senha</b>: a tela já abre pra isso. Se fechar a aba antes, o link
                   chega no seu e-mail e no seu WhatsApp: a conta é criada paga do mesmo jeito.
                 </div>
               </li>
               <li>
                 <span className={styles.afterNum}>3</span>
                 <div>
-                  <b>Sobe a logo e gera</b> — cadastra a empresa uma vez e o primeiro documento
+                  <b>Sobe a logo e gera</b>: cadastra a empresa uma vez e o primeiro documento
                   sai com a sua marca em segundos.
                 </div>
               </li>
@@ -1570,7 +1623,7 @@ export default function Landing() {
             <details className={styles.faqItem} data-reveal>
               <summary>Tem plano mais barato?</summary>
               <div className={styles.faqAnswer}>
-                Não tem plano capado. É <b>um preço só, R$ {PRICE} por mês</b>, com tudo liberado —
+                Não tem plano capado. É <b>um preço só, R$ {PRICE} por mês</b>, com tudo liberado:
                 documentos ilimitados, histórico permanente e todos os recursos. A gente cortou os
                 planos menores justamente pra ninguém entrar e descobrir que o que precisa está no
                 plano de cima.
@@ -1581,7 +1634,7 @@ export default function Landing() {
               <summary>O dono mesmo consegue usar?</summary>
               <div className={styles.faqAnswer}>
                 Esse é exatamente o público pra quem foi feito. Você não precisa de funcionário,
-                advogado ou escritório — abre o app, cadastra o cliente, gera o documento e manda.
+                advogado ou escritório: abre o app, cadastra o cliente, gera o documento e manda.
                 <b> Sai perfeito.</b>
               </div>
             </details>
@@ -1590,7 +1643,7 @@ export default function Landing() {
               <summary>Posso usar com a marca da minha empresa?</summary>
               <div className={styles.faqAnswer}>
                 Sim. Você sobe a logo, define a cor da empresa e os documentos saem com a sua
-                identidade visual. <b>Você só preenche os dados — a formatação sai pronta.</b>
+                identidade visual. <b>Você só preenche os dados: a formatação sai pronta.</b>
               </div>
             </details>
 
@@ -1599,14 +1652,14 @@ export default function Landing() {
               <div className={styles.faqAnswer}>
                 Sim. Os modelos seguem <b>cláusulas técnicas revisadas pro setor solar</b> (geração,
                 garantia, inadimplência, titularidade) e saem prontos pra você assinar com o seu
-                cliente — à mão ou na ferramenta de assinatura que você já usar.
+                cliente, à mão ou na ferramenta de assinatura que você já usar.
               </div>
             </details>
 
             <details className={styles.faqItem} data-reveal>
               <summary>Funciona com qualquer concessionária?</summary>
               <div className={styles.faqAnswer}>
-                Sim. As procurações são padronizadas pra serem aceitas pelas principais concessionárias —
+                Sim. As procurações são padronizadas pra serem aceitas pelas principais concessionárias,
                 como <b>CEMIG, CPFL, Enel, Light, Energisa, Equatorial</b> e outras.
               </div>
             </details>
@@ -1640,7 +1693,7 @@ export default function Landing() {
               <summary>Já assino um plano antigo. Muda alguma coisa?</summary>
               <div className={styles.faqAnswer}>
                 Nada muda: sua assinatura continua valendo pelo mesmo valor de sempre. Se quiser subir
-                pro acesso completo, é pelo próprio painel — e a diferença é cobrada proporcional.
+                pro acesso completo, é pelo próprio painel, e a diferença é cobrada proporcional.
               </div>
             </details>
           </div>
