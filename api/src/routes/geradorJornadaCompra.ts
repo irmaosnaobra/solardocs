@@ -2,9 +2,9 @@ import { Router, Request, Response } from 'express';
 import { exigeConsultor } from './geradorDossie';
 import { semCache } from './geradorClientesDocs';
 import { aiLimiter } from '../middleware/rateLimiter';
-import { corpoDe, falhouJornada, guardaDaObra, MSG_PEDIDO } from './geradorJornadaGuarda';
+import { corpoDe, falhouJornada, guardaDaObra, MSG_PEDIDO, type GuardaObra } from './geradorJornadaGuarda';
 import { ondeEsta } from './geradorJornadaDinheiro';
-import { corpoFase2, equipPropostaDe, fraseNotaRepetida, lerFase2, podeSecao, prepararEscrita } from './geradorJornadaObra';
+import { corpoFase2, equipPropostaDe, fraseNotaRepetida, lerFase2, podeSecao, prepararEscrita, type Fase2 } from './geradorJornadaObra';
 import { sincronizarPortoes } from '../services/gerador/obraSincronia';
 import { comTrava } from '../services/gerador/cadastroVendaBanco';
 import { lerEGravarArquivoDaCompra } from '../services/gerador/compraLeituraIo';
@@ -21,6 +21,50 @@ import { lerEGravarArquivoDaCompra } from '../services/gerador/compraLeituraIo';
 
 const MSG_FECHADA = 'A conta desta obra está fechada. Só o Thiago reabre.';
 
+export type SaidaDaCompra = {
+  http: number; json: Record<string, unknown>;
+  /** O que `lerEGravarArquivoDaCompra` decidiu (`lido`, `repetido`, `nao_e_documento`, `cota`, `falhou`, `sem_itens` ou `erro`): o Anexador decide com ele se o arquivo sai da espera. */
+  resultado: string;
+  /** O arquivo ficou guardado como documento da compra (a leitura não deu itens). */
+  anexado: boolean;
+};
+
+/** As recusas que valem ANTES de qualquer escrita na Compra: obra cancelada ou com a conta fechada, ou quem não pode mexer nesta parte agora. null = pode. */
+export function recusaDaCompra(g: GuardaObra, f: Fase2): { http: number; json: Record<string, unknown> } | null {
+  if (f.din.cancelada) return { http: 409, json: { ok: false, error: 'Venda cancelada.' } };
+  if (f.din.fechada) return { http: 409, json: { ok: false, error: MSG_FECHADA } };
+  if (!podeSecao(g, f, 'compra')) return { http: 403, json: { ok: false, error: 'Você não pode mexer nesta parte agora.' } };
+  return null;
+}
+
+/**
+ * O fluxo da Compra para UM arquivo (foto, PDF ou XML): lê, classifica em orçamento, pedido ou nota, grava `compra.itens` e `compra.documentos` e devolve o corpo da fase 2.
+ * É o corpo da rota `POST .../compra/arquivo`, tirado dali para o Anexador (05/12/2026) mandar o arquivo que espera em `a_conferir` pelo MESMO caminho (as mesmas travas,
+ * a mesma cota, o mesmo dedupe por sha256 e a mesma máscara de valor). O comportamento da rota não mudou. `f` já passou por `recusaDaCompra`.
+ */
+export async function processarArquivoDaCompra(g: GuardaObra, f: Fase2, e: { base64: string; media_type: string; nome?: string }): Promise<SaidaDaCompra> {
+  await prepararEscrita(g, f);
+  const s = await lerEGravarArquivoDaCompra({ id: g.id, nome: g.nome }, { base64: e.base64, media_type: e.media_type, nome: e.nome }, undefined, equipPropostaDe(f) ?? undefined);
+  if (s.resultado === 'erro') {
+    if (s.error === 'nota_repetida' && s.dono) {
+      const onde = await ondeEsta(g, s.dono);
+      return { http: s.http, json: { ok: false, error: 'nota_repetida', onde, mensagem: fraseNotaRepetida(onde) }, resultado: 'erro', anexado: false };
+    }
+    return { http: s.http, json: { ok: false, error: s.error, mensagem: s.mensagem }, resultado: 'erro', anexado: false };
+  }
+  // O que o arquivo mudou pode abrir a Logística: o portão é conferido na mesma hora (idempotente).
+  if (s.resultado === 'lido' || ('anexado' in s && s.anexado)) {
+    await comTrava(`fin_conta:${g.id}`, g.nome, async () => { const f2 = await lerFase2(g); await sincronizarPortoes(g, f2, f2.privada, f.privada); });
+  }
+  const leitura = s.resultado === 'lido'
+    ? {
+      resultado: 'lido' as const, leitura: s.leitura, tipo: s.resumo.tipo, fornecedor: s.fornecedor, numero: s.numero, data: s.data,
+      novos: s.resumo.novos, atualizados: s.resumo.atualizados, marcados_comprados: s.resumo.marcados_comprados, compra_id: s.resumo.compra_id, documento_id: s.resumo.documento_id,
+    }
+    : { resultado: s.resultado, mensagem: s.mensagem };
+  return { http: 200, json: await corpoFase2(g, { leitura_compra: leitura }), resultado: s.resultado, anexado: 'anexado' in s && s.anexado === true };
+}
+
 export function mountJornadaCompra(router: Router): void {
   const base = [exigeConsultor, semCache];
 
@@ -33,29 +77,10 @@ export function mountJornadaCompra(router: Router): void {
     }
     try {
       const f = await lerFase2(g);
-      if (f.din.cancelada) { res.status(409).json({ ok: false, error: 'Venda cancelada.' }); return; }
-      if (f.din.fechada) { res.status(409).json({ ok: false, error: MSG_FECHADA }); return; }
-      if (!podeSecao(g, f, 'compra')) { res.status(403).json({ ok: false, error: 'Você não pode mexer nesta parte agora.' }); return; }
-      await prepararEscrita(g, f);
-      const s = await lerEGravarArquivoDaCompra({ id: g.id, nome: g.nome }, { base64: b.base64, media_type: b.media_type, nome: b.nome }, undefined, equipPropostaDe(f) ?? undefined);
-      if (s.resultado === 'erro') {
-        if (s.error === 'nota_repetida' && s.dono) {
-          const onde = await ondeEsta(g, s.dono);
-          res.status(s.http).json({ ok: false, error: 'nota_repetida', onde, mensagem: fraseNotaRepetida(onde) }); return;
-        }
-        res.status(s.http).json({ ok: false, error: s.error, mensagem: s.mensagem }); return;
-      }
-      // O que o arquivo mudou pode abrir a Logística: o portão é conferido na mesma hora (idempotente).
-      if (s.resultado === 'lido' || ('anexado' in s && s.anexado)) {
-        await comTrava(`fin_conta:${g.id}`, g.nome, async () => { const f2 = await lerFase2(g); await sincronizarPortoes(g, f2, f2.privada, f.privada); });
-      }
-      const leitura = s.resultado === 'lido'
-        ? {
-          resultado: 'lido' as const, leitura: s.leitura, tipo: s.resumo.tipo, fornecedor: s.fornecedor, numero: s.numero, data: s.data,
-          novos: s.resumo.novos, atualizados: s.resumo.atualizados, marcados_comprados: s.resumo.marcados_comprados, compra_id: s.resumo.compra_id, documento_id: s.resumo.documento_id,
-        }
-        : { resultado: s.resultado, mensagem: s.mensagem };
-      res.json(await corpoFase2(g, { leitura_compra: leitura }));
+      const recusa = recusaDaCompra(g, f);
+      if (recusa) { res.status(recusa.http).json(recusa.json); return; }
+      const s = await processarArquivoDaCompra(g, f, { base64: b.base64, media_type: b.media_type, nome: b.nome as string | undefined });
+      res.status(s.http).json(s.json);
     } catch (err) { if (!res.headersSent) falhouJornada(res, 'compra-arquivo', err); }
   });
 }

@@ -37381,6 +37381,7 @@ async function vdcEnviar(st, slot, p, substitui) {
   if (b.status < 200 || b.status >= 300 || (b.json && b.json.ok === false)) {
     const er2 = vdcInvalido((b.json && typeof b.json.error === 'string' && b.json.error) || 'O arquivo subiu, mas não consegui registrar. Tente de novo.');
     if (vdcSemEspaco(b)) { er2.semEspaco = true; er2.curto = 'sem espaço'; }
+    er2.motivo = (b.json && typeof b.json.motivo === 'string') ? b.json.motivo : ''; er2.status = b.status;
     throw er2;
   }
   // O arquivo registrado (com o id): o Anexador guarda o nome dele só na memória da tela. Quem não precisa ignora.

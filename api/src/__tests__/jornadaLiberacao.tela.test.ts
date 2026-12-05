@@ -82,6 +82,7 @@ function montar(o: Record<string, any>): Cena {
   const doc = {
     body: corpoDoc, createElement: (t: string) => new No(t), createTextNode: (t: string) => String(t), get activeElement() { return (globalThis as any).__foco ?? null; },
     querySelector: (s: string) => corpoDoc.achar(s), querySelectorAll: (s: string) => corpoDoc.achar_todos(s),
+    getElementById: (id: string) => corpoDoc.todos().find((n) => n.id === id) ?? null,
     addEventListener: (t: string, f: (e: any) => void) => { (ouvintesDoc[t] ||= []).push(f); },
     removeEventListener: (t: string, f: (e: any) => void) => { ouvintesDoc[t] = (ouvintesDoc[t] ?? []).filter((x) => x !== f); },
   };
@@ -97,9 +98,13 @@ function montar(o: Record<string, any>): Cena {
     'faltaDaEtapa', 'fraseFalta', 'quemConclui', 'etapaFeita', 'atualEtapa', 'etapasMescladas', 'rodapePasso', 'botaoLiberarObra', 'liberacaoDoPasso', 'faixaLiberada',
     'termoDialogo', 'termoEtapa', 'termoObra', 'papelVelho', 'ordemDaTela', 'blocoDaFalta',
     // Anexador (05/12/2026): a lógica pura da lista de conferência.
-    'anxTx', 'anxFatias', 'anxMotivoSug', 'anxConfTxt', 'anxOpcoes', 'anxValido', 'anxBotao', 'anxSemTipo', 'anxNumeros', 'anxCorpoMover', 'anxRecusa', 'anxAplicar', 'anxMesclar', 'anxComSugestao', 'anxTemEspera',
-    'anxTxN', 'anxErroDe', 'anxNormaliza', 'anxParado', 'anxLote', 'anxPrazoMover', 'anxAvisoLote', ...(o.mais ?? [])];
-  const vars = ['FALTA_ROT', 'FALTA_BLOCO', 'TERMO_TEXTO', 'BLOCOS_P1', 'CHAVES_P1', 'ANX_SLOT', 'ANX_SLOTS_LENTOS', 'ANX_POR_SUGESTAO', 'ANX_POR_MOVER', 'ANX_TX', ...(o.maisVars ?? [])];
+    'anxTx', 'anxFatias', 'anxMotivoSug', 'anxConfTxt', 'anxOpcoes', 'anxValido', 'anxBotao', 'anxSemTipo', 'anxNumeros', 'anxCorpoMover', 'anxRecusa', 'anxAplicar', 'anxMesclar', 'anxComSugestao',
+    'anxTxN', 'anxErroDe', 'anxNormaliza', 'anxParado', 'anxLote', 'anxPrazoMover', 'anxAvisoLote',
+    // Anexador no topo (05/12/2026): formato, pergunta, seletor por etapa, caixa e compra.
+    'anxVeValor', 'anxEhDestino', 'anxFormato', 'anxPassoDe', 'anxGrupos', 'anxTipoNaFrase', 'anxPergunta', 'anxPerguntaAberta', 'anxSemValorDestino', 'anxEtapasAbertas',
+    'anxCaixaForm', 'anxCaixaFalta', 'anxCaixaFaltaTxt', 'anxCorpoLancamento', 'anxCod', 'anxErroCaixa', 'anxErroLancar', 'anxTipoDoc', 'anxRespCompra', 'anxRetoma', 'reais', 'anxResumoCaixa', 'anxAguarda', ...(o.mais ?? [])];
+  const vars = ['FALTA_ROT', 'FALTA_BLOCO', 'TERMO_TEXTO', 'BLOCOS_P1', 'CHAVES_P1', 'ANX_SLOT', 'ANX_SLOTS_LENTOS', 'ANX_POR_SUGESTAO', 'ANX_POR_MOVER', 'ANX_TX',
+    'ANX_XML_MAX', 'ANX_DESTINOS', 'ANX_COM_VALOR', 'ANX_PASSO_SLOT', 'ABAS_OBRA', ...(o.maisVars ?? [])];
   Object.assign(ctx, o.stubs ?? {});
   vm.runInContext(`var O = ${JSON.stringify({ card: 777, dados: o.dados ?? { etapa_atual: 1 }, fase2: o.fase2 ?? null, msg: '' })};\n${vars.map(extrair).join('\n')}\n${nomes.map(extrair).join('\n')}\n`, ctx);
   cena.ctx = ctx;
@@ -1257,20 +1262,8 @@ describe('o Anexador: a lista de conferência (05/12/2026)', () => {
     expect(r.resta).toBe(0);
   });
 
-  it('anxTemEspera: a lista da tela ou um arquivo em `a_conferir` que a pessoa não deixou para depois', () => {
-    const st: Record<string, any> = { docs: { arquivos: [{ id: 'x1', slot: 'a_conferir' }, { id: 'x2', slot: 'conta_luz' }] } };
-    const c = montar({ stubs: { quadroDoCard: () => st } });
-    expect(vm.runInContext('anxTemEspera()', c.ctx)).toBe(true);
-    vm.runInContext('O.anx = { card: "777", itens: [], deixados: { x1: 1 }, fase: "" }', c.ctx);
-    expect(vm.runInContext('anxTemEspera()', c.ctx)).toBe(false);
-    vm.runInContext('O.anx.itens = [{ id: "n1" }]', c.ctx);
-    expect(vm.runInContext('anxTemEspera()', c.ctx)).toBe(true);
-    st.docs.arquivos = []; vm.runInContext('O.anx.itens = []; O.anx.fase = "enviando"', c.ctx);
-    expect(vm.runInContext('anxTemEspera()', c.ctx)).toBe(true);
-  });
-
   // ── O fluxo, com a rede simulada ──
-  const FLUXO = ['anxEst', 'anxHttps', 'anxAbrirNovo', 'anxSoltarUrls', 'anxSlots', 'anxRotulos', 'anxRota', 'anxRedesenha', 'anxSincroniza', 'anxRecarregar', 'anxLivre', 'anxEnviar', 'anxPedirSugestoes', 'anxConfirmar'];
+  const FLUXO = ['anxEst', 'anxHttps', 'anxAbrirNovo', 'anxSoltarUrls', 'anxSlots', 'anxRotulos', 'anxRota', 'anxRedesenha', 'anxSincroniza', 'anxRecarregar', 'anxLivre', 'anxEnviar', 'anxPedirSugestoes', 'anxConfirmar', 'anxPreparar', 'anxDin'];
   function fluxo(st: Record<string, any>, extra: Record<string, any> = {}) {
     const chamadasEnvio: string[] = [];
     const c = montar({ mais: FLUXO, stubs: {
@@ -1419,6 +1412,455 @@ describe('o Anexador: a lista de conferência (05/12/2026)', () => {
   });
 });
 
+describe('o Anexador no topo: pergunta, caixa e compra (05/12/2026)', () => {
+  const SLOTS = [
+    { chave: 'documento_titular', rotulo: 'CNH ou documento pessoal do contratante', aceita: 'ambos', varios: true },
+    { chave: 'fachada', rotulo: 'Foto da fachada', aceita: 'imagem' },
+    { chave: 'contrato_assinado', rotulo: 'Contrato assinado', aceita: 'ambos' },
+    { chave: 'art', rotulo: 'ART do projeto', aceita: 'ambos' },
+    { chave: 'obra_foto', rotulo: 'Fotos da obra', aceita: 'imagem', varios: true, etapa: 6 },
+    { chave: 'a_conferir', rotulo: 'Para conferir', aceita: 'ambos', varios: true },
+  ];
+  const SLOTS_VALOR = [...SLOTS, { chave: 'orcamento', rotulo: 'Orçamento', aceita: 'ambos' }];
+  const PASSOS = [{ id: 'p1', num: 1, titulo: 'Documentos' }, { id: 'p3', num: 3, titulo: 'Contrato e assinaturas' }, { id: 'p5', num: 5, titulo: 'Homologação' }, { id: 'e6', num: 7, titulo: 'Obra' }];
+  const puro = (x: unknown): any => JSON.parse(JSON.stringify(x));
+  const fn = (): Record<string, any> => montar({}).ctx;
+
+  it('o formato: foto, PDF e XML entram; HEIC vira JPEG; o resto é recusado na escolha', () => {
+    const { anxFormato } = fn();
+    expect(anxFormato('a.jpg', 'image/jpeg')).toBe('imagem');
+    expect(anxFormato('a.png', 'image/png')).toBe('imagem');
+    expect(anxFormato('a.webp', '')).toBe('imagem');
+    expect(anxFormato('IMG_1.HEIC', '')).toBe('heic');
+    expect(anxFormato('x', 'image/heif')).toBe('heic');
+    expect(anxFormato('nota.pdf', 'application/pdf')).toBe('pdf');
+    expect(anxFormato('nfe.xml', 'text/xml')).toBe('xml');
+    expect(anxFormato('nfe.xml', '')).toBe('xml');
+    expect(anxFormato('planilha.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')).toBe('');
+    expect(anxFormato('animado.gif', 'image/gif')).toBe('');
+    expect(anxFormato('pasta.zip', 'application/zip')).toBe('');
+  });
+
+  it('a pergunta: com a etapa da página ("Parece X da etapa Y. É isto?") e sem ela ("Parece X. É isto?")', () => {
+    const { anxPergunta, anxOpcoes } = fn();
+    const ops = anxOpcoes(SLOTS_VALOR, 'image/jpeg');
+    expect(anxPergunta('fachada', ops, PASSOS)).toBe('Parece foto da fachada (Documentos). É\u00a0isto?');
+    expect(anxPergunta('contrato_assinado', ops, PASSOS)).toBe('Parece contrato assinado (Contrato e assinaturas). É\u00a0isto?');
+    expect(anxPergunta('art', ops, PASSOS)).toBe('Parece ART do projeto (Homologação). É\u00a0isto?');   // a sigla fica em maiúscula
+    expect(anxPergunta('obra_foto', ops, PASSOS)).toBe('Parece fotos da obra (Obra). É\u00a0isto?');
+    expect(anxPergunta('fachada', ops, [])).toBe('Parece foto da fachada. É\u00a0isto?');
+    expect(anxPergunta('caixa', ops, PASSOS)).toBe('Parece comprovante de pagamento ou de recebimento. É\u00a0isto?');
+    expect(anxPergunta('compra', ops, PASSOS)).toBe('Parece orçamento, pedido ou nota fiscal de fornecedor. É\u00a0isto?');
+    expect(anxPergunta('fachada', ops, PASSOS, true)).toBe('Vai para foto da fachada (Documentos).');
+  });
+
+  it('a pergunta só aparece com sugestão no lugar escolhido, antes de a pessoa responder ou mexer', () => {
+    const { anxPerguntaAberta } = fn();
+    const base = { slot: 'fachada', sug: { slot: 'fachada' } };
+    expect(anxPerguntaAberta(base)).toBe(true);
+    expect(anxPerguntaAberta({ ...base, ok: true })).toBe(true);   // o Sim já vem marcado: confirmar não fecha a pergunta
+    expect(anxPerguntaAberta({ ...base, mexeu: true })).toBe(false);
+    expect(anxPerguntaAberta({ ...base, escolher: true })).toBe(false);
+    expect(anxPerguntaAberta({ ...base, sug: null })).toBe(false);
+    expect(anxPerguntaAberta({ ...base, dest: { tipo: 'caixa' } })).toBe(false);
+  });
+
+  it('o seletor: agrupado por etapa da página, com Caixa da obra e Compra no fim; sem valor, os dois somem', () => {
+    const { anxGrupos, anxOpcoes } = fn();
+    const g = puro(anxGrupos(anxOpcoes(SLOTS_VALOR, 'image/jpeg'), PASSOS));
+    expect(g.map((x: any) => x.rotulo)).toEqual(['Etapa 1 · Documentos', 'Etapa 3 · Contrato e assinaturas', 'Etapa 5 · Homologação', 'Etapa 7 · Obra', 'Caixa da obra', 'Compra']);
+    expect(g[0].opcoes.map((o: any) => o.chave)).toEqual(['documento_titular', 'fachada', 'orcamento']);
+    expect(g[4].opcoes).toEqual([{ chave: 'caixa', rotulo: 'Comprovante de pagamento ou de recebimento.' }]);
+    expect(g[5].opcoes).toEqual([{ chave: 'compra', rotulo: 'Orçamento, pedido ou nota fiscal de fornecedor.' }]);
+    const sem = puro(anxGrupos(anxOpcoes(SLOTS, 'image/jpeg'), PASSOS)).map((x: any) => x.rotulo);
+    expect(sem).not.toContain('Caixa da obra');
+    expect(sem).not.toContain('Compra');
+    // O XML de nota só vai para a compra (o caixa não lê XML).
+    expect(puro(anxOpcoes(SLOTS_VALOR, 'application/xml')).map((o: any) => o.chave)).toEqual(['compra']);
+    expect(puro(anxOpcoes(SLOTS, 'application/xml'))).toEqual([]);
+  });
+
+  it('sem valor: a sugestão de caixa ou compra que chegar assim mesmo vira a frase; caixa e compra não entram no lote', () => {
+    const { anxSemValorDestino, anxLote, anxBotao } = fn();
+    expect(anxSemValorDestino({ sug: { slot: 'caixa' } }, SLOTS)).toBe(true);
+    expect(anxSemValorDestino({ sug: { slot: 'caixa' } }, SLOTS_VALOR)).toBe(false);
+    expect(anxSemValorDestino({ sug: { slot: 'fachada' } }, SLOTS)).toBe(false);
+    const itens = [{ id: '1', slot: 'caixa' }, { id: '2', slot: 'compra' }];
+    expect(puro(anxLote(itens))).toEqual([]);
+    expect(anxBotao(itens, '', {}).oculto).toBe(true);
+    expect(anxBotao([...itens, { id: '3', slot: 'fachada' }], '', {}).off).toBe(false);
+  });
+
+  it('o quadro do caixa nasce preenchido; entrada some de quem não lança recebimento; tipo e etapa vazios são obrigatórios', () => {
+    const { anxCaixaForm, anxCaixaFalta, anxCaixaFaltaTxt, anxEtapasAbertas } = fn();
+    const formas = [['pix', 'Pix'], ['boleto', 'Boleto']];
+    const etapas = puro(anxEtapasAbertas(8, (n: number) => (n >= 7 ? 'Comissionamento' : 'E' + n)));
+    expect(etapas.map((e: any) => e.n)).toEqual([1, 2, 3, 4, 5, 6, 7]);   // 7 e 8 têm o mesmo nome
+    const f = puro(anxCaixaForm({ tipo: 'saida', valor_centavos: 125050, data: '2026-12-03', forma: 'pix', categoria: 'material', etapa: 6 }, { podeEntrada: true, formas, etapas, hoje: '2026-12-05' }));
+    expect(f).toEqual({ tipo: 'saida', valor: 125050, data: '2026-12-03', forma: 'pix', categoria: 'material', etapa: 6 });
+    const vazio = puro(anxCaixaForm({ tipo: null, etapa: null, forma: 'cheque' }, { podeEntrada: true, formas, etapas, hoje: '2026-12-05' }));
+    expect(vazio).toEqual({ tipo: '', valor: 0, data: '2026-12-05', forma: 'pix', categoria: '', etapa: null });
+    expect(puro(anxCaixaFalta(vazio, []))).toEqual(['tipo', 'valor', 'categoria', 'etapa']);
+    expect(anxCaixaFaltaTxt(['tipo', 'etapa'])).toBe('Falta preencher: entrada ou saída, etapa.');
+    expect(anxCaixaForm({ tipo: 'entrada' }, { podeEntrada: false, formas, etapas }).tipo).toBe('');
+    expect(anxCaixaForm({ tipo: 'entrada' }, { podeEntrada: null, formas, etapas }).tipo).toBe('entrada');
+    expect(anxCaixaForm({ tipo: null }, { podeEntrada: false, formas, etapas }).tipo).toBe('saida');   // só há Saída para escolher
+  });
+
+  it('as respostas da compra: feito com o tipo em minúscula, e o item que fica com o aviso', () => {
+    const { anxRespCompra } = fn();
+    expect(puro(anxRespCompra({ status: 200, json: { ok: true, saiu_da_espera: true, leitura_compra: { resultado: 'lido', tipo: 'orcamento' } } }))).toEqual({ feito: true, txt: 'Entrou na Compra como orçamento.' });
+    expect(anxRespCompra({ status: 200, json: { ok: true, saiu_da_espera: true, leitura_compra: { resultado: 'lido', tipo: 'nota' } } }).txt).toBe('Entrou na Compra como nota.');
+    expect(anxRespCompra({ status: 200, json: { ok: true, saiu_da_espera: false, leitura_compra: { resultado: 'nao_e_documento' } } }).txt).toBe('A compra não reconheceu este arquivo como orçamento, pedido ou nota. Escolha outro lugar.');
+    expect(anxRespCompra({ status: 200, json: { ok: true, saiu_da_espera: false, leitura_compra: { resultado: 'cota' } } }).txt).toBe('O limite de leituras desta hora acabou. Tente de novo mais tarde.');
+    expect(anxRespCompra({ status: 413, json: { error: 'grande_para_compra' } }).txt).toBe('Este arquivo passa de 3 MB e não entra na compra. Mande uma versão menor.');
+    expect(anxRespCompra({ status: 403, json: { error: 'sem_acesso' } }).txt).toBe('Você não pode lançar compra nesta obra.');
+    expect(puro(anxRespCompra({ status: 409, json: { error: 'ja_no_caixa' } }))).toEqual({ txt: 'Este arquivo já foi para o caixa. Tire do caixa para mandar à compra.', desfazer: true });
+    expect(anxRespCompra({ status: 409, json: { error: 'em_andamento' } }).txt).toBe('Este arquivo já está indo para a compra. Espere um instante.');
+  });
+
+  it('retomar: o arquivo que já foi ao caixa (encaminhado) volta direto ao quadro; quem não vê valor não retoma', () => {
+    const { anxMesclar } = fn();
+    const arqs = [{ id: 'c1', slot: 'a_conferir', mime: 'image/jpeg', encaminhado: { destino: 'caixa', arquivo_path: 'obra/777/c1.jpg', em: 'x' } }];
+    const r = puro(anxMesclar([], arqs, {}, SLOTS_VALOR));
+    expect(r[0].slot).toBe('caixa');
+    expect(r[0].dest).toEqual({ tipo: 'caixa', fase: '', retomar: true, path: 'obra/777/c1.jpg' });
+    expect(puro(anxMesclar([], arqs, {}, SLOTS))[0].dest).toBeUndefined();
+    // Quem já respondeu nesta visita (mexeu) não é puxado de volta.
+    const r2 = puro(anxMesclar([{ id: 'c1', mime: 'image/jpeg', slot: '', mexeu: true, sug: null }], arqs, {}, SLOTS_VALOR));
+    expect(r2[0].dest).toBeUndefined();
+  });
+
+  it('o bloco mora no topo da página do cliente, em todas as abas, e saiu do passo 1', () => {
+    const obra = extrair('desenharObra');
+    const iAviso = obra.indexOf("raiz.appendChild(el('p', 'jor-aviso', d.aviso))");
+    const iBloco = obra.indexOf('raiz.appendChild(blocoAnexador())');
+    const iAbas = obra.indexOf('raiz.appendChild(barraAbas(m, aba))');
+    expect(iAviso).toBeGreaterThan(0);
+    expect(iBloco).toBeGreaterThan(iAviso);
+    expect(iAbas).toBeGreaterThan(iBloco);
+    expect(obra.slice(iAviso, iBloco)).not.toMatch(/\baba\b/);   // nada entre o aviso e o bloco depende da aba
+    expect(extrair('blocoDocumentos')).not.toContain('blocoAnexador');
+    expect(extrair('corpoP1')).not.toContain('anxTemEspera');
+    expect(FONTE.match(/appendChild\(blocoAnexador\(\)\)/g)).toHaveLength(1);   // uma chamada só
+  });
+
+  // ── O caixa e a compra, com a rede simulada por rota ──
+  const FLUXO = ['anxEst', 'anxSlots', 'anxRotulos', 'anxRota', 'anxRedesenha', 'anxSincroniza', 'anxRecarregar', 'anxLivre', 'anxEnviar', 'anxPedirSugestoes', 'anxSoltarUrls', 'anxPreparar',
+    'anxDin', 'anxNovoId', 'anxFormas', 'anxCats', 'anxPodeEntrada', 'anxEtapasDoCaixa', 'anxRotaDin', 'anxTxtCents', 'anxItem', 'anxMuda', 'anxMudaDest', 'anxTira', 'anxChamar', 'anxFeito',
+    'anxIrCaixa', 'anxLancarCaixa', 'anxConcluirCaixa', 'anxDesfazer', 'anxIrCompra', 'anxFatias', 'anxAplicarSug',
+    'anxMudaCampo', 'anxMudaModo', 'anxMudaSaida', 'anxLancarAtual', 'anxRepetido', 'anxLigarDup', 'anxQuadroCaixa', 'cents'];
+  type Resp = { status: number; json: any };
+  function rede(st: Record<string, any>, rotas: Record<string, Resp | Resp[]>, extra: Record<string, any> = {}) {
+    const chamadas: Array<{ rota: string; corpo: any }> = []; const recargas: number[] = [];
+    const din = { formas: [['pix', 'Pix'], ['boleto', 'Boleto']], novoId: () => 'lanc-1', categoriasDe: (_d: unknown, t: string) => (t === 'saida' ? [['s', 'material', 'Material'], ['s', 'mao_obra', 'Mão de obra']] : [['e', 'parcela', 'Parcela']]),
+      reduzirImagem: (f: any) => Promise.resolve({ name: 'IMG.jpg', type: 'image/jpeg', size: 10, orig: f.name }) };
+    const c = montar({ dados: { etapa_atual: 7, hoje: '2026-12-05' }, mais: FLUXO.filter((x) => FONTE.includes(`  function ${x}(`)), stubs: {
+      quadroDoCard: () => st, garantirQuadro: () => Promise.resolve(st), vdcRecarregarDocs: () => { st.docs.t = (st.docs.t || 0) + 1; return Promise.resolve(); },
+      rotEtapa: (n: number) => ['', 'Venda', 'Documentos', 'Contrato', 'Compra', 'Logística', 'Obra', 'Comissionamento', 'Comissionamento'][n] || '',
+      window: { Jornada: { dinheiro: din } }, carregarObra: () => { recargas.push(1); }, setTimeout: () => 0,
+      vdcFetch: (rota: string, _m: string, corpo: any) => {
+        chamadas.push({ rota, corpo });
+        const k = Object.keys(rotas).find((x) => rota.endsWith(x)); const v = k ? rotas[k] : { status: 200, json: { ok: true } };
+        const r = Array.isArray(v) ? (v.length > 1 ? v.shift()! : v[0]) : v;
+        // O servidor tira da espera o que saiu (concluído, já fora ou guardado na compra): a recarga não o traz de volta.
+        const saiu = (rota.endsWith('/concluir-encaminhado') && (r.status === 200 || r.status === 404)) || (rota.endsWith('/anexar-compra') && r.json && r.json.saiu_da_espera === true);
+        if (saiu) st.docs.arquivos = st.docs.arquivos.filter((x: any) => x.id !== corpo.id);
+        return Promise.resolve(r);
+      }, ...extra } });
+    return { c, chamadas, recargas, rodar: (code: string) => vm.runInContext(code, c.ctx) };
+  }
+  const muitas = async (n = 16) => { for (let i = 0; i < n; i++) await esperar(); };
+  const stCaixa = () => ({ docs: { slots: SLOTS_VALOR, arquivos: [{ id: 'c1', slot: 'a_conferir', mime: 'image/jpeg' }] as any[], t: 1, pode: true } });
+  const LEU = { status: 200, json: { ok: true, arquivo_path: 'obra/777/c1.jpg', leitura: 'lido', sugestao: { tipo: 'saida', valor_centavos: 89000, data: '2026-12-04', forma: 'pix', categoria: 'material', etapa: 6 },
+    saidas_sem_comprovante: [{ id: 's9', descricao: 'Cabo solar', valor_centavos: 89000, data: '2026-12-02', etapa: 6 }] } };
+  const iniciar = (r: ReturnType<typeof rede>) => r.rodar('var A = anxEst(); A.itens = [{ id: "c1", mime: "image/jpeg", slot: "caixa", sug: { slot: "caixa" }, recusa: null, trocar: false, de: "" }]');
+
+  it('caixa: "Sim" lê o comprovante e abre o quadro preenchido, com as saídas sem comprovante', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")');
+    expect(r.rodar('A.itens[0].dest.fase')).toBe('lendo');
+    await muitas();
+    expect(r.chamadas[0]).toEqual({ rota: '/gerador/clientes/vendasolar/777/docs/anexar-caixa', corpo: { id: 'c1' } });
+    const d = puro(r.rodar('A.itens[0].dest'));
+    expect(d.fase).toBe('quadro');
+    expect(d.form).toEqual({ tipo: 'saida', valor: 89000, data: '2026-12-04', forma: 'pix', categoria: 'material', etapa: 6 });
+    expect(d.saidas).toHaveLength(1);
+    expect(d.modo).toBe('novo');
+  });
+
+  it('caixa: "Lançar como novo" manda a rota do dinheiro com o arquivo, conclui e sai da lista', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'dinheiro/lancamento': { status: 200, json: { ok: true } }, 'docs/concluir-encaminhado': { status: 200, json: { ok: true } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxLancarCaixa("c1", false)'); await muitas(30);
+    const lanc = r.chamadas.find((x) => x.rota.endsWith('/dinheiro/lancamento'))!;
+    expect(lanc.rota).toBe('/gerador/jornada-solar/obra/777/dinheiro/lancamento');
+    expect(lanc.corpo).toEqual({ id: 'lanc-1', tipo: 'saida', categoria: 'material', etapa: 6, valor_centavos: 89000, data: '2026-12-04', forma: 'pix', descricao: '', contraparte: '', arquivo_path: 'obra/777/c1.jpg' });
+    expect(r.chamadas.some((x) => x.rota.endsWith('/docs/concluir-encaminhado') && x.corpo.id === 'c1')).toBe(true);
+    expect(r.rodar('A.itens.length')).toBe(0);
+    expect(r.rodar('A.aviso.txt')).toBe('Comprovante lançado no caixa.');
+    expect(r.recargas.length).toBe(1);
+  });
+
+  it('caixa: o quadro com campo vazio não manda nada e diz o que falta', async () => {
+    const vazio = { status: 200, json: { ...LEU.json, sugestao: { tipo: null, valor_centavos: 5000, etapa: null } } };
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': vazio }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxLancarCaixa("c1", false)'); await muitas();
+    expect(r.chamadas.filter((x) => x.rota.includes('/dinheiro/'))).toHaveLength(0);
+    expect(r.rodar('A.itens[0].dest.erro')).toBe('Falta preencher: categoria, etapa.');   // sem o poder de entrada, Saída já vem escolhida
+  });
+
+  it('caixa: "Ligar a uma saída já lançada" manda a saída escolhida com o arquivo', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'dinheiro/anexar': { status: 200, json: { ok: true } }, 'docs/concluir-encaminhado': { status: 200, json: { ok: true } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxMudaDest("c1", { modo: "ligar" }); anxLancarCaixa("c1", false)'); await muitas();
+    expect(r.rodar('A.itens[0].dest.erro')).toBe('Escolha a saída.');
+    r.rodar('anxMudaDest("c1", { saida: "s9", erro: "" }); anxLancarCaixa("c1", false)'); await muitas(30);
+    expect(r.chamadas.find((x) => x.rota.endsWith('/dinheiro/anexar'))!.corpo).toEqual({ id: 's9', arquivo_path: 'obra/777/c1.jpg' });
+    expect(r.rodar('A.itens.length')).toBe(0);
+  });
+
+  it('caixa: 409 comprovante_repetido conclui sozinho; 409 possivel_duplicado pede "Lançar mesmo assim" e reenvia com confirmar_duplicado', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'dinheiro/lancamento': [{ status: 409, json: { error: 'comprovante_repetido' } }], 'docs/concluir-encaminhado': { status: 200, json: { ok: true } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxLancarCaixa("c1", false)'); await muitas(30);
+    expect(r.chamadas.some((x) => x.rota.endsWith('/docs/concluir-encaminhado'))).toBe(true);   // o repetido conclui sozinho
+    expect(r.rodar('A.itens.length')).toBe(0);
+    const r2 = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'dinheiro/lancamento': [{ status: 409, json: { error: 'possivel_duplicado', duplicados: [{ id: 'l1', valor_centavos: 89000, data: '2026-12-04' }] } }, { status: 200, json: { ok: true } }],
+      'docs/concluir-encaminhado': { status: 200, json: { ok: true } } }); iniciar(r2);
+    r2.rodar('anxIrCaixa("c1")'); await muitas();
+    r2.rodar('anxLancarCaixa("c1", false)'); await muitas();
+    expect(r2.rodar('A.itens[0].dest.erro')).toBe('Parece um lançamento que já existe. Confira antes de lançar.');
+    expect(r2.rodar('A.itens[0].dest.dup.length')).toBe(1);
+    r2.rodar('anxLancarCaixa("c1", true)'); await muitas(30);
+    const lancs = r2.chamadas.filter((x) => x.rota.endsWith('/dinheiro/lancamento'));
+    expect(lancs).toHaveLength(2);
+    expect(lancs[0].corpo.confirmar_duplicado).toBeUndefined();
+    expect(lancs[1].corpo.confirmar_duplicado).toBe(true);
+    expect(lancs[1].corpo.id).toBe(lancs[0].corpo.id);   // o mesmo lançamento, sem duplicar
+    expect(r2.rodar('A.itens.length')).toBe(0);
+  });
+
+  it('caixa: entrada de quem não é Giovanna nem ADM volta com a frase do 403; com os poderes na tela, a entrada já vem travada', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'dinheiro/lancamento': { status: 403, json: { error: 'so_giovanna' } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxMudaDest("c1", { form: Object.assign({}, A.itens[0].dest.form, { tipo: "entrada", categoria: "parcela" }) }); anxLancarCaixa("c1", false)'); await muitas();
+    expect(r.rodar('A.itens[0].dest.erro')).toBe('Só a Giovanna ou o ADM lançam recebimento.');
+    expect(r.rodar('anxPodeEntrada()')).toBe(false);   // sem o dinheiro da obra, a tela não oferece Entrada
+    r.rodar('O.dinheiro = { pode: { lancar_entrada: false } }');
+    expect(r.rodar('anxPodeEntrada()')).toBe(false);
+  });
+
+  it('caixa: concluir com 404 fora_de_conferir conta como feito; 409 nao_lancado mantém o item com o aviso', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'dinheiro/lancamento': { status: 200, json: { ok: true } }, 'docs/concluir-encaminhado': { status: 404, json: { motivo: 'fora_de_conferir', error: 'Não achei.' } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxLancarCaixa("c1", false)'); await muitas(30);
+    expect(r.rodar('A.itens.length')).toBe(0);
+    expect(r.rodar('A.aviso.txt')).toBe('Comprovante lançado no caixa.');
+    const r2 = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'dinheiro/lancamento': { status: 200, json: { ok: true } }, 'docs/concluir-encaminhado': { status: 409, json: { error: 'nao_lancado' } } }); iniciar(r2);
+    r2.rodar('anxIrCaixa("c1")'); await muitas();
+    r2.rodar('anxLancarCaixa("c1", false)'); await muitas(30);
+    expect(r2.rodar('A.itens.length')).toBe(1);
+    expect(r2.rodar('A.itens[0].dest.fase')).toBe('concluir');
+    expect(r2.rodar('A.itens[0].dest.erro')).toBe('O caixa ainda não registrou o lançamento. Tente de novo em instantes.');
+  });
+
+  it('caixa: recusas do anexar-caixa (413, obra fechada) devolvem o item ao seletor com a frase', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': { status: 413, json: { error: 'grande_para_caixa' } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    expect(r.rodar('A.itens[0].dest')).toBe(null);
+    expect(r.rodar('A.itens[0].erroLinha')).toBe('Este arquivo passa de 3 MB e não entra no caixa. Mande uma versão menor.');
+    const r2 = rede(stCaixa(), { 'docs/anexar-caixa': { status: 409, json: { error: 'conta_fechada' } } }); iniciar(r2);
+    r2.rodar('anxIrCaixa("c1")'); await muitas();
+    expect(r2.rodar('A.itens[0].erroLinha')).toBe('A obra foi fechada e o caixa não aceita mais lançamentos.');
+  });
+
+  it('"Não é comprovante": desfaz e devolve o item com o seletor; 409 ja_lancado conclui como feito', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'docs/desfazer-encaminhado': { status: 200, json: { ok: true } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxDesfazer("c1")'); await muitas();
+    expect(r.chamadas.find((x) => x.rota.endsWith('/docs/desfazer-encaminhado'))!.corpo).toEqual({ id: 'c1' });
+    expect(puro(r.rodar('({ d: A.itens[0].dest, s: A.itens[0].slot, e: A.itens[0].escolher })'))).toEqual({ d: null, s: '', e: true });
+    const r2 = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'docs/desfazer-encaminhado': { status: 409, json: { error: 'ja_lancado' } }, 'docs/concluir-encaminhado': { status: 200, json: { ok: true } } }); iniciar(r2);
+    r2.rodar('anxIrCaixa("c1")'); await muitas();
+    r2.rodar('anxDesfazer("c1")'); await muitas(30);
+    expect(r2.chamadas.some((x) => x.rota.endsWith('/docs/concluir-encaminhado'))).toBe(true);
+    expect(r2.rodar('A.itens.length')).toBe(0);
+  });
+
+  it('compra: feita sai da lista com "Entrou na Compra como ..."; a que não saiu da espera fica com o aviso; ja_no_caixa oferece tirar do caixa', async () => {
+    const st = () => ({ docs: { slots: SLOTS_VALOR, arquivos: [{ id: 'k1', slot: 'a_conferir', mime: 'application/pdf' }] as any[], t: 1, pode: true } });
+    const ini = (x: ReturnType<typeof rede>) => x.rodar('var A = anxEst(); A.itens = [{ id: "k1", mime: "application/pdf", slot: "compra", sug: { slot: "compra" }, recusa: null, trocar: false, de: "" }]');
+    const r = rede(st(), { 'docs/anexar-compra': { status: 200, json: { ok: true, saiu_da_espera: true, leitura_compra: { resultado: 'lido', tipo: 'pedido' } } } }); ini(r);
+    r.rodar('anxIrCompra("k1")'); await muitas(30);
+    expect(r.chamadas[0]).toEqual({ rota: '/gerador/clientes/vendasolar/777/docs/anexar-compra', corpo: { id: 'k1' } });
+    expect(r.rodar('A.itens.length')).toBe(0);
+    expect(r.rodar('A.aviso.txt')).toBe('Entrou na Compra como pedido.');
+    expect(r.recargas.length).toBe(1);
+    const r2 = rede(st(), { 'docs/anexar-compra': { status: 200, json: { ok: true, saiu_da_espera: false, leitura_compra: { resultado: 'nao_e_documento', mensagem: 'x' } } } }); ini(r2);
+    r2.rodar('anxIrCompra("k1")'); await muitas(30);
+    expect(r2.rodar('A.itens.length')).toBe(1);
+    expect(r2.rodar('A.itens[0].dest.erro')).toBe('A compra não reconheceu este arquivo como orçamento, pedido ou nota. Escolha outro lugar.');
+    const r3 = rede(st(), { 'docs/anexar-compra': { status: 409, json: { error: 'ja_no_caixa' } } }); ini(r3);
+    r3.rodar('anxIrCompra("k1")'); await muitas(30);
+    expect(r3.rodar('A.itens[0].dest.desfazer')).toBe(true);
+  });
+
+  it('envio: formato recusado na escolha, XML acima de 1 MB, HEIC convertido, e o XML que não é NF-e recusado no registro', async () => {
+    const st = { docs: { slots: SLOTS_VALOR, arquivos: [] as any[], t: 1, pode: true } };
+    const subiu: any[] = []; let n = 0;
+    const r = rede(st, { 'docs/classificar': { status: 200, json: { ok: true, itens: [] } } }, {
+      vdcSlotInfo: () => ({ chave: 'a_conferir', aceita: 'ambos', varios: true }),
+      vdcPreparar: (f: any) => Promise.resolve({ blob: f, mime: f.type }),
+      vdcEnviar: (_s: unknown, _i: unknown, p: any) => {
+        if (p.blob.name === 'boleto.xml') { const e: any = new Error('x'); e.motivo = 'formato_nao_aceito'; return Promise.reject(e); }
+        n++; subiu.push({ nome: p.blob.name, mime: p.mime }); st.docs.arquivos.push({ id: 'n' + n, slot: 'a_conferir', mime: p.mime }); return Promise.resolve({ id: 'n' + n, mime: p.mime });
+      } });
+    r.rodar('var A = anxEst();');
+    r.c.ctx.ARQS = [{ name: 'planilha.xlsx', type: 'application/vnd.ms-excel', size: 10 }, { name: 'nfe.xml', type: 'text/xml', size: 2000000 }, { name: 'IMG_7.HEIC', type: '', size: 10 },
+      { name: 'boleto.xml', type: 'text/xml', size: 500 }, { name: 'nfe2.xml', type: 'text/xml', size: 500 }];
+    r.rodar('anxEnviar(ARQS)'); await muitas(60);
+    expect(puro(r.rodar('A.recusas'))).toEqual(['planilha.xlsx não entra. Mande em PDF ou foto.', 'nfe.xml passa de 1 MB. Mande uma versão menor.', 'boleto.xml não entra. Mande em PDF ou foto.']);
+    expect(subiu).toEqual([{ nome: 'IMG.jpg', mime: 'image/jpeg' }, { nome: 'nfe2.xml', mime: 'application/xml' }]);
+    expect(r.rodar('A.itens.length')).toBe(2);
+  });
+
+  it('duplo clique: "Sim" do caixa e "Lançar como novo" fazem uma chamada só', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'dinheiro/lancamento': { status: 200, json: { ok: true } }, 'docs/concluir-encaminhado': { status: 200, json: { ok: true } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1"); anxIrCaixa("c1")'); await muitas();
+    expect(r.chamadas.filter((x) => x.rota.endsWith('/docs/anexar-caixa'))).toHaveLength(1);
+    r.rodar('anxLancarAtual("c1"); anxLancarAtual("c1")'); await muitas(30);
+    expect(r.chamadas.filter((x) => x.rota.endsWith('/dinheiro/lancamento'))).toHaveLength(1);
+  });
+
+  it('depois do possível duplicado, mudar um campo, o modo ou a saída zera o aviso; o próximo lançamento passa pela checagem de novo', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'dinheiro/lancamento': [{ status: 409, json: { error: 'possivel_duplicado', duplicados: [{ id: 'l1', valor_centavos: 89000 }] } }, { status: 200, json: { ok: true } }],
+      'docs/concluir-encaminhado': { status: 200, json: { ok: true } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxLancarAtual("c1")'); await muitas();
+    expect(r.rodar('A.itens[0].dest.dup.length')).toBe(1);
+    expect(r.rodar('anxMudaCampo("c1", "valor", 90000)')).toBe(true);
+    expect(r.rodar('A.itens[0].dest.dup')).toBe(null);
+    expect(r.rodar('A.itens[0].dest.erro')).toBe('');
+    r.rodar('anxLancarAtual("c1")'); await muitas(30);
+    const lancs = r.chamadas.filter((x) => x.rota.endsWith('/dinheiro/lancamento'));
+    expect(lancs).toHaveLength(2);
+    expect(lancs[1].corpo.confirmar_duplicado).toBeUndefined();
+    expect(lancs[1].corpo.valor_centavos).toBe(90000);
+    expect(lancs[1].corpo.id).toBe(lancs[0].corpo.id);
+    // A troca de modo e a escolha da saída também zeram.
+    r.rodar('A.itens = [{ id: "c9", mime: "image/jpeg", slot: "caixa", dest: { tipo: "caixa", fase: "quadro", dup: [{ id: "l1" }], form: {} } }]');
+    r.rodar('anxMudaModo("c9", "ligar")'); expect(r.rodar('A.itens[0].dest.dup')).toBe(null);
+    r.rodar('anxMudaDest("c9", { dup: [{ id: "l1" }] })');
+    expect(r.rodar('anxMudaSaida("c9", "s9")')).toBe(true); expect(r.rodar('A.itens[0].dest.dup')).toBe(null);
+  });
+
+  const botoes = (r: { rodar: (c: string) => any }) => r.rodar('anxQuadroCaixa(A.itens[0], {}, "x")').achar_todos('button');
+  it('"Ligar a esta saída": o botão vem do cartão do 409 (saída sem comprovante desta obra), leva o id da lista e conclui', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU,
+      'dinheiro/lancamento': { status: 409, json: { error: 'possivel_duplicado', duplicados: [{ id: 's9', tipo: 'saida', descricao: 'ART do projeto (CREA)', valor_centavos: 89000, data: '2026-12-02' }] } },
+      'dinheiro/anexar': { status: 200, json: { ok: true } }, 'docs/concluir-encaminhado': { status: 200, json: { ok: true } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxLancarAtual("c1")'); await muitas();
+    const bs = botoes(r);
+    const ligar = bs.filter((b: any) => b.textContent === 'Ligar a esta saída');
+    expect(ligar).toHaveLength(1);
+    expect(ligar[0].className).toContain('jor-btn-pri');
+    expect(bs.find((b: any) => b.textContent === 'Lançar mesmo assim').className).not.toContain('jor-btn-pri');   // contorno
+    // Com o aviso, o rádio de modo some (o cartão decide).
+    expect(r.rodar('anxQuadroCaixa(A.itens[0], {}, "x")').achar_todos('input').filter((n: any) => n.name === 'anx-cxm-c1')).toHaveLength(0);
+    ligar[0].click(); await muitas(30);
+    expect(r.chamadas.find((x) => x.rota.endsWith('/dinheiro/anexar'))!.corpo).toEqual({ id: 's9', arquivo_path: 'obra/777/c1.jpg' });
+    expect(r.rodar('A.itens.length')).toBe(0);
+  });
+
+  it('o parecido que é entrada, ou saída que já tem comprovante, aparece no cartão sem "Ligar a esta saída"', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU,
+      'dinheiro/lancamento': { status: 409, json: { error: 'possivel_duplicado', duplicados: [
+        { id: 'e1', tipo: 'entrada', descricao: 'Parcela 1', valor_centavos: 89000, data: '2026-12-02' },
+        { id: 's7', tipo: 'saida', descricao: 'Cabo (com comprovante)', valor_centavos: 89000, data: '2026-12-01' }] } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxLancarAtual("c1")'); await muitas();
+    const q = r.rodar('anxQuadroCaixa(A.itens[0], {}, "x")');
+    expect(q.achar_todos('li').map((l: any) => l.achar('b').textContent)).toEqual(['Parcela 1', 'Cabo (com comprovante)']);
+    const bs = q.achar_todos('button');
+    expect(bs.some((b: any) => b.textContent === 'Ligar a esta saída')).toBe(false);
+    expect(bs.find((b: any) => b.textContent === 'Lançar mesmo assim').className).not.toContain('jor-btn-pri');   // contra o aviso, nunca amarelo
+    // "Editar" volta ao formulário e zera o aviso.
+    bs.find((b: any) => b.textContent === 'Editar').click();
+    expect(r.rodar('A.itens[0].dest.dup')).toBe(null);
+    expect(r.rodar('A.itens[0].dest.editar')).toBe(true);
+  });
+
+  it('comprovante repetido sem lançamento deste arquivo (409 nao_lancado): avisa que já está no caixa e volta para a lista', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU, 'dinheiro/lancamento': { status: 409, json: { error: 'comprovante_repetido', mensagem: 'texto do servidor' } },
+      'docs/concluir-encaminhado': { status: 409, json: { error: 'nao_lancado' } }, 'docs/desfazer-encaminhado': { status: 200, json: { ok: true } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxLancarAtual("c1")'); await muitas(30);
+    expect(r.rodar('A.itens[0].dest.fase')).toBe('ja_no_caixa');
+    expect(r.rodar('anxTx("caixa_ja_no_caixa")')).toBe('Este comprovante já está no caixa da obra.');
+    r.rodar('anxDesfazer("c1")'); await muitas();
+    expect(puro(r.rodar('({ d: A.itens[0].dest, e: A.itens[0].escolher })'))).toEqual({ d: null, e: true });
+  });
+
+  it('Entrada fica escondida quando o dinheiro da obra não carregou; aparece só com lancar_entrada', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    const tipos = () => r.rodar('anxQuadroCaixa(A.itens[0], {}, "x")').achar_todos('select').find((n: any) => n.id === 'jor-anx-cx-tipo-c1').achar_todos('option').map((o: any) => o.value);
+    r.rodar('O.dinheiro = null');
+    expect(tipos()).toEqual(['', 'saida']);
+    r.rodar('O.dinheiro = { pode: { lancar_entrada: false } }');
+    expect(tipos()).toEqual(['', 'saida']);
+    r.rodar('O.dinheiro = { pode: { lancar_entrada: true } }');
+    expect(tipos()).toEqual(['', 'entrada', 'saida']);
+  });
+
+  it('só a certeza alta vem marcada: lote com alta, média e baixa conta (1); o Sim marca as outras', () => {
+    const { anxBotao, anxAguarda } = fn();
+    const it3 = [
+      { id: '1', slot: 'fachada', sug: { slot: 'fachada', confianca: 'alta' } },
+      { id: '2', slot: 'documento_titular', sug: { slot: 'documento_titular', confianca: 'media' } },
+      { id: '3', slot: 'art', sug: { slot: 'art', confianca: 'baixa' } },
+    ];
+    expect(anxBotao(it3, '', {}).txt).toBe('Confirmar e mover (1)');
+    expect(it3.map((i) => anxAguarda(i))).toEqual([false, true, true]);
+    expect(anxBotao([it3[0], { ...it3[1], ok: true }, it3[2]], '', {}).txt).toBe('Confirmar e mover (2)');   // tocou em Sim
+    expect(anxBotao([it3[0], it3[1], { ...it3[2], slot: 'fachada', mexeu: true }], '', {}).txt).toBe('Confirmar e mover (2)');   // escolheu outro lugar
+  });
+
+  it('duplicado sem candidato: nada em amarelo, Editar é botão e o cartão diz por que não dá para ligar', async () => {
+    const r = rede(stCaixa(), { 'docs/anexar-caixa': LEU,
+      'dinheiro/lancamento': { status: 409, json: { error: 'possivel_duplicado', duplicados: [
+        { id: 'e1', tipo: 'entrada', descricao: 'Parcela 1', valor_centavos: 89000 }, { id: 's7', tipo: 'saida', descricao: 'Cabo', valor_centavos: 89000 }] } } }); iniciar(r);
+    r.rodar('anxIrCaixa("c1")'); await muitas();
+    r.rodar('anxLancarAtual("c1")'); await muitas();
+    const q = r.rodar('anxQuadroCaixa(A.itens[0], {}, "x")');
+    expect(q.achar_todos('.jor-btn-pri')).toHaveLength(0);
+    expect(q.achar_todos('.jor-anx-dcm').map((n: any) => n.textContent)).toEqual(['É uma entrada, não dá para ligar.', 'Já tem comprovante, não dá para ligar.']);
+    const ed = q.achar_todos('button').filter((b: any) => b.textContent === 'Editar');
+    expect(ed).toHaveLength(1);
+    expect(ed[0].className).not.toContain('jor-btn-link');
+  });
+
+  it('o resumo do quadro no celular: "Saída R$ 485,00" e "04/12 · Pix · ART · Etapa 1"', () => {
+    const { anxResumoCaixa } = fn();
+    const rs = puro(anxResumoCaixa({ tipo: 'saida', valor: 48500, data: '2026-12-04', forma: 'pix', categoria: 'art', etapa: 1 }, [['pix', 'Pix']], [['saida', 'art', 'ART']], [{ n: 1, rot: '1 · Documentos e venda' }]));
+    expect(rs).toEqual({ l1: 'Saída R$ 485,00', l2: '04/12 · Pix · ART · Etapa 1' });
+  });
+
+  it('envio: HEIC que o navegador não abre vira a frase do print, sem subir', async () => {
+    const st = { docs: { slots: SLOTS_VALOR, arquivos: [] as any[], t: 1, pode: true } };
+    let subiu = 0;
+    const r = rede(st, {}, { vdcSlotInfo: () => ({ chave: 'a_conferir', aceita: 'ambos' }), vdcPreparar: (f: any) => Promise.resolve({ blob: f, mime: f.type }), vdcEnviar: () => { subiu++; return Promise.resolve(null); } });
+    r.c.ctx.window.Jornada.dinheiro.reduzirImagem = () => Promise.reject(new Error('heic'));
+    r.rodar('var A = anxEst();'); r.c.ctx.ARQS = [{ name: 'IMG_8.heic', type: 'image/heic', size: 10 }];
+    r.rodar('anxEnviar(ARQS)'); await muitas(30);
+    expect(subiu).toBe(0);
+    expect(puro(r.rodar('A.recusas'))).toEqual(['IMG_8.heic: não deu para abrir esta foto. Tire um print ou mande em JPG.']);
+  });
+});
+
 describe('o cache do service worker sobe junto', () => {
-  it('sw.js está na v494', () => { expect(SW).toContain("gerador-propostas-v494"); });
+  it('sw.js está na v495', () => { expect(SW).toContain("gerador-propostas-v495"); });
 });

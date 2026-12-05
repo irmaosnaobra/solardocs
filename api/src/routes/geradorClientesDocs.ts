@@ -25,14 +25,16 @@ import {
   lerCaminho, comArquivo, semArquivo, comVinculo, motivoSemEspaco, nomesParecidos, dadosSolarPlanilha, dadosVendaSolar, dadosEletroposto,
   equipamentoDaPlanilha, montarRelatorio, assinaturaBate, assinaturaPedeArquivoInteiro, comArquivoMovido, motivoSemEspacoParaMover, TIPOS_FORA_DA_HOMOLOGACAO,
   limiteDoItem, tetoDaVenda, SLOT_DO_DOSSIE_NA_VENDASOLAR, comArquivosTrocados, semSugestao, SLOTS_COM_DINHEIRO, normalizarLinkLocal, comLink, semLink, SLOT_A_CONFERIR,
-  type ArquivoDoc, type Linha, type RegistroDocs, type DocBruto, type DadosHomologacao, type ItemDoc, type SugestaoDoc,
+  MIME_XML, LIMITE_XML_BYTES, mimeDoXml, ehDestinoProprio,
+  type ArquivoDoc, type Linha, type RegistroDocs, type DocBruto, type DadosHomologacao, type ItemDoc, type SugestaoDoc, type EncaminhadoDoc,
 } from '../services/gerador/docsCliente';
-import { classificarArquivo, montarCandidatos, planejarMoverLote, CHAMADAS_POR_CLASSIFICACAO, type ItemMoverLote } from '../services/gerador/anexador';
+import { lerNfeXml } from '../services/gerador/nfeXml';
+import { classificarArquivo, montarCandidatos, planejarMoverLote, CHAMADAS_POR_CLASSIFICACAO, type DestinosPermitidos, type ItemMoverLote } from '../services/gerador/anexador';
 import { cotaDoAnexador, reservar, devolver } from '../services/gerador/leituraRegistro';
 import { obraAbertaParaIa } from '../services/gerador/leituraGravacao';
 import crypto from 'crypto';
 import {
-  ErroDocs, garantirBucketDocs, lerPrimeirosBytes, assinarEnvio, sondarObjeto, removerObjeto, assinarVarios, lerDocsComVersao, gravarDocs,
+  ErroDocs, garantirBucketDocs, baixarObjeto, lerPrimeirosBytes, assinarEnvio, sondarObjeto, removerObjeto, assinarVarios, lerDocsComVersao, gravarDocs,
   lerVinculos, lerPropostaResumo, listarPropostasVendidas,
 } from '../services/gerador/docsClienteBanco';
 import { ErroCadastro, comTrava } from '../services/gerador/cadastroVendaBanco';
@@ -58,6 +60,8 @@ import { paresDoGerador } from '../services/gerador/linhasGerador';
 //          (o rótulo mora no bucket privado `cadastros-venda`, nunca no `system_state`; veja services/gerador/docsRotulos.ts)
 //   POST   /clientes/vendasolar/:codigo/docs/classificar    { ids } (até 10, todos em `a_conferir`): a IA SUGERE o item de cada arquivo; grava `sugestao` no arquivo
 //   POST   /clientes/vendasolar/:codigo/docs/mover-lote     { itens: [{ id, slot, trocar? }] } (até 50): leva os arquivos de `a_conferir` para os itens, numa gravação só
+//          (`caixa` e `compra`, destinos que moram fora de `docs_cliente`, são recusados com `destino_proprio`)
+//   POST   .../docs/anexar-caixa, .../docs/concluir-encaminhado e .../docs/anexar-compra: veja geradorClientesDocsDestinos.ts
 //   GET    /clientes/solar/:codigo/sugestoes-proposta       propostas vendidas de nome parecido
 //   POST   /clientes/solar/:codigo/vincular-proposta        { proposta }
 //   GET    /clientes/:linha/:codigo/relatorio               relatório de engenharia (sem dinheiro, URL de 15 min)
@@ -88,7 +92,7 @@ const MSG_SUBSTITUI = 'O arquivo a trocar não está neste item. Atualize a list
 /** Os itens cujo arquivo novo pode fechar um portão das etapas 4 a 7: as 8 fotos da entrega e o termo, o álbum da carga e a foto do diário. */
 const SLOTS_DO_PORTAO: readonly string[] = [...SLOTS_FOTO_ENTREGA, 'ent_termo_assinado', 'log_conferencia', 'obra_foto'];
 
-async function apagarAntigo(ctx: Ctx, antigo: ArquivoDoc): Promise<void> {
+export async function apagarAntigo(ctx: Ctx, antigo: ArquivoDoc): Promise<void> {
   for (let t = 0; t < 2; t++) {
     try { await removerObjeto(antigo.caminho); return; } catch (e) {
       if (t === 0) await new Promise((r) => setTimeout(r, 300));
@@ -239,13 +243,13 @@ export async function contexto(req: Request, res: Response, linhaFixa?: Linha): 
  * Quem vê os itens com preço (`SLOTS_COM_DINHEIRO`, o orçamento) da venda solar: a regra única `podeVerValorDaObra` (dinheiro aberto, ADM, Giovanna ou o
  * vendedor do card). Falha ao ler os Ajustes fecha o dinheiro. Fora da venda solar pelo card, não há item com preço: vale para todos.
  */
-async function veDinheiroDaVenda(ctx: Ctx): Promise<boolean> {
+export async function veDinheiroDaVenda(ctx: Ctx): Promise<boolean> {
   if (ctx.linha !== 'vendasolar' || !ctx.card) return true;
   const ajustes = await lerAjustes().then((a) => a.ajustes, (e) => { logErro('ajustes', e); return { dinheiro_aberto: false }; });
   const vendedor = nomeSimples((ctx.card as { vendedor_nome?: unknown }).vendedor_nome);
   return podeVerValorDaObra({ nome: ctx.nome, adm: ehAdm(ctx.nome) }, ajustes, !!vendedor && ctx.nome === vendedor);
 }
-const MSG_SEM_DINHEIRO = 'Você não vê o valor desta venda.';
+export const MSG_SEM_DINHEIRO = 'Você não vê o valor desta venda.';
 
 /** Corpo precisa ser objeto simples; chave a mais é ignorada (nunca gravada). */
 const corpoDe = (req: Request): Record<string, unknown> | null => {
@@ -254,13 +258,15 @@ const corpoDe = (req: Request): Record<string, unknown> | null => {
 };
 
 /** `rot`: os rótulos da venda (null = não há ou não foram lidos). `rotulo` e `rotulo_fonte` só saem quando há rótulo. */
-const lerNaTela = (a: { id: string; slot: string; mime: string; bytes: number; em: string; por: string; caminho: string; sugestao?: SugestaoDoc }, urls: Map<string, string>, rot?: Rotulos | null) => {
+const lerNaTela = (a: { id: string; slot: string; mime: string; bytes: number; em: string; por: string; caminho: string; sugestao?: SugestaoDoc; encaminhado?: EncaminhadoDoc }, urls: Map<string, string>, rot?: Rotulos | null) => {
   const r = rot?.rotulos[a.id];
   return {
     id: a.id, slot: a.slot, mime: a.mime, bytes: a.bytes, em: a.em, por: a.por, url: urls.get(a.caminho) ?? null,
     ...(r ? { rotulo: r.rotulo, rotulo_fonte: r.fonte } : {}),
     // Anexador: o palpite da IA para o arquivo que espera em `a_conferir` (`{ slot, confianca, motivo, em }`).
     ...(a.sugestao ? { sugestao: a.sugestao } : {}),
+    // Anexador: o arquivo da espera que já foi levado ao caixa (`{ destino, arquivo_path, em }`) ou está sendo levado à compra, para a tela retomar de onde parou.
+    ...(a.encaminhado ? { encaminhado: a.encaminhado } : {}),
   };
 };
 
@@ -496,12 +502,23 @@ export function mountClientesDocs(router: Router): void {
       // Quem não vê o dinheiro da venda não recebe o item com preço (o orçamento) nem o arquivo, nem a URL assinada dele.
       const arquivos = veDinheiro ? reg.arquivos : reg.arquivos.filter((a) => !SLOTS_COM_DINHEIRO.includes(a.slot));
       const urls = await assinarVarios(arquivos.map((a) => a.caminho), SEG_URL_DOCS);
+      // Anexador: a sugestão `caixa`/`compra` e o `encaminhado` só vão a quem pode usar o destino (valor da obra e a guarda dele); as permissões só são lidas se há algo assim na espera.
+      const comDestino = arquivos.some((a) => a.slot === SLOT_A_CONFERIR && ehDestinoProprio(a.sugestao?.slot));
+      const destinos = veDinheiro && comDestino ? await (await import('./geradorClientesDocsDestinos')).destinosPermitidos(ctx, veDinheiro) : {};
+      const paraTela = (a: ArquivoDoc): ArquivoDoc => {
+        let r = a;
+        const sl = a.sugestao?.slot;
+        if (!veDinheiro && sl && SLOTS_COM_DINHEIRO.includes(sl)) r = semSugestao(r);
+        else if (ehDestinoProprio(sl) && !(veDinheiro && destinos[sl] === true)) { const { sugestao: _s, ...resto } = r; r = resto; }
+        if (!veDinheiro && r.encaminhado) { const { encaminhado: _e, ...resto } = r; r = resto; }
+        return r;
+      };
       res.json({
         ok: true,
         slots: veDinheiro ? CATALOGO[ctx.linha] : CATALOGO[ctx.linha].filter((i) => !SLOTS_COM_DINHEIRO.includes(i.chave)),
         limite_bytes: LIMITE_BYTES,
         // Quem não vê o dinheiro não recebe a sugestão que aponta para um item com preço (nunca devolve um item que a pessoa não pode ver).
-        arquivos: arquivos.map((a) => lerNaTela(!veDinheiro && a.sugestao?.slot && SLOTS_COM_DINHEIRO.includes(a.sugestao.slot) ? semSugestao(a) : a, urls, rot)),
+        arquivos: arquivos.map((a) => lerNaTela(paraTela(a), urls, rot)),
         // Link do endereço no lugar do arquivo (hoje só o `kmz`): slot -> { url, em, por }. Vazio quando não há.
         links: reg.links ?? {},
         ...(indisponivel ? { rotulos_indisponivel: true } : {}),
@@ -527,7 +544,8 @@ export function mountClientesDocs(router: Router): void {
     if (ctx.linha === 'vendasolar' && SLOTS_COM_DINHEIRO.includes(item.chave) && !(await veDinheiroDaVenda(ctx))) { res.status(403).json({ ok: false, error: MSG_SEM_DINHEIRO }); return; }
     // KMZ/KML: o navegador manda zip, octet-stream ou nada; a extensão (`ext` ou `nome`, nunca guardados) decide e o tipo vira o do Google Earth.
     // Só o item `kmz` passa por aqui: em qualquer outro, zip e octet-stream continuam recusados por `mimeServeAoItem`.
-    const mime = item.aceita === 'kmz' ? (mimeDoKmz(normalizarMime(b.mime), extDoArquivo(b.ext ?? b.nome)) ?? '') : normalizarMime(b.mime);
+    // XML de nota (`text/xml` ou `application/xml`): só a espera aceita, e sempre guardado como `application/xml`.
+    const mime = item.aceita === 'kmz' ? (mimeDoKmz(normalizarMime(b.mime), extDoArquivo(b.ext ?? b.nome)) ?? '') : mimeDoXml(normalizarMime(b.mime));
     if (!mimeServeAoItem(item, mime)) {
       res.status(400).json({ ok: false, error: item.aceita === 'kmz' ? 'Este item aceita só arquivo .kmz ou .kml.' : item.aceita === 'imagem' ? 'Este item aceita só foto (jpg, png ou webp).' : 'Envie jpg, png, webp ou pdf.' });
       return;
@@ -535,6 +553,7 @@ export function mountClientesDocs(router: Router): void {
     const bytes = b.bytes;
     if (typeof bytes !== 'number' || !Number.isInteger(bytes) || bytes <= 0) { res.status(400).json({ ok: false, error: 'Diga o tamanho do arquivo.' }); return; }
     if (bytes > LIMITE_BYTES) { res.status(400).json({ ok: false, error: `O arquivo passa de ${LIMITE_TEXTO}.` }); return; }
+    if (mime === MIME_XML && bytes > LIMITE_XML_BYTES) { res.status(400).json({ ok: false, error: 'O XML passa de 1 MB.' }); return; }
     const subId = substituiDe(b);
     if (subId === null) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
     if (subId && !podeRemover(ctx)) { res.status(404).json({ ok: false, error: MSG_NAO_ACHEI }); return; }
@@ -583,14 +602,15 @@ export function mountClientesDocs(router: Router): void {
       const sonda = await sondarObjeto(caminho);
       if (!sonda.existe) { res.status(400).json({ ok: false, error: 'Não achei o arquivo enviado. Envie de novo.' }); return; }
       // Tamanho e tipo vêm do Storage, nunca do corpo. A extensão do caminho também tem que bater com o tipo guardado.
-      if (sonda.bytes <= 0 || sonda.bytes > LIMITE_BYTES || sonda.mime !== c.mime || !mimeServeAoItem(item, sonda.mime)) {
+      const xmlGrande = sonda.mime === MIME_XML && sonda.bytes > LIMITE_XML_BYTES;
+      if (sonda.bytes <= 0 || sonda.bytes > LIMITE_BYTES || xmlGrande || sonda.mime !== c.mime || !mimeServeAoItem(item, sonda.mime)) {
         await removerObjeto(caminho).catch((e) => logErro('limpeza falhou', e));
-        res.status(400).json({ ok: false, error: sonda.bytes > LIMITE_BYTES ? `O arquivo passa de ${LIMITE_TEXTO}.` : 'Tipo de arquivo não aceito neste item.' });
+        res.status(400).json({ ok: false, error: xmlGrande ? 'O XML passa de 1 MB.' : sonda.bytes > LIMITE_BYTES ? `O arquivo passa de ${LIMITE_TEXTO}.` : 'Tipo de arquivo não aceito neste item.' });
         return;
       }
       // O tipo que o Storage guarda é o que o navegador declarou: a assinatura do arquivo tem que bater com ele.
       let primeiros: Uint8Array;
-      try { primeiros = await lerPrimeirosBytes(caminho, assinaturaPedeArquivoInteiro(sonda.mime) ? LIMITE_BYTES : 16); } catch (e) {
+      try { primeiros = await lerPrimeirosBytes(caminho, assinaturaPedeArquivoInteiro(sonda.mime) ? LIMITE_BYTES : sonda.mime === MIME_XML ? 256 : 16); } catch (e) {
         // Sem conseguir conferir o tipo, o objeto não pode ficar solto no bucket: tenta remover antes do 502.
         await removerObjeto(caminho).catch((e2) => logErro('limpeza falhou', e2));
         throw e;
@@ -599,6 +619,19 @@ export function mountClientesDocs(router: Router): void {
         await removerObjeto(caminho).catch((e) => logErro('limpeza falhou', e));
         res.status(400).json({ ok: false, error: 'O arquivo não é do tipo informado.' });
         return;
+      }
+      // XML só entra na espera se o leitor da NF-e o lê (decidido AQUI, no servidor, depois do upload): um XHTML ou SVG com script não passa. O objeto que não passa é apagado.
+      if (sonda.mime === MIME_XML) {
+        let xmlOk = false;
+        try { xmlOk = lerNfeXml(await baixarObjeto(caminho), diaDeBrasilia(Date.now())).ok; } catch (e) {
+          await removerObjeto(caminho).catch((e2) => logErro('limpeza falhou', e2));
+          throw e;
+        }
+        if (!xmlOk) {
+          await removerObjeto(caminho).catch((e) => logErro('limpeza falhou', e));
+          res.status(400).json({ ok: false, motivo: 'formato_nao_aceito', error: 'O XML não é uma nota fiscal (NF-e) válida.' });
+          return;
+        }
       }
       for (let t = 0; t < TENTATIVAS; t++) {
         const { reg, versao } = await lerDocs(ctx);
@@ -775,7 +808,7 @@ export function mountClientesDocs(router: Router): void {
           let trocado: ArquivoDoc | null = null;
           if (itemNovo && itemNovo.chave !== a.slot) {
             if (!mimeServeAoItem(itemNovo, a.mime)) {
-              return { status: 400 as const, corpo: { ok: false, motivo: 'formato_nao_aceito', error: itemNovo.aceita === 'kmz' ? 'Este item aceita só arquivo .kmz ou .kml.' : itemNovo.aceita === 'imagem' ? 'Este item aceita só foto (jpg, png ou webp).' : 'Este item aceita só pdf.' } };
+              return { status: 400 as const, corpo: { ok: false, motivo: 'formato_nao_aceito', error: a.mime === MIME_XML ? 'O XML da nota só segue para a Compra, não para um item de documento.' : itemNovo.aceita === 'kmz' ? 'Este item aceita só arquivo .kmz ou .kml.' : itemNovo.aceita === 'imagem' ? 'Este item aceita só foto (jpg, png ou webp).' : 'Este item aceita só pdf.' } };
             }
             const motivo = motivoSemEspacoParaMover(reg, id, itemNovo);
             // `trocar: true` só vale com o destino de UM arquivo só já ocupado: o arquivo de lá vai para o item de origem, nos dois
@@ -867,14 +900,21 @@ export function mountClientesDocs(router: Router): void {
         res.json({ ok: true, itens: pedidos.map((id) => ({ id, slot: null, confianca: 'baixa', motivo: 'obra_fechada' } as ItemClassificado)) });
         return;
       }
+      // Os destinos `caixa` e `compra` (fora de `docs_cliente`) entram nos candidatos só se a pessoa pode usá-los; as permissões são lidas UMA vez, e só quando há o que decidir.
+      let destinosLidos: DestinosPermitidos | null = null;
+      const destinosDaPessoa = async (): Promise<DestinosPermitidos> => {
+        if (!destinosLidos) destinosLidos = veDinheiro ? await (await import('./geradorClientesDocsDestinos')).destinosPermitidos(ctx, veDinheiro) : {};
+        return destinosLidos;
+      };
       const saida = new Map<string, ItemClassificado>();
       const aClassificar: ArquivoDoc[] = [];
       for (const id of pedidos) {
         const a = reg.arquivos.find((x) => x.id === id);
         if (!a || a.slot !== SLOT_A_CONFERIR) saida.set(id, { id, slot: null, confianca: 'baixa', motivo: 'fora_de_conferir' });
         else if (a.sugestao) {
-          // Nunca devolve um item com preço a quem não vê o valor (a sugestão pode ter sido gravada por quem vê).
-          const escondida = !!a.sugestao.slot && !veDinheiro && SLOTS_COM_DINHEIRO.includes(a.sugestao.slot);
+          // Nunca devolve um item com preço a quem não vê o valor, nem `caixa`/`compra` a quem não pode usá-los (a sugestão pode ter sido gravada por outra pessoa).
+          const sl = a.sugestao.slot;
+          const escondida = !!sl && ((!veDinheiro && SLOTS_COM_DINHEIRO.includes(sl)) || (ehDestinoProprio(sl) && (await destinosDaPessoa())[sl] !== true));
           saida.set(id, escondida ? { id, slot: null, confianca: 'baixa', motivo: 'nao_sei' } : { id, slot: a.sugestao.slot, confianca: a.sugestao.confianca, motivo: a.sugestao.motivo });
         } else aClassificar.push(a);
       }
@@ -886,6 +926,8 @@ export function mountClientesDocs(router: Router): void {
       const novoSha = (id: string) => crypto.createHash('sha256').update(`anexador:${id}:${Date.now()}:${crypto.randomBytes(8).toString('hex')}`).digest('hex');
       for (const a of aClassificar) {
         const shas: string[] = [];
+        // XML de nota não vai para a IA (leitura exata, sem custo): não gasta a cota.
+        if (a.mime === MIME_XML) { reservados.push({ a, shas }); continue; }
         let r: 'ok' | 'repetido' | 'cota' = 'ok';
         for (let k = 0; k < CHAMADAS_POR_CLASSIFICACAO && r === 'ok'; k++) {
           const sha = novoSha(a.id);
@@ -900,10 +942,14 @@ export function mountClientesDocs(router: Router): void {
       }
 
       const novas = new Map<string, SugestaoDoc>();
+      const destinos = reservados.length ? await destinosDaPessoa() : {};
       await emParalelo(reservados, 3, async ({ a, shas }) => {
-        const r = await classificarArquivo({ arquivo: a, candidatos: montarCandidatos({ veDinheiro, mime: a.mime }) });
+        const candidatos = montarCandidatos({ veDinheiro, mime: a.mime, destinos });
+        const r = await classificarArquivo({ arquivo: a, candidatos });
         saida.set(a.id, { id: a.id, slot: r.slot, confianca: r.confianca, motivo: r.motivo });
         if (r.motivo === 'falha') { for (const sha of shas) await devolver(cota, ctx.nome, sha); return; }   // não chegou a uma resposta: devolve a cota e não grava (a próxima chamada tenta de novo)
+        // XML sem a Compra entre os candidatos (a pessoa não pode usá-la): responde `nao_sei` mas NÃO grava, para quem pode usar a Compra ainda receber a sugestão.
+        if (a.mime === MIME_XML && !candidatos.some((c) => c.chave === 'compra')) return;
         novas.set(a.id, { slot: r.slot, confianca: r.confianca, motivo: r.motivo, em: new Date().toISOString() });
       });
 

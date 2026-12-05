@@ -29,7 +29,7 @@ const naoAchou = (err: unknown): boolean => {
 
 const opcoesDoBucket = () => ({ public: false, fileSizeLimit: LIMITE_BYTES, allowedMimeTypes: [...MIMES_DO_BUCKET] });
 
-// O depósito vale se CONTÉM os 6 tipos (pode ter mais): comparar por igualdade fazia uma instância antiga (só 4 tipos) e uma nova se desfazerem
+// O depósito vale se CONTÉM os 7 tipos (pode ter mais): comparar por igualdade fazia uma instância antiga (só 4 tipos) e uma nova se desfazerem
 // uma à outra a cada 60 s.
 const mesmosTipos = (a: unknown): boolean => Array.isArray(a) && MIMES_DO_BUCKET.every((t) => a.map(String).includes(t));
 
@@ -38,7 +38,7 @@ let bucketOkAte = 0;
 export function limparCacheBucketDocs(): void { bucketOkAte = 0; }
 
 /**
- * Garante o bucket PRIVADO, com o teto de LIMITE_BYTES (50 MB) e só jpeg, png, webp e pdf. Confere por `getBucket` (o `list()` mente sobre
+ * Garante o bucket PRIVADO, com o teto de LIMITE_BYTES (50 MB) e só jpeg, png, webp, pdf, KMZ/KML e XML (o XML, de 05/12/2026, só entra na espera do Anexador). Confere por `getBucket` (o `list()` mente sobre
  * bucket que não existe) e só cria quando o erro é claro de "não existe". Bucket PÚBLICO dá 502 (o arquivo ficaria
  * aberto a quem soubesse o caminho). Existindo SEM os limites, é atualizado; se a atualização falhar, 502.
  * O resultado bom vale 60 s: as rotas chamam isto a cada pedido.
@@ -132,8 +132,8 @@ export async function removerObjeto(caminho: string): Promise<void> {
 export async function assinarVarios(caminhos: string[], segundos: number): Promise<Map<string, string>> {
   const mapa = new Map<string, string>();
   if (!caminhos.length) return mapa;
-  // KMZ e KML saem como DOWNLOAD (Content-Disposition: attachment): o navegador nunca os abre na página.
-  const baixar = caminhos.filter((c) => /\.(?:kmz|kml)$/.test(c));
+  // KMZ, KML e XML saem como DOWNLOAD (Content-Disposition: attachment): o navegador nunca os abre na página (um XHTML com <script> rodaria na origem do Storage).
+  const baixar = caminhos.filter((c) => /\.(?:kmz|kml|xml)$/.test(c));
   for (const c of baixar) {
     const { data: d1, error: e1 } = await supabase.storage.from(BUCKET_DOCS).createSignedUrl(c, segundos, { download: true });
     if (e1 || !d1?.signedUrl) throw new ErroDocs('assinar_leitura');

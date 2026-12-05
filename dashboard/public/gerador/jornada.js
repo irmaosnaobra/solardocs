@@ -43,7 +43,7 @@
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '14'); s.setAttribute('height', '14'); s.setAttribute('aria-hidden', 'true');
     s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2.4'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
     var p = document.createElementNS(SVG, 'path');
-    p.setAttribute('d', tipo === 'ok' ? 'M5 12.5l4.5 4.5L19 7.5' : tipo === 'doc' ? 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5' : tipo === 'baixo' ? 'M12 5v13M6.5 12.5L12 18l5.5-5.5' : tipo === 'pin' ? 'M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0113 0c0 5.3-6.5 11-6.5 11zM12 12.5a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6' : 'M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z');
+    p.setAttribute('d', tipo === 'ok' ? 'M5 12.5l4.5 4.5L19 7.5' : tipo === 'doc' ? 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5' : tipo === 'baixo' ? 'M12 5v13M6.5 12.5L12 18l5.5-5.5' : tipo === 'mais' ? 'M12 5v14M5 12h14' : tipo === 'pin' ? 'M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0113 0c0 5.3-6.5 11-6.5 11zM12 12.5a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6' : 'M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z');
     s.appendChild(p);
     return s;
   }
@@ -887,8 +887,84 @@
       '.jor-dlg-termo .jor-termo-chk{min-height:44px}',
       '.jor-dlg-termo .jor-termo-chk input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--io-marcado)}',
       '@media (max-width:760px){.jor-dlg-termo .jor-btn{min-height:44px}}',
-      // Anexador (05/12/2026): o bloco "Anexar documentos" do passo 1.
+      // Anexador (05/12/2026): o bloco "Anexar arquivos", no topo da página do cliente.
       '.jor-anx{margin-top:12px;padding:14px 16px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
+      '.jor-anx-topo{margin:12px 0}',
+      '.jor-anx-cab{display:flex;flex-wrap:nowrap;align-items:center;gap:8px 12px;min-height:44px}',
+      '.jor-anx-tx{flex:1 1 auto;min-width:0}',
+      '.jor-anx-vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}',
+      '.jor-anx-esc{flex:0 0 auto;min-height:44px}',
+      '.jor-anx-esc svg{width:16px;height:16px;flex:0 0 auto}',
+      '.jor-anx-selo{flex:0 0 auto}',
+      '@media (min-width:761px){.jor-anx-tx{flex:0 1 auto}.jor-anx-topo .jor-anx-solta{flex:1 1 160px}}',
+      '.jor-anx-pe.calmo{position:static;box-shadow:none;border-top:0;background:transparent}',
+      '.jor-anx-sim.on{background:var(--io-marcado);border-color:var(--io-marcado);color:var(--n-inv)}',
+      '.jor-anx-sim.on:hover:not(:disabled){background:var(--io-marcado-h,var(--io-marcado))}',
+      '.jor-anx-sim.andando i{flex:0 0 14px;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:jor-gira .8s linear infinite}',
+      '.jor-anx-cxr{display:none}',
+      '.jor-anx-cxr.sempre{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border:1px solid var(--n-bd);border-radius:10px;background:var(--n-sf)}',
+      '.jor-anx-cxg.fora{display:none}',
+      '.jor-anx-topo .jor-anx-t{white-space:nowrap}',
+      '@media (max-width:440px){.jor-anx-t2{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}}',
+      '.jor-anx-cxr-t{flex:1 1 auto;min-width:0;margin:0;line-height:1.45}',
+      '.jor-anx-cxr-t b{display:block;font-size:15px;font-weight:600;color:var(--io-titulo);font-variant-numeric:tabular-nums}',
+      '.jor-anx-cxr-t span{display:block;font-size:13px;color:var(--n-tx2);font-variant-numeric:tabular-nums}',
+      '.jor-anx-cxr .jor-anx-cxed{flex:0 0 auto;min-height:44px;padding:4px 14px}',
+      '.jor-anx-dc{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}',
+      '.jor-anx-dc li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;padding:10px 12px;border:1px solid var(--io-ambar-bd);border-radius:10px;background:var(--n-sf)}',
+      '.jor-anx-dc li>div{min-width:0}',
+      '.jor-anx-dc b{display:block;font-size:14px;font-weight:600;line-height:1.4;color:var(--io-titulo)}',
+      '.jor-anx-dc span{display:block;font-size:13px;line-height:1.4;color:var(--n-tx2);font-variant-numeric:tabular-nums}',
+      '.jor-anx-dc .jor-btn{min-height:44px}',
+      '.jor-anx-dc .jor-anx-dcm{margin-top:4px;color:var(--io-ambar-tx);font-weight:500}',
+      '.jor-anx-selo{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px 14px;border:1px solid var(--io-ambar-bd);border-radius:999px;background:var(--io-av-sf);color:var(--io-ambar-tx);font:inherit;font-size:14px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums;touch-action:manipulation}',
+      '.jor-anx-selo svg{width:16px;height:16px;flex:0 0 auto;transition:transform .15s ease-out}',
+      '.jor-anx-selo[aria-expanded="true"] svg{transform:rotate(180deg)}',
+      '.jor-anx-selo:hover{border-color:var(--io-ambar-tx)}',
+      '.jor-anx-selo:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '@media (prefers-reduced-motion:reduce){.jor-anx-selo svg{transition:none}}',
+      '@media (max-width:760px){.jor-anx-topo{padding:6px 12px}.jor-anx-topo.tem-lista{padding-bottom:10px}.jor-anx-topo .jor-anx-t{line-height:1.2}.jor-anx-topo .jor-anx-cab{gap:8px}.jor-anx-topo .jor-anx-cab .jor-anx-aj{display:none}.jor-anx-selo{padding:6px 10px;gap:6px;font-size:13px}.jor-anx-topo .jor-anx-esc{padding:8px 12px;gap:6px}.jor-anx-topo .jor-anx-pe{margin:12px -12px -10px;padding:10px 12px}.jor-anx-topo .jor-anx-pe.calmo{margin:12px 0 0;padding:0}.jor-anx-cx.resumido .jor-anx-cxg{display:none}.jor-anx-cx.resumido .jor-anx-cxr{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border:1px solid var(--n-bd);border-radius:10px;background:var(--n-sf)}.jor-anx-dc li .jor-btn{flex:1 1 100%}}',
+      '.jor-anx-q{margin:0;font-size:14px;font-weight:600;line-height:1.45;color:var(--n-tx)}',
+      '.jor-anx-qb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}',
+      '.jor-anx-qb .jor-btn{min-height:44px}',
+      '.jor-anx-sim{touch-action:manipulation;border:2px solid var(--io-marcado);color:var(--io-titulo);padding:8px 16px 8px 12px}',
+      '.jor-anx-sim svg{width:18px;height:18px;flex:0 0 auto}',
+      '.jor-anx-sim:hover:not(:disabled){background:var(--n-sf3)}',
+      '.jor-anx-qb .jor-btn-link.jor-anx-outro{min-height:44px;padding:4px 16px}',
+      '.jor-anx-vai{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:14px;font-weight:600;line-height:1.45;color:var(--io-ok-fg)}',
+      '.jor-anx-vai svg{flex:0 0 18px;width:18px;height:18px;margin-top:1px}',
+      '.jor-anx-tp .jor-btn-link.jor-anx-outro{align-self:flex-start;min-height:44px;padding:4px 16px;font-weight:500}',
+      '.jor-anx-ir{align-self:flex-start;min-height:44px;margin-top:4px}',
+      '.jor-anx-and{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;font-size:14px;font-weight:600;color:var(--io-azul-tx)}',
+      '.jor-anx-and i,.jor-anx-cxb .andando i{flex:0 0 14px;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:jor-gira .8s linear infinite}',
+      '@media (prefers-reduced-motion:reduce){.jor-anx-and i,.jor-anx-cxb .andando i{animation:none}}',
+      '.jor-anx-cx{grid-column:1/-1;margin-top:2px;padding:14px;border:1px solid var(--n-bd);border-radius:10px;background:var(--n-sf2)}',
+      '.jor-anx-cxt{margin:0;font-size:15px;font-weight:600;line-height:1.35;color:var(--io-titulo)}',
+      '.jor-anx-cxa{margin:2px 0 0;font-size:13px;line-height:1.45;color:var(--n-tx2)}',
+      '.jor-anx-cxm{display:grid;gap:2px;margin-top:10px}',
+      '.jor-anx-cxs{display:grid;gap:2px;margin-top:8px;padding:4px 10px;border:1px solid var(--n-bd);border-radius:10px;background:var(--n-sf)}',
+      '.jor-anx-cxs.falta{border:2px solid var(--io-ambar-tx)}',
+      '.jor-anx-op{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:8px 0;cursor:pointer;font-size:14px;line-height:1.4;color:var(--n-tx)}',
+      '.jor-anx-op input{width:20px;height:20px;flex:0 0 auto;margin:0;accent-color:var(--io-marcado)}',
+      '.jor-anx-op input:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jor-anx-op b{display:block;font-weight:600}',
+      '.jor-anx-op small{display:block;margin-top:2px;font-size:12px;color:var(--n-tx2)}',
+      '.jor-anx-cxg{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}',
+      '.jor-anx-cxw{display:flex;flex-direction:column;gap:4px;min-width:0}',
+      '.jor-anx-cxc{font-size:12px;font-weight:600;color:var(--n-tx2)}',
+      '.jor-anx-cxw .jor-sel,.jor-anx-cxw .jor-in{width:100%;min-width:0;min-height:44px}',
+      '.jor-anx-cxc.falta+.jor-sel,.jor-anx-cxc.falta+.jor-in{border:2px solid var(--io-ambar-tx)}',
+      '.jor-anx-cxc.falta{color:var(--io-ambar-tx)}',
+      '.jor-anx-cxn{margin:0;font-size:12px;line-height:1.4;color:var(--n-tx2)}',
+      '.jor-anx-cxe{margin:12px 0 0;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;line-height:1.45;background:var(--io-er-sf);color:var(--io-er-tx)}',
+      '.jor-anx-cxe.av{background:var(--io-av-sf);color:var(--io-ambar-tx);border:1px solid var(--io-ambar-bd)}',
+      '.jor-anx-cxd{margin:6px 0 0;padding-left:20px;font-size:13px;line-height:1.5;color:var(--n-tx2);font-variant-numeric:tabular-nums}',
+      '.jor-anx-cxb{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:14px}',
+      '.jor-anx-cxb .jor-btn-pri{min-height:44px;gap:10px}',
+      '.jor-anx-nao{min-height:44px;padding:0 4px;border-color:transparent;font-weight:400;color:var(--n-tx2);text-decoration:underline;text-decoration-color:var(--n-bd2);text-underline-offset:3px}',
+      '.jor-anx-nao:hover:not(:disabled){background:transparent;color:var(--n-tx)}',
+      '@media (max-width:760px){.jor-anx-cxb .jor-btn:not(.jor-anx-nao){flex:1 1 100%}.jor-anx-cxw .jor-sel,.jor-anx-cxw .jor-in{font-size:16px}}',
+      '@media (min-width:761px){.jor-anx-cxg{grid-template-columns:repeat(3,minmax(0,1fr))}.jor-anx-qb .jor-btn,.jor-anx-cxb .jor-btn:not(.jor-anx-nao){min-height:40px}}',
       '.jor-anx.sobre{border-color:var(--io-azul);box-shadow:inset 0 0 0 1px var(--io-azul)}',
       '.jor-anx-t{margin:0;font-size:15px;font-weight:600;line-height:1.35;color:var(--io-titulo)}',
       '.jor-anx-aj{margin:4px 0 0;font-size:13px;line-height:1.45;color:var(--n-tx2)}',
@@ -2259,6 +2335,8 @@
       raiz.appendChild(fx);
     }
     if (d.aviso) raiz.appendChild(el('p', 'jor-aviso', d.aviso));
+    // Anexador (05/12/2026): no topo, em todas as abas. O estado mora em O.anx; o bloco é refeito a cada desenho.
+    raiz.appendChild(blocoAnexador());
     raiz.appendChild(barraAbas(m, aba));
     var painel = el('section', 'jor-painel jor-cartao'); painel.id = 'jor-aba-corpo'; painel.tabIndex = -1;
     painel.setAttribute('role', 'tabpanel'); painel.setAttribute('aria-labelledby', 'jor-ab-' + aba);
@@ -3039,7 +3117,7 @@
     function pinta() {
       corpoD.replaceChildren(); while (tg.childNodes.length > 1) tg.removeChild(tg.lastChild);
       var st = quadroDoCard();
-      // Os que esperam em `a_conferir` (Anexador) não são documento recebido: ficam no bloco Anexar documentos do passo 1.
+      // Os que esperam em `a_conferir` (Anexador) não são documento recebido: ficam no bloco Anexar arquivos, no topo da página.
       var arqs = st && !st.carregando && st.docs && Array.isArray(st.docs.arquivos) ? st.docs.arquivos.filter(function (a) { return a && a.slot !== 'a_conferir'; }) : null;
       if (!arqs) {
         corpoD.appendChild(el('p', 'jor-nota', st && !st.carregando ? 'Não consegui ler os documentos agora.' : 'Carregando…'));
@@ -3670,7 +3748,7 @@
     var fg = O.faltaGerar && O.faltaGerar.card === String(O.card) ? O.faltaGerar.falta : [];
     BLOCOS_P1.forEach(function (k) {
       var completo = blocoCompleto(et, k);
-      var alvo = fg.indexOf(k) >= 0 || (k === 'documentos' && anxTemEspera()) || (k === 'papeis' && !!O.faltaGerar) || (k === 'venda' && O.vendaEdita) || (k === 'papeis' && !!O.papelMsg) || (k === 'papeis' && O.foraAberto);
+      var alvo = fg.indexOf(k) >= 0 || (k === 'papeis' && !!O.faltaGerar) || (k === 'venda' && O.vendaEdita) || (k === 'papeis' && !!O.papelMsg) || (k === 'papeis' && O.foraAberto);
       if (completo && !ab[k] && !alvo) { c.appendChild(blocoRecolhido(k, d)); return; }
       MONTA[k](c, d, et);
       var bl = c.lastChild;
@@ -3696,7 +3774,6 @@
     marcaFalta(q1, tipoFin(d) ? '' : 'ob'); marcaFalta(q2, d.excedente === 'sim' || d.excedente === 'nao' ? '' : 'ob');
     add(pq, q1, q2); b.appendChild(pq);
     b.appendChild(blocoMandarLista(d));
-    b.appendChild(blocoAnexador());   // Anexador (05/12/2026): vários arquivos de uma vez, com o tipo sugerido e conferido
     // Os documentos: sempre os 6 do cliente; o excedente só com Sim; os do financiamento são extras, opcionais.
     var stc = subTitulo('Do cliente', ajudaQ('A IA lê cada documento assim que ele chega e preenche o Resumo.'));
     b.appendChild(stc);
@@ -3873,7 +3950,12 @@
   // Nenhuma leitura toca o arquivo antes da confirmação. O nome do arquivo vive só na memória da tela (O.anx.nomes): o servidor não guarda nome.
   // Nenhum texto do servidor aparece aqui: todo aviso sai do ANX_TX, escolhido pelo status ou pelo código.
   var ANX_SLOT = 'a_conferir';
-  var ANX_ACEITA = 'image/jpeg,image/png,image/webp,application/pdf';
+  var ANX_ACEITA = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,application/pdf,.xml,text/xml,application/xml';
+  var ANX_XML_MAX = 1000000;    // o XML de nota entra até 1 MB (o mesmo teto da Compra)
+  var ANX_DESTINOS = ['caixa', 'compra'];   // destinos que moram fora dos documentos: cada um tem rota própria e vai um por vez
+  var ANX_COM_VALOR = ['orcamento', 'contrato_externo'];   // itens com preço: o catálogo só os manda a quem vê valor
+  // O passo da página onde cada documento aparece (o resto dos itens sem `etapa` fica no passo 1; os de `etapa` 4 a 9 seguem ABAS_OBRA).
+  var ANX_PASSO_SLOT = { contrato_assinado: 'p3', procuracao: 'p3', datasheet_modulo: 'p5', datasheet_inversor: 'p5', kmz: 'p5', art: 'p5', art_comprovante: 'p5', projeto_comprovante: 'p5', protocolo: 'p5', parecer_acesso: 'p5' };
   var ANX_POR_SUGESTAO = 3;     // a função de sugestão tem teto de 300 s: no máximo 3 ids por chamada, em sequência
   var ANX_POR_MOVER = 50;       // o mover-lote aceita até 50 por chamada
   var ANX_URL_VALE = 240000;    // a URL assinada da lista vale 5 min: depois de 4, o toque na miniatura lê a lista de novo
@@ -3939,6 +4021,84 @@
     deixados: 'Voltar os que ficaram para depois ({n})',
     grupo_docs: 'Documentos',
     grupo_obra: 'Obra e pós-venda',
+    // No topo da página do cliente (05/12/2026, aprovados).
+    topo_titulo: 'Anexar arquivos',
+    topo_ajuda: 'Mande print, foto, PDF ou nota. Você confere para onde cada um vai.',
+    topo_contagem_1: '1 arquivo para conferir',
+    topo_contagem: '{n} arquivos para conferir',
+    pergunta_com_etapa: 'Parece {tipo} ({etapa}). É\u00a0isto?',
+    pergunta_sem_etapa: 'Parece {tipo}. É\u00a0isto?',
+    dup_entrada: 'É uma entrada, não dá para ligar.',
+    dup_com_comprovante: 'Já tem comprovante, não dá para ligar.',
+    botao_sim: 'Sim, é isto',
+    botao_outro: 'Escolher outro lugar',
+    grupo_caixa: 'Caixa da obra',
+    ajuda_caixa: 'Comprovante de pagamento ou de recebimento.',
+    grupo_compra: 'Compra',
+    ajuda_compra: 'Orçamento, pedido ou nota fiscal de fornecedor.',
+    formato_recusado: '{nome} não entra. Mande em PDF ou foto.',
+    caixa_titulo: 'Confira o comprovante',
+    caixa_ajuda: 'Veja se o que a tela leu está certo. Corrija o que precisar.',
+    rot_tipo: 'Entrada ou saída', rot_valor: 'Valor', rot_data: 'Data', rot_forma: 'Forma de pagamento', rot_categoria: 'Categoria', rot_etapa: 'Etapa',
+    op_entrada: 'Entrada', op_saida: 'Saída',
+    caixa_ligar: 'Ligar a uma saída já lançada',
+    caixa_ligar_ajuda: 'Use quando a saída ficou sem comprovante. O arquivo fica junto dela.',
+    caixa_novo: 'Lançar como novo',
+    caixa_novo_op: 'Novo lançamento',
+    caixa_lendo: 'Lendo o comprovante',
+    caixa_entrada_sem_permissao: 'Só a Giovanna ou o ADM lançam recebimento.',
+    caixa_grande: 'Este arquivo passa de 3 MB e não entra no caixa. Mande uma versão menor.',
+    caixa_repetido: 'Este comprovante já foi lançado.',
+    caixa_possivel_duplicado: 'Parece um lançamento que já existe. Confira antes de lançar.',
+    caixa_lancar_mesmo_assim: 'Lançar mesmo assim',
+    caixa_feito: 'Comprovante lançado no caixa.',
+    caixa_obra_fechada: 'A obra foi fechada e o caixa não aceita mais lançamentos.',
+    compra_lendo: 'Lendo o documento',
+    compra_feito: 'Entrou na Compra como {tipo_doc}.',
+    compra_sem_permissao: 'Você não pode lançar compra nesta obra.',
+    sem_valor_destino: 'Você não vê valores, então não pode mandar para o caixa nem para a compra.',
+    // Frases criadas aqui (05/12/2026, topo), na mesma voz.
+    compra_grande: 'Este arquivo passa de 3 MB e não entra na compra. Mande uma versão menor.',
+    compra_ja_no_caixa: 'Este arquivo já foi para o caixa. Tire do caixa para mandar à compra.',
+    compra_em_andamento: 'Este arquivo já está indo para a compra. Espere um instante.',
+    compra_nao_e_documento: 'A compra não reconheceu este arquivo como orçamento, pedido ou nota. Escolha outro lugar.',
+    compra_cota: 'O limite de leituras desta hora acabou. Tente de novo mais tarde.',
+    compra_repetida: 'Esta nota já está na compra.',
+    compra_ficou: 'O arquivo continua para conferir. Tente de novo.',
+    compra_obra_fechada: 'A obra foi fechada e a compra não aceita mais arquivos.',
+    compra_formato: 'A compra aceita foto, PDF ou XML de nota. Escolha outro lugar.',
+    caixa_formato: 'O caixa aceita foto ou PDF. Escolha outro lugar.',
+    erro_caixa: 'Não deu para levar ao caixa agora. Tente de novo.',
+    erro_compra: 'Não deu para mandar à compra agora. Tente de novo.',
+    erro_lancar: 'Não deu para lançar agora. Tente de novo.',
+    erro_desfazer: 'Não deu para desfazer agora. Tente de novo.',
+    caixa_etapa: 'Esta etapa ainda não abriu. Escolha outra.',
+    caixa_falta: 'Falta preencher: {campos}.',
+    caixa_escolha_saida: 'Escolha a saída.',
+    caixa_ligar_falhou: 'Esta saída não aceita mais comprovante. Escolha outra.',
+    caixa_ligar_sem_permissao: 'Você não pode ligar o comprovante a esta saída.',
+    caixa_nao_lancado: 'O caixa ainda não registrou o lançamento. Tente de novo em instantes.',
+    caixa_nao_e: 'Não é comprovante',
+    tirar_do_caixa: 'Tirar do caixa',
+    tentar_de_novo: 'Tentar de novo',
+    ir_caixa: 'Conferir o comprovante',
+    ir_compra: 'Mandar à compra',
+    vai_para_com_etapa: 'Vai para {tipo} ({etapa}).',
+    vai_para_sem_etapa: 'Vai para {tipo}.',
+    heic_nao_abriu: '{nome}: não deu para abrir esta foto. Tire um print ou mande em JPG.',
+    xml_grande: '{nome} passa de 1 MB. Mande uma versão menor.',
+    selo_um: 'arquivo',
+    selo_varios: 'arquivos',
+    selo_fim: 'para conferir',
+    escolher_curto: 'Escolher',
+    caixa_ja_no_caixa: 'Este comprovante já está no caixa da obra.',
+    voltar_lista: 'Voltar para a lista',
+    ligar_esta: 'Ligar a esta saída',
+    lancamento_parecido: 'Lançamento parecido',
+    editar: 'Editar',
+    resumo_etapa: 'Etapa {n}',
+    grupo_etapa: 'Etapa {num} · {titulo}',
+    escolha: 'Escolha',
   };
   /** O texto com as chaves trocadas: anxTx('enviando', { n: 2, total: 5 }). */
   function anxTx(chave, vars) {
@@ -3969,11 +4129,156 @@
   }
   /** Os tipos que este arquivo pode ganhar: o catálogo do servidor (já sem o que tem preço para quem não vê valor), sem `a_conferir`, sem o KMZ e sem tipo que não aceita o formato. */
   function anxOpcoes(slots, mime) {
-    var pdf = /pdf/i.test(String(mime || ''));
-    return (Array.isArray(slots) ? slots : []).filter(function (s) {
+    var m = String(mime || ''); var pdf = /pdf/i.test(m); var xml = /xml/i.test(m);
+    var docs = xml ? [] : (Array.isArray(slots) ? slots : []).filter(function (s) {
       if (!s || typeof s.chave !== 'string' || !s.chave || s.chave === ANX_SLOT || s.aceita === 'kmz') return false;
       return pdf ? s.aceita !== 'imagem' : s.aceita !== 'pdf';
-    }).map(function (s) { return { chave: s.chave, rotulo: (typeof s.rotulo === 'string' && s.rotulo) || s.chave, obra: s.etapa != null }; });
+    }).map(function (s) { return { chave: s.chave, rotulo: (typeof s.rotulo === 'string' && s.rotulo) || s.chave, obra: s.etapa != null, etapa: typeof s.etapa === 'number' ? s.etapa : null, destino: false }; });
+    // O caixa e a compra: só para quem vê valor (o catálogo do servidor já tira os itens com preço de quem não vê). O caixa não lê XML.
+    if (anxVeValor(slots)) {
+      if (!xml) docs.push({ chave: 'caixa', rotulo: anxTx('grupo_caixa'), obra: false, etapa: null, destino: true });
+      docs.push({ chave: 'compra', rotulo: anxTx('grupo_compra'), obra: false, etapa: null, destino: true });
+    }
+    return docs;
+  }
+  /** Quem vê valor: o catálogo do servidor traz os itens com preço (orçamento, contrato feito fora) só para essa pessoa. */
+  function anxVeValor(slots) { return (Array.isArray(slots) ? slots : []).some(function (s) { return s && ANX_COM_VALOR.indexOf(s.chave) >= 0; }); }
+  function anxEhDestino(slot) { return ANX_DESTINOS.indexOf(slot) >= 0; }
+  /** O formato pelo tipo e pelo nome: `imagem`, `heic` (vira JPEG antes de subir), `pdf`, `xml` ou vazio (não entra). */
+  function anxFormato(nome, tipo) {
+    var t = String(tipo || '').toLowerCase(); var n = String(nome || '').toLowerCase();
+    if (/hei[cf]/.test(t) || /\.(heic|heif)$/.test(n)) return 'heic';
+    if (t === 'application/pdf' || (!t && /\.pdf$/.test(n))) return 'pdf';
+    if (t === 'text/xml' || t === 'application/xml' || /\.xml$/.test(n)) return 'xml';
+    if (t === 'image/jpeg' || t === 'image/png' || t === 'image/webp' || (!t && /\.(jpe?g|png|webp)$/.test(n))) return 'imagem';
+    return '';
+  }
+  /** O passo da página onde o documento aparece: a etapa do catálogo (4 a 9) segue as abas da obra; sem ela, a tabela; o resto é o passo 1. */
+  function anxPassoDe(slot, etapa) {
+    if (anxEhDestino(slot)) return '';
+    if (typeof etapa === 'number' && etapa >= 4) {
+      var ab = ABAS_OBRA.filter(function (x) { return x.etapas.indexOf(etapa) >= 0; })[0];
+      return ab ? ab.id : ABAS_OBRA[ABAS_OBRA.length - 1].id;   // a etapa 9 (pós-venda) aparece no fim do Comissionamento
+    }
+    return ANX_PASSO_SLOT[slot] || 'p1';
+  }
+  /** O seletor agrupado por etapa da página (na ordem dos passos), e no fim o caixa e a compra. `passos`: [{ id, num, titulo }]. */
+  function anxGrupos(ops, passos) {
+    var out = [];
+    (passos || []).forEach(function (p) {
+      var dg = ops.filter(function (o) { return !o.destino && anxPassoDe(o.chave, o.etapa) === p.id; });
+      if (dg.length) out.push({ rotulo: anxTx('grupo_etapa', { num: p.num, titulo: p.titulo }), opcoes: dg.map(function (o) { return { chave: o.chave, rotulo: o.rotulo }; }) });
+    });
+    var soltos = ops.filter(function (o) { return !o.destino && !(passos || []).some(function (p) { return anxPassoDe(o.chave, o.etapa) === p.id; }); });
+    if (soltos.length) out.push({ rotulo: anxTx('grupo_docs'), opcoes: soltos.map(function (o) { return { chave: o.chave, rotulo: o.rotulo }; }) });
+    if (ops.some(function (o) { return o.chave === 'caixa'; })) out.push({ rotulo: anxTx('grupo_caixa'), opcoes: [{ chave: 'caixa', rotulo: anxTx('ajuda_caixa') }] });
+    if (ops.some(function (o) { return o.chave === 'compra'; })) out.push({ rotulo: anxTx('grupo_compra'), opcoes: [{ chave: 'compra', rotulo: anxTx('ajuda_compra') }] });
+    return out;
+  }
+  /** O nome do lugar numa frase: o rótulo em minúscula (siglas ficam) e, no caixa e na compra, o que eles recebem. */
+  function anxTipoNaFrase(slot, ops) {
+    if (slot === 'caixa') return minus(anxTx('ajuda_caixa').replace(/\.$/, ''));
+    if (slot === 'compra') return minus(anxTx('ajuda_compra').replace(/\.$/, ''));
+    var o = ops.filter(function (x) { return x.chave === slot; })[0];
+    return o ? minus(o.rotulo) : '';
+  }
+  /** "Parece X da etapa Y. É isto?" (sem etapa: "Parece X. É isto?"). Com `vai`, a frase de quem já confirmou. */
+  function anxPergunta(slot, ops, passos, vai) {
+    var tipo = anxTipoNaFrase(slot, ops); if (!tipo) return '';
+    var o = ops.filter(function (x) { return x.chave === slot; })[0];
+    var pid = o ? anxPassoDe(slot, o.etapa) : '';
+    var p = (passos || []).filter(function (x) { return x.id === pid; })[0];
+    if (p) return anxTx(vai ? 'vai_para_com_etapa' : 'pergunta_com_etapa', { tipo: tipo, etapa: p.titulo });
+    return anxTx(vai ? 'vai_para_sem_etapa' : 'pergunta_sem_etapa', { tipo: tipo });
+  }
+  /** A linha mostra a pergunta (Sim ou Escolher outro lugar): há sugestão no lugar escolhido e a pessoa ainda não respondeu nem mexeu. */
+  function anxPerguntaAberta(item) {
+    return !!(item.slot && item.sug && item.sug.slot === item.slot && !item.mexeu && !item.escolher && !item.recusa && !item.dest);
+  }
+  /** A sugestão de caixa ou compra que chegou a quem não vê valor (o servidor já filtra; se vier assim mesmo, a linha diz o porquê). */
+  function anxSemValorDestino(item, slots) { return !!(item.sug && anxEhDestino(item.sug.slot) && !anxVeValor(slots)); }
+  /** As etapas abertas para o lançamento: 1 até a da vez (no máximo 8), sem repetir o mesmo nome (7 e 8 têm o mesmo). */
+  function anxEtapasAbertas(max, rot) {
+    var out = []; var ant = '';
+    for (var x = 1; x <= Math.min(8, Math.max(1, max | 0)); x++) { var r = rot(x); if (r === ant) continue; ant = r; out.push({ n: x, rot: r }); }
+    return out;
+  }
+  /** O quadro do caixa preenchido com a leitura. `tipo` e `etapa` podem vir vazios e são obrigatórios. Quem não lança entrada nunca começa em Entrada. */
+  function anxCaixaForm(sug, o) {
+    sug = sug || {}; o = o || {};
+    var tipo = sug.tipo === 'entrada' || sug.tipo === 'saida' ? sug.tipo : '';
+    if (tipo === 'entrada' && o.podeEntrada === false) tipo = '';
+    else if (!tipo && o.podeEntrada === false && sug.tipo !== 'entrada') tipo = 'saida';   // só há Saída para escolher
+    var formas = o.formas || [];
+    var forma = formas.some(function (f) { return f[0] === sug.forma; }) ? sug.forma : (formas[0] ? formas[0][0] : '');
+    var etapas = o.etapas || [];
+    var etapa = etapas.some(function (e) { return e.n === sug.etapa; }) ? sug.etapa : null;
+    return { tipo: tipo, valor: typeof sug.valor_centavos === 'number' && sug.valor_centavos > 0 ? sug.valor_centavos : 0, data: typeof sug.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sug.data) ? sug.data : (o.hoje || ''), forma: forma, categoria: typeof sug.categoria === 'string' ? sug.categoria : '', etapa: etapa };
+  }
+  /** O que falta no quadro, na ordem dos campos (os rótulos em minúscula). `cats`: as categorias do tipo escolhido. */
+  function anxCaixaFalta(f, cats) {
+    var out = [];
+    if (f.tipo !== 'entrada' && f.tipo !== 'saida') out.push('tipo');
+    if (!(f.valor > 0)) out.push('valor');
+    if (!f.data) out.push('data');
+    if (!f.forma) out.push('forma');
+    if (!f.categoria || !(cats || []).some(function (c) { return c[1] === f.categoria; })) out.push('categoria');
+    if (!f.etapa) out.push('etapa');
+    return out;
+  }
+  function anxCaixaFaltaTxt(falta) { return anxTx('caixa_falta', { campos: falta.map(function (k) { return minus(anxTx('rot_' + k)); }).join(', ') }); }
+  /** O corpo do lançamento novo (a rota de sempre do dinheiro da obra), com o arquivo que o caixa já guardou. */
+  function anxCorpoLancamento(f, id, path, confirmar) {
+    var c = { id: id, tipo: f.tipo, categoria: f.categoria, etapa: f.etapa, valor_centavos: f.valor, data: f.data, forma: f.forma, descricao: '', contraparte: '', arquivo_path: path };
+    if (confirmar) c.confirmar_duplicado = true;
+    return c;
+  }
+  function anxCod(r) { var j = (r && r.json) || {}; return typeof j.error === 'string' && !/\s/.test(j.error) ? j.error : (typeof j.motivo === 'string' ? j.motivo : ''); }
+  /** O aviso do `anexar-caixa` que não deu certo, pelo status e pelo código. `sair`: o arquivo já saiu da espera. */
+  function anxErroCaixa(r) {
+    var st = r ? r.status : 0; var c = anxCod(r);
+    if (st === 404) return { txt: anxTx('rec_fora'), sair: true };
+    if (st === 413 || c === 'grande_para_caixa') return { txt: anxTx('caixa_grande') };
+    if (c === 'cancelada' || c === 'conta_fechada') return { txt: anxTx('caixa_obra_fechada') };
+    if (st === 403) return { txt: anxTx('sem_valor_destino') };
+    if (c === 'formato_nao_aceito') return { txt: anxTx('caixa_formato') };
+    return { txt: anxErroDe(st, anxTx('erro_caixa')) };
+  }
+  /** O aviso do lançamento (novo ou ligado a uma saída). `dup`: pede o "Lançar mesmo assim"; `trava`: o comprovante não entra mais. */
+  function anxErroLancar(r, ligar) {
+    var st = r ? r.status : 0; var c = anxCod(r);
+    if (c === 'comprovante_repetido') return { txt: anxTx('caixa_repetido'), trava: true };
+    if (c === 'possivel_duplicado') return { txt: anxTx('caixa_possivel_duplicado'), dup: true };
+    if (c === 'cancelada' || c === 'conta_fechada') return { txt: anxTx('caixa_obra_fechada'), trava: true };
+    if (c === 'so_giovanna') return { txt: anxTx('caixa_entrada_sem_permissao') };
+    if (c === 'sem_acesso') return { txt: anxTx('sem_valor_destino'), trava: true };
+    if (c === 'etapa_invalida') return { txt: anxTx('caixa_etapa') };
+    if (ligar && (c === 'nada_a_anexar' || c === 'ja_tem_comprovante' || c === 'nao_encontrado')) return { txt: anxTx('caixa_ligar_falhou') };
+    if (ligar && c === 'sem_permissao') return { txt: anxTx('caixa_ligar_sem_permissao') };
+    return { txt: anxErroDe(st, anxTx('erro_lancar')) };
+  }
+  /** O tipo do documento que entrou na Compra, em minúscula. Sem leitura de tipo, "documento". */
+  function anxTipoDoc(j) {
+    var t = j && j.leitura_compra && j.leitura_compra.tipo;
+    return t === 'orcamento' ? 'orçamento' : t === 'pedido' ? 'pedido' : t === 'nota' ? 'nota' : 'documento';
+  }
+  /** A resposta do `anexar-compra`: feito (saiu da espera) ou o aviso do item que fica. `desfazer`: o arquivo está no caixa e pode sair de lá. */
+  function anxRespCompra(r) {
+    var st = r ? r.status : 0; var j = (r && r.json) || {}; var c = anxCod(r);
+    if (st === 200 && j.saiu_da_espera === true) return { feito: true, txt: anxTx('compra_feito', { tipo_doc: anxTipoDoc(j) }) };
+    if (st === 404) return { txt: anxTx('rec_fora'), sair: true };
+    if (st === 413 || c === 'grande_para_compra') return { txt: anxTx('compra_grande') };
+    if (c === 'ja_no_caixa') return { txt: anxTx('compra_ja_no_caixa'), desfazer: true };
+    if (c === 'em_andamento') return { txt: anxTx('compra_em_andamento') };
+    if (c === 'nota_repetida') return { txt: anxTx('compra_repetida') };
+    if (c === 'formato_nao_aceito') return { txt: anxTx('compra_formato') };
+    if (st === 403) return { txt: anxTx('compra_sem_permissao') };
+    if (st === 409) return { txt: anxTx('compra_obra_fechada') };
+    var lc = j.leitura_compra && j.leitura_compra.resultado;
+    if (lc === 'nao_e_documento') return { txt: anxTx('compra_nao_e_documento') };
+    if (lc === 'cota' || st === 429) return { txt: anxTx('compra_cota') };
+    if (st === 200) return { txt: anxTx('compra_ficou') };
+    return { txt: anxErroDe(st, anxTx('erro_compra')) };
   }
   function anxValido(slots, mime, slot) { return !!slot && anxOpcoes(slots, mime).some(function (o) { return o.chave === slot; }); }
   /** O tipo que não está mais entre as opções do arquivo volta a vazio (o seletor e o botão nunca discordam). Sem catálogo, nada muda. */
@@ -3983,14 +4288,18 @@
   }
   /** Recusado por lugar ocupado e sem "Substituir" marcado, no mesmo tipo: fica fora do lote até a pessoa decidir (senão volta recusado de novo). */
   function anxParado(i) { return !!(i.recusa && i.recusa.motivo === 'slot_ocupado' && !i.trocar && (!i.recusa.slot || i.recusa.slot === i.slot)); }
-  function anxLote(itens) { return itens.filter(function (i) { return !anxParado(i); }); }
+  /** A sugestão de certeza média ou baixa ainda sem resposta: fica fora do lote até a pessoa tocar em "Sim, é isto" ou escolher outro lugar. */
+  function anxAguarda(i) { return !!(i && i.sug && i.sug.slot && i.slot === i.sug.slot && i.sug.confianca !== 'alta' && !i.ok && !i.mexeu && !anxEhDestino(i.slot)); }
+  function anxLote(itens) { return itens.filter(function (i) { return !anxParado(i) && !anxEhDestino(i.slot) && !anxAguarda(i); }); }
   /** O botão de confirmar: o número do lote e se está desligado. `falta`: quantos do lote estão sem tipo (o toque leva ao primeiro). */
   function anxBotao(itens, fase, vars) {
     if (fase) return { txt: anxTx(fase === 'movendo' ? 'movendo' : fase === 'sugerindo' ? 'sugerindo' : 'enviando', vars), off: true, falta: 0, andamento: true, ir: '' };
     var lote = anxLote(itens); var falta = lote.filter(function (i) { return !i.slot; }).length;
     if (falta) return { txt: anxTxN('botao_falta_tipo', falta, { n: falta }), off: true, falta: falta, ir: '.jor-anx-i.sem select' };
     if (!lote.length && itens.some(anxParado)) return { txt: anxTx('botao_recusado'), off: true, falta: 0, ir: '.jor-anx-i.rec select' };
-    return { txt: anxTx('botao_confirmar', { n: lote.length }), off: !lote.length, falta: 0, ir: '' };
+    // Só caixa e compra na lista: cada um tem o próprio botão na linha, e a barra do lote some.
+    if (!lote.length) return { txt: '', off: true, falta: 0, ir: '', oculto: true };
+    return { txt: anxTx('botao_confirmar', { n: lote.length }), off: false, falta: 0, ir: '' };
   }
   /** A linha pede o tipo (borda âmbar e "Falta o tipo"): só fora de uma fase. Sugerindo ou movendo, a linha fica neutra. */
   function anxSemTipo(item, fase) { return !fase && !item.slot && !anxParado(item); }
@@ -4065,16 +4374,25 @@
       visto[String(i.id)] = 1;
       var sug = i.sug || (a.sugestao && typeof a.sugestao === 'object' ? a.sugestao : null);
       var slot = i.slot || (!i.mexeu && sug && anxValido(slots, a.mime, sug.slot) ? sug.slot : '');
+      if (!i.dest && !i.mexeu && a.encaminhado) { var rt = anxRetoma(Object.assign({}, i, { slot: slot }), a.encaminhado, slots); if (rt.dest) { out.push(Object.assign(rt, { mime: a.mime || i.mime, url: a.url || i.url, em: a.em || i.em || '', rotulo: a.rotulo || i.rotulo || '', sug: sug })); return; } }
       out.push(Object.assign({}, i, { mime: a.mime || i.mime, url: a.url || i.url, em: a.em || i.em || '', rotulo: a.rotulo || i.rotulo || '', sug: sug, slot: slot }));
     });
     fila.forEach(function (a) {
       var id = String(a.id); if (visto[id]) return;
       var sug = a.sugestao && typeof a.sugestao === 'object' ? a.sugestao : null;
-      out.push({ id: id, mime: a.mime || '', url: a.url || '', em: a.em || '', rotulo: a.rotulo || '', slot: sug && anxValido(slots, a.mime, sug.slot) ? sug.slot : '', sug: sug, recusa: null, trocar: false, de: '' });
+      var it = { id: id, mime: a.mime || '', url: a.url || '', em: a.em || '', rotulo: a.rotulo || '', slot: sug && anxValido(slots, a.mime, sug.slot) ? sug.slot : '', sug: sug, recusa: null, trocar: false, de: '' };
+      out.push(anxRetoma(it, a.encaminhado, slots));
     });
     // O que pede ação (sem tipo ou recusado) vem primeiro, na mesma ordem entre si.
-    var pede = function (i) { return !i.slot || !!i.recusa; };
+    var pede = function (i) { return !i.slot || !!i.recusa || !!i.dest; };
     return out.filter(pede).concat(out.filter(function (i) { return !pede(i); }));
+  }
+  /** O arquivo que já foi levado ao caixa (`encaminhado`) volta direto ao quadro, sem subir de novo; o que está indo à compra mostra que está indo. */
+  function anxRetoma(it, enc, slots) {
+    if (!enc || typeof enc !== 'object' || it.dest || !anxVeValor(slots)) return it;
+    if (enc.destino === 'caixa' && typeof enc.arquivo_path === 'string' && enc.arquivo_path) return Object.assign({}, it, { slot: 'caixa', ok: true, dest: { tipo: 'caixa', fase: '', retomar: true, path: enc.arquivo_path } });
+    if (enc.destino === 'compra') return Object.assign({}, it, { slot: 'compra', ok: true, dest: { tipo: 'compra', fase: '', erro: anxTx('compra_em_andamento') } });
+    return it;
   }
   /** O número do nome de reserva ("Arquivo 2"): pela ordem de chegada (`em`, e no empate o id), não pela posição, que muda com a ordem da lista. */
   function anxNumeros(itens) {
@@ -4095,7 +4413,7 @@
     var c = String(O.card);
     if (!O.anx || O.anx.card !== c) {
       if (O.anx) anxSoltarUrls(O.anx, true);
-      O.anx = { card: c, itens: [], deixados: {}, nomes: {}, pedidas: {}, novos: {}, fila: [], fase: '', i: 0, n: 0, aviso: null, falhas: [], usou: false, docsT: 0 };
+      O.anx = { card: c, itens: [], deixados: {}, nomes: {}, pedidas: {}, novos: {}, fila: [], fase: '', i: 0, n: 0, aviso: null, falhas: [], recusas: [], usou: false, docsT: 0, aberto: false, retomados: {} };
     }
     return O.anx;
   }
@@ -4135,15 +4453,26 @@
     return true;
   }
 
+  /** O arquivo pronto para subir: o XML vai como veio; a foto do iPhone (HEIC) vira JPEG pelo mesmo caminho do dinheiro da obra; o resto, pelo quadro. */
+  function anxPreparar(f, fmt, info, nomeTx) {
+    if (fmt === 'xml') return Promise.resolve({ blob: f, mime: 'application/xml' });
+    var din = anxDin();
+    if (fmt === 'heic' && din && typeof din.reduzirImagem === 'function') {
+      return Promise.resolve(din.reduzirImagem(f)).then(function (j) { return vdcPreparar(j, info); }, function () {
+        var e = new Error('heic'); e.completo = true; e.msg = anxTx('heic_nao_abriu', { nome: nomeTx }); throw e;
+      });
+    }
+    return vdcPreparar(f, info);
+  }
   /** Escolheu (ou soltou) os arquivos: sobe um por um para `a_conferir`, pede as sugestões e abre a lista. Com outra fase rodando, entram na fila. */
   function anxEnviar(arqs) {
     var a = anxEst();
     var lista = Array.prototype.slice.call(arqs || []);
     if (!lista.length) return;
-    a.usou = true;
+    a.usou = true; a.aberto = true;
     if (a.fase) { a.fila = a.fila.concat(lista); anxRedesenha(); return; }
     var card = a.card;
-    a.aviso = null; a.falhas = []; a.fase = 'enviando'; a.i = 0; a.n = lista.length;
+    a.aviso = null; a.falhas = []; a.recusas = []; a.fase = 'enviando'; a.i = 0; a.n = lista.length;
     anxRedesenha();
     var novos = [];
     garantirQuadro().then(function (st) {
@@ -4158,10 +4487,15 @@
         seq = seq.then(function () {
           if (O.anx !== a) return;
           var nome = String(f.name || '');
+          var nomeTx = nome || anxTx('arquivo_n', { n: k + 1 });
+          // Formato que não entra (nem foto, nem PDF, nem XML) para aqui, antes de subir. O XML de nota entra até 1 MB.
+          var fmt = anxFormato(nome, f.type);
+          if (!fmt) { a.recusas.push(anxTx('formato_recusado', { nome: nomeTx })); return; }
+          if (fmt === 'xml' && f.size > ANX_XML_MAX) { a.recusas.push(anxTx('xml_grande', { nome: nomeTx })); return; }
           if (cheio) { a.falhas.push({ nome: nome, msg: anxTx('sem_espaco') }); return; }
           a.i = k + 1; anxRedesenha();
           // Preparar é só da tela (tipo, tamanho): a frase é nossa. O envio fala com o servidor: a frase sai do ANX_TX, nunca do `error` dele.
-          return Promise.resolve().then(function () { return vdcPreparar(f, info); }).then(function (p) {
+          return Promise.resolve().then(function () { return anxPreparar(f, fmt, info, nomeTx); }).then(function (p) {
             return Promise.resolve(vdcEnviar(st, info, p)).then(function (arq) {
               if (!arq || arq.id == null) return;
               var id = String(arq.id); var url = '';
@@ -4170,9 +4504,12 @@
               novos.push({ id: id, mime: arq.mime || p.mime, url: arq.url || '', rotulo: '', slot: '', sug: null, recusa: null, trocar: false, de: '' });
             }, function (e) {
               if (e && e.semEspaco) { cheio = true; a.falhas.push({ nome: nome, msg: anxTx('sem_espaco') }); return; }
+              // O registro recusou o formato (XML que não é NF-e): a frase do formato, e o arquivo não entra na lista.
+              if (e && e.motivo === 'formato_nao_aceito') { a.recusas.push(anxTx('formato_recusado', { nome: nomeTx })); return; }
               a.falhas.push({ nome: nome, msg: anxTx('falha_subir') });
             });
           }, function (e) {
+            if (e && e.completo) { a.recusas.push(e.msg); return; }
             a.falhas.push({ nome: nome, msg: (e && typeof e.msg === 'string' && e.msg) || anxTx('falha_subir') });
           });
         });
@@ -4262,6 +4599,127 @@
     });
   }
 
+  // ── Caixa e compra: o arquivo vai por rota própria, um por vez. Nenhum texto do servidor aparece: as frases saem do ANX_TX pelo código. ──
+  function anxDin() { return (typeof window !== 'undefined' && window.Jornada && window.Jornada.dinheiro) || null; }
+  function anxNovoId() {
+    var d = anxDin(); if (d && typeof d.novoId === 'function') return d.novoId();
+    try { if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID(); } catch (e) { /* segue */ }
+    return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); });
+  }
+  function anxFormas() { var d = anxDin(); return (d && Array.isArray(d.formas)) ? d.formas : []; }
+  function anxCats(tipo) { var d = anxDin(); return (tipo && d && typeof d.categoriasDe === 'function') ? d.categoriasDe(O.dinheiro, tipo) : []; }
+  /** Quem lança entrada: os poderes do dinheiro da obra. null = a tela não sabe (o servidor decide e a frase vem do 403). */
+  function anxPodeEntrada() { return !!(O.dinheiro && O.dinheiro.pode && O.dinheiro.pode.lancar_entrada === true); }
+  function anxEtapasDoCaixa() { return anxEtapasAbertas(atualEtapa() || 1, function (n) { return String(rotEtapa(n) || '').replace(/^Passos? /, ''); }); }
+  function anxRotaDin(fim) { return '/gerador/jornada-solar/obra/' + encodeURIComponent(String(O.card)) + '/dinheiro/' + fim; }
+  function anxTxtCents(c) { return (Math.round(Number(c) || 0) / 100).toFixed(2).replace('.', ','); }
+  function anxItem(id) { return anxEst().itens.filter(function (i) { return String(i.id) === String(id); })[0] || null; }
+  function anxMuda(id, f) { var a = anxEst(); a.itens = a.itens.map(function (i) { return String(i.id) === String(id) ? Object.assign({}, i, f(i)) : i; }); }
+  function anxMudaDest(id, patch) { anxMuda(id, function (i) { return { dest: Object.assign({}, i.dest || {}, patch) }; }); }
+  function anxTira(id) { var a = anxEst(); a.itens = a.itens.filter(function (i) { return String(i.id) !== String(id); }); }
+  function anxChamar(rota, corpo, ms) { return Promise.resolve().then(function () { return api(rota, 'POST', corpo, ms); }).then(function (r) { return r || { status: 0, json: {} }; }, function () { return { status: 0, json: {} }; }); }
+  /** Saiu da espera (lançado no caixa ou guardado na compra): sai da lista, o aviso fica e a obra é lida de novo. */
+  function anxFeito(id, txt) {
+    var a = anxEst(); anxTira(id); a.aviso = { tipo: 'ok', txt: txt }; anxRedesenha();
+    return anxRecarregar().then(function () { if (O.anx === a) anxRedesenha(); if (typeof carregarObra === 'function') carregarObra(); });
+  }
+  /** O caixa: sobe o comprovante ao livro da obra (o servidor lê) e abre o quadro já preenchido. Repetir é seguro: com o `encaminhado`, só relê. */
+  function anxIrCaixa(id) {
+    var a = anxEst(); var it = anxItem(id); if (!it) return Promise.resolve();
+    if (it.dest && (it.dest.fase === 'lendo' || it.dest.fase === 'enviando')) return Promise.resolve();
+    var idLanc = (it.dest && it.dest.idLanc) || anxNovoId();
+    anxMuda(id, function () { return { slot: 'caixa', ok: true, escolher: false, erroLinha: '', dest: { tipo: 'caixa', fase: 'lendo', idLanc: idLanc } }; });
+    a.aberto = true; anxRedesenha();
+    return anxChamar(anxRota('anexar-caixa'), { id: String(id) }, 150000).then(function (r) {
+      if (O.anx !== a) return;
+      var j = r.json || {};
+      if (r.status === 200 && j.ok !== false && typeof j.arquivo_path === 'string' && j.arquivo_path) {
+        var form = anxCaixaForm(j.sugestao, { podeEntrada: anxPodeEntrada(), formas: anxFormas(), etapas: anxEtapasDoCaixa(), hoje: (O.dados && O.dados.hoje) || '' });
+        if (form.categoria && !anxCats(form.tipo).some(function (c) { return c[1] === form.categoria; })) form.categoria = '';
+        var saidas = Array.isArray(j.saidas_sem_comprovante) ? j.saidas_sem_comprovante.filter(function (x) { return x && typeof x.id === 'string'; }) : [];
+        anxMudaDest(id, { tipo: 'caixa', fase: 'quadro', retomar: false, editar: false, sugEntrada: !!(j.sugestao && j.sugestao.tipo === 'entrada'), path: j.arquivo_path, form: form, saidas: saidas, modo: 'novo', saida: '', erro: j.repetido ? anxTx('caixa_repetido') : '', trava: !!j.repetido, dup: null, falta: [] });
+      } else {
+        var e = anxErroCaixa(r);
+        if (e.sair) { anxTira(id); a.aviso = { tipo: 'erro', txt: e.txt }; }
+        else anxMuda(id, function () { return { dest: null, escolher: true, mexeu: true, erroLinha: e.txt }; });
+      }
+      anxRedesenha();
+    });
+  }
+  /** Lança: novo (a rota de sempre do dinheiro) ou ligado a uma saída sem comprovante. Deu certo, conclui (tira da espera). */
+  function anxLancarCaixa(id, confirmar) {
+    var a = anxEst(); var it = anxItem(id); var d = it && it.dest;
+    if (!d || d.fase !== 'quadro' || d.trava) return Promise.resolve();
+    var ligar = d.modo === 'ligar';
+    if (ligar && !d.saida) { anxMudaDest(id, { erro: anxTx('caixa_escolha_saida'), falta: ['saida'] }); anxRedesenha(); return Promise.resolve(); }
+    if (!ligar) {
+      var falta = anxCaixaFalta(d.form || {}, anxCats((d.form || {}).tipo));
+      if (falta.length) {
+        anxMudaDest(id, { erro: anxCaixaFaltaTxt(falta), falta: falta }); anxRedesenha();
+        var pr = document.getElementById('jor-anx-cx-' + falta[0] + '-' + String(id).replace(/[^\w-]/g, '')); if (pr) pr.focus();
+        return Promise.resolve();
+      }
+    }
+    anxMudaDest(id, { fase: 'enviando', erro: '', falta: [] }); anxRedesenha();
+    var corpo = ligar ? { id: d.saida, arquivo_path: d.path } : anxCorpoLancamento(d.form, d.idLanc, d.path, confirmar);
+    if (ligar && confirmar) corpo.confirmar_duplicado = true;
+    return anxChamar(anxRotaDin(ligar ? 'anexar' : 'lancamento'), corpo, 90000).then(function (r) {
+      if (O.anx !== a) return;
+      if (r.status === 200 && r.json && r.json.ok !== false) { anxMudaDest(id, { fase: 'concluir', dup: null }); anxRedesenha(); return anxConcluirCaixa(id); }
+      if (anxCod(r) === 'comprovante_repetido') return anxRepetido(id);
+      var e = anxErroLancar(r, ligar);
+      anxMudaDest(id, { fase: 'quadro', erro: e.txt, dup: e.dup ? (Array.isArray(r.json && r.json.duplicados) ? r.json.duplicados : []) : null, trava: !!e.trava, idLanc: anxCod(r) === 'mudou' ? anxNovoId() : d.idLanc });
+      anxRedesenha();
+    });
+  }
+  /** Tira da espera o que o caixa já lançou. 404 (já saiu) também é feito; 409 `nao_lancado` mantém o item com o aviso. */
+  function anxConcluirCaixa(id, repetido) {
+    var a = anxEst(); anxMudaDest(id, { fase: 'concluir', erro: '' }); anxRedesenha();
+    return anxChamar(anxRota('concluir-encaminhado'), { id: String(id) }, 60000).then(function (r) {
+      if (O.anx !== a) return;
+      if ((r.status === 200 && r.json && r.json.ok !== false) || (r.status === 404 && anxCod(r) === 'fora_de_conferir')) return anxFeito(id, anxTx('caixa_feito'));
+      // O caixa recusou o comprovante como repetido e não há lançamento deste arquivo: o mesmo comprovante entrou por outro arquivo.
+      if (repetido && anxCod(r) === 'nao_lancado') { anxMudaDest(id, { fase: 'ja_no_caixa', erro: '' }); anxRedesenha(); return; }
+      anxMudaDest(id, { fase: 'concluir', erro: anxCod(r) === 'nao_lancado' ? anxTx('caixa_nao_lancado') : anxErroDe(r.status, anxTx('erro_caixa')) });
+      anxRedesenha();
+    });
+  }
+  /** "Não é comprovante": desfaz o caixa e devolve o item à lista com o seletor aberto. Já lançado (409 `ja_lancado`): conclui. */
+  function anxDesfazer(id) {
+    var a = anxEst(); var it = anxItem(id); if (!it) return Promise.resolve();
+    var antes = (it.dest && it.dest.fase) || '';
+    anxMudaDest(id, { fase: 'desfazendo', erro: '', volta: antes }); anxRedesenha();
+    return anxChamar(anxRota('desfazer-encaminhado'), { id: String(id) }, 60000).then(function (r) {
+      if (O.anx !== a) return;
+      var c = anxCod(r);
+      if (r.status === 200 && r.json && r.json.ok !== false) {
+        a.retomados[String(id)] = 1;
+        anxMuda(id, function () { return { dest: null, slot: '', ok: false, escolher: true, mexeu: true, erroLinha: '' }; });
+        anxRedesenha();
+        var sl = document.getElementById('jor-anx-s-' + String(id).replace(/[^\w-]/g, '')); if (sl) sl.focus();
+        return;
+      }
+      if (c === 'ja_lancado') return anxConcluirCaixa(id);
+      if (r.status === 404) { anxTira(id); a.aviso = { tipo: 'erro', txt: anxTx('rec_fora') }; anxRedesenha(); return; }
+      anxMudaDest(id, { fase: antes === 'desfazendo' ? '' : antes, erro: anxErroDe(r.status, anxTx('erro_desfazer')) });
+      anxRedesenha();
+    });
+  }
+  /** A compra: o servidor lê e guarda. Saiu da espera: feito ("Entrou na Compra como ..."). Não saiu: fica na lista com o aviso. */
+  function anxIrCompra(id) {
+    var a = anxEst(); var it = anxItem(id); if (!it || (it.dest && it.dest.fase === 'lendo')) return Promise.resolve();
+    anxMuda(id, function () { return { slot: 'compra', ok: true, escolher: false, erroLinha: '', dest: { tipo: 'compra', fase: 'lendo' } }; });
+    a.aberto = true; anxRedesenha();
+    return anxChamar(anxRota('anexar-compra'), { id: String(id) }, 150000).then(function (r) {
+      if (O.anx !== a) return;
+      var e = anxRespCompra(r);
+      if (e.feito) return anxFeito(id, e.txt);
+      if (e.sair) { anxTira(id); a.aviso = { tipo: 'erro', txt: e.txt }; }
+      else anxMuda(id, function () { return { dest: { tipo: 'compra', fase: '', erro: e.txt, desfazer: !!e.desfazer } }; });
+      anxRedesenha();
+    });
+  }
+
   /** A URL do servidor só com https (a mesma regra do painel). O blob: local é outro caminho. */
   function anxHttps(u) { return (u && typeof vdcUrlHttps === 'function') ? vdcUrlHttps(u) : ''; }
   /**
@@ -4290,6 +4748,195 @@
     });
   }
 
+  /** Muda um campo do quadro do caixa. Toda edição zera o aviso de duplicado: o próximo lançamento passa pela checagem de novo. Devolve true se havia aviso (a tela redesenha). */
+  function anxMudaCampo(id, k, v) {
+    var it = anxItem(id); if (!it || !it.dest) return false;
+    var tinha = !!it.dest.dup;
+    anxMuda(id, function (i) {
+      var nf = Object.assign({}, i.dest.form); nf[k] = v;
+      if (k === 'tipo' && nf.categoria && !anxCats(v).some(function (c) { return c[1] === nf.categoria; })) nf.categoria = '';
+      return { dest: Object.assign({}, i.dest, { form: nf, dup: null, erro: tinha ? '' : i.dest.erro, falta: (i.dest.falta || []).filter(function (x) { return x !== k; }) }) };
+    });
+    return tinha;
+  }
+  /** Trocar entre lançar como novo e ligar a uma saída também zera o aviso de duplicado. */
+  function anxMudaModo(id, modo) { anxMudaDest(id, { modo: modo, erro: '', falta: [], dup: null }); }
+  function anxMudaSaida(id, saida) {
+    var it = anxItem(id); var tinha = !!(it && it.dest && it.dest.dup);
+    anxMudaDest(id, { saida: saida, erro: '', falta: [], dup: null });
+    return tinha;
+  }
+  /** O botão do quadro lê o estado na hora do toque: só manda `confirmar_duplicado` se o aviso ainda está na tela (nada mudou depois dele). */
+  function anxLancarAtual(id) { var it = anxItem(id); return anxLancarCaixa(id, !!(it && it.dest && it.dest.dup)); }
+  /** O caixa recusou o comprovante como repetido: o lançamento deste arquivo pode já existir (concluir caiu antes). Conclui; se não houver, avisa. */
+  function anxRepetido(id) { anxMudaDest(id, { fase: 'concluir', erro: '', dup: null }); anxRedesenha(); return anxConcluirCaixa(id, true); }
+  /** "Ligar a esta saída": o comprovante vai para o lançamento parecido que o caixa achou, sem criar outro. */
+  function anxLigarDup(id, saida) {
+    var a = anxEst(); var it = anxItem(id); var d = it && it.dest;
+    if (!d || d.fase !== 'quadro' || d.trava) return Promise.resolve();
+    anxMudaDest(id, { fase: 'enviando', erro: '', falta: [] }); anxRedesenha();
+    return anxChamar(anxRotaDin('anexar'), { id: String(saida), arquivo_path: d.path }, 90000).then(function (r) {
+      if (O.anx !== a) return;
+      if (r.status === 200 && r.json && r.json.ok !== false) { anxMudaDest(id, { fase: 'concluir', dup: null }); anxRedesenha(); return anxConcluirCaixa(id); }
+      if (anxCod(r) === 'comprovante_repetido') return anxRepetido(id);
+      var e = anxErroLancar(r, true);
+      anxMudaDest(id, { fase: 'quadro', erro: e.txt, trava: !!e.trava });   // a lista de parecidos fica: a pessoa ainda pode lançar como novo
+      anxRedesenha();
+    });
+  }
+  /** O resumo do quadro já preenchido (no celular): "Saída R$ 485,00" e "04/12 · Pix · ART · Etapa 1". */
+  function anxResumoCaixa(f, formas, cats, etapas) {
+    var rot = function (lista, v) { var x = (lista || []).filter(function (o) { return o[0] === v; })[0]; return x ? x[1] : ''; };
+    var et = (etapas || []).filter(function (e) { return e.n === f.etapa; })[0];
+    var num = et ? String(et.rot).split(' · ')[0] : '';
+    return {
+      l1: anxTx(f.tipo === 'entrada' ? 'op_entrada' : 'op_saida') + ' ' + reais(f.valor),
+      l2: [ddmm(f.data), rot(formas, f.forma), rot((cats || []).map(function (c) { return [c[1], c[2]]; }), f.categoria), num ? anxTx('resumo_etapa', { n: num }) : ''].filter(Boolean).join(' · '),
+    };
+  }
+  /** O quadro "Confira o comprovante": os campos já preenchidos pela leitura (no celular, um resumo com Editar), lançar como novo ou ligar a uma saída sem comprovante, e o "Não é comprovante". */
+  function anxQuadroCaixa(item, ctx, nome) {
+    var d = item.dest; var id = item.id; var sid = String(id).replace(/[^\w-]/g, '');
+    var f = d.form || {}; var ocupado = d.fase !== 'quadro'; var falta = d.falta || [];
+    var saidas = d.saidas || [];
+    var ligar = d.modo === 'ligar' && saidas.length > 0;
+    var cats = anxCats(f.tipo); var formas = anxFormas(); var etapas = anxEtapasDoCaixa();
+    var resumido = !ligar && !d.editar && !falta.length && !anxCaixaFalta(f, cats).length;
+    // O possível duplicado: só ele decide (o rádio de modo some). "Ligar a esta saída" só para saída sem comprovante desta obra.
+    var dups = (d.dup || []).filter(function (x) { return x && x.valor_centavos; }).slice(0, 3);
+    var comDup = dups.length > 0;
+    var candidato = function (x) { return !ligar && x.tipo === 'saida' && !!x.id && saidas.some(function (y) { return y && y.id === x.id; }); };
+    var bx = el('div', 'jor-anx-cx' + (resumido ? ' resumido' : '') + (comDup ? ' com-dup' : '')); bx.setAttribute('role', 'group'); bx.setAttribute('aria-labelledby', 'jor-anx-cxt-' + sid);
+    var h = el('p', 'jor-anx-cxt', anxTx('caixa_titulo')); h.id = 'jor-anx-cxt-' + sid; bx.appendChild(h);
+    bx.appendChild(el('p', 'jor-anx-cxa', anxTx('caixa_ajuda')));
+    function foco(k) {
+      var x = document.getElementById('jor-anx-cx-' + k + '-' + sid); if (!x) return;
+      x.focus({ preventScroll: true });
+      try { if (x.type === 'text') { var n = String(x.value).length; x.setSelectionRange(n, n); } } catch (e) { /* sem cursor */ }
+    }
+    function mudaForm(k, v, redesenha) { var tinha = anxMudaCampo(id, k, v); if (redesenha || tinha) { anxRedesenha(); foco(k); } }
+    // Com saída sem comprovante: escolher entre lançar como novo e ligar a ela (fora do aviso de duplicado).
+    if (saidas.length && !comDup) {
+      var md = el('div', 'jor-anx-cxm'); md.setAttribute('role', 'radiogroup'); md.setAttribute('aria-labelledby', 'jor-anx-cxt-' + sid);
+      [['novo', anxTx('caixa_novo_op'), ''], ['ligar', anxTx('caixa_ligar'), anxTx('caixa_ligar_ajuda')]].forEach(function (o) {
+        var lab = el('label', 'jor-anx-op'); var rid = 'jor-anx-cxm-' + o[0] + '-' + sid;
+        var r = el('input'); r.type = 'radio'; r.name = 'anx-cxm-' + sid; r.id = rid; r.value = o[0]; r.checked = (o[0] === 'ligar') === ligar; r.disabled = ocupado;
+        r.addEventListener('change', function () { anxMudaModo(id, o[0]); anxRedesenha(); var x = document.getElementById(rid); if (x) x.focus({ preventScroll: true }); });
+        var tx = el('span'); tx.appendChild(el('b', '', o[1])); if (o[2]) tx.appendChild(el('small', '', o[2]));
+        lab.appendChild(r); lab.appendChild(tx); md.appendChild(lab);
+      });
+      bx.appendChild(md);
+    }
+    if (ligar) {
+      var ls = el('div', 'jor-anx-cxs' + (falta.indexOf('saida') >= 0 ? ' falta' : '')); ls.setAttribute('role', 'radiogroup'); ls.setAttribute('aria-label', anxTx('caixa_ligar'));
+      saidas.forEach(function (x, k) {
+        var lab = el('label', 'jor-anx-op'); var rid = (k === 0 ? 'jor-anx-cx-saida-' : 'jor-anx-cxs-' + k + '-') + sid;
+        var r = el('input'); r.type = 'radio'; r.name = 'anx-cxs-' + sid; r.id = rid; r.value = x.id; r.checked = d.saida === x.id; r.disabled = ocupado;
+        r.addEventListener('change', function () { if (anxMudaSaida(id, x.id)) { anxRedesenha(); var y = document.getElementById(rid); if (y) y.focus({ preventScroll: true }); } });
+        var tx = el('span'); tx.appendChild(el('b', '', reais(x.valor_centavos) + ' · ' + ddmm(x.data)));
+        if (x.descricao) tx.appendChild(el('small', '', String(x.descricao)));
+        lab.appendChild(r); lab.appendChild(tx); ls.appendChild(lab);
+      });
+      bx.appendChild(ls);
+    } else {
+      // No celular, o que a leitura já preencheu vira um resumo de duas linhas; Editar abre os campos.
+      if (resumido || comDup) {
+        var rs = anxResumoCaixa(f, formas, cats, etapas);
+        var rz = el('div', 'jor-anx-cxr' + (comDup ? ' sempre' : '')); var rt = el('p', 'jor-anx-cxr-t'); rt.appendChild(el('b', '', rs.l1)); rt.appendChild(el('span', '', rs.l2)); rz.appendChild(rt);
+        // Editar volta ao formulário; com o aviso na tela, zera o duplicado (o próximo lançamento passa pela checagem de novo).
+        if (!comDup) {   // com o aviso, o Editar vai para a fila de ações, do tamanho dos outros botões
+          var ed = btn(anxTx('editar'), 'jor-btn-link jor-anx-cxed', function () { anxMudaDest(id, { editar: true }); anxRedesenha(); foco('tipo'); });
+          ed.setAttribute('aria-label', anxTx('editar') + ': ' + anxTx('caixa_titulo')); ed.disabled = ocupado;
+          rz.appendChild(ed);
+        }
+        bx.appendChild(rz);
+      }
+      var gr = el('div', 'jor-anx-cxg' + (comDup ? ' fora' : ''));
+      function campo(k, ctrl, extra) {
+        var lab = el('label', 'jor-anx-cxc' + (falta.indexOf(k) >= 0 ? ' falta' : '')); lab.setAttribute('for', 'jor-anx-cx-' + k + '-' + sid);
+        lab.appendChild(el('span', '', anxTx('rot_' + k)));
+        ctrl.id = 'jor-anx-cx-' + k + '-' + sid; ctrl.disabled = ocupado;
+        if (falta.indexOf(k) >= 0) ctrl.setAttribute('aria-invalid', 'true');
+        var w = el('div', 'jor-anx-cxw'); w.appendChild(lab); w.appendChild(ctrl); if (extra) w.appendChild(extra);
+        gr.appendChild(w);
+      }
+      function selecao(k, opcoes, valor) {
+        var sl = el('select', 'jor-sel'); sl.name = 'anx-cx-' + k; sl.setAttribute('autocomplete', 'off');
+        var v0 = el('option', '', anxTx('escolha')); v0.value = ''; sl.appendChild(v0);
+        opcoes.forEach(function (o) { var op = el('option', '', o[1]); op.value = String(o[0]); sl.appendChild(op); });
+        sl.value = valor == null ? '' : String(valor);
+        return sl;
+      }
+      // Entrada só para quem a tela sabe que lança recebimento (Giovanna e ADM). Sem o dinheiro da obra, fica escondida.
+      var pe = anxPodeEntrada();
+      var tipos = pe ? [['entrada', anxTx('op_entrada')], ['saida', anxTx('op_saida')]] : [['saida', anxTx('op_saida')]];
+      var tipoSel = selecao('tipo', tipos, f.tipo);
+      tipoSel.addEventListener('change', function () { mudaForm('tipo', tipoSel.value, true); });
+      campo('tipo', tipoSel, (!pe && d.sugEntrada) ? el('p', 'jor-anx-cxn', anxTx('caixa_entrada_sem_permissao')) : null);
+      var vin = el('input', 'jor-in'); vin.type = 'text'; vin.inputMode = 'decimal'; vin.autocomplete = 'off'; vin.name = 'anx-cx-valor'; vin.placeholder = '0,00';
+      vin.value = f.valor ? anxTxtCents(f.valor) : '';
+      vin.addEventListener('input', function () { var c = cents(vin.value); mudaForm('valor', typeof c === 'number' && isFinite(c) && c > 0 ? c : 0, false); });
+      campo('valor', vin);
+      var din = el('input', 'jor-in'); din.type = 'date'; din.name = 'anx-cx-data'; din.autocomplete = 'off'; din.value = f.data || '';
+      din.addEventListener('input', function () { mudaForm('data', din.value, false); });
+      campo('data', din);
+      var fsel = selecao('forma', formas, f.forma);
+      fsel.addEventListener('change', function () { mudaForm('forma', fsel.value, false); });
+      campo('forma', fsel);
+      var csel = selecao('categoria', cats.map(function (c) { return [c[1], c[2]]; }), f.categoria);
+      csel.addEventListener('change', function () { mudaForm('categoria', csel.value, false); });
+      campo('categoria', csel);
+      if (!f.tipo) csel.disabled = true;
+      var esel = selecao('etapa', etapas.map(function (e) { return [e.n, e.rot]; }), f.etapa);
+      esel.addEventListener('change', function () { mudaForm('etapa', Number(esel.value) || null, false); });
+      campo('etapa', esel);
+      bx.appendChild(gr);
+    }
+    if (d.erro) { var er = el('p', 'jor-anx-cxe' + (d.dup ? ' av' : ''), d.erro); er.setAttribute('role', 'alert'); bx.appendChild(er); }
+    // O lançamento parecido num cartão. Com candidato (saída sem comprovante), "Ligar a esta saída" é a ação principal.
+    var cands = dups.filter(candidato);
+    var ligaDup = cands.length > 0;
+    if (comDup) {
+      var dl = el('ul', 'jor-anx-dc');
+      dups.forEach(function (x, k) {
+        var li = el('li'); var t = el('div');
+        t.appendChild(el('b', '', x.descricao ? String(x.descricao) : anxTx('lancamento_parecido')));
+        t.appendChild(el('span', '', reais(x.valor_centavos) + (x.data ? ' · ' + ddmm(x.data) : '')));
+        li.appendChild(t);
+        if (!ligar && !candidato(x)) {
+          var mt = x.tipo === 'entrada' ? anxTx('dup_entrada') : x.tipo === 'saida' ? anxTx('dup_com_comprovante') : '';
+          if (mt) t.appendChild(el('span', 'jor-anx-dcm', mt));
+        }
+        if (candidato(x)) {
+          var lb = btn(anxTx('ligar_esta'), x === cands[0] ? 'jor-btn-pri' : '', function () { anxLigarDup(id, x.id); });
+          lb.setAttribute('aria-label', anxTx('ligar_esta') + ': ' + (x.descricao ? String(x.descricao) + ', ' : '') + reais(x.valor_centavos));
+          lb.disabled = ocupado;
+          li.appendChild(lb);
+        }
+        dl.appendChild(li);
+      });
+      bx.appendChild(dl);
+    }
+    var ac = el('div', 'jor-anx-cxb');
+    var andando = d.fase === 'enviando' || d.fase === 'desfazendo' || (d.fase === 'concluir' && !d.erro);
+    var pri;
+    if (d.fase === 'concluir' && d.erro) pri = btn(anxTx('tentar_de_novo'), 'jor-btn-pri', function () { anxConcluirCaixa(id); });
+    else pri = btn(anxTx(d.dup ? 'caixa_lancar_mesmo_assim' : ligar ? 'caixa_ligar' : 'caixa_novo'), comDup ? '' : 'jor-btn-pri', function () { anxLancarAtual(id); });   // contra o aviso, nunca amarelo
+    if (andando) { pri.insertBefore(el('i'), pri.firstChild); pri.classList.add('andando'); }
+    pri.disabled = andando || (d.fase === 'quadro' && !!d.trava);
+    ac.appendChild(pri);
+    if (comDup && !ligar) {
+      var ed2 = btn(anxTx('editar'), 'jor-anx-cxed2', function () { anxMudaDest(id, { editar: true, dup: null, erro: '' }); anxRedesenha(); foco('tipo'); });
+      ed2.setAttribute('aria-label', anxTx('editar') + ': ' + anxTx('caixa_titulo')); ed2.disabled = andando;
+      ac.appendChild(ed2);
+    }
+    var nao = btn(anxTx('caixa_nao_e'), 'jor-btn-link jor-anx-nao', function () { anxDesfazer(id); });
+    nao.setAttribute('aria-label', anxTx('caixa_nao_e') + ': ' + nome);
+    nao.disabled = andando;
+    ac.appendChild(nao);
+    bx.appendChild(ac);
+    return bx;
+  }
   /** Uma linha da lista: miniatura que abre o arquivo, nome, o tipo (select nativo) com o selo de certeza ou o motivo, a recusa e o "Deixar para depois". */
   function anxLinha(item, pos, ctx) {
     var a = ctx.a;
@@ -4323,35 +4970,97 @@
     else if (a.fase === 'sugerindo' && !item.sug && !item.devolvido) meta.appendChild(el('span', '', 'Sugerindo…'));
     if (meta.firstChild) nm.appendChild(meta);
     li.appendChild(nm);
-    // O tipo: select nativo, com o catálogo da pessoa agrupado em documentos e obra.
+    // O lugar: a pergunta ("Parece X da etapa Y. É isto?"), o que já foi confirmado, o caixa ou a compra em andamento, ou o seletor por etapa.
+    var ops = anxOpcoes(ctx.slots, item.mime); var d = item.dest || null; var sid = String(item.id).replace(/[^\w-]/g, '');
+    var movendo = a.fase === 'movendo';
     var tp = el('div', 'jor-anx-tp');
-    var idSel = 'jor-anx-s-' + String(item.id).replace(/[^\w-]/g, '');
-    var lb = el('label', '', anxTx('rotulo_tipo')); lb.setAttribute('for', idSel); tp.appendChild(lb);
-    var sel = el('select', 'jor-sel'); sel.id = idSel; sel.name = 'anx-tipo'; sel.setAttribute('autocomplete', 'off');
-    sel.setAttribute('aria-label', anxTx('rotulo_tipo') + ': ' + nome);
-    var vazio = el('option', '', anxTx('escolha_tipo')); vazio.value = ''; sel.appendChild(vazio);
-    var ops = anxOpcoes(ctx.slots, item.mime);
-    [[false, anxTx('grupo_docs')], [true, anxTx('grupo_obra')]].forEach(function (g) {
-      var dg = ops.filter(function (o) { return o.obra === g[0]; }); if (!dg.length) return;
-      var og = el('optgroup'); og.label = g[1];
-      dg.forEach(function (o) { var op = el('option', '', o.rotulo); op.value = o.chave; og.appendChild(op); });
-      sel.appendChild(og);
-    });
-    sel.value = item.slot || '';
-    sel.disabled = a.fase === 'movendo';
-    // No celular o rótulo longo do servidor não cabe numa linha: a caixa visível quebra a altura e o select nativo, por cima, recebe o toque.
-    var sw = el('div', 'jor-anx-sw' + (sel.disabled ? ' off' : ''));
-    var opSel = sel.options[sel.selectedIndex];
-    var sv = el('span', 'jor-anx-sv', opSel && opSel.value ? opSel.textContent : anxTx('escolha_tipo')); sv.setAttribute('aria-hidden', 'true');
-    sel.addEventListener('change', function () {
-      a.itens = a.itens.map(function (i) { return String(i.id) === String(item.id) ? Object.assign({}, i, { slot: sel.value, mexeu: true, recusa: sel.value === i.slot ? i.recusa : null, trocar: sel.value === i.slot ? i.trocar : false }) : i; });
-      if (a.aviso && a.aviso.tipo === 'ok') a.aviso = null;
-      anxRedesenha();
-      var ns = document.getElementById(idSel); if (ns) ns.focus({ preventScroll: true });
-    });
-    sw.appendChild(sel); sw.appendChild(sv); tp.appendChild(sw);
-    if (!item.slot && item.sug && !item.sug.slot) tp.appendChild(el('p', 'jor-anx-mot', anxMotivoSug(item.sug.motivo)));
-    li.appendChild(tp);
+    var idSel = 'jor-anx-s-' + sid;
+    function escolherOutro() {
+      anxMuda(item.id, function () { return { escolher: true, ok: false, dest: null, erroLinha: '' }; }); anxRedesenha();
+      var ns = document.getElementById(idSel); if (ns) ns.focus();
+    }
+    function andamento(txt) { var x = el('p', 'jor-anx-and'); x.setAttribute('role', 'status'); x.appendChild(el('i')); x.appendChild(document.createTextNode(txt)); return x; }
+    var quadro = d && d.tipo === 'caixa' && (['quadro', 'enviando', 'concluir'].indexOf(d.fase) >= 0 || (d.fase === 'desfazendo' && d.volta !== 'ja_no_caixa'));
+    if (quadro) {
+      tp = null;
+    } else if (d && d.tipo === 'caixa' && (d.fase === 'ja_no_caixa' || d.fase === 'desfazendo')) {
+      // O mesmo comprovante já entrou no caixa por outro arquivo: este volta para a lista, de onde a pessoa o tira.
+      var jn = el('p', 'jor-anx-mot', d.erro || anxTx('caixa_ja_no_caixa')); jn.setAttribute('role', 'alert'); tp.appendChild(jn);
+      var vb = btn(anxTx('voltar_lista'), 'jor-anx-sim', function () { anxDesfazer(item.id); });
+      if (d.fase === 'desfazendo') { vb.disabled = true; vb.insertBefore(el('i'), vb.firstChild); vb.classList.add('andando'); }
+      vb.setAttribute('aria-label', anxTx('voltar_lista') + ': ' + nome);
+      var jq = el('div', 'jor-anx-qb'); jq.appendChild(vb); tp.appendChild(jq);
+    } else if (d && (d.fase === 'lendo' || (d.retomar && !d.fase))) {
+      tp.appendChild(andamento(anxTx(d.tipo === 'compra' ? 'compra_lendo' : 'caixa_lendo')));
+    } else if (d && d.tipo === 'compra' && d.fase === 'desfazendo') {
+      tp.appendChild(andamento(anxTx('compra_lendo')));
+    } else if (d && d.tipo === 'compra') {
+      var ce = el('p', 'jor-anx-mot', d.erro || ''); ce.setAttribute('role', 'alert'); tp.appendChild(ce);
+      var cb2 = el('div', 'jor-anx-qb');
+      cb2.appendChild(btn(anxTx(d.desfazer ? 'tirar_do_caixa' : 'tentar_de_novo'), '', function () { if (d.desfazer) anxDesfazer(item.id); else anxIrCompra(item.id); }));
+      cb2.appendChild(btn(anxTx('botao_outro'), 'jor-btn-link jor-anx-outro', escolherOutro));
+      Array.prototype.forEach.call(cb2.children, function (x) { x.disabled = movendo; });
+      tp.appendChild(cb2);
+    } else if (anxPerguntaAberta(item)) {
+      tp.appendChild(el('p', 'jor-anx-q', anxPergunta(item.slot, ops, ctx.passos)));
+      var qb = el('div', 'jor-anx-qb');
+      var sim = btn(anxTx('botao_sim'), 'jor-anx-sim', function () {
+        if (item.slot === 'caixa') { anxIrCaixa(item.id); return; }
+        if (item.slot === 'compra') { anxIrCompra(item.id); return; }
+        anxMuda(item.id, function () { return { ok: true }; }); anxRedesenha();
+        var lv = document.querySelector('[data-anx="' + String(item.id) + '"] .jor-anx-sim'); if (lv) lv.focus({ preventScroll: true });
+      });
+      sim.setAttribute('aria-label', anxTx('botao_sim') + ': ' + nome);
+      // Documento: o Sim já vem marcado (é o que conta no lote), com o check. Caixa e compra: o Sim é a ação, sem check.
+      if (!anxEhDestino(item.slot)) {
+        var marcado = !anxAguarda(item);   // só a certeza alta vem marcada; média e baixa esperam o toque
+        sim.setAttribute('aria-pressed', marcado ? 'true' : 'false');
+        if (marcado) { sim.insertBefore(icone('ok'), sim.firstChild); sim.classList.add('on'); }
+      }
+      var outro = btn(anxTx('botao_outro'), 'jor-btn-link jor-anx-outro', escolherOutro);
+      outro.setAttribute('aria-label', anxTx('botao_outro') + ': ' + nome);
+      sim.disabled = movendo; outro.disabled = movendo;
+      add(qb, sim, outro); tp.appendChild(qb);
+    } else if (item.ok && item.slot && !anxEhDestino(item.slot) && !item.escolher) {
+      var vai = el('p', 'jor-anx-vai'); vai.appendChild(icone('ok')); vai.appendChild(document.createTextNode(anxPergunta(item.slot, ops, ctx.passos, true)));
+      tp.appendChild(vai);
+      var tr = btn(anxTx('botao_outro'), 'jor-btn-link jor-anx-outro', escolherOutro); tr.disabled = movendo; tr.setAttribute('aria-label', anxTx('botao_outro') + ': ' + nome);
+      tp.appendChild(tr);
+    } else {
+      var lb = el('label', '', anxTx('rotulo_tipo')); lb.setAttribute('for', idSel); tp.appendChild(lb);
+      var sel = el('select', 'jor-sel'); sel.id = idSel; sel.name = 'anx-tipo'; sel.setAttribute('autocomplete', 'off');
+      sel.setAttribute('aria-label', anxTx('rotulo_tipo') + ': ' + nome);
+      var vazio = el('option', '', anxTx('escolha_tipo')); vazio.value = ''; sel.appendChild(vazio);
+      anxGrupos(ops, ctx.passos).forEach(function (g) {
+        var og = el('optgroup'); og.label = g.rotulo;
+        g.opcoes.forEach(function (o) { var op = el('option', '', o.rotulo); op.value = o.chave; og.appendChild(op); });
+        sel.appendChild(og);
+      });
+      sel.value = item.slot || '';
+      sel.disabled = movendo;
+      // No celular o rótulo longo do servidor não cabe numa linha: a caixa visível quebra a altura e o select nativo, por cima, recebe o toque.
+      var sw = el('div', 'jor-anx-sw' + (sel.disabled ? ' off' : ''));
+      var opSel = sel.options[sel.selectedIndex];
+      var opTxt = opSel && opSel.value ? (anxEhDestino(opSel.value) ? anxTx(opSel.value === 'caixa' ? 'grupo_caixa' : 'grupo_compra') + ': ' + minus(opSel.textContent) : opSel.textContent) : anxTx('escolha_tipo');
+      var sv = el('span', 'jor-anx-sv', opTxt); sv.setAttribute('aria-hidden', 'true');
+      sel.addEventListener('change', function () {
+        anxMuda(item.id, function (i) { return { slot: sel.value, mexeu: true, ok: !!sel.value && !anxEhDestino(sel.value), erroLinha: '', recusa: sel.value === i.slot ? i.recusa : null, trocar: sel.value === i.slot ? i.trocar : false }; });
+        if (a.aviso && a.aviso.tipo === 'ok') a.aviso = null;
+        anxRedesenha();
+        var ns = document.getElementById(idSel); if (ns) ns.focus({ preventScroll: true });
+      });
+      sw.appendChild(sel); sw.appendChild(sv); tp.appendChild(sw);
+      if (anxSemValorDestino(item, ctx.slots)) tp.appendChild(el('p', 'jor-anx-mot', anxTx('sem_valor_destino')));
+      else if (!item.slot && item.sug && !item.sug.slot) tp.appendChild(el('p', 'jor-anx-mot', anxMotivoSug(item.sug.motivo)));
+      if (item.erroLinha) { var el2 = el('p', 'jor-anx-mot', item.erroLinha); el2.setAttribute('role', 'alert'); tp.appendChild(el2); }
+      // Caixa ou compra escolhidos à mão: o próprio botão, porque não vão no lote.
+      if (anxEhDestino(item.slot)) {
+        var ir = btn(anxTx(item.slot === 'caixa' ? 'ir_caixa' : 'ir_compra'), 'jor-anx-sim jor-anx-ir', function () { if (item.slot === 'caixa') anxIrCaixa(item.id); else anxIrCompra(item.id); });
+        ir.disabled = movendo; tp.appendChild(ir);
+      }
+    }
+    if (tp) li.appendChild(tp);
+    if (quadro) li.appendChild(anxQuadroCaixa(item, ctx, nome));
     // A recusa do último envio, com a opção de substituir quando o lugar já está ocupado.
     if (item.recusa) {
       var rz = anxRecusa(item.recusa, item, ctx.podeTrocar, ctx.rotulos);
@@ -4386,10 +5095,12 @@
     return li;
   }
 
-  /** O bloco "Anexar documentos" do passo 1: escolher ou arrastar, o andamento, a lista de conferência e o resultado. */
+  /** Os passos da página (para agrupar o seletor e dizer a etapa na pergunta). */
+  function anxPassos() { try { return O.dados ? modelo(O.dados).lista.map(function (p) { return { id: p.id, num: p.num, titulo: p.titulo }; }) : []; } catch (e) { return []; } }
+  /** O bloco "Anexar arquivos" no topo da página do cliente, em todas as abas: fechado é compacto (título, botão, arrastar e o selo); aberto mostra a lista. */
   function blocoAnexador() {
     var a = anxEst();
-    var box = el('section', 'jor-anx'); box.setAttribute('aria-labelledby', 'jor-anx-t');
+    var box = el('section', 'jor-anx jor-anx-topo'); box.setAttribute('aria-labelledby', 'jor-anx-t');
     var esperou = false;
     function pinta() {
       var st = quadroDoCard();
@@ -4397,22 +5108,40 @@
       if ((!st || st.carregando || !st.docs) && !esperou) { esperou = true; quadroPronto(box).then(function (s) { if (s && box.isConnected) { anxSincroniza(); pinta(); anxPedirSugestoes(); } }); }
       a.itens = anxNormaliza(a.itens, anxSlots());
       anxSoltarUrls(a, false);
-      var temLista = a.itens.length > 0;
-      box.className = 'jor-anx' + (temLista ? ' tem-lista' : '') + (box.classList.contains('sobre') ? ' sobre' : '');
+      var nLista = a.itens.length;
+      var temLista = nLista > 0 && (!!a.aberto || !!a.fase);
+      box.className = 'jor-anx jor-anx-topo' + (temLista ? ' tem-lista' : '') + (box.classList.contains('sobre') ? ' sobre' : '');
       box.replaceChildren();
+      // Fechado é uma linha: título, a pílula do que espera e o Escolher. A ajuda só aparece sem nada pendente (no computador).
       var cab = el('div', 'jor-anx-cab');
-      var tt = el('h4', 'jor-anx-t', anxTx('bloco_titulo')); tt.id = 'jor-anx-t'; cab.appendChild(tt);
-      cab.appendChild(el('p', 'jor-anx-aj', anxTx('bloco_ajuda')));
-      box.appendChild(cab);
-      // Escolher: um <button> que abre o seletor do aparelho, com vários arquivos. No computador, a área de arrastar ao lado.
-      // Com outra fase rodando, o botão continua: o que for escolhido entra na fila.
-      var ac = el('div', 'jor-anx-ac');
+      var tx = el('div', 'jor-anx-tx');
+      // No celular estreito o título fica "Anexar" (o resto só para o leitor de tela), para a linha caber em 44 px.
+      var tt = el('h2', 'jor-anx-t'); tt.id = 'jor-anx-t';
+      var tp1 = anxTx('topo_titulo').split(' '); tt.appendChild(document.createTextNode(tp1[0]));
+      if (tp1.length > 1) tt.appendChild(el('span', 'jor-anx-t2', ' ' + tp1.slice(1).join(' ')));
+      tx.appendChild(tt);
+      if (!nLista) tx.appendChild(el('p', 'jor-anx-aj', anxTx('topo_ajuda')));
+      cab.appendChild(tx);
+      var solta = el('div', 'jor-anx-solta'); solta.setAttribute('aria-hidden', 'true'); solta.appendChild(el('span', '', anxTx('arrastar')));
+      cab.appendChild(solta);
+      // A pílula: "3 para conferir" na tela, "3 arquivos para conferir" para o leitor de tela. Abre e fecha a lista logo abaixo.
+      if (nLista) {
+        var selo = btn('', 'jor-anx-selo', function () { a.aberto = !temLista; anxRedesenha(); var s2 = box.querySelector('.jor-anx-selo'); if (s2) s2.focus({ preventScroll: true }); });
+        selo.appendChild(document.createTextNode(String(nLista)));
+        selo.appendChild(el('span', 'jor-anx-vh', ' ' + anxTx(nLista === 1 ? 'selo_um' : 'selo_varios')));
+        selo.appendChild(document.createTextNode(' ' + anxTx('selo_fim')));
+        selo.setAttribute('aria-expanded', temLista ? 'true' : 'false'); selo.setAttribute('aria-controls', 'jor-anx-lista');
+        selo.appendChild(icone('baixo'));
+        cab.appendChild(selo);
+      }
+      // Escolher: um <button> que abre o seletor do aparelho, com vários arquivos. Com outra fase rodando, o que for escolhido entra na fila.
       var inp = el('input'); inp.type = 'file'; inp.accept = ANX_ACEITA; inp.multiple = true; inp.hidden = true; inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
       inp.addEventListener('change', function () { var arqs = Array.prototype.slice.call(inp.files || []); inp.value = ''; if (arqs.length) anxEnviar(arqs); });
-      var esc = btn(anxTx('botao_escolher'), (temLista ? '' : 'jor-btn-pri ') + 'jor-anx-esc', function () { inp.click(); });
-      var seta = icone('baixo'); seta.style.transform = 'rotate(180deg)'; esc.insertBefore(seta, esc.firstChild);
-      var solta = el('div', 'jor-anx-solta'); solta.setAttribute('aria-hidden', 'true'); solta.appendChild(el('span', '', anxTx('arrastar')));
-      add(ac, esc, inp, solta); box.appendChild(ac);
+      var esc = btn(anxTx('escolher_curto'), 'jor-anx-esc', function () { inp.click(); });
+      esc.insertBefore(icone('mais'), esc.firstChild);
+      esc.appendChild(el('span', 'jor-anx-vh', ' ' + anxTx('selo_varios')));
+      add(cab, esc, inp);
+      box.appendChild(cab);
       // Andamento (e a fila, para nada sumir em silêncio).
       if (a.fase) {
         var stx = el('div', 'jor-anx-st'); stx.setAttribute('role', 'status'); stx.setAttribute('aria-live', 'polite');
@@ -4422,6 +5151,12 @@
         if (a.fase === 'enviando' && a.n > 1) { var br = el('span', 'jor-anx-barra'); var bb = el('b'); bb.style.width = Math.round(100 * Math.max(0, (a.i || 1) - 1) / a.n) + '%'; br.appendChild(bb); stx.appendChild(br); }
         if (a.fila.length) stx.appendChild(el('span', 'jor-anx-fila', anxTx('na_fila', { n: a.fila.length })));
         box.appendChild(stx);
+      }
+      // O formato que não entra: uma frase por arquivo.
+      if (a.recusas.length && a.fase !== 'enviando') {
+        var rcz = el('div', 'jor-aviso jor-anx-fal'); rcz.setAttribute('role', 'alert');
+        a.recusas.slice(0, 8).forEach(function (t) { rcz.appendChild(el('p', '', t)); });
+        box.appendChild(rcz);
       }
       // O que não subiu: o nome (só na memória da tela) e o porquê.
       if (a.falhas.length && a.fase !== 'enviando') {
@@ -4439,17 +5174,19 @@
       if (temLista) {
         var algumNovo = a.itens.some(function (i) { return !!a.novos[String(i.id)]; });
         var lh = el('div', 'jor-anx-lh');
-        lh.appendChild(el('h5', 'jor-anx-lt', algumNovo ? anxTx('lista_titulo', { n: a.itens.length }) : anxTx('esperando_titulo', { n: a.itens.length })));
         lh.appendChild(el('p', 'jor-anx-aj', algumNovo ? anxTx('lista_ajuda') : anxTx('esperando_ajuda')));
         box.appendChild(lh);
-        var ol = el('ul', 'jor-anx-l');
-        var ctx = { a: a, slots: anxSlots(), rotulos: anxRotulos(), podeTrocar: !st || !st.docs || st.docs.pode !== false, num: anxNumeros(a.itens) };
+        var ol = el('ul', 'jor-anx-l'); ol.id = 'jor-anx-lista'; ol.setAttribute('aria-label', nLista === 1 ? anxTx('topo_contagem_1') : anxTx('topo_contagem', { n: nLista }));
+        var ctx = { a: a, slots: anxSlots(), rotulos: anxRotulos(), podeTrocar: !st || !st.docs || st.docs.pode !== false, num: anxNumeros(a.itens), passos: anxPassos() };
         a.itens.forEach(function (it, k) { ol.appendChild(anxLinha(it, k, ctx)); });
         box.appendChild(ol);
         // A barra do confirmar: no celular fica presa embaixo, sempre à vista. Faltando tipo, o toque leva ao primeiro campo vazio.
         var pe = el('div', 'jor-anx-pe');
         var bt = anxBotao(a.itens, a.fase, { n: a.i || 1, total: a.n });
-        var conf = btn(bt.txt, 'jor-btn-pri jor-anx-ok' + (bt.andamento ? ' andamento' : bt.off ? ' off' : ''), function () {
+        if (bt.oculto) pe.hidden = true;
+        var calmo = a.itens.some(function (x) { return x.dest && x.dest.tipo === 'caixa' && ['quadro', 'enviando', 'concluir', 'ja_no_caixa'].indexOf(x.dest.fase) >= 0; });
+        if (calmo) pe.classList.add('calmo');
+        var conf = btn(bt.txt, (calmo ? '' : 'jor-btn-pri ') + 'jor-anx-ok' + (bt.andamento ? ' andamento' : bt.off ? ' off' : ''), function () {
           if (bt.ir) {
             var vz = box.querySelector(bt.ir);
             if (vz) { vz.scrollIntoView({ block: 'center', behavior: 'smooth' }); vz.focus({ preventScroll: true }); }
@@ -4462,10 +5199,15 @@
         if (bt.andamento || (bt.off && !bt.ir)) conf.disabled = true;
         pe.appendChild(conf);
         box.appendChild(pe);
-      } else if (a.usou && !a.fase && (!a.aviso || a.aviso.tipo === 'ok')) box.appendChild(el('p', 'jor-nota', anxTx('vazio')));
+      } else if (a.usou && !nLista && !a.fase && !a.aviso) box.appendChild(el('p', 'jor-nota', anxTx('vazio')));
       var nDeix = Object.keys(a.deixados).length;
-      if (nDeix && a.fase !== 'movendo') {
-        box.appendChild(btn(anxTx('deixados', { n: nDeix }), 'jor-btn-link jor-anx-volta', function () { a.deixados = {}; anxSincroniza(true); anxRedesenha(); }));
+      if (nDeix && a.fase !== 'movendo' && (temLista || !nLista)) {
+        box.appendChild(btn(anxTx('deixados', { n: nDeix }), 'jor-btn-link jor-anx-volta', function () { a.deixados = {}; a.aberto = true; anxSincroniza(true); anxRedesenha(); }));
+      }
+      // O caixa que ficou pela metade numa visita anterior volta direto ao quadro (uma vez por visita, um por vez).
+      if (temLista && !a.fase) {
+        var rt = a.itens.filter(function (x) { return x.dest && x.dest.retomar && !x.dest.fase && !a.retomados[String(x.id)]; })[0];
+        if (rt) { a.retomados[String(rt.id)] = 1; setTimeout(function () { anxIrCaixa(rt.id); }, 0); }
       }
     }
     // Arrastar e soltar (computador): o bloco inteiro recebe. Com outra fase rodando, os arquivos entram na fila.
@@ -4483,12 +5225,6 @@
     pinta();
     if (!a.fase) setTimeout(function () { if (box.isConnected) anxPedirSugestoes(); }, 0);
     return box;
-  }
-  /** Há arquivo esperando em `a_conferir` (abre o bloco Documentos recolhido). */
-  function anxTemEspera() {
-    var st = typeof quadroDoCard === 'function' ? quadroDoCard() : null; var a = O.anx && O.anx.card === String(O.card) ? O.anx : null;
-    if (a && (a.itens.length || a.fase)) return true;
-    return !!(st && st.docs && Array.isArray(st.docs.arquivos) && st.docs.arquivos.some(function (x) { return x && x.slot === ANX_SLOT && !(a && a.deixados[String(x.id)]); }));
   }
   /** Uma linha de documento sem pedido: nome, situação e o anexo. `opcional`: sem arquivo diz "Opcional" em vez de "Falta". */
   function linhaSlot(d, slot, rot, opcional) {

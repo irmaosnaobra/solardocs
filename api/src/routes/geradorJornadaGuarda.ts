@@ -46,9 +46,13 @@ export const quem = (req: Request): { nome: string; socio: boolean; adm: boolean
 
 export interface GuardaObra { nome: string; socio: boolean; adm: boolean; card: CardVendido; id: number; ctx: Ctx }
 
-export async function guardaDaObra(req: Request, res: Response): Promise<GuardaObra | null> {
+/**
+ * `codigoBruto`: o código do card na URL. Nas rotas da jornada é `:card` (o padrão); nas rotas de documentos (`/clientes/vendasolar/:codigo/docs/...`) é `:codigo`,
+ * o MESMO id do card (`codigoDeRota('vendasolar', ...)` nos dois). Assim as rotas do Anexador usam a guarda da obra sem copiá-la.
+ */
+export async function guardaDaObra(req: Request, res: Response, codigoBruto: unknown = req.params.card): Promise<GuardaObra | null> {
   const { nome, socio, adm } = quem(req);
-  const id = codigoDeRota('vendasolar', req.params.card);
+  const id = codigoDeRota('vendasolar', codigoBruto);
   if (!id) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return null; }
   try {
     const card = await acessoVendaSolar(nome, socio, Number(id));
@@ -64,6 +68,16 @@ export async function guardaDaObra(req: Request, res: Response): Promise<GuardaO
     falhouJornada(res, 'posse falhou', err, true);
     return null;
   }
+}
+
+/**
+ * A guarda montada a partir de um `Ctx` que a rota de documentos JÁ validou (posse conferida por `contexto`): sem responder e sem reler o card. O nome vai em minúsculas,
+ * como em `guardaDaObra` (`podeSecao` compara com 'thiago', 'giovanna'...). Só a venda solar pelo card; sem card devolve null.
+ */
+export function guardaDeCtx(ctx: Ctx): GuardaObra | null {
+  if (ctx.linha !== 'vendasolar' || !ctx.card) return null;
+  const nome = ctx.nome.trim().toLowerCase();
+  return { nome, socio: ehSocio(nome), adm: ehAdm(nome), card: ctx.card, id: Number(ctx.codigo), ctx: { ...ctx, nome } };
 }
 
 /**

@@ -124,13 +124,13 @@ export async function livroComUrls(d: DadosDinheiro, g: GuardaObra): Promise<Liv
   return recortarLivro({ ...d.livro, linhas }, veRetiradaDosSocios(g.nome, g.adm)) as Livro;
 }
 
-const ehGiovOuAdm = (g: GuardaObra): boolean => g.adm || g.nome === 'giovanna';
+export const ehGiovOuAdm = (g: GuardaObra): boolean => g.adm || g.nome === 'giovanna';
 
-const ehSensivel = (l: Pick<LinhaLivro, 'tipo' | 'comissao' | 'grupo' | 'categoria'>): boolean =>
+export const ehSensivel = (l: Pick<LinhaLivro, 'tipo' | 'comissao' | 'grupo' | 'categoria'>): boolean =>
   l.tipo === 'entrada' || !!l.comissao || l.grupo === 'retirada' || l.categoria === 'comissao_venda';
 
 /** Quem estorna: o gasto, quem criou a linha ou o ADM; entrada, comissão e retirada, só a Giovanna e o ADM (D9). */
-const podeEstornar = (g: GuardaObra, l: Pick<LinhaLivro, 'tipo' | 'comissao' | 'grupo' | 'categoria' | 'criado_por'>): boolean =>
+export const podeEstornar = (g: GuardaObra, l: Pick<LinhaLivro, 'tipo' | 'comissao' | 'grupo' | 'categoria' | 'criado_por'>): boolean =>
   ehSensivel(l) ? ehGiovOuAdm(g) : (g.adm || l.criado_por === g.nome);
 
 function podeDoDinheiro(g: GuardaObra, d: DadosDinheiro) {
@@ -150,7 +150,7 @@ function podeDoDinheiro(g: GuardaObra, d: DadosDinheiro) {
 }
 
 /** A etapa mais alta em que o lançamento cabe: 1 até a etapa atual (no pós-venda, até 8; sem trilho, de 1 a 8). Não materializa nada. */
-async function etapaMaxima(g: GuardaObra, js: EstadoJornada | null, jo: EstadoObra | null, lig: Ligacao): Promise<number> {
+export async function etapaMaxima(g: GuardaObra, js: EstadoJornada | null, jo: EstadoObra | null, lig: Ligacao): Promise<number> {
   let deduzida: number | null = null;
   if (!js && !jo) {
     const { reg } = await lerDocs(g.ctx);
@@ -379,8 +379,112 @@ async function respostaDaGravacao(g: GuardaObra, id: string): Promise<Saida> {
 const enviar = (res: Response, s: Saida): void => { res.status(s.http).json(s.json); };
 
 /** As categorias entre as quais a IA sugere uma: as que a pessoa escolhe à mão (nunca a de comissão, retirada ou prêmio, que têm rota própria). */
-const categoriasParaIa = (tipo: 'entrada' | 'saida'): Array<{ slug: string; rotulo: string }> =>
+export const categoriasParaIa = (tipo: 'entrada' | 'saida'): Array<{ slug: string; rotulo: string }> =>
   CATEGORIAS_OBRA.filter((c) => c.tipo === tipo && c.quem === 'quem_ve' || (tipo === 'entrada' && c.tipo === 'entrada')).map((c) => ({ slug: c.slug, rotulo: c.rotulo }));
+
+/**
+ * As saídas lançadas SEM comprovante a que `g` pode anexar um agora (as mesmas regras da rota `dinheiro/anexar`): saída viva (nem estorno, nem estornada, nem dispensada)
+ * que `podeEstornar` deixa mexer e, para quem não vê o livro, só as que a própria pessoa lançou e que não são sensíveis. É a lista que o Anexador mostra depois de subir o comprovante.
+ */
+export function saidasParaAnexarComprovante(g: GuardaObra, d: Pick<DadosDinheiro, 'livro' | 'veDinheiro'>): Array<{ id: string; descricao: string; valor_centavos: number; data: string; etapa: number }> {
+  return d.livro.linhas
+    .filter((l) => l.tipo === 'saida' && l.sem_comprovante && !l.estorno_de && !l.estornada && podeEstornar(g, l) && (d.veDinheiro || (!ehSensivel(l) && l.criado_por === g.nome)))
+    .map((l) => ({ id: l.id, descricao: l.descricao, valor_centavos: l.valor_centavos, data: l.data, etapa: l.etapa }));
+}
+
+/** O que a rota `comprovante` recebe, já validado, e o que o Anexador (`anexar-caixa`) também usa. `pula`: o ADM pediu `ler: false`. `categorias`: sem elas, as de `tipo` (saída por padrão). */
+export interface EntradaComprovante {
+  base64: string; media_type: string; nome?: string; doc: 'comprovante' | 'nota'; tipo?: 'entrada' | 'saida'; pula: boolean;
+  categorias?: ReadonlyArray<{ slug: string; rotulo: string }>;
+}
+export type SaidaComprovante =
+  | { ok: true; arquivo: { path: string; nome: string; tipo: string; tamanho: number; url: string | null }; leitura: 'ok' | 'nao_e_comprovante' | 'falhou' | 'pulada'; sugestao: Record<string, unknown> | null; nota: Record<string, unknown> | null; repetido?: { onde: string } }
+  | { ok: false; http: number; json: Record<string, unknown> };
+
+/**
+ * Sobe UM comprovante (ou nota) ao bucket `financeiro-clientes`, confere os bytes iniciais, lê com a IA e grava a leitura ao lado (`.ia.json`). É o corpo da rota
+ * `POST .../dinheiro/comprovante`, tirado dali para o Anexador (05/12/2026) subir o MESMO arquivo, com a MESMA conferência e a MESMA leitura, a partir de `a_conferir`.
+ * O comportamento da rota não mudou. Lança só por erro de banco/armazenamento inesperado (quem chama responde 503/500).
+ */
+export async function subirELerComprovante(g: GuardaObra, e: EntradaComprovante): Promise<SaidaComprovante> {
+  const { estado: js } = await lerJornadaComVersao(g.id);
+  // Obra cancelada só recebe comprovante (o do estorno com devolução); nota fiscal não.
+  if (js?.cancelada && e.doc === 'nota') { return { ok: false, http: 409, json: { ok: false, error: 'cancelada', mensagem: MSG_CANCELADA } }; }
+  // XML da NF-e: lido e validado ANTES de subir. O que não passa sai em 400, sem Storage e sem IA.
+  const tipoPedido = normalizarTipo(e.media_type);
+  const ehXml = tipoPedido === 'application/xml' || tipoPedido === 'text/xml';
+  if (ehXml && e.doc !== 'nota') { return { ok: false, http: 400, json: { ok: false, error: 'tipo_nao_aceito', mensagem: 'O XML só entra como nota fiscal.' } }; }
+  let lidaXml: NotaXml | null = null;
+  if (ehXml) {
+    const bytes0 = decodificarBase64(e.base64);
+    if (!bytes0) { return { ok: false, http: 400, json: { ok: false, error: 'arquivo_invalido' } }; }
+    const lx = leitorXml.lerNfeXml(bytes0, hojeBr());
+    if (!lx.ok) {
+      logger.warn('gerador-nota', 'xml da nota recusado', { motivo: lx.motivo, card: g.id });
+      return { ok: false, http: 400, json: { ok: false, error: `xml_${lx.motivo}`, mensagem: leitorXml.MENSAGEM_XML[lx.motivo] } };
+    }
+    lidaXml = lx.nota;
+  }
+  const subida = await subirComprovante(g.id, { base64: e.base64, media_type: e.media_type, nome: e.nome, aceitaXml: e.doc === 'nota' });
+  if (!subida.ok) {
+    // Nada foi gravado até aqui (nem leitura, nem lançamento, nem reserva da chave, que só nasce na `fase2/nota`).
+    if (subida.erro === 'tipo_recusado_pelo_storage') {
+      return { ok: false, http: 415, json: { ok: false, error: 'tipo_recusado', mensagem: 'Este arquivo de nota não pode ser guardado. Mande o PDF ou a foto da nota.' } };
+    }
+    const status = subida.erro === 'bucket_indisponivel' ? 503 : subida.erro === 'armazenamento_falhou' ? 502 : 400;
+    return { ok: false, http: status, json: { ok: false, error: subida.erro } };
+  }
+  const { bytes, ...arquivo } = subida.arquivo;
+
+  let leitura: 'ok' | 'nao_e_comprovante' | 'falhou' | 'pulada' = 'pulada';
+  let sugestao: Record<string, unknown> | null = null;
+  let nota: Record<string, unknown> | null = null;
+  // Falha na leitura NÃO derruba a subida: o arquivo já está guardado e a pessoa preenche à mão.
+  // O servidor SEMPRE lê: o `ler` do corpo é ignorado. Só o ADM pula (`ler: false`). IA fora: o lançamento salva como "não conferido".
+  const pula = e.pula;
+  if (lidaXml) { leitura = 'ok'; nota = { ...lidaXml }; }
+  else if (!pula && e.doc === 'nota') {
+    try {
+      const r = await lerNota({ bytes, media_type: arquivo.tipo, hojeBr: hojeBr() });
+      if (!r.ok) leitura = 'falhou';
+      else if (!r.eh_documento) leitura = 'nao_e_comprovante';
+      else { leitura = 'ok'; nota = { ...r.nota }; }
+    } catch { leitura = 'falhou'; }
+  }
+  if (!pula && e.doc === 'comprovante') {
+    try {
+      // A IA lê "de todo jeito": duas leituras (a segunda, mais forte, se a primeira falhar, vier fraca ou sem valor) e sugere uma categoria da lista.
+      const r = await lerComprovante({ bytes, media_type: arquivo.tipo, hojeBr: hojeBr(), reforco: true, categorias: e.categorias ?? categoriasParaIa(e.tipo === 'entrada' ? 'entrada' : 'saida') });
+      if (!r.ok) leitura = 'falhou';
+      else if (!r.eh_comprovante) leitura = 'nao_e_comprovante';
+      else { leitura = 'ok'; sugestao = { ...r.sugestao }; }
+    } catch { leitura = 'falhou'; }
+  }
+  const gravado = await gravarLeituraDoArquivo(arquivo.path, {
+    v: 1, card_id: g.id, path: arquivo.path, nome: arquivo.nome, tipo: arquivo.tipo, tamanho: arquivo.tamanho, sha256: arquivo.sha256, doc: e.doc,
+    por: g.nome, em: new Date().toISOString(), leitura,
+    sugestao: sugestao ? {
+      valor_centavos: sugestao.valor_centavos ?? null, data: sugestao.data ?? null, id_transacao: sugestao.id_transacao ?? null,
+      forma: sugestao.forma ?? null, recebedor: sugestao.recebedor ?? null, confianca: sugestao.confianca ?? 'baixa',
+      tipo: sugestao.tipo ?? null, pagador: sugestao.pagador ?? null, pagador_documento: sugestao.pagador_documento ?? null,
+      recebedor_documento: sugestao.recebedor_documento ?? null, descricao: sugestao.descricao ?? null, categoria_sugerida: sugestao.categoria_sugerida ?? null,
+    } : null,
+    nota,
+  });
+  if (!gravado) { return { ok: false, http: 503, json: { ok: false, error: 'leitura_nao_gravada', mensagem: 'Não consegui guardar o comprovante. Anexe de novo.' } }; }
+
+  // Já avisa o repetido, sem gravar nada (a recusa de verdade é no lançamento, dentro da trava).
+  let repetido: { onde: string } | undefined;
+  if (e.doc === 'comprovante') {
+    const achados = await buscarNoFinanceiro(arquivo.sha256, '');
+    if (achados.comprovante) repetido = { onde: await ondeEsta(g, achados.comprovante) };
+  }
+  return {
+    ok: true,
+    arquivo: { path: arquivo.path, nome: arquivo.nome, tipo: arquivo.tipo, tamanho: arquivo.tamanho, url: await assinarComprovante(arquivo.path, 3600) },
+    leitura, sugestao, nota, ...(repetido ? { repetido } : {}),
+  };
+}
 
 // ── As rotas ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -419,83 +523,10 @@ export function mountJornadaDinheiro(router: Router): void {
     }
     const doc = b.doc === 'nota' ? 'nota' : 'comprovante';
     try {
-      const { estado: js } = await lerJornadaComVersao(g.id);
-      // Obra cancelada só recebe comprovante (o do estorno com devolução); nota fiscal não.
-      if (js?.cancelada && doc === 'nota') { res.status(409).json({ ok: false, error: 'cancelada', mensagem: MSG_CANCELADA }); return; }
-      // XML da NF-e: lido e validado ANTES de subir. O que não passa sai em 400, sem Storage e sem IA.
-      const tipoPedido = normalizarTipo(b.media_type);
-      const ehXml = tipoPedido === 'application/xml' || tipoPedido === 'text/xml';
-      if (ehXml && doc !== 'nota') { res.status(400).json({ ok: false, error: 'tipo_nao_aceito', mensagem: 'O XML só entra como nota fiscal.' }); return; }
-      let lidaXml: NotaXml | null = null;
-      if (ehXml) {
-        const bytes0 = decodificarBase64(b.base64);
-        if (!bytes0) { res.status(400).json({ ok: false, error: 'arquivo_invalido' }); return; }
-        const lx = leitorXml.lerNfeXml(bytes0, hojeBr());
-        if (!lx.ok) {
-          logger.warn('gerador-nota', 'xml da nota recusado', { motivo: lx.motivo, card: g.id });
-          res.status(400).json({ ok: false, error: `xml_${lx.motivo}`, mensagem: leitorXml.MENSAGEM_XML[lx.motivo] }); return;
-        }
-        lidaXml = lx.nota;
-      }
-      const subida = await subirComprovante(g.id, { base64: b.base64, media_type: b.media_type, nome: b.nome, aceitaXml: doc === 'nota' });
-      if (!subida.ok) {
-        // Nada foi gravado até aqui (nem leitura, nem lançamento, nem reserva da chave, que só nasce na `fase2/nota`).
-        if (subida.erro === 'tipo_recusado_pelo_storage') {
-          res.status(415).json({ ok: false, error: 'tipo_recusado', mensagem: 'Este arquivo de nota não pode ser guardado. Mande o PDF ou a foto da nota.' }); return;
-        }
-        const status = subida.erro === 'bucket_indisponivel' ? 503 : subida.erro === 'armazenamento_falhou' ? 502 : 400;
-        res.status(status).json({ ok: false, error: subida.erro }); return;
-      }
-      const { bytes, ...arquivo } = subida.arquivo;
-
-      let leitura: 'ok' | 'nao_e_comprovante' | 'falhou' | 'pulada' = 'pulada';
-      let sugestao: Record<string, unknown> | null = null;
-      let nota: Record<string, unknown> | null = null;
-      // Falha na leitura NÃO derruba a subida: o arquivo já está guardado e a pessoa preenche à mão.
-      // O servidor SEMPRE lê: o `ler` do corpo é ignorado. Só o ADM pula (`ler: false`). IA fora: o lançamento salva como "não conferido".
-      const pula = pulaALeitura(req);
-      if (lidaXml) { leitura = 'ok'; nota = { ...lidaXml }; }
-      else if (!pula && doc === 'nota') {
-        try {
-          const r = await lerNota({ bytes, media_type: arquivo.tipo, hojeBr: hojeBr() });
-          if (!r.ok) leitura = 'falhou';
-          else if (!r.eh_documento) leitura = 'nao_e_comprovante';
-          else { leitura = 'ok'; nota = { ...r.nota }; }
-        } catch { leitura = 'falhou'; }
-      }
-      if (!pula && doc === 'comprovante') {
-        try {
-          // A IA lê "de todo jeito": duas leituras (a segunda, mais forte, se a primeira falhar, vier fraca ou sem valor) e sugere uma categoria da lista.
-          const r = await lerComprovante({ bytes, media_type: arquivo.tipo, hojeBr: hojeBr(), reforco: true, categorias: categoriasParaIa(b.tipo === 'entrada' ? 'entrada' : 'saida') });
-          if (!r.ok) leitura = 'falhou';
-          else if (!r.eh_comprovante) leitura = 'nao_e_comprovante';
-          else { leitura = 'ok'; sugestao = { ...r.sugestao }; }
-        } catch { leitura = 'falhou'; }
-      }
-      const gravado = await gravarLeituraDoArquivo(arquivo.path, {
-        v: 1, card_id: g.id, path: arquivo.path, nome: arquivo.nome, tipo: arquivo.tipo, tamanho: arquivo.tamanho, sha256: arquivo.sha256, doc,
-        por: g.nome, em: new Date().toISOString(), leitura,
-        sugestao: sugestao ? {
-          valor_centavos: sugestao.valor_centavos ?? null, data: sugestao.data ?? null, id_transacao: sugestao.id_transacao ?? null,
-          forma: sugestao.forma ?? null, recebedor: sugestao.recebedor ?? null, confianca: sugestao.confianca ?? 'baixa',
-          tipo: sugestao.tipo ?? null, pagador: sugestao.pagador ?? null, pagador_documento: sugestao.pagador_documento ?? null,
-          recebedor_documento: sugestao.recebedor_documento ?? null, descricao: sugestao.descricao ?? null, categoria_sugerida: sugestao.categoria_sugerida ?? null,
-        } : null,
-        nota,
-      });
-      if (!gravado) { res.status(503).json({ ok: false, error: 'leitura_nao_gravada', mensagem: 'Não consegui guardar o comprovante. Anexe de novo.' }); return; }
-
-      // Já avisa o repetido, sem gravar nada (a recusa de verdade é no lançamento, dentro da trava).
-      let repetido: { onde: string } | undefined;
-      if (doc === 'comprovante') {
-        const achados = await buscarNoFinanceiro(arquivo.sha256, '');
-        if (achados.comprovante) repetido = { onde: await ondeEsta(g, achados.comprovante) };
-      }
-      res.json({
-        ok: true,
-        arquivo: { path: arquivo.path, nome: arquivo.nome, tipo: arquivo.tipo, tamanho: arquivo.tamanho, url: await assinarComprovante(arquivo.path, 3600) },
-        leitura, sugestao, nota, ...(repetido ? { repetido } : {}),
-      });
+      const r = await subirELerComprovante(g, { base64: b.base64, media_type: b.media_type, nome: b.nome as string | undefined, doc, tipo: b.tipo as 'entrada' | 'saida' | undefined, pula: pulaALeitura(req) });
+      if (!r.ok) { res.status(r.http).json(r.json); return; }
+      const { ok: _ok, ...resto } = r;
+      res.json({ ok: true, ...resto });
     } catch (err) { falhouJornada(res, 'comprovante', err); }
   });
 
