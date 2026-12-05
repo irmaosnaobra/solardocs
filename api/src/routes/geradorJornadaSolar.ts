@@ -690,7 +690,7 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
         ...(nEstado === 'confirmar' && g.adm ? { candidatos: [] } : {}) },
       cancelada: l.estado?.cancelada ? { ...l.estado.cancelada, motivo: l.privado?.cancelamento?.motivo ?? '' } : null,
       esperando: l.estado?.esperando ?? null,
-      pode: { ...pode, liberar },
+      pode: { ...pode, liberar, ver_papel: { contrato: verPapel('contrato', veValor), procuracao: verPapel('procuracao', veValor), recibo: verPapel('recibo', veValor) } },
       sou_vendedor: ehVendedorDaObra,   // a tela só escreve "Sua comissão" para quem vendeu (quem apenas edita a venda não)
       liberacoes,
       leitura,
@@ -1437,20 +1437,26 @@ function dadosDoPapel(l: Leitura) {
 }
 
 /**
- * Os DADOS que o modelo recebe (o que muda o texto do papel). A empresa emitente e o modelo da procuração ficam de fora: vêm do pedido, não da venda.
+ * Os DADOS que o modelo recebe E IMPRIME (o que muda o texto do papel). Telefone, e-mail, nacionalidade e representante não entram: nenhum modelo imprime.
+ * A empresa emitente vem do pedido, não da venda. Contrato (modelo 2): contratante (nome, CPF/CNPJ, PF ou PJ, endereço, bairro, cidade, UF) e os campos do contrato.
+ * Procuração: modelos 1 e 2 imprimem o outorgante com CEP e a UC; o 3 não imprime nem CEP nem UC (marca `m` separa as duas famílias).
  * Recibo: null (nasce de pagamentos digitados na hora, não há com o que comparar).
  */
-function entradaDoPapel(l: Leitura, tipo: TipoPapel): Record<string, unknown> | null {
+function entradaDoPapel(l: Leitura, tipo: TipoPapel, modelo: 1 | 2 | 3 = 1): Record<string, unknown> | null {
   const { v, cliente, outorgante } = dadosDoPapel(l);
-  if (tipo === 'contrato') return { cliente, campos: camposDoContratoDaObra(l, v, l.privado?.venda ?? null) };
-  if (tipo === 'procuracao') return { outorgante, uc: v('unidade_consumidora'), concessionaria: v('concessionaria') || 'CEMIG' };
+  const fim = (c: typeof cliente) => ({ nome: c.nome, cpf_cnpj: c.cpf_cnpj, endereco: c.endereco, bairro: c.bairro, cidade: c.cidade, uf: c.uf });
+  if (tipo === 'contrato') return { cliente: { ...fim(cliente), tipo: cliente.tipo }, campos: camposDoContratoDaObra(l, v, l.privado?.venda ?? null) };
+  if (tipo === 'procuracao') {
+    const concessionaria = v('concessionaria') || 'CEMIG';
+    return modelo === 3 ? { m: '3', outorgante: fim(outorgante), concessionaria } : { m: '12', outorgante: { ...fim(outorgante), cep: outorgante.cep }, uc: v('unidade_consumidora'), concessionaria };
+  }
   return null;
 }
 
-/** O papel gerado já não bate com os dados de agora? Sem `base` (papel antigo) ou sem dado para comparar (leitura que falhou), não. Não grava nada. */
+/** O papel gerado já não bate com os dados de agora? Sem `base` (papel antigo) ou sem dado para comparar (leitura que falhou), não. A procuração só está desatualizada se NENHUM modelo bate com a base. Não grava nada. */
 function papelDesatualizado(l: Leitura, tipo: TipoPapel, base: string | null | undefined): boolean {
   if (!base || tipo === 'recibo' || !l.privado || (l.lig.proposta && !l.proposta)) return false;
-  try { return estaDesatualizado(base, entradaDoPapel(l, tipo)); } catch { return false; }
+  try { return ([1, 3] as const).slice(0, tipo === 'procuracao' ? 2 : 1).every((m) => estaDesatualizado(base, entradaDoPapel(l, tipo, m))); } catch { return false; }
 }
 
 function desatualizadosDe(l: Leitura, estado: EstadoJornada | null): { contrato: boolean; procuracao: boolean } {
@@ -1584,7 +1590,7 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
     const titulo = `${({ contrato: 'Contrato', procuracao: 'Procuração', recibo: 'Recibo' } as Record<TipoPapel, string>)[tipo as TipoPapel]} · ${cliente.nome}`;
     // A cópia do papel (a tela reabre o MESMO papel) e a impressão digital dos dados (para saber se ficou desatualizado). Recibo não tem base.
     let base: string | null = null;
-    try { const ent = entradaDoPapel(l, tipo as TipoPapel); base = ent ? hashDaEntrada(ent) : null; } catch (err) { logErro('impressão do papel', err); }
+    try { const ent = entradaDoPapel(l, tipo as TipoPapel, modelo as 1 | 2 | 3); base = ent ? hashDaEntrada(ent) : null; } catch (err) { logErro('impressão do papel', err); }
     let guardado = false;
     try {
       await gravarPapel(g.id, tipo as TipoPapel, g.nome, { conteudo, formato: html ? 'html' : 'texto', titulo, gerado_em: agora, por: g.nome, base });
@@ -1610,6 +1616,16 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
   }
 }
 
+/** Quem vê o valor da obra (a regra única `podeVerValorDaObra`). Falha ao ler os Ajustes fecha o dinheiro. */
+async function veValorDaObra(g: Guarda, estado: EstadoJornada | null): Promise<boolean> {
+  const vend = vendedorDe(g.card, estado);
+  const ajustes = await lerAjustes().then((a) => a.ajustes, (e) => { logErro('ajustes', e); return { dinheiro_aberto: false }; });
+  return podeVerValorDaObra(g, ajustes, !!vend && g.nome === vend);
+}
+
+/** A regra de abrir o papel guardado, uma só para o GET /papel/:tipo e para `pode.ver_papel`: contrato e recibo têm dinheiro (só quem vê o valor); a procuração segue a posse da obra. */
+const verPapel = (tipo: TipoPapel, veValor: boolean): boolean => tipo === 'procuracao' || veValor;
+
 /**
  * Abre o papel JÁ gerado e guardado (contrato, procuração ou recibo). Só lê: não gera nem grava nada. 404 quando não há cópia (obra antiga).
  * Contrato e recibo têm dinheiro: só quem vê o valor da obra (`podeVerValorDaObra`, a mesma regra do `contrato_externo`). A procuração segue a posse da obra.
@@ -1621,13 +1637,9 @@ async function rotaPapelGuardado(req: Request, res: Response): Promise<void> {
   if (!TIPOS_PAPEL.includes(tipo as TipoPapel)) { res.status(400).json({ ok: false, error: MSG_PEDIDO, erro: MSG_PEDIDO }); return; }
   try {
     const [papel, l] = await Promise.all([lerPapel(g.id, tipo as TipoPapel), ler(g)]);
-    if (tipo !== 'procuracao') {
-      const vend = vendedorDe(g.card, l.estado);
-      const ajustes = await lerAjustes().then((a) => a.ajustes, (e) => { logErro('ajustes', e); return { dinheiro_aberto: false }; });
-      if (!podeVerValorDaObra(g, ajustes, !!vend && g.nome === vend)) {
-        const msg = 'Só quem vê o valor da venda abre este papel.';
-        res.status(403).json({ ok: false, erro: msg, error: msg }); return;
-      }
+    if (!verPapel(tipo as TipoPapel, tipo === 'procuracao' || await veValorDaObra(g, l.estado))) {
+      const msg = 'Só quem vê o valor da venda abre este papel.';
+      res.status(403).json({ ok: false, erro: msg, error: msg }); return;
     }
     if (!papel) { const msg = 'Este papel não foi guardado. Gere de novo.'; res.status(404).json({ ok: false, erro: msg, error: msg }); return; }
     res.json({

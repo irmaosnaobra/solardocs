@@ -267,8 +267,13 @@
       '.jor-cl-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--io-er-tx);font:inherit;font-size:13px;font-weight:600;padding:8px 10px;border-radius:8px;cursor:pointer}',
       '.jor-cl-menu button:hover{background:var(--io-er-sf)}',
       // A página do cliente (18/11/2026): o resumo no topo e a linha do tempo. Cor só por token.
-      '.jor-q{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;border-radius:50%;border:1px solid var(--n-bd2);color:var(--n-tx2);font-size:12px;font-weight:700;font-style:normal;cursor:help;vertical-align:middle;flex:0 0 22px}',
-      '.jor-q:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jor-q-w{position:relative;display:inline-flex;vertical-align:middle;flex:0 0 auto;margin-left:-4px}',
+      '.jor-q{display:inline-grid;place-items:center;width:44px;height:44px;margin:-11px -10px -11px -4px;padding:0;border:0;background:none;color:var(--n-tx2);cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
+      '.jor-q-c{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--n-bd2);font-size:12px;font-weight:700;line-height:1;transition:background-color .15s,border-color .15s,color .15s}',
+      '.jor-q:hover .jor-q-c,.jor-q[aria-expanded="true"] .jor-q-c{border-color:var(--io-azul-tx);color:var(--io-azul-tx)}',
+      '.jor-q:focus-visible{outline:none}.jor-q:focus-visible .jor-q-c{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jor-q-pop{position:absolute;z-index:20;top:calc(100% + 4px);left:-120px;width:min(280px,calc(100vw - 32px));padding:10px 12px;border-radius:10px;background:var(--n-sf);color:var(--n-tx);border:1px solid var(--n-bd2);box-shadow:0 8px 24px rgba(10,36,80,.14);font-size:13px;font-weight:400;line-height:1.45;text-transform:none;letter-spacing:0;white-space:normal;text-align:left}',
+      '.jor-q-pop[hidden]{display:none}',
       // Resumo
       '.jor-res-g{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px 24px;margin-top:18px}',
       '.jor-grp{min-width:0;scroll-margin-top:16px}',
@@ -535,7 +540,7 @@
       '.jor-prazo-ac{margin-left:auto}',
       '.jor-prazo-av{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px 12px}',
       '.jor-prazo-av .jor-nota{margin:0}',
-      '.jor-passo-corpo>.jor-bloco{margin-top:24px;padding-top:20px;border-top:1px solid var(--n-bd)}',
+      '.jor-passo-corpo>.jor-bloco{margin-top:20px;padding-top:16px;border-top:1px solid var(--n-bd)}',
       '.jor-passo-corpo>.jor-bloco.jor-rec{margin-top:12px;padding-top:0;border-top:0}',
       '.jor-passo-corpo>.jor-bloco:first-child{margin-top:16px;padding-top:0;border-top:0}',
       '.jor-passo-corpo>.jor-aviso:first-child{margin-top:16px}',
@@ -555,6 +560,37 @@
       '.jor-aviso-ac{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 0}',
       '.jor-doc-add{grid-template-columns:minmax(0,1fr) auto}',
       '.jor-doc-add .jor-sel{width:100%}',
+      // Rodada 3 (04/12/2026): documento numa linha (nome, situação e Anexar), fotos em grade, lista ao cliente e contrato recolhidos.
+      '.jor-doc.jor-dl{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:8px 8px 8px 14px;min-height:60px}',
+      '.jor-doc.jor-dl.tem{grid-template-columns:minmax(0,1fr) minmax(0,320px)}',
+      '.jor-dl-info{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-width:0}',
+      '.jor-dl-info .jor-doc-est{display:inline-flex}',
+      '.jor-anexo-bts.um{padding:0;border:0;background:none}',
+      '.jor-anexo-um{flex:0 0 auto;min-width:104px;padding:6px 18px;color:var(--io-azul-tx);border-color:var(--io-azul-tx)}',
+      '.jor-fotos-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}',
+      '.jor-doc.jor-ft{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;min-height:0;padding:10px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
+      '.jor-doc.jor-ft:is(.jor-fx-ob,.jor-fx-op){border-color:transparent}',
+      '.jor-ft .jor-anexo-um{width:100%;min-width:0;padding:6px 8px}',
+      '.jor-ft .jor-anexo-leg{display:none}',
+      '.jor-ft .jor-anexo-ok{padding:4px;gap:4px}',
+      '.jor-ft .jor-anexo-acoes{margin-left:0;flex-wrap:wrap}',
+      '.jor-ft .jor-anexo-trocar{padding:0 8px}',
+      '.jor-mandar-rec{padding:0;overflow:hidden}',
+      '.jor-mandar-bt{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 14px;border:0;background:none;color:var(--n-tx);font:inherit;text-align:left;cursor:pointer;touch-action:manipulation}',
+      '.jor-mandar-bt:hover{background:var(--n-sf2)}',
+      '.jor-mandar-bt:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:-2px}',
+      '.jor-mandar-tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}',
+      '.jor-mandar-tx b{font-size:14px;font-weight:700;line-height:1.3;color:var(--io-titulo)}',
+      '.jor-mandar-res{font-size:13px;color:var(--n-tx2)}',
+      '.jor-mandar-ab{flex:0 0 10px;width:10px;height:10px;margin:0 4px -2px 0;border-right:2px solid var(--io-azul-tx);border-bottom:2px solid var(--io-azul-tx);transform:translateY(-3px) rotate(45deg);transition:transform .15s}',
+      '.jor-mandar-bt[aria-expanded="true"] .jor-mandar-ab{transform:translateY(2px) rotate(-135deg)}',
+      '@media (prefers-reduced-motion:reduce){.jor-mandar-ab{transition:none}}',
+      '.jor-mandar-c{padding:0 16px 14px;border-top:1px solid var(--n-bd)}',
+      '.jor-mandar-q{margin:12px 0 0;font-size:13px;line-height:1.45;color:var(--n-tx2)}',
+      '.jor-pap-esp{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin-top:12px;padding:10px 14px;border:1px dashed var(--n-bd2);border-radius:12px;background:var(--n-sf2)}',
+      '.jor-pap-esp-t{margin:0;font-size:14px;font-weight:600;line-height:1.4;color:var(--n-tx2)}',
+      '.jor-pap-esp-ac{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin:-6px -8px -8px}',
+      '.jor-doc-add{grid-template-columns:minmax(0,1fr) auto}',
       '.jor-conf-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}',
       '.jor-conf-c{min-width:0;display:flex;flex-direction:column;gap:10px}',
       '.jor-conf-ct{font-size:13px;font-weight:700;color:var(--n-tx2)}',
@@ -596,13 +632,23 @@
       '#jor-s-ligacoes{margin-top:16px}',
       '.jor-libera-forcar{justify-content:flex-start;text-align:left}',
       '@media (max-width:760px){',
+      '.jor-doc.jor-dl:not(.tem){grid-template-columns:minmax(0,1fr) auto}',
+      '.jor-doc.jor-dl.tem{grid-template-columns:minmax(0,1fr);padding:8px 8px 8px 12px}',
+      '.jor-fotos-g{grid-template-columns:repeat(2,minmax(0,1fr))}',
+      '.jor-pe-falta .jor-pe-at{min-height:44px}',
+      '.jor-pap-esp-ac .jor-btn{min-height:44px}',
+      '.jor-pergs{gap:0;margin-top:12px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf2);overflow:hidden}',
+      '.jor-perg-c{padding:12px 14px;border:0;border-radius:0;background:none}',
+      '.jor-perg-c+.jor-perg-c{border-top:1px solid var(--n-bd)}',
+      '.jor-vf-l{padding:8px 0}',
+      '.jor-doc.jor-dl{min-height:56px;padding:6px 6px 6px 12px}',
+      '.jor-doc.jor-ft{padding:8px}',
       '.jor-painel{padding:16px}',
       '.jor-pergs,.jor-conf-g{grid-template-columns:minmax(0,1fr)}',
       '.jor-passo-tt h3,.jor-obra-cab h2{font-size:20px}',
       '.jor-ab{padding:6px 12px 6px 6px}',
       '.jor-ab.num:not(.sel):not(.ob) .jor-ab-t{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
       '.jor-ab.num:not(.sel):not(.ob){padding:6px 10px}',
-      '.jor-doc-add{grid-template-columns:minmax(0,1fr)}',
       '.jor-prazo-ac{margin-left:0}',
       '.jor-and-l .jor-btn-link,a.jor-rdocs-ab,.jor-grp-t .jor-btn-link{min-height:44px}',
       '.jor-pagina .jor-btn-link,.jor-pagina .jor-btn-disc,.jor-pagina .jor-chip,.jor-pagina .jor-fc-ed,.jor-dlg .jor-btn-link{min-height:44px}',
@@ -802,6 +848,13 @@
       '.jor-pe-falta{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:8px 0 0;padding:0}',
       '.jor-pe-falta li{padding:3px 10px;border-radius:8px;background:var(--n-sf);color:var(--io-er-tx);box-shadow:inset 0 0 0 1.5px var(--io-er);font-size:13px;font-weight:600;line-height:1.4}',
       '.jor-pe-falta li.op{color:var(--io-av-tx);box-shadow:inset 0 0 0 1.5px var(--io-amarelo-forte)}',
+      '.jor-pe-falta li.tx{padding:0;background:none;box-shadow:none;font-weight:600}',
+      '.jor-pe-falta li.tx:not(:last-child)::after{content:";"}',
+      '.jor-pe-falta li.at{padding:0;background:none;box-shadow:none}',
+      '.jor-pe-at{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:8px;border:0;background:var(--n-sf);color:var(--io-er-tx);box-shadow:inset 0 0 0 1.5px var(--io-er);font:inherit;font-size:13px;font-weight:600;line-height:1.3;cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;transition:background-color .15s;touch-action:manipulation}',
+      '.jor-pe-at:hover{background:var(--n-sf2)}',
+      '.jor-pe-at:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jor-pe-seta{display:inline-block;font-size:17px;line-height:1;text-decoration:none}',
       // O que libera a próxima aba da obra (6, 7 e 8 não têm Concluir): uma linha, o que falta embaixo, e o Ir para quando liberou.
       '.jor-libera{display:flex;align-items:flex-start;gap:12px;margin:0 0 16px;padding:12px 14px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf2)}',
       '.jor-libera-ic{flex:0 0 28px;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--n-sf);color:var(--n-tx2);box-shadow:inset 0 0 0 1.5px var(--n-bd2)}',
@@ -1505,8 +1558,12 @@
       if (ed) linha.appendChild(editorLink(chave, ck, ed));
       else if (lk) linha.appendChild(blocoLink(chave, ck, rotulo, lk));
       else if (!temArq) {
-        var bts = el('div', 'jor-anexo-bts');
-        if (opts.aceita) add(bts, entrada('Arquivo', aceitaTudo, false, 'jor-anexo-bt'));
+        var bts = el('div', 'jor-anexo-bts' + (opts.umBotao ? ' um' : ''));
+        if (opts.umBotao) {
+          // Linha compacta (04/12/2026): um Anexar só. O seletor do aparelho já oferece câmera, galeria e arquivos.
+          var um = entrada('Anexar', aceitaTudo, false, 'jor-anexo-bt jor-anexo-um'); um.setAttribute('role', 'button'); um.setAttribute('aria-label', 'Anexar: ' + rotulo);
+          bts.appendChild(um);
+        } else if (opts.aceita) add(bts, entrada('Arquivo', aceitaTudo, false, 'jor-anexo-bt'));
         else add(bts, entrada('Foto', 'image/*', true, 'jor-anexo-bt'), entrada('Arquivo', aceitaTudo, false, 'jor-anexo-bt'), entrada('Print', 'image/*', false, 'jor-anexo-bt'));
         if (opts.link) {   // colar o link = a mesma permissão do botão Arquivo (o link substitui o envio)
           var cl = el('button', 'jor-anexo-bt', 'Colar link'); cl.type = 'button'; cl.setAttribute('data-lk', 'colar'); cl.setAttribute('aria-label', 'Colar o link do Google Maps: ' + rotulo);
@@ -1773,6 +1830,11 @@
   }
   function subTitulo(txt, etiq) { var t = el('div', 'jor-sub-t'); t.appendChild(el('span', '', txt)); if (etiq) t.appendChild(etiq); return t; }
 
+  /** A recusa do PUT /venda em palavras. 403 com o kit no pedido: a recusa é de editar a venda, então a frase não fala só do valor. */
+  function erroDaVenda(r, pedido) {
+    if (r && r.status === 403 && pedido && pedido.kit !== undefined) return 'Você não pode alterar a venda deste cliente.';
+    return msgDe(r, 'Não consegui salvar agora.');
+  }
   /** O formulário do bloco "Você confirma". O formato do PUT /venda é o mesmo de sempre: valor, kit, prazo, nota, desconto e de 1 a 6 formas de pagamento. */
   /** Preencher: as sugestões da ficha para um formulário (sempre um objeto). */
   function sugs(form) { var f = O.ficha && O.ficha.sugestoes; return (f && f[form]) || {}; }
@@ -1846,7 +1908,7 @@
           return;
         }
         salvar.disabled = false;
-        var m = msgDe(r, 'Não consegui salvar agora.');
+        var m = erroDaVenda(r, pedido);
         // O 400 com `campo` (potencia, qtd, modelo): o recado vai para o campo do kit.
         if (kitEd && r.status === 400 && r.json && r.json.campo && kitEd.erroCampo(r.json.campo, m)) { info.textContent = ''; return; }
         info.textContent = m;
@@ -1880,7 +1942,44 @@
   // a etapa 3 o passo 4. O passo 2 fecha pela tela. Os ids não mudaram (p1, p3, p4, p5): o número sai da posição. Um 'p2' guardado vai para o p1.
 
   /** O "?" com a explicação longa no title (e no leitor de tela). */
-  function ajudaQ(txt) { var q = el('span', 'jor-q', '?'); q.title = txt; q.tabIndex = 0; q.setAttribute('role', 'img'); q.setAttribute('aria-label', 'Ajuda: ' + txt); return q; }
+  /**
+   * O "?" de ajuda (04/12/2026): um botão que abre um balão curto ao toque (o title não abre no celular).
+   * Fecha ao tocar de novo, ao tocar fora ou com Esc (o foco volta para o "?"). Um balão aberto por vez. Alvo de 44 px.
+   */
+  var Q_ABERTO = null; var Q_SEQ = 0;
+  function fecharAjuda(focar) {
+    var a = Q_ABERTO; if (!a) return; Q_ABERTO = null;
+    a.pop.hidden = true; a.b.setAttribute('aria-expanded', 'false');
+    if (focar && a.b.isConnected) a.b.focus();
+  }
+  function ouvirAjuda() {
+    if (O.qOuvindo) return; O.qOuvindo = true;
+    document.addEventListener('click', function (e) { if (Q_ABERTO && !Q_ABERTO.w.contains(e.target)) fecharAjuda(false); });
+    document.addEventListener('keydown', function (e) { if (Q_ABERTO && e.key === 'Escape') { e.preventDefault(); fecharAjuda(true); } });
+  }
+  function ajudaQ(txt) {
+    var w = el('span', 'jor-q-w');
+    var q = el('button', 'jor-q'); q.type = 'button';
+    q.appendChild(el('span', 'jor-q-c', '?'));
+    var id = 'jor-qp-' + (++Q_SEQ);
+    var pop = el('span', 'jor-q-pop', txt); pop.id = id; pop.hidden = true; pop.setAttribute('role', 'note');
+    q.setAttribute('aria-label', 'Ajuda'); q.setAttribute('aria-expanded', 'false'); q.setAttribute('aria-controls', id); q.setAttribute('aria-describedby', id);
+    q.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (Q_ABERTO && Q_ABERTO.b === q) { fecharAjuda(false); return; }
+      fecharAjuda(false); ouvirAjuda();
+      pop.hidden = false; q.setAttribute('aria-expanded', 'true'); Q_ABERTO = { b: q, pop: pop, w: w };
+      // O balão nunca sai da tela: mede e encosta na borda que sobrar.
+      pop.style.left = '';
+      try {
+        var r = pop.getBoundingClientRect(); var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+        if (vw && r.right > vw - 8) pop.style.left = (parseFloat(getComputedStyle(pop).left) - (r.right - (vw - 8))) + 'px';
+        else if (r.left < 8) pop.style.left = (parseFloat(getComputedStyle(pop).left) + (8 - r.left)) + 'px';
+      } catch (er) { /* sem medida */ }
+    });
+    w.appendChild(q); w.appendChild(pop);
+    return w;
+  }
   /** Texto só para o leitor de tela. */
   function srTxt(t) { var s = el('span', '', t); s.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap'; return s; }
   function juntar(l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; }
@@ -2567,10 +2666,30 @@
     if (pend.length) out.push('o pendente do passo 1 (' + juntar(pend) + ')');
     return out;
   }
-  /** "Para concluir, falta:" e uma etiqueta vermelha por item (o que a api exige). */
-  function fraseFalta(txt, itens) {
+  /** O bloco do passo 1 onde se resolve cada frase do rodapé (o atalho leva até ele). */
+  var FALTA_BLOCO = {
+    'confirmar a venda': 'venda', 'o prazo prometido': 'venda', 'ligar a proposta aceita': 'venda',
+    'responder se tem financiamento': 'documentos', 'a proposta de banco': 'documentos', 'documentos e fotos do cliente': 'documentos', 'o excedente': 'documentos',
+    'confirmar os dados do cliente': 'cliente',
+    'gerar o contrato ou anexar o feito fora': 'papeis', 'gerar a procuração': 'papeis', 'gerar o contrato de novo (os dados mudaram)': 'papeis', 'gerar a procuração de novo (os dados mudaram)': 'papeis',
+  };
+  function blocoDaFalta(t) { return FALTA_BLOCO[t] || (/^o pendente do passo 1/.test(t) ? 'documentos' : null); }
+  /**
+   * "Para concluir, falta:" e um item por pendência (o que a api exige). Com `alvo(t)` devolvendo uma função, o item é um atalho:
+   * tocar abre o bloco e rola até ele. Sem atalho, é só texto (sem cara de botão).
+   */
+  function fraseFalta(txt, itens, alvo) {
     var f = el('div', 'jor-portao-frase'); f.appendChild(el('span', '', txt));
-    var ul = el('ul', 'jor-pe-falta'); itens.forEach(function (t) { ul.appendChild(el('li', '', t.charAt(0).toUpperCase() + t.slice(1))); });
+    var ul = el('ul', 'jor-pe-falta');
+    itens.forEach(function (t) {
+      var rot = t.charAt(0).toUpperCase() + t.slice(1); var ir = alvo ? alvo(t) : null;
+      var li = el('li', ir ? 'at' : 'tx');
+      if (ir) {
+        var b = el('button', 'jor-pe-at'); b.type = 'button'; b.appendChild(el('span', '', rot)); b.appendChild(el('span', 'jor-pe-seta', '›'));
+        b.setAttribute('aria-label', rot + ': ir até lá'); b.addEventListener('click', ir); li.appendChild(b);
+      } else li.textContent = rot;
+      ul.appendChild(li);
+    });
     f.appendChild(ul); return f;
   }
   /** Quem pode concluir a etapa: `conclui_por` (nomes, que a api manda) ou, sem ele, os donos da etapa. */
@@ -2593,7 +2712,7 @@
       // Passo 2 (o p3): fecha pelos itens, aqui na tela. O passo 1 fecha a etapa 1 da api, como os outros.
       var falta = faltaDoP3(d);
       var ja = etapaFeita(e, atual);
-      barra.appendChild(falta.length && !ja ? fraseFalta('Para seguir, falta:', falta) : el('p', 'jor-portao-frase', ja ? 'Passo concluído.' : 'Tudo pronto neste passo.'));
+      barra.appendChild(falta.length && !ja ? fraseFalta('Para seguir, falta:', falta, function () { return function () { irPara('jor-s-assinados'); }; }) : el('p', 'jor-portao-frase', ja ? 'Passo concluído.' : 'Tudo pronto neste passo.'));
       if (prox) {
         var b1 = btn(prox.feito || ja ? 'Ir para ' + irProx : 'Concluir e ir para ' + irProx, prox.feito || ja ? 'jor-btn-grande' : 'jor-btn-pri jor-btn-grande', function () { irAba(prox.id); });
         b1.disabled = !!falta.length && !ja; barra.appendChild(b1);
@@ -2611,7 +2730,8 @@
     var pode = podeLista.indexOf(e.n) >= 0 && e.falta === 0;
     // Botão cinza sempre com o motivo escrito ao lado: o que falta, ou (tudo pronto, sem permissão) quem conclui este passo.
     var frase = null;
-    if (e.falta > 0) frase = fraseFalta('Para concluir, falta:', faltaE.length ? faltaE : [plural(e.falta, 'item', 'itens')]);
+    var atalho = p.id === 'p1' ? function (t) { var k = blocoDaFalta(t); return k ? function () { abrirBloco(k); } : null; } : null;
+    if (e.falta > 0) frase = fraseFalta('Para concluir, falta:', faltaE.length ? faltaE : [plural(e.falta, 'item', 'itens')], atalho);
     else if (pode) frase = el('p', 'jor-portao-frase', 'Tudo pronto para concluir.');
     else { var qc = quemConclui(e); frase = el('p', 'jor-portao-frase', qc.length ? 'Tudo pronto. Quem conclui este passo: ' + juntar(qc) + '.' : 'Tudo pronto. Você não tem permissão para concluir este passo.'); }
     frase.id = 'jor-pe-motivo'; barra.appendChild(frase);
@@ -3325,12 +3445,12 @@
 
   // ── Documentos do cliente: o pedido e o anexo na mesma linha ───────────────────────────────────────────────
   var PEDIDOS = [
-    { chave: 'pedido_cnh', item: 'documento', rot: 'CNH ou identidade', msg: 'CNH ou identidade', slots: ['documento', 'documento_titular', 'documento_titular_uc'] },
-    { chave: 'pedido_conta_luz', item: 'conta_luz', rot: 'Conta de luz', msg: 'Conta de luz', slots: ['conta_luz'] },
-    { chave: 'pedido_fachada', item: 'fachada', rot: 'Foto da fachada', msg: 'Foto da fachada da casa', slots: ['fachada'] },
-    { chave: 'pedido_padrao', item: 'padrao', rot: 'Foto do padrão de entrada', msg: 'Foto do padrão de entrada', slots: ['padrao'] },
-    { chave: 'pedido_disjuntor', item: 'disjuntor', rot: 'Foto do disjuntor do padrão', msg: 'Foto do disjuntor do padrão', slots: ['disjuntor'] },
-    { chave: 'pedido_medidor', item: 'medidor', rot: 'Foto do medidor (relógio de luz)', msg: 'Foto do medidor (relógio de luz)', slots: ['medidor'] },
+    { chave: 'pedido_cnh', item: 'documento', rot: 'CNH ou identidade', curto: 'CNH ou identidade', msg: 'CNH ou identidade', slots: ['documento', 'documento_titular', 'documento_titular_uc'] },
+    { chave: 'pedido_conta_luz', item: 'conta_luz', rot: 'Conta de luz', curto: 'Conta de luz', msg: 'Conta de luz', slots: ['conta_luz'] },
+    { chave: 'pedido_fachada', item: 'fachada', rot: 'Foto da fachada', curto: 'Fachada', foto: true, msg: 'Foto da fachada da casa', slots: ['fachada'] },
+    { chave: 'pedido_padrao', item: 'padrao', rot: 'Foto do padrão de entrada', curto: 'Padrão', foto: true, msg: 'Foto do padrão de entrada', slots: ['padrao'] },
+    { chave: 'pedido_disjuntor', item: 'disjuntor', rot: 'Foto do disjuntor do padrão', curto: 'Disjuntor', foto: true, msg: 'Foto do disjuntor do padrão', slots: ['disjuntor'] },
+    { chave: 'pedido_medidor', item: 'medidor', rot: 'Foto do medidor (relógio de luz)', curto: 'Medidor', foto: true, msg: 'Foto do medidor (relógio de luz)', slots: ['medidor'] },
   ];
   function recebido(d, p) { return p.slots.some(function (s) { return !!(d.slots && d.slots[s]); }); }
   function docRecebido(d, p) { if (pendentesDe(d).some(function (i) { return i.chave === p.item; })) return false; var x = itensDe(d, [p.item]).filter(function (i) { return i.bloco === 'documentos' || i.bloco === 'fotos'; })[0]; return (x && !!x.feito) || recebido(d, p); }
@@ -3401,16 +3521,20 @@
     });
     return seq.then(function () { if (fila.length) releia(); });
   }
-  /** Uma linha do passo 1: o nome, a situação em uma palavra (Falta, Pedido em dd/mm, Recebido) e o anexo com Trocar e Apagar. */
+  /**
+   * Uma linha do passo 1 (04/12/2026, compacta): o nome curto, a situação em uma palavra (Falta, Pedido em dd/mm, Recebido) e um Anexar.
+   * Anexado: a miniatura com Trocar e Apagar. As 4 fotos usam o mesmo, em grade 2 x 2 (classe jor-ft).
+   */
   function linhaDoc(d, p) {
     var rec = docRecebido(d, p); var ped = (d.pedidos && d.pedidos[p.chave]) || null; var slot = slotDoc(d, p);
-    var row = el('div', 'jor-doc');
+    var row = el('div', 'jor-doc jor-dl' + (p.foto ? ' jor-ft' : '') + (rec ? ' tem' : ''));
+    row.setAttribute('data-doc', p.item);
     if (!rec) marcaFalta(row, 'ob');   // os 6 do cliente travam o passo 1 (faltaDoP1)
-    var info = el('div'); info.appendChild(el('span', 'jor-doc-nome', p.rot));
+    var info = el('div', 'jor-dl-info'); var nm = el('span', 'jor-doc-nome', p.curto || p.rot); if (p.curto && p.curto !== p.rot) nm.title = p.rot; info.appendChild(nm);
     var est = el('div', 'jor-doc-est');
     est.appendChild(el('span', 'st ' + (rec ? 'st-ok' : ped ? 'st-ped' : 'st-falta'), rec ? 'Recebido' : ped ? 'Pedido' + (ped.em ? ' em ' + dataCurta(ped.em) : '') : 'Falta'));
     info.appendChild(est); row.appendChild(info);
-    row.appendChild(anexoDoSlot(slot, p.rot, rec));
+    row.appendChild(anexoDoSlot(slot, p.rot, rec, { umBotao: true }));
     if (O.lendo && O.lendo.slot === slot && O.lendo.card === String(O.card)) {
       var ld = el('p', 'jor-lendo'); ld.setAttribute('role', 'status'); ld.appendChild(el('i')); ld.appendChild(document.createTextNode('Lendo o documento…')); row.appendChild(ld);
     }
@@ -3492,7 +3616,9 @@
     // Os documentos: sempre os 6 do cliente; o excedente só com Sim; os do financiamento são extras, opcionais.
     var stc = subTitulo('Do cliente', ajudaQ('A IA lê cada documento assim que ele chega e preenche o Resumo.'));
     b.appendChild(stc);
-    var lista = el('div', 'jor-docs-l'); PEDIDOS.forEach(function (p) { lista.appendChild(linhaDoc(d, p)); }); b.appendChild(lista);
+    var lista = el('div', 'jor-docs-l'); PEDIDOS.filter(function (p) { return !p.foto; }).forEach(function (p) { lista.appendChild(linhaDoc(d, p)); }); b.appendChild(lista);
+    b.appendChild(subTitulo('Fotos do local'));
+    var gf = el('div', 'jor-fotos-g'); PEDIDOS.filter(function (p) { return p.foto; }).forEach(function (p) { gf.appendChild(linhaDoc(d, p)); }); b.appendChild(gf);
     // O que o cliente já tem assinado ou orçado: opcional aqui, e a IA tira dele a ficha e a venda.
     var opcLidos = DOCS_LIDOS_OPC.filter(function (o) { return !(o.slot === 'orcamento' && !vendaDe(d).vede); });   // o orçamento tem preço: só quem vê o valor
     // O contrato e a procuração assinados moram só no passo 2 (04/12/2026).
@@ -3524,11 +3650,20 @@
     var faltam = PEDIDOS.filter(function (p) { return !docRecebido(d, p); });
     var excFalta = d.excedente === 'sim' && !temSlot(d, 'conta_luz_beneficiaria');
     var nomes = faltam.map(function (p) { return p.rot; }); if (excFalta) nomes.push('Conta do excedente');
-    var t = el('div', 'jor-mandar-t'); t.appendChild(el('b', '', 'Mandar a lista ao cliente'));
-    if (!nomes.length) { t.appendChild(el('span', 'jor-pe-ok', 'Tudo recebido')); box.appendChild(t); return box; }
-    t.appendChild(etq('Falta ' + nomes.length, 'fo'));
-    t.appendChild(ajudaQ('Quem envia é você, pela sua conversa com o cliente. O que for na lista fica marcado como pedido.'));
-    box.appendChild(t);
+    var TIT = 'Mandar a lista de documentos ao cliente';
+    if (!nomes.length) { var t0 = el('div', 'jor-mandar-t'); t0.appendChild(el('b', '', TIT)); t0.appendChild(el('span', 'jor-pe-ok', 'Tudo recebido')); box.appendChild(t0); return box; }
+    // Recolhido por padrão (04/12/2026): uma linha que abre a lista e a mensagem pronta.
+    var aberta = O.listaAberta === String(O.card);
+    box.className = 'jor-mandar jor-mandar-rec' + (aberta ? ' aberta' : '');
+    var bt = el('button', 'jor-mandar-bt'); bt.type = 'button'; bt.setAttribute('aria-expanded', aberta ? 'true' : 'false'); bt.setAttribute('aria-controls', 'jor-mandar-c');
+    var tx = el('span', 'jor-mandar-tx'); tx.appendChild(el('b', '', TIT)); tx.appendChild(el('span', 'jor-mandar-res', plural(nomes.length, 'item', 'itens') + ' para pedir'));
+    add(bt, tx, el('span', 'jor-mandar-ab'));
+    bt.addEventListener('click', function () { O.listaAberta = aberta ? null : String(O.card); var y = bt.getBoundingClientRect().top; desenharObra(); var nb = document.querySelector('.jor-mandar-bt'); if (nb) { nb.focus({ preventScroll: true }); var dy = nb.getBoundingClientRect().top - y; if (dy) window.scrollBy(0, dy); } });
+    box.appendChild(bt);
+    if (!aberta) return box;
+    var corpo = el('div', 'jor-mandar-c'); corpo.id = 'jor-mandar-c'; box.appendChild(corpo);
+    var t = el('p', 'jor-mandar-q'); t.appendChild(document.createTextNode('Quem envia é você, pela sua conversa com o cliente. O que for na lista fica marcado como pedido.')); corpo.appendChild(t);
+    var fora = box; box = corpo;
     var ul = el('ul', 'jor-vai'); nomes.forEach(function (x) { ul.appendChild(el('li', '', x)); }); box.appendChild(ul);
     var txt = mensagemPedido(d, faltam, excFalta); var tel = telefoneWa(d);
     var pre = el('pre', 'jor-ped-msg', txt); pre.hidden = true;
@@ -3541,7 +3676,7 @@
     if (!tel) ac.appendChild(el('p', 'jor-nota', 'Sem telefone do cliente: só dá para copiar.'));
     if ((d.excedente !== 'sim' && d.excedente !== 'nao') || !tipoFin(d)) ac.appendChild(el('p', 'jor-nota', 'Responda as duas perguntas antes, para a lista sair completa.'));
     box.appendChild(ac); box.appendChild(pre);
-    return box;
+    return fora;
   }
   /** As contas do excedente, a conferência do CPF e o pedido de troca de titularidade. */
   function blocoExcedente(c, d, et) {
@@ -3616,22 +3751,23 @@
     return raiz;
   }
   /** O anexo de um item da linha de documentos: um arquivo (o anexo comum) ou, nos itens com vários, um bloco por arquivo e o botão de somar outro. */
-  function anexoDoSlot(slot, rot, tem) {
-    if (!slotVarios(slot)) return anexo(slot, rot, tem, { compacto: true });
+  function anexoDoSlot(slot, rot, tem, extra) {
+    var um = !!(extra && extra.umBotao);
+    if (!slotVarios(slot)) return anexo(slot, rot, tem, { compacto: true, umBotao: um });
     var CK_NOVO = slot + '#novo';
     var raiz = el('div', 'jor-anexos');
     var esperou = false;
     function pinta() {
       raiz.replaceChildren();
       // O quadro pode chegar dizendo que o item não aceita vários (api antiga): volta ao anexo comum, sem o botão de somar.
-      if (!slotVarios(slot)) { raiz.appendChild(anexo(slot, rot, tem, { compacto: true })); return; }
+      if (!slotVarios(slot)) { raiz.appendChild(anexo(slot, rot, tem, { compacto: true, umBotao: um })); return; }
       var st = quadroDoCard();
       var lista = (st && !st.carregando && st.docs && Array.isArray(st.docs.arquivos)) ? st.docs.arquivos.filter(function (a) { return a && a.slot === slot; }) : null;
       if (lista === null && tem && !esperou) { esperou = true; quadroPronto(raiz).then(function () { if (raiz.isConnected) pinta(); }); }
       if (lista === null && tem) { raiz.appendChild(el('p', 'jor-nota', 'Carregando…')); return; }
       // Sem arquivo do card: o anexo comum, com Foto, Arquivo e Print.
       if (!lista || !lista.length) {
-        raiz.appendChild(anexo(slot, rot, tem, { compacto: true }));
+        raiz.appendChild(anexo(slot, rot, tem, { compacto: true, umBotao: um }));
         // Frente que veio do dossiê da proposta (só leitura): o verso se soma pelo card, então o botão aparece logo abaixo.
         var fora = tem ? arquivoDoSlot(slot) : null;
         if (fora && fora.fora) maisArquivo();
@@ -3652,12 +3788,12 @@
   /** Uma linha de documento sem pedido: nome, situação e o anexo. `opcional`: sem arquivo diz "Opcional" em vez de "Falta". */
   function linhaSlot(d, slot, rot, opcional) {
     var tem = temSlot(d, slot);
-    var row = el('div', 'jor-doc');
+    var row = el('div', 'jor-doc jor-dl' + (tem ? ' tem' : ''));
     if (!tem) marcaFalta(row, opcional ? 'op' : 'ob');
-    var info = el('div'); info.appendChild(el('span', 'jor-doc-nome', rot));
+    var info = el('div', 'jor-dl-info'); info.appendChild(el('span', 'jor-doc-nome', rot));
     var est = el('div', 'jor-doc-est'); est.appendChild(el('span', 'st ' + (tem ? 'st-ok' : opcional ? 'st-opc' : 'st-falta'), tem ? 'Recebido' : opcional ? 'Opcional' : 'Falta')); info.appendChild(est);
     row.appendChild(info);
-    row.appendChild(anexoDoSlot(slot, rot, tem));
+    row.appendChild(anexoDoSlot(slot, rot, tem, { umBotao: true }));
     if (O.lendo && O.lendo.slot === slot && O.lendo.card === String(O.card)) {
       var ld = el('p', 'jor-lendo'); ld.setAttribute('role', 'status'); ld.appendChild(el('i')); ld.appendChild(document.createTextNode('Lendo o documento…')); row.appendChild(ld);
     }
@@ -4038,6 +4174,8 @@
       return { ok: false, erro: m };
     });
   }
+  /** Quem pode abrir a cópia guardada: `pode.ver_papel[tipo]` da api. Sem o campo (servidor antigo), pode, como antes. */
+  function podeVerPapel(d, tipo) { var vp = d && d.pode && d.pode.ver_papel; return !(vp && typeof vp === 'object' && vp[tipo] === false); }
   /** Gerar de novo: substitui a cópia guardada. Sempre com confirmação, porque o cliente pode já ter a anterior. */
   function gerarDeNovo(tipo, botao) {
     var oq = OQ_PAPEL[tipo]; var fem = tipo === 'procuracao';
@@ -4079,7 +4217,7 @@
     } else {
       // Papel de antes da cópia guardada (`guardado: false`): não há o que ver; o caminho é gerar de novo.
       var semCopia = gp.guardado === false;
-      var v = semCopia ? null : btn('Ver e imprimir', '', function () { verPapel(tipo, v); }); if (v) v.setAttribute('aria-label', 'Ver e imprimir ' + OQ_PAPEL[tipo] + ' guardad' + (fem ? 'a' : 'o'));
+      var v = semCopia || !podeVerPapel(d, tipo) ? null : btn('Ver e imprimir', '', function () { verPapel(tipo, v); }); if (v) v.setAttribute('aria-label', 'Ver e imprimir ' + OQ_PAPEL[tipo] + ' guardad' + (fem ? 'a' : 'o'));
       var en = btn('Enviar ao cliente', '', function () { enviarPapel(d, tipo); }); en.setAttribute('aria-label', 'Enviar ao cliente: ' + rot);
       if (velho) { en.disabled = true; en.title = 'Gere de novo antes de enviar: ' + minus(TXT_DESAT) + '.'; en.setAttribute('aria-describedby', avId); }
       if (!o.resumo) {
@@ -4104,11 +4242,36 @@
     if (papelVelho(d, 'contrato') || papelVelho(d, 'procuracao')) negar(b, 'Gere de novo o papel desatualizado antes de enviar.');
     return b;
   }
+  /**
+   * Ainda não dá para gerar e nada saiu (04/12/2026): o bloco vira uma linha com o motivo e os atalhos.
+   * Ele abre sozinho quando a venda e o cliente forem confirmados (a tela é redesenhada a cada mudança).
+   */
+  function contratoEspera(d) {
+    var gp = d.papeis || {};
+    if (gp.contrato || gp.procuracao || temSlot(d, 'contrato_externo')) return false;
+    if (O.foraAberto || (O.faltaGerar && O.faltaGerar.card === String(O.card)) || (O.papelMsg && O.papelMsg.card === String(O.card))) return false;
+    return !!motivoGerar(d);
+  }
+  function linhaContratoEspera(b, d) {
+    var semPerm = !d.pode || !d.pode.gerar_papeis;
+    var fv = !vendaConfirmada(d), fc = !clienteConfirmado(d);
+    var txt = semPerm ? 'Você não tem permissão para gerar o contrato e a procuração.'
+      : 'Confirme ' + (fv && fc ? 'a venda e o cliente' : fv ? 'a venda fechada' : 'o nome e o endereço do cliente') + ' para gerar.';
+    var w = el('div', 'jor-pap-esp');
+    var mo = el('p', 'jor-pap-esp-t', txt); mo.id = 'jor-mot-gerar'; w.appendChild(mo);
+    var ac = el('div', 'jor-pap-esp-ac');
+    // O contrato feito fora não depende da venda confirmada: a porta continua a um toque. Ele tem preço: só quem vê o valor.
+    if (vendaDe(d).vede) ac.appendChild(btn('Tenho um contrato feito fora', 'jor-btn-link', function () { O.foraAberto = true; desenharObra(); setTimeout(function () { irPara('jor-s-papeis'); }, 0); }));
+    if (ac.firstChild) w.appendChild(ac);
+    b.appendChild(w);
+  }
   function blocoContrato(c, d, et) {
     var b = secao('Contrato e procuração', itensPorChave(et, CHAVES_P1.papeis));
     b.id = 'jor-s-papeis'; b.tabIndex = -1;
-    // O cadastro que vai no contrato e na procuração (RG, estado civil, titular da conta): os nós do quadro de documentos.
-    b.appendChild(subTitulo('Cadastro do contrato', ajudaQ('A IA lê os documentos anexados e preenche o resto do cadastro que vai no contrato e na procuração (RG, estado civil, titular da conta). Confira antes de gerar.')));
+    if (contratoEspera(d)) { linhaContratoEspera(b, d); c.appendChild(b); return; }
+    // O cadastro que vai no contrato e na procuração (CPF ou CNPJ, endereço, conta de luz): os nós do quadro de documentos.
+    // O quadro mostra o cadastro inteiro (RG, estado civil...), mas os modelos só imprimem nome, CPF ou CNPJ, endereço e conta de luz: a ajuda diz isso.
+    b.appendChild(subTitulo('Cadastro do cliente', ajudaQ('A IA lê os documentos anexados e preenche este cadastro. O contrato e a procuração usam o nome, o CPF ou CNPJ, o endereço e a conta de luz (UC e concessionária). Confira antes de gerar.')));
     var ll = linhaLendo(d); if (ll) b.appendChild(ll);
     emprestar(b, ['topo', 'acoes', 'msg', 'pn', 'pes']);
     var motivo = motivoGerar(d); var mid = 'jor-mot-gerar';
@@ -4116,7 +4279,7 @@
     // Porta 1: gerar aqui.
     var p1 = el('section', 'jor-porta'); p1.setAttribute('aria-labelledby', 'jor-porta1-t');
     var h1 = el('h4', '', 'Gerar na plataforma'); h1.id = 'jor-porta1-t'; p1.appendChild(h1);
-    p1.appendChild(el('p', 'jor-porta-d', 'Com a venda fechada e o cadastro acima.'));
+    p1.appendChild(el('p', 'jor-porta-d', 'Sai com o nome, o CPF ou CNPJ e o endereço do cliente, e com o valor, o pagamento, o kit e o prazo da venda fechada.'));
     // O servidor recusou (409, 413 ou outro): a frase dele, com o caminho para o que falta.
     var fg = O.faltaGerar && O.faltaGerar.card === String(O.card) ? O.faltaGerar : null;
     if (fg) {
@@ -4139,7 +4302,10 @@
     }
     p1.appendChild(lp);
     var dj = botaoDoisJuntos(d); if (dj) { var lj = el('div', 'jor-pp-dois'); lj.appendChild(dj); p1.appendChild(lj); }
-    if (d.papeis && (d.papeis.contrato || d.papeis.procuracao)) p1.appendChild(el('p', 'jor-porta-d', telefoneWa(d) ? 'Enviar ao cliente abre o WhatsApp com a mensagem. Salve o PDF em Ver e imprimir e anexe na conversa.' : 'Sem telefone do cliente: Enviar ao cliente copia a mensagem. Salve o PDF em Ver e imprimir e anexe na conversa.'));
+    if (d.papeis && (d.papeis.contrato || d.papeis.procuracao)) {
+      var vePdf = podeVerPapel(d, 'contrato') || podeVerPapel(d, 'procuracao');
+      p1.appendChild(el('p', 'jor-porta-d', (telefoneWa(d) ? 'Enviar ao cliente abre o WhatsApp com a mensagem.' : 'Sem telefone do cliente: Enviar ao cliente copia a mensagem.') + (vePdf ? ' Salve o PDF em Ver e imprimir e anexe na conversa.' : ' Peça o PDF a quem pode ver os papéis e anexe na conversa.')));
+    }
     portas.appendChild(p1);
     // Porta 2: o contrato que já foi feito fora (vários arquivos). Ele tem preço: só quem vê o valor anexa.
     var p2 = el('section', 'jor-porta'); p2.setAttribute('aria-labelledby', 'jor-porta2-t');
@@ -4518,7 +4684,7 @@
     var d = O.dados; var et = d.etapas[1];
     // Chega pronto (04/12/2026): o que foi gerado ou anexado no passo 1, com Ver e imprimir e Enviar ao cliente, e a venda fechada para ler.
     resumoParaAssinar(c, d);
-    c.appendChild(subTitulo('Devolvidos assinados'));
+    var sa = subTitulo('Devolvidos assinados'); sa.id = 'jor-s-assinados'; sa.tabIndex = -1; c.appendChild(sa);
     var gs = el('div', 'jor-fotos');
     gs.appendChild(cartaoAnexo(d, et, 'contrato_assinado', 'Contrato assinado', 'contrato_assinado'));
     gs.appendChild(cartaoAnexo(d, et, 'procuracao', 'Procuração assinada', 'procuracao'));

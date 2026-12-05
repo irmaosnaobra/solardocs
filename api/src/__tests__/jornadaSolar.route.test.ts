@@ -2469,3 +2469,125 @@ describe('papel guardado, desatualizado, trava do servidor e `campo` do erro (04
     expect(h.priv.get('vendasolar/304.jornada.json')).toBeUndefined();
   });
 });
+
+describe('papel: o que entra na impressão digital e quem vê o papel (`pode.ver_papel`, 04/12/2026)', () => {
+  const liga = async (): Promise<void> => {
+    const { assinarLigacao } = await import('../services/gerador/vendaSolarHub');
+    const lig = { proposta: 'P1', venda: null, por: 'nilce', em: AGORA };
+    h.linhas.set('venda_solar:304', { updated_at: 'v', value: { ...lig, sig: assinarLigacao(304, lig) } });
+  };
+  const VENDA = { valor_centavos: 3890000, pagamento: [{ forma: 'pix', valor_centavos: 3890000, obs: '' }], prazo_prometido: 'x' };
+  const KIT = { placas: { qtd: 10, modelo: 'Jinko Tiger', potencia_w: 550 }, inversor: { qtd: 2, modelo: 'SAJ 5K' } };
+  const cadastro = () => { h.cad = { nome: 'Marcos Andrade', cpf_cnpj: '52998224725', endereco: 'Rua A, 10', bairro: 'Centro', cidade: 'Uberlândia', uf: 'MG', cep: '38400000', unidade_consumidora: '3012345678', endereco_ponto: 'Rua A, 10' }; };
+  const PAPEL = '/jornada-solar/obra/304/papel';
+  const preparar = async (): Promise<void> => {
+    semear(304); await liga(); cadastro();
+    expect((await put('/jornada-solar/obra/304/venda', VENDA)).status).toBe(200);
+    await confirmarVenda();
+  };
+  const desat = async (tipo: string): Promise<boolean> => (await get(`${PAPEL}/${tipo}`, GIOVANNA)).body.desatualizado;
+  const obraDesat = async () => (await obra(304, GIOVANNA)).body.papeis;
+
+  it('(1) telefone e e-mail não são impressos por nenhum modelo: mudar só eles NÃO deixa o contrato nem a procuração (modelos 1, 2 e 3) desatualizados', async () => {
+    await preparar();
+    for (const modelo of [1, 2, 3]) {
+      expect((await post(PAPEL, { tipo: 'procuracao', modelo }, GIOVANNA)).status).toBe(200);
+      expect((await post(PAPEL, { tipo: 'contrato' }, GIOVANNA)).status).toBe(200);
+      h.cad.telefone = '34999990000'; h.cad.email = 'novo@exemplo.com';
+      h.cad.nacionalidade = 'brasileiro'; h.cad.rep_nome = 'Alguém'; h.cad.rep_cpf = '11144477735';
+      expect(await desat('procuracao'), `modelo ${modelo}`).toBe(false);
+      expect(await desat('contrato'), `modelo ${modelo}`).toBe(false);
+      const p = await obraDesat();
+      expect(p.procuracao.desatualizado).toBe(false);
+      expect(p.contrato.desatualizado).toBe(false);
+      delete h.cad.telefone; delete h.cad.email; delete h.cad.nacionalidade; delete h.cad.rep_nome; delete h.cad.rep_cpf;
+    }
+  });
+
+  it('(1) o que é impresso continua marcando: nome, endereço, valor, pagamento e kit (contrato); nome, endereço, CPF e UC (procuração)', async () => {
+    await preparar();
+    expect((await post(PAPEL, { tipo: 'procuracao', modelo: 1 }, GIOVANNA)).status).toBe(200);
+    expect((await post(PAPEL, { tipo: 'contrato' }, GIOVANNA)).status).toBe(200);
+    const muda = async (mut: () => void, desfaz: () => void, quais: { c: boolean; p: boolean }, rotulo: string) => {
+      mut();
+      expect(await desat('contrato'), `${rotulo} contrato`).toBe(quais.c);
+      expect(await desat('procuracao'), `${rotulo} procuração`).toBe(quais.p);
+      desfaz();
+      expect(await desat('contrato'), `${rotulo} volta contrato`).toBe(false);
+      expect(await desat('procuracao'), `${rotulo} volta procuração`).toBe(false);
+    };
+    for (const [campo, novo, quais] of [
+      ['nome', 'Marcos Andrade Junior', { c: true, p: true }],
+      ['endereco', 'Rua B, 20', { c: true, p: true }],
+      ['bairro', 'Fundinho', { c: true, p: true }],
+      ['cpf_cnpj', '11144477735', { c: true, p: true }],
+      ['cep', '38400999', { c: false, p: true }],         // o contrato não imprime o CEP
+      ['unidade_consumidora', '999', { c: false, p: true }], // a UC é da procuração
+      ['endereco_ponto', 'Rua C, 30', { c: true, p: false }], // o endereço da usina é do contrato
+    ] as const) {
+      const velho = h.cad[campo];
+      await muda(() => { h.cad[campo] = novo; }, () => { h.cad[campo] = velho; }, quais, campo);
+    }
+    // valor, pagamento e kit mudam só o contrato
+    const V2 = { ...VENDA, valor_centavos: 4000000, pagamento: [{ forma: 'pix', valor_centavos: 4000000, obs: '' }] };
+    expect((await put('/jornada-solar/obra/304/venda', V2, GIOVANNA)).status).toBe(200);
+    expect(await desat('contrato')).toBe(true); expect(await desat('procuracao')).toBe(false);
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, pagamento: [{ forma: 'boleto', valor_centavos: 3890000, obs: '' }] }, GIOVANNA)).status).toBe(200);
+    expect(await desat('contrato')).toBe(true);   // só a forma de pagamento mudou
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT }, GIOVANNA)).status).toBe(200);
+    expect(await desat('contrato')).toBe(true);
+    expect(await desat('procuracao')).toBe(false);
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: null, inversor: null } }, GIOVANNA)).status).toBe(200);
+    expect(await desat('contrato')).toBe(false);
+  });
+
+  it('(1) procuração modelo 3 não imprime CEP nem UC: mudar os dois não marca; os modelos 1 e 2 marcam', async () => {
+    await preparar();
+    expect((await post(PAPEL, { tipo: 'procuracao', modelo: 3 }, GIOVANNA)).status).toBe(200);
+    h.cad.cep = '38400999'; h.cad.unidade_consumidora = '999';
+    expect(await desat('procuracao')).toBe(false);
+    h.cad.nome = 'Outro Nome';
+    expect(await desat('procuracao')).toBe(true);
+    h.cad.nome = 'Marcos Andrade'; h.cad.cep = '38400000'; h.cad.unidade_consumidora = '3012345678';   // a confirmação do endereço leva o CEP: volta ao confirmado antes de gerar
+    for (const modelo of [1, 2]) {
+      expect((await post(PAPEL, { tipo: 'procuracao', modelo }, GIOVANNA)).status).toBe(200);
+      expect(await desat('procuracao'), `modelo ${modelo}`).toBe(false);
+      h.cad.cep = '38400111';
+      expect(await desat('procuracao'), `modelo ${modelo}`).toBe(true);
+      h.cad.cep = '38400000';
+    }
+  });
+
+  it('(2) `pode.ver_papel` segue a regra do GET /papel/:tipo: contrato e recibo só para quem vê o valor, procuração para quem vê a obra', async () => {
+    await preparar();
+    const ver = async (auth: string) => (await obra(304, auth)).body.pode.ver_papel;
+    // dinheiro aberto (padrão): todo mundo vê o valor
+    for (const a of [NILCE, GIOVANNA, THIAGO, DIEGO]) expect(await ver(a), a).toEqual({ contrato: true, procuracao: true, recibo: true });
+    await fecharDinheiro();
+    expect(await ver(DIEGO)).toEqual({ contrato: false, procuracao: true, recibo: false });
+    for (const a of [GIOVANNA, THIAGO, NILCE]) expect(await ver(a), a).toEqual({ contrato: true, procuracao: true, recibo: true });   // ADM, Giovanna e a vendedora
+    // a flag e o GET /papel dizem a mesma coisa, para cada pessoa e cada papel
+    for (const t of ['contrato', 'procuracao']) expect((await post(PAPEL, t === 'contrato' ? { tipo: t } : { tipo: t, modelo: 1 }, GIOVANNA)).status).toBe(200);
+    expect((await post(PAPEL, { tipo: 'recibo', recibo: { numero: '1/2026', pagamentos: [{ forma: 'pix', data: '2026-11-05', valor_centavos: 1167000 }] } }, GIOVANNA)).status).toBe(200);
+    for (const a of [NILCE, GIOVANNA, THIAGO, DIEGO]) {
+      const flags = await ver(a);
+      for (const t of ['contrato', 'procuracao', 'recibo'] as const) expect((await get(`${PAPEL}/${t}`, a)).status === 200, `${a} ${t}`).toBe(flags[t]);
+    }
+  });
+
+  it('(2) quem tem `pode.gerar_papeis` sempre tem `ver_papel.contrato` (com o dinheiro aberto ou fechado)', async () => {
+    await preparar();
+    for (const fechado of [false, true]) {
+      if (fechado) await fecharDinheiro();
+      for (const a of [NILCE, GIOVANNA, THIAGO, DIEGO]) {
+        const p = (await obra(304, a)).body.pode;
+        if (p.gerar_papeis) expect(p.ver_papel.contrato, `${a} fechado=${fechado}`).toBe(true);
+      }
+    }
+    // para o teste valer: três pessoas geram e o Diego não
+    expect((await obra(304, GIOVANNA)).body.pode.gerar_papeis).toBe(true);
+    expect((await obra(304, THIAGO)).body.pode.gerar_papeis).toBe(true);
+    expect((await obra(304, NILCE)).body.pode.gerar_papeis).toBe(true);
+    expect((await obra(304, DIEGO)).body.pode.gerar_papeis).toBe(false);
+  });
+});

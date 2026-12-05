@@ -37,6 +37,7 @@ function extrair(nome: string): string {
 class No {
   tagName: string; className = ''; id = ''; type = ''; value = ''; placeholder = ''; maxLength = -1; disabled = false; checked = false; tabIndex = 0;
   children: Array<No | string> = []; attrs: Record<string, string> = {}; ouvintes: Record<string, Array<(e: any) => void>> = {}; pai: No | null = null;
+  style: Record<string, string> = {}; hidden = false; title = ''; name = ''; accept = '';
   constructor(tag: string) { this.tagName = tag.toUpperCase(); }
   get textContent(): string { return this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); }
   set textContent(v: string) { this.children = v === '' ? [] : [String(v)]; }
@@ -61,6 +62,11 @@ class No {
   }
   querySelector(sel: string) { return this.achar(sel); }
   querySelectorAll(sel: string) { return this.achar_todos(sel); }
+  get isConnected() { return true; }
+  get firstChild() { return this.children[0] ?? null; }
+  replaceChildren() { this.children = []; }
+  contains(x: unknown) { return this.todos().includes(x as No); }
+  getBoundingClientRect() { return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
 }
 
 interface Cena {
@@ -88,8 +94,8 @@ function montar(o: Record<string, any>): Cena {
   vm.createContext(ctx);
   const nomes = ['el', 'add', 'btn', 'api', 'msgDe', 'toast', 'nomeBonito', 'ddmm', 'dataCurta', 'plural', 'minus', 'juntar', 'opc', 'fecharDlg', 'escDlg', 'dialogo', 'forcarDialogo',
     'faltaDaEtapa', 'fraseFalta', 'quemConclui', 'etapaFeita', 'atualEtapa', 'etapasMescladas', 'rodapePasso', 'botaoLiberarObra', 'liberacaoDoPasso', 'faixaLiberada',
-    'termoDialogo', 'termoEtapa', 'termoObra', 'papelVelho', 'ordemDaTela', ...(o.mais ?? [])];
-  const vars = ['FALTA_ROT', 'TERMO_TEXTO', 'BLOCOS_P1', 'CHAVES_P1', ...(o.maisVars ?? [])];
+    'termoDialogo', 'termoEtapa', 'termoObra', 'papelVelho', 'ordemDaTela', 'blocoDaFalta', ...(o.mais ?? [])];
+  const vars = ['FALTA_ROT', 'FALTA_BLOCO', 'TERMO_TEXTO', 'BLOCOS_P1', 'CHAVES_P1', ...(o.maisVars ?? [])];
   Object.assign(ctx, o.stubs ?? {});
   vm.runInContext(`var O = ${JSON.stringify({ card: 777, dados: o.dados ?? { etapa_atual: 1 }, fase2: o.fase2 ?? null, msg: '' })};\n${vars.map(extrair).join('\n')}\n${nomes.map(extrair).join('\n')}\n`, ctx);
   cena.ctx = ctx;
@@ -289,15 +295,17 @@ describe('o botão: só com `pode.liberar`', () => {
     Object.assign(c.ctx, { D: { pode }, P: p, M: { lista: [p, prox], ets: [e, { n: 2, nome: 'Assinaturas' }] } });
     return vm.runInContext('rodapePasso(D, P, M)', c.ctx) as No;
   };
-  const rotulos = (n: No) => n.achar_todos('button').map((b) => b.textContent);
+  // Os atalhos do "Para concluir, falta" (jor-pe-at) têm o próprio teste; aqui contam só o Concluir e o Liberar.
+  const acoes = (n: No) => n.achar_todos('button').filter((b) => !b.className.includes('jor-pe-at'));
+  const rotulos = (n: No) => acoes(n).map((b) => b.textContent);
 
   it('etapas 1 a 3: aparece ao lado do "Concluir" desabilitado quando a etapa está em `pode.liberar`; sem ela (ou em outra etapa), não', () => {
     const c = montar({ dados: { etapa_atual: 1, etapas: [etapa1] } });
     const com = rodape(c, { concluir: [1], liberar: [1] });
     expect(rotulos(com)).toEqual(['Concluir e ir para o passo 2', 'Liberar a próxima etapa por minha conta']);
-    const principal = com.achar_todos('button')[0];
+    const principal = acoes(com)[0];
     expect(principal.disabled).toBe(true);   // a sequência segue travada por padrão
-    const link = com.achar_todos('button')[1];
+    const link = acoes(com)[1];
     expect(link.className).toContain('jor-btn-link');
     link.click();
     expect(c.corpoDoc.achar('.jor-dlg')).not.toBeNull();
@@ -362,6 +370,8 @@ describe('a faixa da etapa liberada', () => {
 describe('itens com vários arquivos na linha de documentos (frente e verso)', () => {
   class NoV extends No {
     get isConnected() { return true; }
+  get firstChild() { return this.children[0] ?? null; }
+  replaceChildren() { this.children = []; }
     replaceChildren() { this.children = []; }
   }
   /** `anexo` é trocado por um bloco simples (o anexo comum já tem as suas provas); o resto vem do jornada.js de verdade. */
@@ -490,7 +500,7 @@ describe('o passo 1 novo', () => {
   });
 
   describe('gerar, ver e enviar o contrato e a procuração', () => {
-    const PAPEL = ['motivoGerar', 'vendaConfirmada', 'clienteConfirmado', 'itemOk', 'itensDe', 'linhaPapel', 'papelVelho', 'extraDe', 'verPapel', 'gerarDeNovo', 'temSlot', 'marcaFalta', 'etq', 'etqFalta', 'negar'];
+    const PAPEL = ['motivoGerar', 'vendaConfirmada', 'clienteConfirmado', 'itemOk', 'itensDe', 'linhaPapel', 'papelVelho', 'podeVerPapel', 'extraDe', 'verPapel', 'gerarDeNovo', 'temSlot', 'marcaFalta', 'etq', 'etqFalta', 'negar'];
     const VARS = ['GERAR_VENDA', 'GERAR_CLIENTE', 'ROT_PAPEL', 'OQ_PAPEL', 'TXT_DESAT'];
     const cena = () => {
       const gerados: string[] = []; const impressos: Array<[string, string]> = []; const desenhos: number[] = [];
@@ -721,6 +731,217 @@ describe('o passo 1 novo', () => {
     });
   });
 
+  // ── Rodada 3 (04/12/2026): a tela inicial mais curta, o Ver só para quem pode, o "?" ao toque e os atalhos do rodapé ──────────
+  describe('a linha de documento: nome curto, situação e um Anexar', () => {
+    const cena = (rec: boolean, ped: Record<string, unknown> | null = null) => {
+      const c = montar({ mais: ['linhaDoc', 'anexoDoSlot', 'anexo', 'seletor', 'marcaFalta', 'etq', 'etqFalta'], maisVars: ['PEDIDOS'],
+        stubs: { docRecebido: () => rec, slotDoc: (_d: unknown, p: { item: string }) => p.item, slotVarios: () => false, podeMexer: () => false, icone: () => new No('svg'), dataBr: () => '03/12/2026',
+          ACEITA_PADRAO: 'image/*,application/pdf', arquivoDoSlot: () => ({ nome: 'fachada.jpg', url: 'https://x/fachada.jpg', em: '2026-12-03T14:00:00Z' }), enviarArquivo: () => undefined, setTimeout: () => 0, Date } });
+      Object.assign(c.ctx.O, { ocupSlot: {}, erroSlot: {}, linkReg: {}, linkEd: {} });
+      Object.assign(c.ctx, { D: { pedidos: ped ? { pedido_fachada: ped, pedido_cnh: ped } : {} } });
+      return c;
+    };
+    const linha = (c: Cena, item: string) => vm.runInContext(`linhaDoc(D, PEDIDOS.filter(function (p) { return p.item === ${JSON.stringify(item)}; })[0])`, c.ctx) as No;
+    it('falta: "Falta" e um Anexar só (com o nome inteiro no rótulo), que abre o seletor do aparelho', () => {
+      const l = linha(cena(false), 'documento');
+      expect(l.className).toContain('jor-dl');
+      expect(l.className).toContain('jor-fx-ob');
+      expect(l.achar('.jor-doc-nome')!.textContent).toBe('CNH ou identidade');
+      expect(l.achar('.st')!.textContent).toBe('Falta');
+      const bts = l.achar_todos('label');
+      expect(bts.map((b) => b.textContent)).toEqual(['Anexar']);
+      expect(bts[0].getAttribute('role')).toBe('button');
+      expect(bts[0].getAttribute('aria-label')).toBe('Anexar: CNH ou identidade');
+      const inp = l.achar('input')!;
+      expect(inp.type).toBe('file');
+      expect(inp.accept).toBe('image/*,application/pdf');
+      expect(inp.getAttribute('capture')).toBeNull();   // sem forçar a câmera: o aparelho oferece câmera, galeria e arquivos
+    });
+    it('foto: nome curto na grade (o nome inteiro no title e no rótulo do Anexar); pedido mostra a data', () => {
+      const l = linha(cena(false, { em: '2026-12-03T10:00:00Z' }), 'fachada');
+      expect(l.className).toContain('jor-ft');
+      expect(l.achar('.jor-doc-nome')!.textContent).toBe('Fachada');
+      expect(l.achar('.jor-doc-nome')!.title).toBe('Foto da fachada');
+      expect(l.achar('.st')!.textContent).toBe('Pedido em 03/12');
+      expect(l.achar('label')!.getAttribute('aria-label')).toBe('Anexar: Foto da fachada');
+    });
+    it('recebido: "Recebido", a miniatura e nenhum Anexar; a linha não pinta falta', () => {
+      const l = linha(cena(true), 'fachada');
+      expect(l.className).toContain('tem');
+      expect(l.className).not.toContain('jor-fx-ob');
+      expect(l.achar('.st')!.textContent).toBe('Recebido');
+      expect(l.achar('.jor-anexo-ok')).not.toBeNull();
+      expect(l.achar('img')).not.toBeNull();
+      expect(l.achar_todos('label')).toEqual([]);
+    });
+    it('as 4 fotos vão na grade e os 2 documentos ficam em linha', () => {
+      const c = cena(false);
+      expect(vm.runInContext('PEDIDOS.filter(function (p) { return p.foto; }).map(function (p) { return p.item; })', c.ctx)).toEqual(['fachada', 'padrao', 'disjuntor', 'medidor']);
+      expect(vm.runInContext('PEDIDOS.filter(function (p) { return !p.foto; }).map(function (p) { return p.item; })', c.ctx)).toEqual(['documento', 'conta_luz']);
+    });
+  });
+
+  describe('a lista ao cliente começa recolhida', () => {
+    it('uma linha que abre; aberta, mostra o que vai e os botões', () => {
+      const desenhos: number[] = [];
+      const c = montar({ mais: ['blocoMandarLista', 'mensagemPedido', 'primeiroNome', 'telefoneWa', 'soDig', 'etq'], maisVars: ['PEDIDOS'],
+        stubs: { docRecebido: () => false, temSlot: () => false, tipoFin: () => 'nao', desenharObra: () => { desenhos.push(1); }, window: { scrollBy: () => undefined } } });
+      Object.assign(c.ctx, { D: { excedente: 'nao', dados_cliente: { nome: 'Marcos', telefone: '(34) 99999-0000' } } });
+      const fechado = vm.runInContext('blocoMandarLista(D)', c.ctx) as No;
+      const bt = fechado.achar('.jor-mandar-bt')!;
+      expect(bt.tagName).toBe('BUTTON');
+      expect(bt.getAttribute('aria-expanded')).toBe('false');
+      expect(bt.textContent).toBe('Mandar a lista de documentos ao cliente6 itens para pedir');
+      expect(fechado.achar('.jor-vai')).toBeNull();
+      expect(fechado.achar_todos('button').length).toBe(1);
+      bt.click();
+      expect(c.ctx.O.listaAberta).toBe('777');
+      expect(desenhos.length).toBe(1);
+      const aberto = vm.runInContext('blocoMandarLista(D)', c.ctx) as No;
+      expect(aberto.achar('.jor-mandar-bt')!.getAttribute('aria-expanded')).toBe('true');
+      expect(aberto.achar_todos('li').length).toBe(6);
+      expect(aberto.achar_todos('button').map((b) => b.textContent)).toEqual(['Mandar a lista de documentos ao cliente6 itens para pedir', 'WhatsApp', 'Copiar']);
+    });
+  });
+
+  describe('o contrato espera numa linha enquanto não dá para gerar', () => {
+    const cena = () => montar({ mais: ['contratoEspera', 'linhaContratoEspera', 'blocoContrato', 'motivoGerar', 'vendaConfirmada', 'clienteConfirmado', 'itemOk', 'itensDe', 'temSlot', 'itensPorChave'], maisVars: ['GERAR_VENDA', 'GERAR_CLIENTE'],
+      stubs: { quadroDoCard: () => null, secao: (t: string) => { const n = new No('div'); const h = new No('h3'); h.textContent = t; n.appendChild(h); return n; }, vendaDe: () => ({ vede: true }), desenharObra: () => undefined, setTimeout: () => 0,
+        subTitulo: () => { throw new Error('não deveria montar o cadastro'); } } });
+    const itens = (feitos: string[]) => ['nome', 'endereco', 'placas', 'inversor', 'valor', 'pagamento', 'papel_contrato', 'papel_procuracao'].map((chave) => ({ chave, texto: chave, feito: feitos.includes(chave) }));
+    const dd = (feitos: string[], x: Record<string, unknown> = {}) => ({ pode: { gerar_papeis: true }, papeis: {}, slots: {}, etapas: [{ n: 1, itens: itens(feitos) }], ...x });
+    const bloco = (c: Cena, d: unknown) => { const cx = new No('div'); Object.assign(c.ctx, { D: d, CX: cx }); vm.runInContext('blocoContrato(CX, D, D.etapas[0])', c.ctx); return cx.children[0] as No; };
+    it('nada confirmado: uma linha com o motivo, sem as duas portas nem o Gerar; o feito fora continua a um toque', () => {
+      const c = cena();
+      const b = bloco(c, dd([]));
+      expect(b.id).toBe('jor-s-papeis');
+      expect(b.achar('.jor-pap-esp-t')!.textContent).toBe('Confirme a venda e o cliente para gerar.');
+      expect(b.achar('.jor-pap-esp-t')!.id).toBe('jor-mot-gerar');
+      expect(b.achar('.jor-portas')).toBeNull();
+      const bts = b.achar_todos('button');
+      expect(bts.map((x) => x.textContent)).toEqual(['Tenho um contrato feito fora']);
+      bts[0].click();
+      expect(c.ctx.O.foraAberto).toBe(true);
+    });
+    it('o motivo diz o que falta: só a venda, só o cliente, ou a falta de permissão', () => {
+      const c = cena();
+      expect(bloco(c, dd(['nome', 'endereco'])).achar('.jor-pap-esp-t')!.textContent).toBe('Confirme a venda fechada para gerar.');
+      expect(bloco(c, dd(['placas', 'inversor', 'valor', 'pagamento'])).achar('.jor-pap-esp-t')!.textContent).toBe('Confirme o nome e o endereço do cliente para gerar.');
+      expect(bloco(c, dd([], { pode: {} })).achar('.jor-pap-esp-t')!.textContent).toBe('Você não tem permissão para gerar o contrato e a procuração.');
+    });
+    it('abre sozinho quando libera, e nunca esconde papel gerado, feito fora, recusa do servidor ou o feito fora aberto', () => {
+      const c = cena();
+      const tudo = ['nome', 'endereco', 'placas', 'inversor', 'valor', 'pagamento'];
+      const espera = (d: unknown) => { Object.assign(c.ctx, { D: d }); return vm.runInContext('contratoEspera(D)', c.ctx); };
+      expect(espera(dd([]))).toBe(true);
+      expect(espera(dd(tudo))).toBe(false);
+      expect(espera(dd([], { papeis: { contrato: { gerado_em: 'x' } } }))).toBe(false);
+      expect(espera(dd([], { slots: { contrato_externo: true } }))).toBe(false);
+      c.ctx.O.faltaGerar = { card: '777', falta: ['venda'] }; expect(espera(dd([]))).toBe(false); c.ctx.O.faltaGerar = null;
+      c.ctx.O.foraAberto = true; expect(espera(dd([]))).toBe(false);
+    });
+  });
+
+  describe('Ver e imprimir só para quem pode (pode.ver_papel)', () => {
+    const G = { gerado_em: '2026-12-04T13:00:00.000Z', por: 'nilce', desatualizado: false, guardado: true };
+    const rot = (vp: unknown, tipo: string, o: Record<string, unknown> = {}) => {
+      const c = montar({ mais: ['linhaPapel', 'papelVelho', 'podeVerPapel', 'temSlot', 'etq', 'etqFalta', 'negar'], maisVars: ['ROT_PAPEL', 'OQ_PAPEL', 'TXT_DESAT'],
+        stubs: { quadroDoCard: () => null, exigido: () => true, abrirBloco: () => undefined, enviarPapel: () => undefined, verPapel: () => undefined, gerarDeNovo: () => undefined } });
+      Object.assign(c.ctx, { D: { pode: { gerar_papeis: true, ...(vp === undefined ? {} : { ver_papel: vp }) }, papeis: { contrato: G, procuracao: G }, slots: {} }, T: tipo, OP: o });
+      return (vm.runInContext('linhaPapel(D, T, OP)', c.ctx) as No).achar_todos('button').map((b) => b.textContent);
+    };
+    it('false esconde o Ver; true mostra; sem o campo (servidor antigo), mostra como antes; vale no passo 2 também', () => {
+      expect(rot({ contrato: false, procuracao: true, recibo: false }, 'contrato')).toEqual(['Enviar ao cliente', 'Gerar de novo']);
+      expect(rot({ contrato: false, procuracao: true, recibo: false }, 'procuracao')).toEqual(['Ver e imprimir', 'Enviar ao cliente', 'Gerar de novo']);
+      expect(rot(undefined, 'contrato')).toEqual(['Ver e imprimir', 'Enviar ao cliente', 'Gerar de novo']);
+      expect(rot({}, 'contrato')).toEqual(['Ver e imprimir', 'Enviar ao cliente', 'Gerar de novo']);
+      expect(rot({ contrato: false }, 'contrato', { resumo: true })).toEqual(['Enviar ao cliente']);
+    });
+  });
+
+  describe('o "?" abre ao toque', () => {
+    const toque = (b: No) => b.dispararEvento('click', { preventDefault: () => undefined, stopPropagation: () => undefined });
+    it('toca: abre o balão (aria-expanded); toca de novo, fora ou Esc: fecha; Esc devolve o foco', () => {
+      const c = montar({ mais: ['ajudaQ', 'fecharAjuda', 'ouvirAjuda'], stubs: { Q_ABERTO: null, Q_SEQ: 0, window: { innerWidth: 390 }, getComputedStyle: () => ({ left: '-120px' }) } });
+      const w = vm.runInContext('ajudaQ("Excedente é a energia das placas que vai para outra conta.")', c.ctx) as No;
+      const q = w.achar('button')!; const pop = w.achar('.jor-q-pop')!;
+      expect(q.type).toBe('button');
+      expect(q.getAttribute('aria-label')).toBe('Ajuda');
+      expect(q.getAttribute('aria-controls')).toBe(pop.id);
+      expect(q.getAttribute('aria-describedby')).toBe(pop.id);
+      expect(pop.textContent).toBe('Excedente é a energia das placas que vai para outra conta.');
+      expect(pop.hidden).toBe(true); expect(q.getAttribute('aria-expanded')).toBe('false');
+      toque(q);
+      expect(pop.hidden).toBe(false); expect(q.getAttribute('aria-expanded')).toBe('true');
+      toque(q);
+      expect(pop.hidden).toBe(true); expect(q.getAttribute('aria-expanded')).toBe('false');
+      // abre; tocar no próprio balão não fecha; tocar fora fecha
+      toque(q);
+      for (const f of c.ouvintesDoc.click ?? []) f({ target: pop });
+      expect(pop.hidden).toBe(false);
+      for (const f of c.ouvintesDoc.click ?? []) f({ target: new No('div') });
+      expect(pop.hidden).toBe(true); expect(q.getAttribute('aria-expanded')).toBe('false');
+      // abre e Esc: fecha e o foco volta ao "?"
+      toque(q);
+      (globalThis as any).__foco = null;
+      for (const f of c.ouvintesDoc.keydown ?? []) f({ key: 'Escape', preventDefault: () => undefined });
+      expect(pop.hidden).toBe(true); expect(q.getAttribute('aria-expanded')).toBe('false');
+      expect((globalThis as any).__foco).toBe(q);
+      // um aberto por vez, e o ouvinte do documento entra uma vez só
+      const w2 = vm.runInContext('ajudaQ("Outra ajuda.")', c.ctx) as No;
+      toque(q); toque(w2.achar('button')!);
+      expect(pop.hidden).toBe(true); expect(w2.achar('.jor-q-pop')!.hidden).toBe(false);
+      expect((c.ouvintesDoc.click ?? []).length).toBe(1);
+      expect(w2.achar('.jor-q-pop')!.id).not.toBe(pop.id);
+    });
+    it('o alvo do "?" tem 44 px (o círculo de 22 fica dentro)', () => {
+      expect(FONTE).toContain("'.jor-q{display:inline-grid;place-items:center;width:44px;height:44px;");
+    });
+  });
+
+  describe('as pendências do rodapé são atalhos', () => {
+    const rodape = (c: Cena, e: Record<string, unknown>, pid = 'p1') => {
+      const p = { id: pid, num: 1, titulo: 'Documentos', etapa: 1, api: true };
+      const prox = { id: 'p3', num: 2, titulo: 'Contrato e assinaturas', etapa: 2 };
+      Object.assign(c.ctx, { D: { pode: { concluir: [1] } }, P: p, M: { lista: [p, prox], ets: [e, { n: 2, nome: 'E2' }] } });
+      return vm.runInContext('rodapePasso(D, P, M)', c.ctx) as No;
+    };
+    it('no passo 1, cada pendência é um botão que abre o bloco dela e rola até ele', () => {
+      const abertos: string[] = [];
+      const c = montar({ dados: { etapa_atual: 1, etapas: [etapa1] }, mais: ['concluir'], stubs: { abrirBloco: (k: string) => { abertos.push(k); } } });
+      const e = { ...etapa1, falta: 4, itens: ['placas', 'documento', 'nome', 'papel_procuracao'].map((chave) => ({ chave, texto: chave, feito: false })) };
+      const at = rodape(c, e).achar_todos('.jor-pe-at');
+      expect(at.map((b) => b.tagName)).toEqual(['BUTTON', 'BUTTON', 'BUTTON', 'BUTTON']);
+      expect(at.map((b) => b.type)).toEqual(['button', 'button', 'button', 'button']);
+      expect(at.map((b) => b.getAttribute('aria-label'))).toEqual(['Confirmar a venda: ir até lá', 'Documentos e fotos do cliente: ir até lá', 'Confirmar os dados do cliente: ir até lá', 'Gerar a procuração: ir até lá']);
+      at.forEach((b) => b.click());
+      expect(abertos).toEqual(['venda', 'documentos', 'cliente', 'papeis']);
+    });
+    it('toda chave da etapa 1 leva ao bloco onde ela está na tela', () => {
+      const c = montar({});
+      const r = vm.runInContext('Object.keys(CHAVES_P1).map(function (k) { return CHAVES_P1[k].map(function (ch) { return [ch, k, blocoDaFalta(FALTA_ROT[ch])]; }); })', c.ctx) as Array<Array<[string, string, string]>>;
+      for (const [ch, k, alvo] of r.flat()) expect([ch, alvo]).toEqual([ch, k]);
+      expect(vm.runInContext('blocoDaFalta("gerar o contrato de novo (os dados mudaram)")', c.ctx)).toBe('papeis');
+      expect(vm.runInContext('blocoDaFalta("o pendente do passo 1 (conta de luz)")', c.ctx)).toBe('documentos');
+    });
+    it('fora do passo 1, a pendência é texto simples, sem cara de botão', () => {
+      const c = montar({ dados: { etapa_atual: 1, etapas: [etapa1] }, mais: ['concluir'] });
+      const r = rodape(c, etapa1, 'p5');
+      expect(r.achar_todos('.jor-pe-at')).toEqual([]);
+      expect(r.achar_todos('li').map((l) => l.className)).toEqual(['tx', 'tx']);
+    });
+  });
+
+  describe('o 403 do PUT /venda', () => {
+    it('com o kit no pedido: "Você não pode alterar a venda deste cliente."; sem kit, a frase do servidor', () => {
+      const c = montar({ mais: ['erroDaVenda'] });
+      Object.assign(c.ctx, { R: { status: 403, json: { error: 'Você não pode alterar o valor desta venda.' } } });
+      expect(vm.runInContext('erroDaVenda(R, { valor_centavos: 1, kit: { placas: null } })', c.ctx)).toBe('Você não pode alterar a venda deste cliente.');
+      expect(vm.runInContext('erroDaVenda(R, { valor_centavos: 1 })', c.ctx)).toBe('Você não pode alterar o valor desta venda.');
+      expect(vm.runInContext('erroDaVenda({ status: 500, json: {} }, { kit: {} })', c.ctx)).toBe('Não consegui salvar agora.');
+    });
+  });
+
   describe('o rodapé do passo 1 fecha a etapa 1 da api', () => {
     const rodape = (c: Cena, e: Record<string, unknown>) => {
       const p = { id: 'p1', num: 1, titulo: 'Documentos', etapa: 1, api: true };
@@ -731,7 +952,7 @@ describe('o passo 1 novo', () => {
     it('com pendência: o Concluir fica desligado e diz o que falta', () => {
       const c = montar({ dados: { etapa_atual: 1, etapas: [etapa1] }, mais: ['concluir'] });
       const r = rodape(c, etapa1);
-      const b = r.achar_todos('button')[0];
+      const b = r.achar_todos('button').filter((x) => !x.className.includes('jor-pe-at'))[0];
       expect(b.textContent).toBe('Concluir e ir para o passo 2');
       expect(b.disabled).toBe(true);
       expect(b.getAttribute('aria-describedby')).toBe('jor-pe-motivo');
