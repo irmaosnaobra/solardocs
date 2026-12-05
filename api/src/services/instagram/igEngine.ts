@@ -109,6 +109,7 @@ interface Automation {
   conta_ig_id?: string | null;          // ig_user_id da conta dona; nulo = conta padrão (IO)
   intervalo_dm_horas?: number | null;   // DM só 1 vez a cada N horas por pessoa nesta automação
   palavras_excluir?: string[] | null;   // texto com alguma destas NÃO casa
+  ignora_trava_card?: boolean | null;   // linha de pergunta específica fura a trava de 1 card/72 h (só em outra conta)
   // Mensagens que saem DEPOIS da primeira (ex.: +5 min "já se cadastrou?", +30 min "já está seguindo?"). Ver enfileirarSequencia.
   sequencia?: PassoSequencia[] | null;
   // Resposta ao comentário com um botão de resposta rápida (ex.: "Quero o link"). O toque volta como DM e dispara
@@ -878,8 +879,10 @@ export async function handleComment(value: any, contaOuId?: IgConta | string): P
   const corpoC = acao === 'seguir' ? payloadSeguir(a) : payloadDoComentario(a);
   const seqC = acao === 'entregar' && !a.quick_reply?.rotulo ? payloadSequencia(a, String(fromId)) : {};
   // UM card de link (ou sequência) por pessoa e conta a cada 72 h, seja qual for a automação.
+  // 05/12/2026: resposta a pergunta específica não pode ficar muda por causa do card genérico (só em outra conta).
+  const furaTrava = !conta.padrao && !!a.ignora_trava_card;
   let travaC: string | null = null;
-  if (novo && (temCard(corpoC) || (seqC as any).seq_agendar)) {
+  if (novo && !furaTrava && (temCard(corpoC) || (seqC as any).seq_agendar)) {
     travaC = chaveCard(conta, String(fromId));
     if (!(await reservarChave(travaC, TRAVA_CARD_MS))) {
       await soltarChave(chaveRespostaPessoaIg(a.id, String(fromId)));        // não mandou nada: a reserva por automação não fica de pé
@@ -975,8 +978,9 @@ export async function handleMessage(m: any, contaOuId: IgConta | string): Promis
     const seqD = payloadSequencia(aC, String(senderId));
     // UM card de link (ou sequência) por pessoa e conta a cada 72 h, seja qual for a automação (o "obrigado" depois do
     // toque não ganha outro card).
+    // 05/12/2026: resposta a pergunta específica não pode ficar muda por causa do card genérico.
     let travaD: string | null = null;
-    if (temCard(corpoD) || (seqD as any).seq_agendar) {
+    if (!aC.ignora_trava_card && (temCard(corpoD) || (seqD as any).seq_agendar)) {
       travaD = chaveCard(conta, String(senderId));
       if (!(await reservarChave(travaD, TRAVA_CARD_MS))) {
         await soltarChave(typeof reservaC === 'string' ? reservaC : null);
