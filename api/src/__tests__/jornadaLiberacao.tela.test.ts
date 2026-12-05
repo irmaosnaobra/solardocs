@@ -26,6 +26,7 @@ function extrair(nome: string): string {
     if (q) { if (c === '\\') i++; else if (c === q) q = ''; continue; }
     if (c === '/' && FONTE[i + 1] === '/') { while (i < FONTE.length && FONTE[i] !== '\n') i++; continue; }
     if (c === '\'' || c === '"') { q = c; continue; }
+    if (!aberto && !mf && c === ';') return FONTE.slice(ini, i + 1);   // `var X = 'texto';`: sem chaves
     if (c === '{' || c === '[') { prof++; aberto = true; }
     if (c === '}' || c === ']') prof--;
     if (aberto && prof === 0 && (mf ? c === '}' : FONTE[i + 1] === ';')) return FONTE.slice(ini, mf ? i + 1 : i + 2);
@@ -94,8 +95,11 @@ function montar(o: Record<string, any>): Cena {
   vm.createContext(ctx);
   const nomes = ['el', 'add', 'btn', 'api', 'msgDe', 'toast', 'nomeBonito', 'ddmm', 'dataCurta', 'plural', 'minus', 'juntar', 'opc', 'fecharDlg', 'escDlg', 'dialogo', 'forcarDialogo',
     'faltaDaEtapa', 'fraseFalta', 'quemConclui', 'etapaFeita', 'atualEtapa', 'etapasMescladas', 'rodapePasso', 'botaoLiberarObra', 'liberacaoDoPasso', 'faixaLiberada',
-    'termoDialogo', 'termoEtapa', 'termoObra', 'papelVelho', 'ordemDaTela', 'blocoDaFalta', ...(o.mais ?? [])];
-  const vars = ['FALTA_ROT', 'FALTA_BLOCO', 'TERMO_TEXTO', 'BLOCOS_P1', 'CHAVES_P1', ...(o.maisVars ?? [])];
+    'termoDialogo', 'termoEtapa', 'termoObra', 'papelVelho', 'ordemDaTela', 'blocoDaFalta',
+    // Anexador (05/12/2026): a lógica pura da lista de conferência.
+    'anxTx', 'anxFatias', 'anxMotivoSug', 'anxConfTxt', 'anxOpcoes', 'anxValido', 'anxBotao', 'anxSemTipo', 'anxNumeros', 'anxCorpoMover', 'anxRecusa', 'anxAplicar', 'anxMesclar', 'anxComSugestao', 'anxTemEspera',
+    'anxTxN', 'anxErroDe', 'anxNormaliza', 'anxParado', 'anxLote', 'anxPrazoMover', 'anxAvisoLote', ...(o.mais ?? [])];
+  const vars = ['FALTA_ROT', 'FALTA_BLOCO', 'TERMO_TEXTO', 'BLOCOS_P1', 'CHAVES_P1', 'ANX_SLOT', 'ANX_SLOTS_LENTOS', 'ANX_POR_SUGESTAO', 'ANX_POR_MOVER', 'ANX_TX', ...(o.maisVars ?? [])];
   Object.assign(ctx, o.stubs ?? {});
   vm.runInContext(`var O = ${JSON.stringify({ card: 777, dados: o.dados ?? { etapa_atual: 1 }, fase2: o.fase2 ?? null, msg: '' })};\n${vars.map(extrair).join('\n')}\n${nomes.map(extrair).join('\n')}\n`, ctx);
   cena.ctx = ctx;
@@ -1085,6 +1089,336 @@ describe('a trava do Gerar depois da recusa do servidor (05/12/2026)', () => {
   });
 });
 
+describe('o Anexador: a lista de conferência (05/12/2026)', () => {
+  const SLOTS = [
+    { chave: 'documento_titular', rotulo: 'CNH ou documento pessoal do contratante', aceita: 'ambos', varios: true },
+    { chave: 'conta_luz', rotulo: 'Conta de luz da unidade geradora (onde vão as placas)', aceita: 'ambos' },
+    { chave: 'fachada', rotulo: 'Foto da fachada', aceita: 'imagem' },
+    { chave: 'kmz', rotulo: 'KMZ do local', aceita: 'kmz', link: true },
+    { chave: 'obra_foto', rotulo: 'Fotos da obra', aceita: 'imagem', varios: true, etapa: 6 },
+    { chave: 'contrato_assinado', rotulo: 'Contrato assinado', aceita: 'ambos' },
+    { chave: 'a_conferir', rotulo: 'Para conferir', aceita: 'ambos', varios: true },
+  ];
+  const fn = (): Record<string, any> => montar({}).ctx;
+  const item = (id: string, slot = '', extra: Record<string, unknown> = {}) => ({ id, mime: 'image/jpeg', url: '', slot, sug: null, recusa: null, trocar: false, de: '', ...extra });
+  const puro = (x: unknown): any => JSON.parse(JSON.stringify(x));   // o objeto nasce no vm: compara pelo conteúdo
+
+  it('as sugestões vão de 3 em 3, em ordem', () => {
+    const { anxFatias } = fn();
+    expect(puro(anxFatias(['a', 'b', 'c', 'd', 'e', 'f', 'g'], 3))).toEqual([['a', 'b', 'c'], ['d', 'e', 'f'], ['g']]);
+    expect(puro(anxFatias(['a', 'b', 'c'], 3))).toEqual([['a', 'b', 'c']]);
+    expect(puro(anxFatias([], 3))).toEqual([]);
+  });
+
+  it('o botão fica desligado e diz quantos tipos faltam', () => {
+    const { anxBotao } = fn();
+    expect(puro(anxBotao([item('1', 'conta_luz'), item('2')]))).toMatchObject({ txt: 'Falta 1 tipo para escolher', off: true, falta: 1 });
+    expect(anxBotao([item('1'), item('2')]).txt).toBe('Faltam 2 tipos para escolher');
+    expect(puro(anxBotao([item('1', 'conta_luz'), item('2', 'fachada')]))).toMatchObject({ txt: 'Confirmar e mover (2)', off: false, falta: 0 });
+    expect(anxBotao([]).off).toBe(true);
+  });
+
+  it('recusado por lugar ocupado e sem "Substituir" fica fora do botão e do corpo; marcado, volta com `trocar`', () => {
+    const { anxBotao, anxCorpoMover } = fn();
+    const parado = item('2', 'fachada', { recusa: { motivo: 'slot_ocupado', rotulo: 'Foto da fachada', slot: 'fachada' } });
+    expect(anxBotao([item('1', 'conta_luz'), parado]).txt).toBe('Confirmar e mover (1)');
+    expect(puro(anxCorpoMover([item('1', 'conta_luz'), parado]))).toEqual([{ id: '1', slot: 'conta_luz' }]);
+    expect(puro(anxCorpoMover([item('1', 'conta_luz'), { ...parado, trocar: true }]))).toEqual([{ id: '1', slot: 'conta_luz' }, { id: '2', slot: 'fachada', trocar: true }]);
+    expect(anxBotao([parado]).off).toBe(true);
+  });
+
+  it('o contrato e a procuração esperam 200 s no mover; o resto, 120 s', () => {
+    const { anxPrazoMover } = fn();
+    expect(anxPrazoMover([{ id: '1', slot: 'conta_luz' }])).toBe(120000);
+    expect(anxPrazoMover([{ id: '1', slot: 'conta_luz' }, { id: '2', slot: 'procuracao' }])).toBe(200000);
+    expect(anxPrazoMover([{ id: '1', slot: 'contrato_assinado' }])).toBe(200000);
+  });
+
+  it('o tipo vem do catálogo da pessoa, sem `a_conferir`, sem KMZ e sem tipo que não aceita o formato', () => {
+    const { anxOpcoes } = fn();
+    expect(puro(anxOpcoes(SLOTS, 'image/jpeg').map((o: any) => o.chave))).toEqual(['documento_titular', 'conta_luz', 'fachada', 'obra_foto', 'contrato_assinado']);
+    expect(puro(anxOpcoes(SLOTS, 'application/pdf').map((o: any) => o.chave))).toEqual(['documento_titular', 'conta_luz', 'contrato_assinado']);
+    expect(anxOpcoes(SLOTS, 'image/png').find((o: any) => o.chave === 'obra_foto').obra).toBe(true);
+  });
+
+  it('o tipo que não está entre as opções volta a vazio (o seletor e o botão nunca discordam)', () => {
+    const { anxNormaliza, anxBotao } = fn();
+    const l = anxNormaliza([item('1', 'kmz'), { ...item('2', 'fachada'), mime: 'application/pdf' }, item('3', 'conta_luz')], SLOTS);
+    expect(puro(l.map((i: any) => i.slot))).toEqual(['', '', 'conta_luz']);
+    expect(anxBotao(l).txt).toBe('Faltam 2 tipos para escolher');
+    expect(puro(anxNormaliza([item('1', 'kmz')], []))[0].slot).toBe('kmz');   // sem catálogo ainda: não mexe
+  });
+
+  it('sem sugestão: o campo fica vazio e o motivo vira frase (só código; desconhecido e `obra_fechada` caem no "não sei")', () => {
+    const { anxMotivoSug, anxMesclar } = fn();
+    expect(anxMotivoSug('nao_sei')).toBe('Não deu para sugerir o tipo deste arquivo. Escolha o tipo.');
+    expect(anxMotivoSug('resposta_invalida')).toBe(anxMotivoSug('nao_sei'));
+    expect(anxMotivoSug('obra_fechada')).toBe(anxMotivoSug('nao_sei'));
+    expect(anxMotivoSug('texto livre da IA')).toBe(anxMotivoSug('nao_sei'));
+    expect(anxMotivoSug('grande')).toBe('O arquivo é grande demais para a sugestão. Escolha o tipo.');
+    expect(anxMotivoSug('cota')).toBe('O limite de sugestões desta hora acabou. Escolha o tipo.');
+    expect(anxMotivoSug('falha')).toBe('A sugestão está fora do ar agora. Escolha o tipo.');
+    const arqs = [
+      { id: 'a1', slot: 'a_conferir', mime: 'image/jpeg', sugestao: { slot: 'fachada', confianca: 'alta', motivo: 'ok' } },
+      { id: 'a2', slot: 'a_conferir', mime: 'application/pdf', sugestao: { slot: null, confianca: 'baixa', motivo: 'grande' } },
+      { id: 'a3', slot: 'a_conferir', mime: 'application/pdf', sugestao: { slot: 'fachada', confianca: 'media', motivo: 'ok' } },   // fachada não aceita pdf: fica vazio
+      { id: 'x', slot: 'conta_luz', mime: 'application/pdf' },
+    ];
+    const l = anxMesclar([], arqs, {}, SLOTS);
+    expect(puro(l.map((i: any) => [i.id, i.slot]))).toEqual([['a2', ''], ['a3', ''], ['a1', 'fachada']]);   // quem pede ação vem primeiro
+    expect(l[0].sug.motivo).toBe('grande');
+  });
+
+  it('a escolha da pessoa fica; quem saiu da fila some; quem ela deixou para depois não volta', () => {
+    const { anxMesclar } = fn();
+    const arqs = [{ id: 'a1', slot: 'a_conferir', mime: 'image/jpeg', sugestao: { slot: 'fachada', confianca: 'alta', motivo: 'ok' } }, { id: 'a2', slot: 'a_conferir', mime: 'image/jpeg' }];
+    const l = anxMesclar([item('a1', 'conta_luz', { mexeu: true }), item('a9', 'fachada')], arqs, { a2: 1 }, SLOTS);
+    expect(puro(l.map((i: any) => [i.id, i.slot]))).toEqual([['a1', 'conta_luz']]);
+  });
+
+  it('quem mexeu e deixou o tipo vazio não ganha a sugestão que chega depois', () => {
+    const { anxComSugestao, anxMesclar } = fn();
+    expect(anxComSugestao(item('1', '', { mexeu: true }), { id: '1', slot: 'fachada', confianca: 'alta', motivo: 'ok' }, SLOTS).slot).toBe('');
+    const arqs = [{ id: '1', slot: 'a_conferir', mime: 'image/jpeg', sugestao: { slot: 'fachada', confianca: 'alta', motivo: 'ok' } }];
+    expect(anxMesclar([item('1', '', { mexeu: true })], arqs, {}, SLOTS)[0].slot).toBe('');
+    expect(anxComSugestao(item('1'), { id: '1', slot: 'fachada', confianca: 'media', motivo: 'ok' }, SLOTS).slot).toBe('fachada');
+    expect(anxComSugestao(item('1'), { id: '1', slot: 'kmz', confianca: 'alta', motivo: 'ok' }, SLOTS).slot).toBe('');
+  });
+
+  it('resultado parcial: sai quem foi, o recusado fica com o porquê e o aviso usa singular e plural', () => {
+    const { anxAplicar } = fn();
+    const r = anxAplicar([item('1', 'conta_luz'), item('2', 'fachada'), item('3', 'documento_titular')],
+      { ok: true, movidos: [{ id: '1', slot: 'conta_luz' }, { id: '3', slot: 'documento_titular' }], devolvidos: [], recusados: [{ id: '2', slot: 'fachada', motivo: 'slot_ocupado', rotulo: 'Foto da fachada' }] }, {});
+    expect(puro(r.itens.map((i: any) => i.id))).toEqual(['2']);
+    expect(puro(r.itens[0].recusa)).toEqual({ motivo: 'slot_ocupado', rotulo: 'Foto da fachada', slot: 'fachada', comTroca: false });
+    expect(puro(r.aviso)).toEqual({ tipo: 'parcial', txt: 'Foram movidos 2 arquivos. Ficou 1 em "Para conferir". Confira o que ficou na lista.' });
+    const um = anxAplicar([item('1', 'conta_luz'), item('2', 'fachada'), item('3', 'fachada')],
+      { movidos: [{ id: '1', slot: 'conta_luz' }], devolvidos: [], recusados: [{ id: '2', slot: 'fachada', motivo: 'slot_ocupado' }, { id: '3', slot: 'fachada', motivo: 'duplicado' }] }, {});
+    expect(um.aviso.txt).toBe('Foi movido 1 arquivo. Ficaram 2 em "Para conferir". Confira os que ficaram na lista.');
+    const tudo = anxAplicar([item('1', 'conta_luz')], { ok: true, movidos: [{ id: '1', slot: 'conta_luz' }], devolvidos: [], recusados: [] }, {});
+    expect(puro(tudo.itens)).toEqual([]);
+    expect(puro(tudo.aviso)).toEqual({ tipo: 'ok', txt: 'Pronto. Foi movido 1 arquivo.' });
+    expect(anxAplicar([item('1', 'conta_luz'), item('2', 'fachada')], { movidos: [{ id: '1', slot: 'conta_luz' }, { id: '2', slot: 'fachada' }] }, {}).aviso.txt).toBe('Pronto. Foram movidos 2 arquivos.');
+  });
+
+  it('`slot_ocupado` mostra a escolha com "Substituir"; com a troca já recusada, ou sem permissão, não', () => {
+    const { anxRecusa } = fn();
+    const r = { id: '2', slot: 'fachada', motivo: 'slot_ocupado', rotulo: 'Foto da fachada' };
+    expect(puro(anxRecusa(r, item('2', 'fachada'), true, {}))).toEqual({ txt: 'Foto da fachada já tem arquivo. Escolha outro tipo ou marque "Substituir o que está lá".', substituir: true });
+    expect(anxRecusa({ ...r, comTroca: true }, item('2', 'fachada'), true, {})).toMatchObject({ txt: 'Foto da fachada já tem um arquivo, então este não vai para lá.', substituir: false });
+    expect(anxRecusa(r, item('2', 'fachada'), false, {}).txt).toContain('Para substituir, peça à Giovanna ou ao ADM.');
+    expect(anxRecusa({ id: '2', slot: 'fachada', motivo: 'sem_permissao', rotulo: 'Foto da fachada', comTroca: true }, item('2', 'fachada'), true, {}).txt).toBe('Para substituir, peça à Giovanna ou ao ADM.');
+    expect(anxRecusa({ id: '2', slot: 'fachada', motivo: 'duplicado' }, item('2', 'fachada'), true, { fachada: 'Foto da fachada' }).txt).toBe('Outro arquivo que você subiu agora já vai para Foto da fachada, que aceita um só. Escolha outro tipo.');
+  });
+
+  it('os `devolvidos` entram na lista com o tipo de onde saíram (`de`), não pela posição', () => {
+    const { anxAplicar } = fn();
+    const r = anxAplicar([item('2', 'fachada', { trocar: true }), item('4', 'conta_luz', { trocar: true }), item('5')],
+      { ok: true, movidos: [{ id: '2', slot: 'fachada' }, { id: '4', slot: 'conta_luz' }], devolvidos: [{ id: 'velhaConta', de: 'conta_luz' }, { id: 'velhaFachada', de: 'fachada' }], recusados: [] },
+      { fachada: 'Foto da fachada', conta_luz: 'Conta de luz' });
+    expect(puro(r.itens.map((i: any) => [i.id, i.de]))).toEqual([['5', ''], ['velhaConta', 'Conta de luz'], ['velhaFachada', 'Foto da fachada']]);
+    expect(puro(r.itens[1])).toMatchObject({ slot: '', devolvido: true });
+  });
+
+  it('sugerindo ou movendo: a linha fica neutra e a barra mostra o andamento, nunca "Faltam N tipos"', () => {
+    const { anxSemTipo, anxBotao } = fn();
+    const itens = [item('1'), item('2', 'fachada')];
+    expect(anxSemTipo(item('1'), '')).toBe(true);
+    expect(anxSemTipo(item('1'), 'sugerindo')).toBe(false);
+    expect(anxSemTipo(item('1'), 'movendo')).toBe(false);
+    expect(anxSemTipo(item('1', 'fachada'), '')).toBe(false);
+    expect(anxBotao(itens).txt).toBe('Falta 1 tipo para escolher');
+    expect(puro(anxBotao(itens, 'sugerindo'))).toMatchObject({ txt: 'Sugerindo o tipo de cada arquivo', off: true, falta: 0, andamento: true });
+    expect(anxBotao(itens, 'movendo').txt).toBe('Movendo os arquivos');
+    expect(anxBotao(itens, 'enviando', { n: 2, total: 5 }).txt).toBe('Enviando 2 de 5');
+  });
+
+  it('parcial com nada para mover: o botão pede outro tipo ou Substituir; com algo no lote, conta o lote', () => {
+    const { anxBotao, anxMesclar } = fn();
+    const parado = item('2', 'fachada', { recusa: { motivo: 'slot_ocupado', slot: 'fachada', rotulo: 'Foto da fachada', comTroca: false } });
+    expect(puro(anxBotao([parado]))).toMatchObject({ txt: 'Escolha outro tipo ou marque Substituir', off: true, falta: 0 });
+    expect(anxBotao([parado, item('3', 'conta_luz')]).txt).toBe('Confirmar e mover (1)');
+    const arqs = ['1', '2', '3', '4'].map((id) => ({ id, slot: 'a_conferir', mime: 'image/jpeg' }));
+    const l = anxMesclar([item('1', 'conta_luz'), parado, item('3', 'documento_titular'), item('4', '')], arqs, {}, SLOTS);
+    expect(puro(l.map((i: any) => i.id))).toEqual(['2', '4', '1', '3']);
+  });
+
+  it('o "Arquivo N" segue a ordem de chegada (`em`, depois o id), não a posição na lista', () => {
+    const { anxNumeros } = fn();
+    const a = [{ id: 'b', em: '2026-12-03T10:00:00Z' }, { id: 'n9' }, { id: 'a', em: '2026-12-03T10:00:00Z' }, { id: 'c', em: '2026-12-01T09:00:00Z' }];
+    expect(puro(anxNumeros(a))).toEqual({ c: 1, a: 2, b: 3, n9: 4 });
+    expect(puro(anxNumeros([a[3], a[2], a[1], a[0]]))).toEqual(puro(anxNumeros(a)));
+  });
+
+  it('`fora_de_conferir` sai da lista e não conta como sobra', () => {
+    const { anxAplicar } = fn();
+    const r = anxAplicar([item('1', 'conta_luz'), item('2', 'fachada')], { ok: true, movidos: [{ id: '1', slot: 'conta_luz' }], devolvidos: [], recusados: [{ id: '2', slot: 'fachada', motivo: 'fora_de_conferir' }] }, {});
+    expect(puro(r.itens)).toEqual([]);
+    expect(r.resta).toBe(0);
+  });
+
+  it('anxTemEspera: a lista da tela ou um arquivo em `a_conferir` que a pessoa não deixou para depois', () => {
+    const st: Record<string, any> = { docs: { arquivos: [{ id: 'x1', slot: 'a_conferir' }, { id: 'x2', slot: 'conta_luz' }] } };
+    const c = montar({ stubs: { quadroDoCard: () => st } });
+    expect(vm.runInContext('anxTemEspera()', c.ctx)).toBe(true);
+    vm.runInContext('O.anx = { card: "777", itens: [], deixados: { x1: 1 }, fase: "" }', c.ctx);
+    expect(vm.runInContext('anxTemEspera()', c.ctx)).toBe(false);
+    vm.runInContext('O.anx.itens = [{ id: "n1" }]', c.ctx);
+    expect(vm.runInContext('anxTemEspera()', c.ctx)).toBe(true);
+    st.docs.arquivos = []; vm.runInContext('O.anx.itens = []; O.anx.fase = "enviando"', c.ctx);
+    expect(vm.runInContext('anxTemEspera()', c.ctx)).toBe(true);
+  });
+
+  // ── O fluxo, com a rede simulada ──
+  const FLUXO = ['anxEst', 'anxHttps', 'anxAbrirNovo', 'anxSoltarUrls', 'anxSlots', 'anxRotulos', 'anxRota', 'anxRedesenha', 'anxSincroniza', 'anxRecarregar', 'anxLivre', 'anxEnviar', 'anxPedirSugestoes', 'anxConfirmar'];
+  function fluxo(st: Record<string, any>, extra: Record<string, any> = {}) {
+    const chamadasEnvio: string[] = [];
+    const c = montar({ mais: FLUXO, stubs: {
+      quadroDoCard: () => st, garantirQuadro: () => Promise.resolve(st), leSlot: () => false, CAMPOS_LIDOS: {}, depoisDoUpload: () => undefined,
+      vdcRecarregarDocs: () => { st.docs.t = (st.docs.t || 0) + 1; return Promise.resolve(); },
+      vdcSlotInfo: () => ({ chave: 'a_conferir', aceita: 'ambos', varios: true }),
+      vdcPreparar: (f: any) => Promise.resolve({ blob: {}, mime: f.type }),
+      vdcEnviar: (_s: unknown, _i: unknown, p: any) => { const id = 'n' + (chamadasEnvio.length + 1); chamadasEnvio.push(id); st.docs.arquivos.push({ id, slot: 'a_conferir', mime: p.mime }); return Promise.resolve({ id, mime: p.mime }); },
+      ...extra } });
+    return { c, chamadasEnvio, rodar: (code: string) => vm.runInContext(code, c.ctx) };
+  }
+  const novoSt = () => ({ docs: { slots: SLOTS, arquivos: [] as any[], t: 1, pode: true } });
+  const muitas = async (n = 12) => { for (let i = 0; i < n; i++) await esperar(); };
+
+  it('anxConfirmar: duplo clique manda um lote só', async () => {
+    const st = novoSt(); st.docs.arquivos.push({ id: '1', slot: 'a_conferir', mime: 'image/jpeg' });
+    const { c, rodar } = fluxo(st);
+    rodar('var A = anxEst(); A.itens = [{ id: "1", mime: "image/jpeg", slot: "fachada", sug: null, recusa: null, trocar: false, de: "" }]');
+    c.resposta = { status: 200, json: { ok: true, movidos: [{ id: '1', slot: 'fachada' }], devolvidos: [], recusados: [] } };
+    rodar('anxConfirmar(); anxConfirmar();');
+    await muitas();
+    const mov = c.chamadas.filter((x) => x.rota.endsWith('/docs/mover-lote'));
+    expect(mov).toHaveLength(1);
+    expect(mov[0].corpo).toEqual({ itens: [{ id: '1', slot: 'fachada' }] });
+    expect(mov[0].ms).toBe(120000);
+    expect(rodar('A.aviso.txt')).toBe('Pronto. Foi movido 1 arquivo.');
+    expect(c.recargas.length).toBe(1);
+  });
+
+  it('anxConfirmar: 5xx mantém a lista e avisa sem texto do servidor; 4xx usa a frase curta', async () => {
+    const st = novoSt();
+    const { c, rodar } = fluxo(st);
+    rodar('var A = anxEst(); A.itens = [{ id: "1", mime: "image/jpeg", slot: "fachada" }, { id: "2", mime: "image/jpeg", slot: "procuracao" }]');
+    c.resposta = { status: 502, json: { ok: false, error: 'SEGREDO DO SERVIDOR' } };
+    rodar('anxConfirmar()'); await muitas();
+    expect(rodar('A.itens.length')).toBe(2);
+    expect(rodar('A.aviso.txt')).toBe('Não deu para conectar. Confira a internet e tente de novo.');
+    expect(rodar('A.fase')).toBe('');
+    expect(c.chamadas.filter((x) => x.rota.endsWith('/mover-lote'))[0].ms).toBe(200000);   // a procuração no lote: o prazo longo
+    c.resposta = { status: 409, json: { ok: false, error: 'SEGREDO DO SERVIDOR' } };
+    rodar('anxConfirmar()'); await muitas();
+    expect(rodar('A.aviso.txt')).toBe('Não deu para mover agora. Tente de novo.');
+    expect(rodar('A.itens.length')).toBe(2);
+  });
+
+  it('anxConfirmar: resposta parcial deixa o recusado, fora do próximo botão até marcar Substituir', async () => {
+    const st = novoSt(); st.docs.arquivos.push({ id: '2', slot: 'a_conferir', mime: 'image/jpeg' });   // o recusado continua na fila do servidor
+    const { c, rodar } = fluxo(st);
+    rodar('var A = anxEst(); A.itens = [{ id: "1", mime: "image/jpeg", slot: "conta_luz" }, { id: "2", mime: "image/jpeg", slot: "fachada" }]');
+    c.resposta = { status: 200, json: { ok: true, movidos: [{ id: '1', slot: 'conta_luz' }], devolvidos: [], recusados: [{ id: '2', slot: 'fachada', motivo: 'slot_ocupado', rotulo: 'Foto da fachada' }] } };
+    rodar('anxConfirmar()'); await muitas();
+    expect(rodar('A.aviso.txt')).toBe('Foi movido 1 arquivo. Ficou 1 em "Para conferir". Confira o que ficou na lista.');
+    expect(rodar('A.itens.map(function (i) { return i.id; }).join()')).toBe('2');
+    expect(rodar('anxBotao(A.itens).off')).toBe(true);
+    expect(rodar('anxBotao(A.itens).txt')).toBe('Escolha outro tipo ou marque Substituir');
+    rodar('A.itens[0].trocar = true');
+    expect(rodar('anxBotao(A.itens).txt')).toBe('Confirmar e mover (1)');
+  });
+
+  it('anxPedirSugestoes: fatias de 3, em sequência, e o motivo vira frase (nunca o texto do servidor)', async () => {
+    const st = novoSt();
+    const { c, rodar } = fluxo(st);
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    rodar(`var A = anxEst(); A.itens = ${JSON.stringify(ids.map((id) => ({ id, mime: 'image/jpeg', slot: '', sug: null })))}`);
+    c.ctx.vdcFetch = (rota: string, metodo: string, corpo: any, ms: unknown) => {
+      c.chamadas.push({ rota, metodo, corpo, ms });
+      return Promise.resolve({ status: 200, json: { ok: true, itens: corpo.ids.map((id: string) => ({ id, slot: null, confianca: 'baixa', motivo: 'a IA disse que é uma CNH' })) } });
+    };
+    rodar('anxPedirSugestoes()'); await muitas(20);
+    const cl = c.chamadas.filter((x) => x.rota.endsWith('/docs/classificar'));
+    expect(cl.map((x) => x.corpo.ids)).toEqual([['a', 'b', 'c'], ['d', 'e', 'f'], ['g']]);
+    expect(rodar('anxMotivoSug(A.itens[0].sug.motivo)')).toBe('Não deu para sugerir o tipo deste arquivo. Escolha o tipo.');
+    expect(rodar('A.fase')).toBe('');
+  });
+
+  it('anxPedirSugestoes: 4xx com `error` mostra a frase nossa, e quem ficou sem resposta mostra "fora do ar"', async () => {
+    const st = novoSt();
+    const { c, rodar } = fluxo(st);
+    rodar('var A = anxEst(); A.itens = [{ id: "a", mime: "image/jpeg", slot: "" }, { id: "b", mime: "image/jpeg", slot: "" }]');
+    c.resposta = { status: 400, json: { ok: false, error: 'SEGREDO DO SERVIDOR' } };
+    rodar('anxPedirSugestoes()'); await muitas();
+    expect(rodar('A.aviso.txt')).toBe('Não deu para sugerir agora. Escolha o tipo de cada arquivo.');
+    expect(rodar('A.itens[1].sug.motivo')).toBe('falha');
+  });
+
+  it('envio de vários: a miniatura local de quem acabou de subir não é solta no meio do envio', async () => {
+    const st = novoSt();
+    const { c, rodar } = fluxo(st);
+    const soltas: string[] = []; let k = 0;
+    c.ctx.URL = { createObjectURL: () => 'blob:' + (++k), revokeObjectURL: (u: string) => soltas.push(u) };
+    rodar('O.anxPinta = function () { anxSoltarUrls(O.anx, false); }');   // como o bloco: cada redesenho solta quem saiu da lista
+    c.ctx.F = [{ name: 'a.jpg', type: 'image/jpeg' }, { name: 'b.jpg', type: 'image/jpeg' }, { name: 'c.jpg', type: 'image/jpeg' }];
+    rodar('var A = anxEst(); anxEnviar(F)');
+    await muitas(30);
+    expect(soltas).toEqual([]);
+    expect(rodar('[A.nomes.n1.url, A.nomes.n2.url, A.nomes.n3.url].join()')).toBe('blob:1,blob:2,blob:3');
+    rodar('A.fase = ""; A.itens = A.itens.filter(function (i) { return i.id !== "n2"; }); anxSoltarUrls(A, false)');
+    expect(soltas).toEqual(['blob:2']);
+  });
+
+  it('a miniatura com a lista velha: abre a aba, relê a lista e troca a URL; bloqueada ou sem rede, cada uma com a sua frase', async () => {
+    const st = novoSt(); st.docs.arquivos.push({ id: '1', slot: 'a_conferir', mime: 'image/jpeg', url: 'https://arq.teste/1?v=2' });
+    const { c, rodar } = fluxo(st);
+    c.ctx.vdcUrlHttps = (u: string) => (/^https:/.test(String(u)) ? String(u) : '');
+    let aberto = ''; let fechou = false;
+    const aba = { opener: {}, location: { replace: (u: string) => { aberto = u; } }, close: () => { fechou = true; } };
+    c.ctx.window = { open: () => aba };
+    rodar('var A = anxEst(); A.itens = [{ id: "1", mime: "image/jpeg", slot: "" }]; anxAbrirNovo("1")');
+    await muitas();
+    expect(aberto).toBe('https://arq.teste/1?v=2');
+    expect(aba.opener).toBe(null);
+    expect(rodar('A.aviso')).toBe(null);
+    c.ctx.window = { open: () => null };
+    rodar('anxAbrirNovo("1")'); await muitas();
+    expect(rodar('A.aviso.txt')).toBe('O navegador bloqueou a nova aba. Permita abrir abas para este site e toque de novo.');
+    c.ctx.window = { open: () => aba };
+    c.ctx.vdcRecarregarDocs = () => Promise.reject(new Error('rede'));
+    rodar('A.aviso = null; anxAbrirNovo("1")'); await muitas();
+    expect(fechou).toBe(true);
+    expect(rodar('A.aviso.txt')).toBe('Não deu para conectar. Confira a internet e tente de novo.');
+  });
+
+  it('a fila: arquivos escolhidos com a fase ocupada esperam e sobem quando ela acaba', async () => {
+    const st = novoSt();
+    const { c, rodar, chamadasEnvio } = fluxo(st);
+    let solta: (v: unknown) => void = () => undefined;
+    c.ctx.vdcFetch = (rota: string, metodo: string, corpo: any, ms: unknown) => {
+      c.chamadas.push({ rota, metodo, corpo, ms });
+      if (rota.endsWith('/mover-lote')) return new Promise((r) => { solta = r; });
+      return Promise.resolve({ status: 200, json: { ok: true, itens: [] } });
+    };
+    rodar('var A = anxEst(); A.itens = [{ id: "1", mime: "image/jpeg", slot: "conta_luz" }]');
+    rodar('anxConfirmar()');
+    expect(rodar('A.fase')).toBe('movendo');
+    c.ctx.F = [{ name: 'cnh.jpg', type: 'image/jpeg' }, { name: 'conta.pdf', type: 'application/pdf' }];
+    rodar('anxEnviar(F)');
+    expect(rodar('A.fila.length')).toBe(2);
+    expect(chamadasEnvio).toEqual([]);
+    await muitas(3);
+    solta({ status: 200, json: { ok: true, movidos: [{ id: '1', slot: 'conta_luz' }], devolvidos: [], recusados: [] } });
+    await muitas(30);
+    expect(chamadasEnvio).toEqual(['n1', 'n2']);
+    expect(rodar('A.fila.length')).toBe(0);
+    expect(rodar('A.itens.map(function (i) { return i.id; }).join()')).toBe('n1,n2');
+    expect(rodar('A.nomes.n1.nome')).toBe('cnh.jpg');
+  });
+});
+
 describe('o cache do service worker sobe junto', () => {
-  it('sw.js está na v493', () => { expect(SW).toContain("gerador-propostas-v493"); });
+  it('sw.js está na v494', () => { expect(SW).toContain("gerador-propostas-v494"); });
 });

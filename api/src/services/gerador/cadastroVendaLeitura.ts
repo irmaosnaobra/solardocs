@@ -20,7 +20,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { novoAnthropic } from '../../utils/anthropicClient';
 import { logger } from '../../utils/logger';
-import { assinaturaBate, itemDoCatalogo, CATALOGO, type ArquivoDoc } from './docsCliente';
+import { assinaturaBate, itemDoCatalogo, CATALOGO, SLOT_A_CONFERIR, type ArquivoDoc } from './docsCliente';
 import { baixarObjeto } from './docsClienteBanco';
 import { modeloInexistente, type ClienteLeitura } from './financeiroLeitura';
 import { CAMPOS, CAMPOS_VENDASOLAR, CAMPOS_DECISAO_PAPEIS, CAMPOS_ENGENHARIA, validarCampo, type Campo } from './cadastroVenda';
@@ -49,6 +49,8 @@ const SLOTS_NAO_LIDOS_SOLAR: ReadonlySet<string> = new Set([
   // Jornada, fase 2: a IA do cadastro não lê nenhum dos slots das etapas 4 a 8.
   'cert_modulo', 'cert_inversor', 'log_documento', 'log_conferencia', 'log_avaria', 'log_assinatura', 'obra_foto', 'ent_vista_geral', 'ent_arranjo', 'ent_inversor', 'ent_quadro', 'ent_aterramento', 'ent_padrao', 'ent_etiquetas', 'ent_local_limpo', 'ent_termo_assinado', 'lib_pedido', 'lib_vistoria', 'lib_medidor', 'lib_liberacao', 'lib_exigencia',
   'ent_extra', 'pos_geracao', 'pos_conta',
+  // Anexador (05/12/2026): o arquivo que espera confirmação NUNCA é lido (nem pela leitura automática, nem pelo "Ler", nem pelos pendentes).
+  SLOT_A_CONFERIR,
 ]);
 export const SLOTS_LIDOS_SOLAR: readonly string[] = CATALOGO.vendasolar.filter((i) => i.aceita !== 'imagem' && !SLOTS_NAO_LIDOS_SOLAR.has(i.chave)).map((i) => i.chave);
 const slotsLidosDa = (linha: LinhaLeitura): readonly string[] => (linha === 'vendasolar' ? SLOTS_LIDOS_SOLAR : SLOTS_LIDOS);
@@ -158,7 +160,7 @@ const camposPedidosDa = (linha: LinhaLeitura): readonly string[] => (linha === '
 
 /** As chaves do catálogo que valem como "tipo" de um arquivo (todas menos `outros`), com o nome de cada uma. */
 const TIPOS_DO_CATALOGO = CATALOGO.eletroposto.filter((i) => i.chave !== 'outros');
-const TIPOS_DO_CATALOGO_SOLAR = CATALOGO.vendasolar.filter((i) => i.chave !== 'outros' && i.chave !== 'contrato_externo');
+const TIPOS_DO_CATALOGO_SOLAR = CATALOGO.vendasolar.filter((i) => i.chave !== 'outros' && i.chave !== 'contrato_externo' && i.chave !== SLOT_A_CONFERIR);
 const tiposDa = (linha: LinhaLeitura) => (linha === 'vendasolar' ? TIPOS_DO_CATALOGO_SOLAR : TIPOS_DO_CATALOGO);
 const TIPOS_PARA_O_PROMPT = TIPOS_DO_CATALOGO.map((i) => `"${i.chave}" (${i.rotulo})`).join(', ');
 

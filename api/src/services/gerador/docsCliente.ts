@@ -76,6 +76,13 @@ export const LIMITE_ALBUM = 400;
 /** O álbum opcional "Outras fotos da conclusão" (`ent_extra`, etapa 7). */
 export const LIMITE_ALBUM_CONCLUSAO = 100;
 export const TETO_VENDA_SOLAR = 600;
+/**
+ * Anexador (05/12/2026): o lugar de ESPERA da venda solar. A pessoa sobe vários arquivos de uma vez, a IA SUGERE o tipo de cada um, a pessoa
+ * confirma na tela e só então eles vão para o item certo, em lote. Nada o lê (nem a leitura por IA, nem o Trello, nem o relatório): é fila de
+ * espera, não documento entregue. Aceita vários, no máximo `MAX_A_CONFERIR` ao mesmo tempo, e conta no teto da venda.
+ */
+export const SLOT_A_CONFERIR = 'a_conferir';
+export const MAX_A_CONFERIR = 60;
 export const tetoDaVenda = (linha?: string): number => (linha === 'vendasolar' ? TETO_VENDA_SOLAR : MAX_ARQUIVOS);
 
 // ── Catálogo ─────────────────────────────────────────────────────────────────
@@ -207,6 +214,8 @@ export const CATALOGO: Record<Linha, readonly ItemDoc[]> = {
     it('pos_geracao', 'Print da geração do mês 1', 'imagem', false, false, 9),
     it('pos_conta', 'Primeira conta de luz depois da liberação', 'ambos', false, false, 9),
     it('outros', 'Outros documentos', 'ambos', false, true),
+    // Anexador (05/12/2026): fila de espera dos arquivos subidos em lote. A IA sugere o item, a pessoa confirma e `mover-lote` leva ao lugar certo.
+    it(SLOT_A_CONFERIR, 'Para conferir', 'ambos', false, true),
   ],
 };
 
@@ -231,6 +240,8 @@ export const SLOTS_FORA_DO_RELATORIO: ReadonlySet<string> = new Set([
   // Jornada, fase 2: nada das etapas 4 a 8 vai ao relatório de engenharia nem ao Trello.
   'cert_modulo', 'cert_inversor', 'log_documento', 'log_conferencia', 'log_avaria', 'log_assinatura', 'obra_foto', 'ent_vista_geral', 'ent_arranjo', 'ent_inversor', 'ent_quadro', 'ent_aterramento', 'ent_padrao', 'ent_etiquetas', 'ent_local_limpo', 'ent_termo_assinado', 'lib_pedido', 'lib_vistoria', 'lib_medidor', 'lib_liberacao', 'lib_exigencia',
   'ent_extra', 'pos_geracao', 'pos_conta',
+  // Anexador: o arquivo que espera confirmação não é documento entregue (nem relatório, nem Trello, nem relatório final).
+  SLOT_A_CONFERIR,
 ]);
 
 /** Os arquivos da venda solar que, ao chegarem, podem fechar o bloco equipamento da etapa 3 (ou dar o número, que o cartão exige) e disparar o Trello automático. */
@@ -290,7 +301,17 @@ export function lerCaminho(caminho: unknown): { linha: Linha; codigo: string; uu
 
 // ── Metadados ────────────────────────────────────────────────────────────────
 
-export interface ArquivoDoc { id: string; slot: string; caminho: string; mime: string; bytes: number; em: string; por: string }
+/**
+ * O palpite da IA para um arquivo de `a_conferir` (Anexador). `slot` null = a IA não soube dizer (ou o arquivo não coube na leitura): o `motivo` explica.
+ * Nunca guarda nome de arquivo, dado pessoal nem texto livre da IA (a chave pública do banco LÊ esta tabela): o `motivo` é um CÓDIGO de um enum fechado
+ * (`MOTIVOS_SUGESTAO`). Só vive enquanto o arquivo espera: quem move o arquivo de lugar perde a sugestão.
+ */
+export type ConfiancaSugestao = 'alta' | 'media' | 'baixa';
+/** `ok` = a IA escolheu um item; `nao_sei` = a IA não soube; `grande` = arquivo grande demais para ler; `resposta_invalida` = a IA respondeu torto, recusou ou estourou o limite; `obra_fechada` = a obra não aceita leitura (nunca é gravado). */
+export const MOTIVOS_SUGESTAO = ['ok', 'nao_sei', 'grande', 'resposta_invalida', 'obra_fechada'] as const;
+export type MotivoSugestao = typeof MOTIVOS_SUGESTAO[number];
+export interface SugestaoDoc { slot: string | null; confianca: ConfiancaSugestao; motivo: MotivoSugestao; em: string }
+export interface ArquivoDoc { id: string; slot: string; caminho: string; mime: string; bytes: number; em: string; por: string; sugestao?: SugestaoDoc }
 export interface VinculoDoc { proposta: string; por: string; em: string }
 export interface TrilhaDoc { em: string; por: string; acao: 'anexou' | 'removeu' | 'vinculou' | 'moveu'; slot?: string; proposta?: string }
 /** `apagados`: caminhos já removidos. O token de envio vale 2 h, então o mesmo caminho poderia ser reenviado e registrado depois do DELETE. */
@@ -304,6 +325,16 @@ export const registroDocsVazio = (): RegistroDocs => ({ arquivos: [], alteracoes
 
 const txt = (x: unknown): string => (typeof x === 'string' ? x : '');
 
+/** A sugestão do Anexador como veio do banco (pode vir torta): só as 4 chaves conhecidas; confiança fora da lista vira 'baixa'; `motivo` fora do enum (texto livre gravado antes) é descartado e vira `ok` (com item) ou `nao_sei` (sem item). */
+function lerSugestao(v: unknown): SugestaoDoc | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const x = v as Record<string, unknown>;
+  if (x.slot !== null && typeof x.slot !== 'string') return null;
+  const confianca: ConfiancaSugestao = x.confianca === 'alta' || x.confianca === 'media' ? x.confianca : 'baixa';
+  const motivo: MotivoSugestao = (MOTIVOS_SUGESTAO as readonly unknown[]).includes(x.motivo) ? x.motivo as MotivoSugestao : (x.slot ? 'ok' : 'nao_sei');
+  return { slot: x.slot as string | null, confianca, motivo, em: txt(x.em) };
+}
+
 /** Normaliza o `value` do banco (pode vir torto). Só entram as chaves conhecidas: nome de arquivo que alguém gravou por fora não passa. */
 export function lerRegistroDocs(value: unknown): RegistroDocs {
   const v = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
@@ -314,7 +345,8 @@ export function lerRegistroDocs(value: unknown): RegistroDocs {
       const x = a as Record<string, unknown>;
       if (!lerCaminho(x.caminho) || typeof x.id !== 'string' || !x.id || typeof x.slot !== 'string') continue;
       const bytes = typeof x.bytes === 'number' && Number.isFinite(x.bytes) ? x.bytes : 0;
-      r.arquivos.push({ id: x.id, slot: x.slot, caminho: x.caminho as string, mime: txt(x.mime), bytes, em: txt(x.em), por: txt(x.por) });
+      const sug = lerSugestao(x.sugestao);
+      r.arquivos.push({ id: x.id, slot: x.slot, caminho: x.caminho as string, mime: txt(x.mime), bytes, em: txt(x.em), por: txt(x.por), ...(sug ? { sugestao: sug } : {}) });
     }
   }
   if (Array.isArray(v.apagados)) {
@@ -360,7 +392,8 @@ export const slotAceitaLink = (slot: string): boolean =>
 
 /** Slots preenchidos do registro: os que têm arquivo e os que têm link. É o que conta como "item feito". */
 export function slotsDoRegistro(reg: Pick<RegistroDocs, 'arquivos' | 'links'>): Set<string> {
-  const s = new Set(reg.arquivos.map((a) => a.slot));
+  // `a_conferir` é fila de espera (Anexador): arquivo lá não faz o item "feito" nem entra em portão, progresso ou cobrança.
+  const s = new Set(reg.arquivos.filter((a) => a.slot !== SLOT_A_CONFERIR).map((a) => a.slot));
   for (const k of Object.keys(reg.links ?? {})) s.add(k);
   return s;
 }
@@ -543,11 +576,17 @@ export function semArquivo(reg: RegistroDocs, id: string, por: string, em: strin
     alteracoes: cortaTrilha([...reg.alteracoes, { em, por, acao: 'removeu', ...(a ? { slot: a.slot } : {}) }]),
   };
 }
+/** O arquivo sem a sugestão do Anexador (ela vale só enquanto ele espera em `a_conferir`). */
+export function semSugestao(a: ArquivoDoc): ArquivoDoc {
+  if (!a.sugestao) return a;
+  const { sugestao: _s, ...resto } = a;
+  return resto;
+}
 /** Muda o arquivo de item. Só metadado: o caminho no bucket não tem o item. A trilha guarda o item NOVO, nunca rótulo nem nome. */
 export function comArquivoMovido(reg: RegistroDocs, id: string, slot: string, por: string, em: string): RegistroDocs {
   return {
     ...reg,
-    arquivos: reg.arquivos.map((x) => (x.id === id ? { ...x, slot } : x)),
+    arquivos: reg.arquivos.map((x) => (x.id === id ? semSugestao({ ...x, slot }) : x)),
     alteracoes: cortaTrilha([...reg.alteracoes, { em, por, acao: 'moveu', slot }]),
   };
 }
@@ -561,7 +600,7 @@ export function comArquivosTrocados(reg: RegistroDocs, idA: string, idB: string,
   if (!a || !b) return reg;
   return {
     ...reg,
-    arquivos: reg.arquivos.map((x) => (x.id === idA ? { ...x, slot: b.slot } : x.id === idB ? { ...x, slot: a.slot } : x)),
+    arquivos: reg.arquivos.map((x) => (x.id === idA ? semSugestao({ ...x, slot: b.slot }) : x.id === idB ? semSugestao({ ...x, slot: a.slot }) : x)),
     alteracoes: cortaTrilha([...reg.alteracoes, { em, por, acao: 'moveu', slot: b.slot }, { em, por, acao: 'moveu', slot: a.slot }]),
   };
 }
@@ -582,6 +621,7 @@ export function limiteDoItem(item: ItemDoc): number {
   if (!item.varios) return 1;
   if (item.chave === 'obra_foto') return LIMITE_ALBUM;
   if (item.chave === 'ent_extra') return LIMITE_ALBUM_CONCLUSAO;
+  if (item.chave === SLOT_A_CONFERIR) return MAX_A_CONFERIR;
   return item.chave === 'outros' ? LIMITES.outros : LIMITES.porItem;
 }
 

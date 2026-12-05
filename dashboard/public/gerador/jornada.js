@@ -887,6 +887,69 @@
       '.jor-dlg-termo .jor-termo-chk{min-height:44px}',
       '.jor-dlg-termo .jor-termo-chk input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--io-marcado)}',
       '@media (max-width:760px){.jor-dlg-termo .jor-btn{min-height:44px}}',
+      // Anexador (05/12/2026): o bloco "Anexar documentos" do passo 1.
+      '.jor-anx{margin-top:12px;padding:14px 16px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
+      '.jor-anx.sobre{border-color:var(--io-azul);box-shadow:inset 0 0 0 1px var(--io-azul)}',
+      '.jor-anx-t{margin:0;font-size:15px;font-weight:600;line-height:1.35;color:var(--io-titulo)}',
+      '.jor-anx-aj{margin:4px 0 0;font-size:13px;line-height:1.45;color:var(--n-tx2)}',
+      '.jor-anx-ac{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px 12px;margin-top:12px}',
+      '.jor-anx-ac .jor-btn{min-height:44px}',
+      '.jor-anx-solta{display:none}',
+      '@media (hover:hover) and (pointer:fine) and (min-width:761px){.jor-anx-solta{display:flex;align-items:center;justify-content:center;flex:1 1 220px;min-height:44px;padding:8px 14px;border:1.5px dashed var(--n-bd2);border-radius:10px;color:var(--n-tx2);font-size:13px;font-weight:500}.jor-anx.sobre .jor-anx-solta{border-color:var(--io-azul);background:var(--io-azul-sf);color:var(--io-azul-tx)}}',
+      '.jor-anx-st{display:flex;flex-direction:column;gap:8px;margin-top:12px;font-size:14px;font-weight:600;color:var(--io-azul-tx)}',
+      '.jor-anx-st>span:first-child{display:flex;align-items:center;gap:10px}',
+      '.jor-anx-st i{flex:0 0 14px;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:jor-gira .8s linear infinite}',
+      '@media (prefers-reduced-motion:reduce){.jor-anx-st i{animation:none}}',
+      '.jor-anx-barra{display:block;height:4px;border-radius:2px;background:var(--n-sf3);overflow:hidden}',
+      '.jor-anx-barra b{display:block;height:100%;background:var(--io-azul);transition:width .2s ease-out}',
+      '.jor-anx-fal{margin-top:12px;font-size:13px}',
+      '.jor-anx-fal p{margin:0;font-weight:600}',
+      '.jor-anx-fal ul{margin:4px 0 0;padding-left:18px;overflow-wrap:anywhere}',
+      '.jor-anx-av{margin:12px 0 0;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;line-height:1.45}',
+      '.jor-anx-av.ok{background:var(--io-ok-sf);color:var(--io-ok-fg)}',
+      '.jor-anx-av.parcial{background:var(--io-av-sf);color:var(--io-ambar-tx);border:1px solid var(--io-ambar-bd)}',
+      '.jor-anx-av.falha{background:var(--io-er-sf);color:var(--io-er-tx);border:1px solid var(--io-er-bd)}',
+      '.jor-anx-lh{margin-top:16px;padding-top:14px;border-top:1px solid var(--n-bd)}',
+      '.jor-anx-lt{margin:0;font-size:14px;font-weight:600;color:var(--io-titulo);font-variant-numeric:tabular-nums}',
+      '.jor-anx-l{list-style:none;margin:10px 0 0;padding:0;border:1px solid var(--n-bd);border-radius:12px}',
+      '.jor-anx-i{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px 12px;align-items:center;padding:12px;border-top:1px solid var(--n-bd)}',
+      '.jor-anx-i:first-child{border-top:0}',
+      '.jor-anx-min{position:relative;width:48px;height:48px;border-radius:8px;background:var(--n-sf3);color:var(--n-tx2);display:flex;align-items:center;justify-content:center;overflow:hidden;text-decoration:none}',
+      'a.jor-anx-min{box-shadow:inset 0 0 0 1px var(--n-bd)}',
+      'a.jor-anx-min:hover{box-shadow:inset 0 0 0 2px var(--io-azul)}',
+      'a.jor-anx-min:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jor-anx-min img{width:100%;height:100%;object-fit:cover}',
+      '.jor-anx-pdf{position:absolute;left:0;right:0;bottom:0;padding:1px 0;font-size:10px;font-weight:700;letter-spacing:.04em;text-align:center;background:var(--io-er);color:var(--n-inv)}',
+      '.jor-anx-nm{min-width:0}',
+      '.jor-anx-nm b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-weight:600;color:var(--io-titulo);overflow:hidden;overflow-wrap:anywhere;line-height:1.35}',
+      '.jor-anx-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px;font-size:12px;color:var(--n-tx2)}',
+      '.jor-anx-tp{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;min-width:0}',
+      '.jor-anx-tp label{font-size:12px;font-weight:600;color:var(--n-tx2)}',
+      '.jor-anx-tp .jor-sel{width:100%;min-width:0;min-height:44px}',
+      '.jor-anx-i.sem .jor-sel{border:2px solid var(--io-ambar-tx);box-shadow:none}',
+      '.jor-anx-sw{position:relative;min-width:0}',
+      '.jor-anx-sv{display:none}',
+      '@media (max-width:760px){.jor-anx-sv{display:block;min-height:44px;padding:11px 40px 11px 12px;border:1px solid var(--io-borda-campo);border-radius:10px;background:var(--n-sf) var(--ioc-sel) no-repeat right 12px center/16px;color:var(--n-tx);font-size:16px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}.jor-anx-sw .jor-sel{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;font-size:16px}.jor-anx-sw:focus-within .jor-anx-sv{outline:2px solid var(--io-azul-tx);outline-offset:1px}.jor-anx-i.sem .jor-anx-sv{border:2px solid var(--io-ambar-tx);padding:10px 39px 10px 11px}.jor-anx-sw.off .jor-anx-sv{opacity:.6}}',
+      '.jor-anx-fila{font-weight:500;color:var(--n-tx2)}',
+      '.jor-anx-mot{margin:0;font-size:12px;line-height:1.4;color:var(--io-ambar-tx)}',
+      '.jor-anx-rec{grid-column:1/-1;padding:8px 10px;border-radius:8px;background:var(--io-er-sf);color:var(--io-er-tx);font-size:13px;line-height:1.45}',
+      '.jor-anx-rec>p{margin:0;font-weight:600}',
+      '.jor-anx-tr{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:4px;font-weight:600;color:var(--n-tx);cursor:pointer}',
+      '.jor-anx-tr input{width:20px;height:20px;flex:0 0 auto;margin:0;accent-color:var(--io-marcado)}',
+      '.jor-anx-tr input:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jor-anx-traj{margin:0 0 2px 30px;font-size:12px;color:var(--n-tx2)}',
+      '.jor-anx-dep{grid-column:1/-1;justify-self:end;min-height:44px;margin:-4px -8px -8px 0;padding:4px 8px;border-color:transparent;font-weight:400;color:var(--n-tx2);text-decoration:underline;text-decoration-color:var(--n-bd2);text-underline-offset:3px}',
+      '.jor-anx-pe{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px}',
+      '.jor-anx-ok{min-height:44px;width:100%;font-variant-numeric:tabular-nums}',
+      '.jor-anx-ok.andamento,.jor-anx-ok.andamento:disabled{gap:10px;cursor:default;background:transparent;border-color:transparent;box-shadow:none;color:var(--io-azul-tx);opacity:1}',
+      '.jor-anx-ok.andamento i{flex:0 0 14px;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:jor-gira .8s linear infinite}',
+      '@media (prefers-reduced-motion:reduce){.jor-anx-ok.andamento i{animation:none}}',
+      '.jor-anx-dep:disabled{background:transparent;border-color:transparent;opacity:.55}',
+      '.jor-anx-ok.off{cursor:pointer;background:var(--n-sf3);border-color:var(--n-bd);color:var(--n-tx2)}',
+      '.jor-anx-ok.off:hover:not(:disabled){background:var(--n-sf3);border-color:var(--n-bd2);color:var(--n-tx)}',
+      '@media (max-width:760px){.jor-anx-pe{position:sticky;bottom:var(--io-bot,0px);z-index:2;margin:12px -16px -14px;padding:10px 16px;background:var(--n-sf);border-top:1px solid var(--n-bd);border-radius:0 0 12px 12px;box-shadow:0 -4px 16px rgba(10,36,80,.10)}.jor-anx.tem-lista .jor-anx-cab .jor-anx-aj{display:none}}',
+      '.jor-anx-volta{margin-top:10px;min-height:44px}',
+      '@media (min-width:761px){.jor-anx-i{grid-template-columns:48px minmax(0,1fr) minmax(260px,360px) auto;row-gap:6px}.jor-anx-tp{grid-column:auto}.jor-anx-dep{grid-row:1;grid-column:4;justify-self:end;margin:0;min-height:40px;white-space:nowrap}.jor-anx-rec{grid-column:2/-1}.jor-anx-ok{width:auto}.jor-anx-pe{justify-content:flex-end}}',
       '.jor-termo-pend{margin:0;padding-left:20px;font-size:13px;line-height:1.5;color:var(--n-tx2)}',
       '@media (max-width:600px){.jor-libera{flex-wrap:wrap}.jor-libera-tx{flex:1 1 200px}.jor-libera>.jor-btn{width:100%}}',
     ].join('\n');
@@ -2976,7 +3039,8 @@
     function pinta() {
       corpoD.replaceChildren(); while (tg.childNodes.length > 1) tg.removeChild(tg.lastChild);
       var st = quadroDoCard();
-      var arqs = st && !st.carregando && st.docs && Array.isArray(st.docs.arquivos) ? st.docs.arquivos : null;
+      // Os que esperam em `a_conferir` (Anexador) não são documento recebido: ficam no bloco Anexar documentos do passo 1.
+      var arqs = st && !st.carregando && st.docs && Array.isArray(st.docs.arquivos) ? st.docs.arquivos.filter(function (a) { return a && a.slot !== 'a_conferir'; }) : null;
       if (!arqs) {
         corpoD.appendChild(el('p', 'jor-nota', st && !st.carregando ? 'Não consegui ler os documentos agora.' : 'Carregando…'));
         if (!esperou) { esperou = true; quadroPronto(box).then(function () { if (box.isConnected) pinta(); }); }
@@ -3606,7 +3670,7 @@
     var fg = O.faltaGerar && O.faltaGerar.card === String(O.card) ? O.faltaGerar.falta : [];
     BLOCOS_P1.forEach(function (k) {
       var completo = blocoCompleto(et, k);
-      var alvo = fg.indexOf(k) >= 0 || (k === 'papeis' && !!O.faltaGerar) || (k === 'venda' && O.vendaEdita) || (k === 'papeis' && !!O.papelMsg) || (k === 'papeis' && O.foraAberto);
+      var alvo = fg.indexOf(k) >= 0 || (k === 'documentos' && anxTemEspera()) || (k === 'papeis' && !!O.faltaGerar) || (k === 'venda' && O.vendaEdita) || (k === 'papeis' && !!O.papelMsg) || (k === 'papeis' && O.foraAberto);
       if (completo && !ab[k] && !alvo) { c.appendChild(blocoRecolhido(k, d)); return; }
       MONTA[k](c, d, et);
       var bl = c.lastChild;
@@ -3632,6 +3696,7 @@
     marcaFalta(q1, tipoFin(d) ? '' : 'ob'); marcaFalta(q2, d.excedente === 'sim' || d.excedente === 'nao' ? '' : 'ob');
     add(pq, q1, q2); b.appendChild(pq);
     b.appendChild(blocoMandarLista(d));
+    b.appendChild(blocoAnexador());   // Anexador (05/12/2026): vários arquivos de uma vez, com o tipo sugerido e conferido
     // Os documentos: sempre os 6 do cliente; o excedente só com Sim; os do financiamento são extras, opcionais.
     var stc = subTitulo('Do cliente', ajudaQ('A IA lê cada documento assim que ele chega e preenche o Resumo.'));
     b.appendChild(stc);
@@ -3803,6 +3868,627 @@
     }
     pinta();
     return raiz;
+  }
+  // ── Anexador (05/12/2026): vários arquivos de uma vez. Sobem para `a_conferir`, o servidor sugere o tipo, a pessoa confere e só então movem em lote ──
+  // Nenhuma leitura toca o arquivo antes da confirmação. O nome do arquivo vive só na memória da tela (O.anx.nomes): o servidor não guarda nome.
+  // Nenhum texto do servidor aparece aqui: todo aviso sai do ANX_TX, escolhido pelo status ou pelo código.
+  var ANX_SLOT = 'a_conferir';
+  var ANX_ACEITA = 'image/jpeg,image/png,image/webp,application/pdf';
+  var ANX_POR_SUGESTAO = 3;     // a função de sugestão tem teto de 300 s: no máximo 3 ids por chamada, em sequência
+  var ANX_POR_MOVER = 50;       // o mover-lote aceita até 50 por chamada
+  var ANX_URL_VALE = 240000;    // a URL assinada da lista vale 5 min: depois de 4, o toque na miniatura lê a lista de novo
+  var ANX_SLOTS_LENTOS = ['contrato_assinado', 'procuracao'];   // podem dar o número da obra: o servidor lê o Trello (o mesmo prazo do upload simples)
+  var ANX_TX = {
+    bloco_titulo: 'Anexar documentos',
+    bloco_ajuda: 'Escolha vários arquivos de uma vez. A tela sugere o tipo de cada um e você confere.',
+    botao_escolher: 'Escolher arquivos',
+    arrastar: 'Arraste os arquivos para cá',
+    enviando: 'Enviando {n} de {total}',
+    sugerindo: 'Sugerindo o tipo de cada arquivo',
+    movendo: 'Movendo os arquivos',
+    lista_titulo: 'Arquivos para conferir: {n}',
+    lista_ajuda: 'Confira o tipo de cada arquivo antes de confirmar.',
+    rotulo_tipo: 'Tipo do arquivo',
+    escolha_tipo: 'Escolha o tipo',
+    conf_alta: 'Certeza alta', conf_media: 'Certeza média', conf_baixa: 'Certeza baixa',
+    motivo_nao_sei: 'Não deu para sugerir o tipo deste arquivo. Escolha o tipo.',
+    motivo_grande: 'O arquivo é grande demais para a sugestão. Escolha o tipo.',
+    motivo_cota: 'O limite de sugestões desta hora acabou. Escolha o tipo.',
+    motivo_ia_fora: 'A sugestão está fora do ar agora. Escolha o tipo.',
+    ocupado: '{rotulo} já tem um arquivo, então este não vai para lá.',
+    ocupado_escolha: '{rotulo} já tem arquivo. Escolha outro tipo ou marque "Substituir o que está lá".',
+    substituir: 'Substituir o que está lá',
+    substituir_ajuda: 'O arquivo que está lá volta para "Para conferir". Nada é apagado.',
+    sem_permissao_substituir: 'Para substituir, peça à Giovanna ou ao ADM.',
+    botao_confirmar: 'Confirmar e mover ({n})',
+    botao_falta_tipo_1: 'Falta {n} tipo para escolher',
+    botao_falta_tipo_n: 'Faltam {n} tipos para escolher',
+    botao_recusado: 'Escolha outro tipo ou marque Substituir',
+    etiqueta_falta_tipo: 'Falta o tipo',
+    sucesso_1: 'Pronto. Foi movido {n} arquivo.',
+    sucesso_n: 'Pronto. Foram movidos {n} arquivos.',
+    parcial_ok_1: 'Foi movido {ok} arquivo.',
+    parcial_ok_n: 'Foram movidos {ok} arquivos.',
+    parcial_resta_1: 'Ficou {resta} em "Para conferir". Confira o que ficou na lista.',
+    parcial_resta_n: 'Ficaram {resta} em "Para conferir". Confira os que ficaram na lista.',
+    erro_rede: 'Não deu para conectar. Confira a internet e tente de novo.',
+    erro_mover: 'Não deu para mover agora. Tente de novo.',
+    esperando_titulo: 'Ainda para conferir: {n}',
+    esperando_ajuda: 'Estes arquivos ficaram de uma visita anterior. Confira o tipo de cada um e confirme para mover.',
+    remover_lista: 'Deixar para depois',
+    vazio: 'Nada para conferir por enquanto.',
+    // Frases criadas aqui (05/12/2026), na mesma voz: os outros motivos de recusa e as linhas de apoio.
+    rec_sem_valor: 'Só quem vê o valor da venda pode pôr arquivo neste tipo.',
+    rec_formato: 'Este tipo não aceita este formato de arquivo. Escolha outro tipo.',
+    rec_invalido: 'Este tipo não está disponível. Escolha outro tipo.',
+    rec_cheio: '{rotulo} já está cheio. Escolha outro tipo.',
+    rec_venda_cheia: 'A venda chegou ao limite de arquivos. Nada foi movido.',
+    rec_duplicado: 'Outro arquivo que você subiu agora já vai para {rotulo}, que aceita um só. Escolha outro tipo.',
+    rec_fora: 'Este arquivo já saiu de "Para conferir".',
+    rec_sem_permissao: 'Você não tem permissão para mover para este tipo.',
+    falha_envio: 'Não subiram: {n}. Tente de novo com estes.',
+    falha_subir: 'Não deu para enviar este arquivo agora. Tente de novo.',
+    sem_espaco: 'Sem espaço em "Para conferir".',
+    erro_sugerir: 'Não deu para sugerir agora. Escolha o tipo de cada arquivo.',
+    sessao: 'Sua sessão terminou. Entre de novo no Gerador.',
+    na_fila: 'Mais {n} na fila. Eles sobem logo depois.',
+    abrir: 'Abrir o arquivo {nome}',
+    aba_bloqueada: 'O navegador bloqueou a nova aba. Permita abrir abas para este site e toque de novo.',
+    voltou_de: 'Voltou de {rotulo}',
+    arquivo_n: 'Arquivo {n}',
+    deixados: 'Voltar os que ficaram para depois ({n})',
+    grupo_docs: 'Documentos',
+    grupo_obra: 'Obra e pós-venda',
+  };
+  /** O texto com as chaves trocadas: anxTx('enviando', { n: 2, total: 5 }). */
+  function anxTx(chave, vars) {
+    var t = ANX_TX[chave] || '';
+    return vars ? t.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] == null ? m : String(vars[k]); }) : t;
+  }
+  /** Singular ou plural pelo número: anxTxN('sucesso', 1, { n: 1 }) usa `sucesso_1`. */
+  function anxTxN(base, n, vars) { return anxTx(base + (n === 1 ? '_1' : '_n'), vars); }
+  /** A lista em fatias de `n` (as sugestões vão de 3 em 3; o mover, de 50 em 50). */
+  function anxFatias(lista, n) {
+    var out = []; var k = Math.max(1, n | 0);
+    for (var i = 0; i < lista.length; i += k) out.push(lista.slice(i, i + k));
+    return out;
+  }
+  /** O texto de quando não há sugestão. Só código fixo vem do servidor e nenhum texto dele aparece: `resposta_invalida`, `obra_fechada` e código desconhecido valem o `nao_sei`. */
+  function anxMotivoSug(m) {
+    if (m === 'grande') return anxTx('motivo_grande');
+    if (m === 'cota') return anxTx('motivo_cota');
+    if (m === 'falha') return anxTx('motivo_ia_fora');
+    return anxTx('motivo_nao_sei');
+  }
+  function anxConfTxt(c) { return c === 'alta' ? anxTx('conf_alta') : c === 'media' ? anxTx('conf_media') : anxTx('conf_baixa'); }
+  /** O aviso de uma chamada que falhou, só pelo status (nunca o `error` do servidor). `de4xx`: a frase dos 4xx desta chamada. */
+  function anxErroDe(status, de4xx) {
+    if (status === 401) return anxTx('sessao');
+    if (!status || status >= 500) return anxTx('erro_rede');
+    return de4xx;
+  }
+  /** Os tipos que este arquivo pode ganhar: o catálogo do servidor (já sem o que tem preço para quem não vê valor), sem `a_conferir`, sem o KMZ e sem tipo que não aceita o formato. */
+  function anxOpcoes(slots, mime) {
+    var pdf = /pdf/i.test(String(mime || ''));
+    return (Array.isArray(slots) ? slots : []).filter(function (s) {
+      if (!s || typeof s.chave !== 'string' || !s.chave || s.chave === ANX_SLOT || s.aceita === 'kmz') return false;
+      return pdf ? s.aceita !== 'imagem' : s.aceita !== 'pdf';
+    }).map(function (s) { return { chave: s.chave, rotulo: (typeof s.rotulo === 'string' && s.rotulo) || s.chave, obra: s.etapa != null }; });
+  }
+  function anxValido(slots, mime, slot) { return !!slot && anxOpcoes(slots, mime).some(function (o) { return o.chave === slot; }); }
+  /** O tipo que não está mais entre as opções do arquivo volta a vazio (o seletor e o botão nunca discordam). Sem catálogo, nada muda. */
+  function anxNormaliza(itens, slots) {
+    if (!Array.isArray(slots) || !slots.length) return itens;
+    return itens.map(function (i) { return (i.slot && !anxValido(slots, i.mime, i.slot)) ? Object.assign({}, i, { slot: '' }) : i; });
+  }
+  /** Recusado por lugar ocupado e sem "Substituir" marcado, no mesmo tipo: fica fora do lote até a pessoa decidir (senão volta recusado de novo). */
+  function anxParado(i) { return !!(i.recusa && i.recusa.motivo === 'slot_ocupado' && !i.trocar && (!i.recusa.slot || i.recusa.slot === i.slot)); }
+  function anxLote(itens) { return itens.filter(function (i) { return !anxParado(i); }); }
+  /** O botão de confirmar: o número do lote e se está desligado. `falta`: quantos do lote estão sem tipo (o toque leva ao primeiro). */
+  function anxBotao(itens, fase, vars) {
+    if (fase) return { txt: anxTx(fase === 'movendo' ? 'movendo' : fase === 'sugerindo' ? 'sugerindo' : 'enviando', vars), off: true, falta: 0, andamento: true, ir: '' };
+    var lote = anxLote(itens); var falta = lote.filter(function (i) { return !i.slot; }).length;
+    if (falta) return { txt: anxTxN('botao_falta_tipo', falta, { n: falta }), off: true, falta: falta, ir: '.jor-anx-i.sem select' };
+    if (!lote.length && itens.some(anxParado)) return { txt: anxTx('botao_recusado'), off: true, falta: 0, ir: '.jor-anx-i.rec select' };
+    return { txt: anxTx('botao_confirmar', { n: lote.length }), off: !lote.length, falta: 0, ir: '' };
+  }
+  /** A linha pede o tipo (borda âmbar e "Falta o tipo"): só fora de uma fase. Sugerindo ou movendo, a linha fica neutra. */
+  function anxSemTipo(item, fase) { return !fase && !item.slot && !anxParado(item); }
+  /** O corpo do mover-lote: um por arquivo do lote, com `trocar` só de quem marcou "Substituir". */
+  function anxCorpoMover(itens) {
+    return anxLote(itens).filter(function (i) { return !!i.slot; }).map(function (i) { var o = { id: String(i.id), slot: i.slot }; if (i.trocar) o.trocar = true; return o; });
+  }
+  /** O prazo de uma chamada do mover: o contrato e a procuração esperam o número da obra como no upload simples. */
+  function anxPrazoMover(fatia) { return fatia.some(function (i) { return ANX_SLOTS_LENTOS.indexOf(i.slot) >= 0; }) ? 200000 : 120000; }
+  /** O porquê de uma recusa. `substituir`: mostra a opção de trocar (só no `slot_ocupado` de quem ainda não teve a troca recusada e pode trocar). */
+  function anxRecusa(r, item, podeTrocar, rotulos) {
+    var m = r && r.motivo; var rot = (r && r.rotulo) || (r && r.slot && rotulos && rotulos[r.slot]) || 'Este tipo';
+    if (m === 'slot_ocupado') {
+      if (r && r.comTroca) return { txt: anxTx('ocupado', { rotulo: rot }), substituir: false };   // a troca foi pedida e o servidor não deixou (item com preço)
+      return podeTrocar ? { txt: anxTx('ocupado_escolha', { rotulo: rot }), substituir: true } : { txt: anxTx('ocupado', { rotulo: rot }) + ' ' + anxTx('sem_permissao_substituir'), substituir: false };
+    }
+    if (m === 'sem_permissao') return { txt: (r && r.comTroca) ? anxTx('sem_permissao_substituir') : anxTx('rec_sem_permissao'), substituir: false };
+    if (m === 'sem_valor') return { txt: anxTx('rec_sem_valor'), substituir: false };
+    if (m === 'formato_nao_aceito') return { txt: anxTx('rec_formato'), substituir: false };
+    if (m === 'muitos_no_item') return { txt: anxTx('rec_cheio', { rotulo: rot }), substituir: false };
+    if (m === 'muitos_na_venda') return { txt: anxTx('rec_venda_cheia'), substituir: false };
+    if (m === 'duplicado') return { txt: anxTx('rec_duplicado', { rotulo: rot }), substituir: false };
+    if (m === 'fora_de_conferir') return { txt: anxTx('rec_fora'), substituir: false };
+    return { txt: anxTx('rec_invalido'), substituir: false };
+  }
+  /** O aviso do fim do lote: sucesso (tudo foi), parcial (algum ficou) ou nada. */
+  function anxAvisoLote(ok, resta) {
+    if (resta) return { tipo: 'parcial', txt: anxTxN('parcial_ok', ok, { ok: ok }) + ' ' + anxTxN('parcial_resta', resta, { resta: resta }) };
+    return ok ? { tipo: 'ok', txt: anxTxN('sucesso', ok, { n: ok }) } : null;
+  }
+  /**
+   * A resposta do mover-lote aplicada à lista. Sai quem foi movido e quem já tinha saído da fila; o recusado fica com o porquê; o devolvido (o arquivo
+   * que estava no lugar de um "Substituir") entra na lista com o tipo de onde saiu (`de`, a chave). `rotulos`: chave -> rótulo do catálogo.
+   */
+  function anxAplicar(itens, resp, rotulos) {
+    resp = resp || {}; rotulos = rotulos || {};
+    var movidos = Array.isArray(resp.movidos) ? resp.movidos : [];
+    var devolvidos = Array.isArray(resp.devolvidos) ? resp.devolvidos : [];
+    var recusados = Array.isArray(resp.recusados) ? resp.recusados : [];
+    var foi = {}; movidos.forEach(function (m) { if (m && m.id != null) foi[String(m.id)] = m.slot; });
+    var rec = {}; recusados.forEach(function (r) { if (r && r.id != null) rec[String(r.id)] = r; });
+    var sobra = [];
+    itens.forEach(function (i) {
+      var id = String(i.id);
+      if (foi[id] !== undefined) return;
+      var r = rec[id];
+      if (r && r.motivo === 'fora_de_conferir') return;
+      sobra.push(r ? Object.assign({}, i, { recusa: { motivo: r.motivo, rotulo: r.rotulo || '', slot: r.slot || i.slot, comTroca: !!i.trocar }, trocar: false }) : i);
+    });
+    var ja = {}; sobra.forEach(function (i) { ja[String(i.id)] = 1; });
+    devolvidos.forEach(function (dv) {
+      if (!dv || dv.id == null || ja[String(dv.id)]) return;
+      var de = typeof dv.de === 'string' ? dv.de : '';
+      ja[String(dv.id)] = 1;
+      sobra.push({ id: String(dv.id), mime: '', url: '', slot: '', sug: null, recusa: null, trocar: false, de: de ? (rotulos[de] || de) : '', devolvido: true });
+    });
+    var ok = movidos.length;
+    var resta = recusados.filter(function (r) { return r && r.motivo !== 'fora_de_conferir'; }).length;
+    return { itens: sobra, ok: ok, resta: resta, devolvidos: devolvidos.length, aviso: anxAvisoLote(ok, resta) };
+  }
+  /**
+   * A lista junto com o que o servidor tem em `a_conferir`: fica quem ainda espera (com a escolha da pessoa), entra quem chegou (com a sugestão gravada)
+   * e sai quem não está mais lá. `deixados`: os que a pessoa tirou do lote nesta visita.
+   */
+  function anxMesclar(itens, arquivos, deixados, slots) {
+    deixados = deixados || {};
+    var fila = (Array.isArray(arquivos) ? arquivos : []).filter(function (a) { return a && a.slot === ANX_SLOT && a.id != null && !deixados[String(a.id)]; });
+    var porId = {}; fila.forEach(function (a) { porId[String(a.id)] = a; });
+    var out = []; var visto = {};
+    itens.forEach(function (i) {
+      var a = porId[String(i.id)]; if (!a) return;
+      visto[String(i.id)] = 1;
+      var sug = i.sug || (a.sugestao && typeof a.sugestao === 'object' ? a.sugestao : null);
+      var slot = i.slot || (!i.mexeu && sug && anxValido(slots, a.mime, sug.slot) ? sug.slot : '');
+      out.push(Object.assign({}, i, { mime: a.mime || i.mime, url: a.url || i.url, em: a.em || i.em || '', rotulo: a.rotulo || i.rotulo || '', sug: sug, slot: slot }));
+    });
+    fila.forEach(function (a) {
+      var id = String(a.id); if (visto[id]) return;
+      var sug = a.sugestao && typeof a.sugestao === 'object' ? a.sugestao : null;
+      out.push({ id: id, mime: a.mime || '', url: a.url || '', em: a.em || '', rotulo: a.rotulo || '', slot: sug && anxValido(slots, a.mime, sug.slot) ? sug.slot : '', sug: sug, recusa: null, trocar: false, de: '' });
+    });
+    // O que pede ação (sem tipo ou recusado) vem primeiro, na mesma ordem entre si.
+    var pede = function (i) { return !i.slot || !!i.recusa; };
+    return out.filter(pede).concat(out.filter(function (i) { return !pede(i); }));
+  }
+  /** O número do nome de reserva ("Arquivo 2"): pela ordem de chegada (`em`, e no empate o id), não pela posição, que muda com a ordem da lista. */
+  function anxNumeros(itens) {
+    var ord = itens.map(function (i) { return { id: String(i.id), em: String(i.em || '\uffff') }; });
+    ord.sort(function (x, y) { return x.em < y.em ? -1 : x.em > y.em ? 1 : x.id < y.id ? -1 : x.id > y.id ? 1 : 0; });
+    var n = {}; ord.forEach(function (o, k) { n[o.id] = k + 1; });
+    return n;
+  }
+  /** A sugestão que chegou do servidor aplicada ao item: preenche o tipo só se a pessoa ainda não escolheu (e nunca depois que ela mexeu, nem para vazio). */
+  function anxComSugestao(item, s, slots) {
+    var sug = { slot: typeof s.slot === 'string' && s.slot ? s.slot : null, confianca: s.confianca === 'alta' || s.confianca === 'media' ? s.confianca : 'baixa', motivo: typeof s.motivo === 'string' ? s.motivo : '' };
+    var slot = item.slot || (!item.mexeu && anxValido(slots, item.mime, sug.slot) ? sug.slot : '');
+    return Object.assign({}, item, { sug: sug, slot: slot });
+  }
+
+  /** O estado do anexador deste card (zera ao trocar de card, e solta as miniaturas locais do card anterior). */
+  function anxEst() {
+    var c = String(O.card);
+    if (!O.anx || O.anx.card !== c) {
+      if (O.anx) anxSoltarUrls(O.anx, true);
+      O.anx = { card: c, itens: [], deixados: {}, nomes: {}, pedidas: {}, novos: {}, fila: [], fase: '', i: 0, n: 0, aviso: null, falhas: [], usou: false, docsT: 0 };
+    }
+    return O.anx;
+  }
+  /** A miniatura local (URL.createObjectURL) de quem saiu da lista é liberada. `tudo`: libera todas (troca de card). */
+  function anxSoltarUrls(a, tudo) {
+    if (!tudo && a.fase === 'enviando') return;   // quem acabou de subir ainda não entrou na lista: a miniatura dele fica
+    var ficam = {}; if (!tudo) a.itens.forEach(function (i) { ficam[String(i.id)] = 1; });
+    Object.keys(a.nomes).forEach(function (id) {
+      var n = a.nomes[id]; if (!n || !n.url || ficam[id]) return;
+      try { if (typeof URL !== 'undefined' && URL.revokeObjectURL) URL.revokeObjectURL(n.url); } catch (e) { /* já solta */ }
+      n.url = '';
+    });
+  }
+  function anxSlots() { var st = typeof quadroDoCard === 'function' ? quadroDoCard() : null; return (st && st.docs && Array.isArray(st.docs.slots)) ? st.docs.slots : []; }
+  function anxRotulos() { var r = {}; anxSlots().forEach(function (s) { if (s && s.chave) r[s.chave] = s.rotulo || s.chave; }); return r; }
+  function anxRota(fim) { return '/gerador/clientes/vendasolar/' + encodeURIComponent(String(O.card)) + '/docs/' + fim; }
+  function anxRedesenha() { if (O.anxPinta) O.anxPinta(); }
+  /** A lista junto com o quadro de documentos. Só com uma lista NOVA do quadro: a velha (de antes do mover) tiraria da tela o devolvido que ela não conhece. */
+  function anxSincroniza(forca) {
+    var a = anxEst(); var st = quadroDoCard();
+    if (!st || !st.docs) return;
+    if (!forca && a.docsT && st.docs.t === a.docsT) return;
+    a.docsT = st.docs.t;
+    a.itens = anxMesclar(a.itens, st.docs.arquivos, a.deixados, st.docs.slots);
+  }
+  function anxRecarregar() {
+    var st = quadroDoCard();
+    var p = (st && typeof vdcRecarregarDocs === 'function') ? Promise.resolve(vdcRecarregarDocs(st)).catch(function () {}) : Promise.resolve();
+    return p.then(function () { anxSincroniza(); });
+  }
+  /** Fim de uma fase: o que entrou na fila enquanto ela rodava sobe agora. Devolve true se começou outro envio. */
+  function anxLivre(a) {
+    a.fase = '';
+    if (O.anx !== a || !a.fila.length) return false;
+    var f = a.fila; a.fila = [];
+    anxEnviar(f);
+    return true;
+  }
+
+  /** Escolheu (ou soltou) os arquivos: sobe um por um para `a_conferir`, pede as sugestões e abre a lista. Com outra fase rodando, entram na fila. */
+  function anxEnviar(arqs) {
+    var a = anxEst();
+    var lista = Array.prototype.slice.call(arqs || []);
+    if (!lista.length) return;
+    a.usou = true;
+    if (a.fase) { a.fila = a.fila.concat(lista); anxRedesenha(); return; }
+    var card = a.card;
+    a.aviso = null; a.falhas = []; a.fase = 'enviando'; a.i = 0; a.n = lista.length;
+    anxRedesenha();
+    var novos = [];
+    garantirQuadro().then(function (st) {
+      if (!st || typeof vdcPreparar !== 'function' || typeof vdcEnviar !== 'function' || typeof vdcSlotInfo !== 'function') {
+        lista.forEach(function (f) { a.falhas.push({ nome: String(f.name || ''), msg: anxTx('falha_subir') }); });
+        return;
+      }
+      var info = vdcSlotInfo(st, { chave: ANX_SLOT });
+      var cheio = false;
+      var seq = Promise.resolve();
+      lista.forEach(function (f, k) {
+        seq = seq.then(function () {
+          if (O.anx !== a) return;
+          var nome = String(f.name || '');
+          if (cheio) { a.falhas.push({ nome: nome, msg: anxTx('sem_espaco') }); return; }
+          a.i = k + 1; anxRedesenha();
+          // Preparar é só da tela (tipo, tamanho): a frase é nossa. O envio fala com o servidor: a frase sai do ANX_TX, nunca do `error` dele.
+          return Promise.resolve().then(function () { return vdcPreparar(f, info); }).then(function (p) {
+            return Promise.resolve(vdcEnviar(st, info, p)).then(function (arq) {
+              if (!arq || arq.id == null) return;
+              var id = String(arq.id); var url = '';
+              try { if (String(p.mime || '').indexOf('image/') === 0 && typeof URL !== 'undefined' && URL.createObjectURL) url = URL.createObjectURL(p.blob); } catch (e) { url = ''; }
+              a.nomes[id] = { nome: nome, url: url }; a.novos[id] = 1;
+              novos.push({ id: id, mime: arq.mime || p.mime, url: arq.url || '', rotulo: '', slot: '', sug: null, recusa: null, trocar: false, de: '' });
+            }, function (e) {
+              if (e && e.semEspaco) { cheio = true; a.falhas.push({ nome: nome, msg: anxTx('sem_espaco') }); return; }
+              a.falhas.push({ nome: nome, msg: anxTx('falha_subir') });
+            });
+          }, function (e) {
+            a.falhas.push({ nome: nome, msg: (e && typeof e.msg === 'string' && e.msg) || anxTx('falha_subir') });
+          });
+        });
+      });
+      return seq;
+    }).catch(function () { a.aviso = { tipo: 'erro', txt: anxTx('erro_rede') }; }).then(function () {
+      if (O.anx !== a) return;
+      // O que subiu entra na lista na hora; a recarga do quadro confirma e traz quem subiu sem devolver o id (api antiga).
+      var ids = {}; a.itens.forEach(function (i) { ids[String(i.id)] = 1; });
+      novos.forEach(function (n) { if (!ids[n.id]) a.itens.push(n); });
+      return anxRecarregar();
+    }).then(function () {
+      if (O.anx !== a || a.card !== card) return;
+      if (!anxLivre(a)) anxPedirSugestoes();
+      anxRedesenha();
+    });
+  }
+
+  /** Pede a sugestão de quem ainda não tem, de 3 em 3, em sequência. Falha: aviso pelo status e a lista fica (o tipo se escolhe à mão). */
+  function anxPedirSugestoes() {
+    var a = anxEst(); if (a.fase) return Promise.resolve();
+    var faltam = a.itens.filter(function (i) { return !i.sug && !i.devolvido && !a.pedidas[String(i.id)]; }).map(function (i) { return String(i.id); });
+    if (!faltam.length) return Promise.resolve();
+    faltam.forEach(function (id) { a.pedidas[id] = 1; });
+    a.fase = 'sugerindo'; anxRedesenha();
+    var caiu = ''; var seq = Promise.resolve();
+    anxFatias(faltam, ANX_POR_SUGESTAO).forEach(function (ids) {
+      seq = seq.then(function () {
+        if (O.anx !== a || caiu) return;
+        return api(anxRota('classificar'), 'POST', { ids: ids }, 310000).then(function (r) {
+          if (O.anx !== a) return;
+          var itens = (r.status === 200 && r.json && r.json.ok !== false && Array.isArray(r.json.itens)) ? r.json.itens : null;
+          if (!itens) {
+            caiu = r.status === 429 ? 'cota' : 'falha';
+            a.aviso = { tipo: 'erro', txt: r.status === 429 ? anxTx('motivo_cota') : anxErroDe(r.status, anxTx('erro_sugerir')) };
+            return;
+          }
+          var slots = anxSlots(); var porId = {};
+          itens.forEach(function (s) { if (s && s.id != null) porId[String(s.id)] = s; });
+          a.itens = a.itens.map(function (i) { var s = porId[String(i.id)]; return s ? anxComSugestao(i, s, slots) : i; });
+          anxRedesenha();
+        });
+      });
+    });
+    return seq.catch(function () { caiu = 'falha'; a.aviso = { tipo: 'erro', txt: anxTx('erro_rede') }; }).then(function () {
+      if (O.anx !== a) return;
+      // Quem ficou sem resposta mostra que a sugestão não veio; na próxima visita ela é pedida de novo.
+      if (caiu) a.itens = a.itens.map(function (i) { return (!i.sug && faltam.indexOf(String(i.id)) >= 0) ? Object.assign({}, i, { sug: { slot: null, confianca: 'baixa', motivo: caiu, local: true } }) : i; });
+      anxLivre(a); anxRedesenha();
+    });
+  }
+
+  /** Confirmar e mover: o lote, de 50 em 50. Depois recarrega a obra e acompanha a leitura do que foi para um item lido. */
+  function anxConfirmar() {
+    var a = anxEst(); if (a.fase) return Promise.resolve();
+    var bt = anxBotao(a.itens); if (bt.off) return Promise.resolve();
+    var corpoTodo = anxCorpoMover(a.itens);
+    a.fase = 'movendo'; a.aviso = null; anxRedesenha();
+    var junto = { movidos: [], devolvidos: [], recusados: [] }; var caiu = null;
+    var seq = Promise.resolve();
+    anxFatias(corpoTodo, ANX_POR_MOVER).forEach(function (fatia) {
+      seq = seq.then(function () {
+        if (O.anx !== a || caiu) return;
+        return api(anxRota('mover-lote'), 'POST', { itens: fatia }, anxPrazoMover(fatia)).then(function (r) {
+          if (r.status === 200 && r.json && r.json.ok !== false) {
+            ['movidos', 'devolvidos', 'recusados'].forEach(function (k) { if (Array.isArray(r.json[k])) junto[k] = junto[k].concat(r.json[k]); });
+          } else caiu = r;
+        });
+      });
+    });
+    return seq.catch(function () { caiu = { status: 0 }; }).then(function () {
+      if (O.anx !== a) return;
+      var res = anxAplicar(a.itens, junto, anxRotulos());
+      a.itens = res.itens;
+      var stv = quadroDoCard(); if (stv && stv.docs) a.docsT = stv.docs.t;   // a lista do quadro é de antes do mover: não vale mais
+      // Quem voltou de um "Substituir" já tem tipo conhecido: não gasta sugestão com ele.
+      a.itens.forEach(function (i) { if (i.devolvido) { a.pedidas[String(i.id)] = 1; a.novos[String(i.id)] = 1; } });
+      a.aviso = caiu ? { tipo: 'erro', txt: anxErroDe(caiu.status, anxTx('erro_mover')) } : res.aviso;
+      if (a.aviso && a.aviso.tipo === 'ok' && !a.itens.length) toast(a.aviso.txt);
+      var outro = anxLivre(a); anxRedesenha();
+      if (!res.ok) return;
+      // A leitura dos itens lidos: a mesma sondagem do upload, no primeiro item que a ficha conhece.
+      var lidos = junto.movidos.map(function (m) { return m.slot; }).filter(function (s) { return leSlot(s); });
+      var alvo = lidos.filter(function (s) { return !!CAMPOS_LIDOS[s]; })[0] || lidos[0];
+      var pr = outro ? Promise.resolve() : anxRecarregar();
+      return pr.then(function () { if (O.anx !== a) return; anxRedesenha(); if (alvo) depoisDoUpload(alvo, false); carregarObra(); });
+    });
+  }
+
+  /** A URL do servidor só com https (a mesma regra do painel). O blob: local é outro caminho. */
+  function anxHttps(u) { return (u && typeof vdcUrlHttps === 'function') ? vdcUrlHttps(u) : ''; }
+  /**
+   * A lista tem mais de 4 min: a aba abre em branco já no toque (o navegador não bloqueia), a lista é lida de novo e a aba vai para a URL nova.
+   * Sem URL nova, a aba fecha e o aviso de rede aparece.
+   */
+  function anxAbrirNovo(id) {
+    var a = anxEst(); var w = null;
+    try { w = window.open('about:blank', '_blank'); } catch (e) { w = null; }
+    if (w) { try { w.opener = null; } catch (e) { /* segue */ } }
+    var st = quadroDoCard(); var t0 = st && st.docs ? st.docs.t : 0;
+    return Promise.resolve().then(function () {
+      if (!st || typeof vdcRecarregarDocs !== 'function') return '';
+      return Promise.resolve(vdcRecarregarDocs(st)).then(function () {
+        var s2 = quadroDoCard();
+        if (!s2 || !s2.docs || s2.docs.t === t0 || !Array.isArray(s2.docs.arquivos)) return '';
+        var arq = s2.docs.arquivos.filter(function (x) { return x && String(x.id) === id; })[0];
+        return arq ? anxHttps(arq.url) : '';
+      });
+    }).catch(function () { return ''; }).then(function (u) {
+      if (O.anx === a && !a.fase) anxSincroniza();
+      if (w && u) { try { w.location.replace(u); anxRedesenha(); return true; } catch (e) { /* cai no aviso */ } }
+      try { if (w) w.close(); } catch (e) { /* já fechada */ }
+      if (O.anx === a) { a.aviso = { tipo: 'erro', txt: anxTx(w ? 'erro_rede' : 'aba_bloqueada') }; anxRedesenha(); }
+      return false;
+    });
+  }
+
+  /** Uma linha da lista: miniatura que abre o arquivo, nome, o tipo (select nativo) com o selo de certeza ou o motivo, a recusa e o "Deixar para depois". */
+  function anxLinha(item, pos, ctx) {
+    var a = ctx.a;
+    var semTipo = anxSemTipo(item, a.fase);
+    var li = el('li', 'jor-anx-i' + (item.recusa ? ' rec' : '') + (semTipo ? ' sem' : ''));
+    li.setAttribute('data-anx', String(item.id));
+    var local = a.nomes[String(item.id)] || null;
+    var num = (ctx.num && ctx.num[String(item.id)]) || pos + 1;
+    var nome = (local && local.nome) || (item.rotulo ? item.rotulo + ' ' + num : anxTx('arquivo_n', { n: num }));
+    // A miniatura abre o arquivo numa aba nova (a URL assinada do servidor; antes da recarga, a cópia local): é o que identifica o "Arquivo N".
+    var srv = anxHttps(item.url);
+    var href = srv || (local && local.url) || '';
+    var mini = el(href ? 'a' : 'span', 'jor-anx-min');
+    if (href) { mini.href = href; mini.target = '_blank'; mini.rel = 'noopener noreferrer'; mini.setAttribute('aria-label', anxTx('abrir', { nome: nome })); }
+    if (srv && href === srv) {
+      mini.addEventListener('click', function (ev) {
+        var st = quadroDoCard();
+        if (st && st.docs && Date.now() - (st.docs.t || 0) > ANX_URL_VALE) { ev.preventDefault(); anxAbrirNovo(String(item.id)); }
+      });
+    }
+    var src = (local && local.url) || (String(item.mime || '').indexOf('image/') === 0 ? srv : '');
+    if (src) { var im = el('img'); im.src = src; im.alt = ''; im.width = 48; im.height = 48; im.loading = 'lazy'; im.decoding = 'async'; mini.appendChild(im); }
+    else { var ic = icone('doc'); ic.setAttribute('width', '22'); ic.setAttribute('height', '22'); ic.setAttribute('stroke-width', '1.8'); mini.appendChild(ic); }
+    if (/pdf/i.test(item.mime || '')) mini.appendChild(el('span', 'jor-anx-pdf', 'PDF'));
+    li.appendChild(mini);
+    var nm = el('div', 'jor-anx-nm'); var b = el('b', '', nome); b.title = nome; nm.appendChild(b);
+    var meta = el('span', 'jor-anx-meta');
+    if (semTipo) meta.appendChild(etqFalta(anxTx('etiqueta_falta_tipo'), 'op'));
+    if (item.de) meta.appendChild(el('span', '', anxTx('voltou_de', { rotulo: item.de })));
+    else if (item.sug && item.sug.slot && item.slot === item.sug.slot) meta.appendChild(etq(anxConfTxt(item.sug.confianca), item.sug.confianca === 'alta' ? 'ok' : item.sug.confianca === 'media' ? 'av' : ''));
+    else if (a.fase === 'sugerindo' && !item.sug && !item.devolvido) meta.appendChild(el('span', '', 'Sugerindo…'));
+    if (meta.firstChild) nm.appendChild(meta);
+    li.appendChild(nm);
+    // O tipo: select nativo, com o catálogo da pessoa agrupado em documentos e obra.
+    var tp = el('div', 'jor-anx-tp');
+    var idSel = 'jor-anx-s-' + String(item.id).replace(/[^\w-]/g, '');
+    var lb = el('label', '', anxTx('rotulo_tipo')); lb.setAttribute('for', idSel); tp.appendChild(lb);
+    var sel = el('select', 'jor-sel'); sel.id = idSel; sel.name = 'anx-tipo'; sel.setAttribute('autocomplete', 'off');
+    sel.setAttribute('aria-label', anxTx('rotulo_tipo') + ': ' + nome);
+    var vazio = el('option', '', anxTx('escolha_tipo')); vazio.value = ''; sel.appendChild(vazio);
+    var ops = anxOpcoes(ctx.slots, item.mime);
+    [[false, anxTx('grupo_docs')], [true, anxTx('grupo_obra')]].forEach(function (g) {
+      var dg = ops.filter(function (o) { return o.obra === g[0]; }); if (!dg.length) return;
+      var og = el('optgroup'); og.label = g[1];
+      dg.forEach(function (o) { var op = el('option', '', o.rotulo); op.value = o.chave; og.appendChild(op); });
+      sel.appendChild(og);
+    });
+    sel.value = item.slot || '';
+    sel.disabled = a.fase === 'movendo';
+    // No celular o rótulo longo do servidor não cabe numa linha: a caixa visível quebra a altura e o select nativo, por cima, recebe o toque.
+    var sw = el('div', 'jor-anx-sw' + (sel.disabled ? ' off' : ''));
+    var opSel = sel.options[sel.selectedIndex];
+    var sv = el('span', 'jor-anx-sv', opSel && opSel.value ? opSel.textContent : anxTx('escolha_tipo')); sv.setAttribute('aria-hidden', 'true');
+    sel.addEventListener('change', function () {
+      a.itens = a.itens.map(function (i) { return String(i.id) === String(item.id) ? Object.assign({}, i, { slot: sel.value, mexeu: true, recusa: sel.value === i.slot ? i.recusa : null, trocar: sel.value === i.slot ? i.trocar : false }) : i; });
+      if (a.aviso && a.aviso.tipo === 'ok') a.aviso = null;
+      anxRedesenha();
+      var ns = document.getElementById(idSel); if (ns) ns.focus({ preventScroll: true });
+    });
+    sw.appendChild(sel); sw.appendChild(sv); tp.appendChild(sw);
+    if (!item.slot && item.sug && !item.sug.slot) tp.appendChild(el('p', 'jor-anx-mot', anxMotivoSug(item.sug.motivo)));
+    li.appendChild(tp);
+    // A recusa do último envio, com a opção de substituir quando o lugar já está ocupado.
+    if (item.recusa) {
+      var rz = anxRecusa(item.recusa, item, ctx.podeTrocar, ctx.rotulos);
+      var rb = el('div', 'jor-anx-rec');
+      var rt = el('p', '', rz.txt); rt.setAttribute('role', 'alert'); rb.appendChild(rt);
+      if (rz.substituir) {
+        var idCk = 'jor-anx-t-' + String(item.id).replace(/[^\w-]/g, '');
+        var ck = el('label', 'jor-anx-tr'); ck.setAttribute('for', idCk);
+        var cb = el('input'); cb.type = 'checkbox'; cb.id = idCk; cb.checked = !!item.trocar; cb.disabled = a.fase === 'movendo';
+        cb.setAttribute('aria-describedby', idCk + '-a');
+        cb.addEventListener('change', function () {
+          a.itens = a.itens.map(function (i) { return String(i.id) === String(item.id) ? Object.assign({}, i, { trocar: cb.checked }) : i; });
+          anxRedesenha();
+          var nc = document.getElementById(idCk); if (nc) nc.focus({ preventScroll: true });
+        });
+        ck.appendChild(cb); ck.appendChild(el('span', '', anxTx('substituir')));
+        rb.appendChild(ck);
+        var aj = el('p', 'jor-anx-traj', anxTx('substituir_ajuda')); aj.id = idCk + '-a'; rb.appendChild(aj);
+      }
+      li.appendChild(rb);
+    }
+    var dep = btn(anxTx('remover_lista'), 'jor-btn-link jor-anx-dep', function () {
+      a.deixados[String(item.id)] = 1;
+      a.itens = a.itens.filter(function (i) { return String(i.id) !== String(item.id); });
+      if (a.aviso && a.aviso.tipo === 'ok') a.aviso = null;
+      anxRedesenha();
+      var prox = document.querySelector('.jor-anx-i select, .jor-anx-esc'); if (prox) prox.focus({ preventScroll: true });
+    });
+    dep.setAttribute('aria-label', anxTx('remover_lista') + ': ' + nome);
+    dep.disabled = a.fase === 'movendo';
+    li.appendChild(dep);
+    return li;
+  }
+
+  /** O bloco "Anexar documentos" do passo 1: escolher ou arrastar, o andamento, a lista de conferência e o resultado. */
+  function blocoAnexador() {
+    var a = anxEst();
+    var box = el('section', 'jor-anx'); box.setAttribute('aria-labelledby', 'jor-anx-t');
+    var esperou = false;
+    function pinta() {
+      var st = quadroDoCard();
+      if (st && st.docs && !st.carregando && !a.fase) anxSincroniza();
+      if ((!st || st.carregando || !st.docs) && !esperou) { esperou = true; quadroPronto(box).then(function (s) { if (s && box.isConnected) { anxSincroniza(); pinta(); anxPedirSugestoes(); } }); }
+      a.itens = anxNormaliza(a.itens, anxSlots());
+      anxSoltarUrls(a, false);
+      var temLista = a.itens.length > 0;
+      box.className = 'jor-anx' + (temLista ? ' tem-lista' : '') + (box.classList.contains('sobre') ? ' sobre' : '');
+      box.replaceChildren();
+      var cab = el('div', 'jor-anx-cab');
+      var tt = el('h4', 'jor-anx-t', anxTx('bloco_titulo')); tt.id = 'jor-anx-t'; cab.appendChild(tt);
+      cab.appendChild(el('p', 'jor-anx-aj', anxTx('bloco_ajuda')));
+      box.appendChild(cab);
+      // Escolher: um <button> que abre o seletor do aparelho, com vários arquivos. No computador, a área de arrastar ao lado.
+      // Com outra fase rodando, o botão continua: o que for escolhido entra na fila.
+      var ac = el('div', 'jor-anx-ac');
+      var inp = el('input'); inp.type = 'file'; inp.accept = ANX_ACEITA; inp.multiple = true; inp.hidden = true; inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
+      inp.addEventListener('change', function () { var arqs = Array.prototype.slice.call(inp.files || []); inp.value = ''; if (arqs.length) anxEnviar(arqs); });
+      var esc = btn(anxTx('botao_escolher'), (temLista ? '' : 'jor-btn-pri ') + 'jor-anx-esc', function () { inp.click(); });
+      var seta = icone('baixo'); seta.style.transform = 'rotate(180deg)'; esc.insertBefore(seta, esc.firstChild);
+      var solta = el('div', 'jor-anx-solta'); solta.setAttribute('aria-hidden', 'true'); solta.appendChild(el('span', '', anxTx('arrastar')));
+      add(ac, esc, inp, solta); box.appendChild(ac);
+      // Andamento (e a fila, para nada sumir em silêncio).
+      if (a.fase) {
+        var stx = el('div', 'jor-anx-st'); stx.setAttribute('role', 'status'); stx.setAttribute('aria-live', 'polite');
+        var ln = el('span'); ln.appendChild(el('i'));
+        ln.appendChild(document.createTextNode(a.fase === 'enviando' ? anxTx('enviando', { n: a.i || 1, total: a.n }) : a.fase === 'sugerindo' ? anxTx('sugerindo') : anxTx('movendo')));
+        stx.appendChild(ln);
+        if (a.fase === 'enviando' && a.n > 1) { var br = el('span', 'jor-anx-barra'); var bb = el('b'); bb.style.width = Math.round(100 * Math.max(0, (a.i || 1) - 1) / a.n) + '%'; br.appendChild(bb); stx.appendChild(br); }
+        if (a.fila.length) stx.appendChild(el('span', 'jor-anx-fila', anxTx('na_fila', { n: a.fila.length })));
+        box.appendChild(stx);
+      }
+      // O que não subiu: o nome (só na memória da tela) e o porquê.
+      if (a.falhas.length && a.fase !== 'enviando') {
+        var fl = el('div', 'jor-aviso jor-anx-fal'); fl.setAttribute('role', 'alert');
+        fl.appendChild(el('p', '', anxTx('falha_envio', { n: a.falhas.length })));
+        var ul = el('ul'); a.falhas.slice(0, 8).forEach(function (f) { ul.appendChild(el('li', '', (f.nome ? f.nome + ': ' : '') + f.msg)); }); fl.appendChild(ul);
+        box.appendChild(fl);
+      }
+      // O resultado do último lote.
+      if (a.aviso) {
+        var av = el('p', 'jor-anx-av ' + (a.aviso.tipo === 'ok' ? 'ok' : a.aviso.tipo === 'parcial' ? 'parcial' : 'falha'), a.aviso.txt);
+        av.setAttribute('role', a.aviso.tipo === 'ok' ? 'status' : 'alert'); box.appendChild(av);
+      }
+      // A lista de conferência.
+      if (temLista) {
+        var algumNovo = a.itens.some(function (i) { return !!a.novos[String(i.id)]; });
+        var lh = el('div', 'jor-anx-lh');
+        lh.appendChild(el('h5', 'jor-anx-lt', algumNovo ? anxTx('lista_titulo', { n: a.itens.length }) : anxTx('esperando_titulo', { n: a.itens.length })));
+        lh.appendChild(el('p', 'jor-anx-aj', algumNovo ? anxTx('lista_ajuda') : anxTx('esperando_ajuda')));
+        box.appendChild(lh);
+        var ol = el('ul', 'jor-anx-l');
+        var ctx = { a: a, slots: anxSlots(), rotulos: anxRotulos(), podeTrocar: !st || !st.docs || st.docs.pode !== false, num: anxNumeros(a.itens) };
+        a.itens.forEach(function (it, k) { ol.appendChild(anxLinha(it, k, ctx)); });
+        box.appendChild(ol);
+        // A barra do confirmar: no celular fica presa embaixo, sempre à vista. Faltando tipo, o toque leva ao primeiro campo vazio.
+        var pe = el('div', 'jor-anx-pe');
+        var bt = anxBotao(a.itens, a.fase, { n: a.i || 1, total: a.n });
+        var conf = btn(bt.txt, 'jor-btn-pri jor-anx-ok' + (bt.andamento ? ' andamento' : bt.off ? ' off' : ''), function () {
+          if (bt.ir) {
+            var vz = box.querySelector(bt.ir);
+            if (vz) { vz.scrollIntoView({ block: 'center', behavior: 'smooth' }); vz.focus({ preventScroll: true }); }
+            return;
+          }
+          if (!bt.off) anxConfirmar();
+        });
+        if (bt.andamento) conf.insertBefore(el('i'), conf.firstChild);
+        if (bt.off) conf.setAttribute('aria-disabled', 'true');
+        if (bt.andamento || (bt.off && !bt.ir)) conf.disabled = true;
+        pe.appendChild(conf);
+        box.appendChild(pe);
+      } else if (a.usou && !a.fase && (!a.aviso || a.aviso.tipo === 'ok')) box.appendChild(el('p', 'jor-nota', anxTx('vazio')));
+      var nDeix = Object.keys(a.deixados).length;
+      if (nDeix && a.fase !== 'movendo') {
+        box.appendChild(btn(anxTx('deixados', { n: nDeix }), 'jor-btn-link jor-anx-volta', function () { a.deixados = {}; anxSincroniza(true); anxRedesenha(); }));
+      }
+    }
+    // Arrastar e soltar (computador): o bloco inteiro recebe. Com outra fase rodando, os arquivos entram na fila.
+    var dentro = 0;
+    function temArquivo(e) { return !!(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0); }
+    box.addEventListener('dragenter', function (e) { if (!temArquivo(e)) return; e.preventDefault(); dentro++; box.classList.add('sobre'); });
+    box.addEventListener('dragover', function (e) { if (!temArquivo(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+    box.addEventListener('dragleave', function () { dentro = Math.max(0, dentro - 1); if (!dentro) box.classList.remove('sobre'); });
+    box.addEventListener('drop', function (e) {
+      if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+      e.preventDefault(); dentro = 0; box.classList.remove('sobre');
+      anxEnviar(Array.prototype.slice.call(e.dataTransfer.files));
+    });
+    O.anxPinta = function () { if (box.isConnected) pinta(); };
+    pinta();
+    if (!a.fase) setTimeout(function () { if (box.isConnected) anxPedirSugestoes(); }, 0);
+    return box;
+  }
+  /** Há arquivo esperando em `a_conferir` (abre o bloco Documentos recolhido). */
+  function anxTemEspera() {
+    var st = typeof quadroDoCard === 'function' ? quadroDoCard() : null; var a = O.anx && O.anx.card === String(O.card) ? O.anx : null;
+    if (a && (a.itens.length || a.fase)) return true;
+    return !!(st && st.docs && Array.isArray(st.docs.arquivos) && st.docs.arquivos.some(function (x) { return x && x.slot === ANX_SLOT && !(a && a.deixados[String(x.id)]); }));
   }
   /** Uma linha de documento sem pedido: nome, situação e o anexo. `opcional`: sem arquivo diz "Opcional" em vez de "Falta". */
   function linhaSlot(d, slot, rot, opcional) {

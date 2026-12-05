@@ -47,6 +47,10 @@ export const cotaDaPessoa = (nome: string): Cota => {
   return { caminho: `leitura-pessoa/${slug}.json`, trava: `leitura-pessoa:${slug}`, limite: MAX_LEITURAS_POR_PESSOA_HORA };
 };
 
+/** Anexador (05/12/2026): no máximo tantas classificações por IA, por venda, por hora (cota própria, no mesmo molde da leitura automática). */
+export const MAX_CLASSIFICACOES_POR_HORA = 60;
+export const cotaDoAnexador = (card: number): Cota => ({ caminho: `vendasolar/${card}.anexador.json`, trava: `anexador:${card}`, limite: MAX_CLASSIFICACOES_POR_HORA });
+
 const RE_SHA = /^[0-9a-f]{64}$/;
 const RE_ID = /^[0-9a-zA-Z_-]{1,64}$/;
 const iso = (x: unknown): string | null => (typeof x === 'string' && Number.isFinite(Date.parse(x)) ? x : null);
