@@ -45,10 +45,18 @@ export const MIMES_ACEITOS: readonly string[] = ['image/jpeg', 'image/png', 'ima
  * continua sendo a lista dos outros itens; o bucket aceita as duas listas (`MIMES_DO_BUCKET`).
  */
 export const MIMES_KMZ: readonly string[] = ['application/vnd.google-earth.kmz', 'application/vnd.google-earth.kml+xml'];
-export const MIMES_DO_BUCKET: readonly string[] = [...MIMES_ACEITOS, ...MIMES_KMZ];
+/**
+ * XML de nota fiscal (05/12/2026): SÓ o lugar de espera `a_conferir` aceita (`mimeServeAoItem`), e dali o XML só segue para a Compra (`anexar-compra`). `text/xml`
+ * chega do navegador mas nunca é guardado: vira `application/xml` (`mimeDoXml`), o único tipo de XML que o bucket aceita e que a extensão `.xml` devolve.
+ */
+export const MIME_XML = 'application/xml';
+export const LIMITE_XML_BYTES = 1_000_000;   // o mesmo teto do XML da Compra (`MAX_BYTES_XML` do financeiro)
+export const mimeDoXml = (mime: string): string => (mime === 'text/xml' || mime === MIME_XML ? MIME_XML : mime);
+/** O bucket aceita o XML sem passo manual: `garantirBucketDocs` confere se a lista do bucket CONTÉM `MIMES_DO_BUCKET` e, se faltar tipo, chama `updateBucket` sozinho. */
+export const MIMES_DO_BUCKET: readonly string[] = [...MIMES_ACEITOS, ...MIMES_KMZ, MIME_XML];
 export const EXT_POR_MIME: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf',
-  'application/vnd.google-earth.kmz': 'kmz', 'application/vnd.google-earth.kml+xml': 'kml',
+  'application/vnd.google-earth.kmz': 'kmz', 'application/vnd.google-earth.kml+xml': 'kml', [MIME_XML]: 'xml',
 };
 
 /** A extensão (sem ponto, minúscula) de um nome de arquivo ou da própria extensão. O nome NUNCA é guardado: só serve para decidir o tipo. */
@@ -248,13 +256,22 @@ export const SLOTS_FORA_DO_RELATORIO: ReadonlySet<string> = new Set([
 export const SLOTS_DO_TRELLO_AUTO: readonly string[] = ['datasheet_modulo', 'datasheet_inversor', 'kmz', 'contrato_assinado', 'procuracao'];
 
 /** Itens da venda solar que mostram PREÇO: só quem vê o valor da obra (`podeVerValorDaObra`) lista, abre, envia, move ou remove o arquivo deles. */
-export const SLOTS_COM_DINHEIRO: readonly string[] = ['orcamento', 'contrato_externo'];   // o contrato feito fora da plataforma tem o preço; o `contrato_assinado` segue livre (como era)
+export const SLOTS_COM_DINHEIRO: readonly string[] = ['orcamento', 'contrato_externo'];
+
+/**
+ * Destinos VIRTUAIS do Anexador (05/12/2026): não são itens do catálogo, porque o arquivo não fica em `docs_cliente`. `caixa` leva o comprovante ao livro da obra
+ * (bucket `financeiro-clientes`) e `compra` leva orçamento, pedido ou nota de fornecedor à Compra. Cada um tem rota própria; o `mover-lote` os recusa (`destino_proprio`).
+ */
+export const DESTINOS_PROPRIOS = ['caixa', 'compra'] as const;
+export type DestinoProprio = typeof DESTINOS_PROPRIOS[number];
+export const ehDestinoProprio = (x: unknown): x is DestinoProprio => x === 'caixa' || x === 'compra';   // o contrato feito fora da plataforma tem o preço; o `contrato_assinado` segue livre (como era)
 
 export const itemDoCatalogo =(linha: Linha, chave: unknown): ItemDoc | null =>
   typeof chave === 'string' ? (CATALOGO[linha].find((x) => x.chave === chave) ?? null) : null;
 
 /** O mime serve para o item? (a lista geral é a do bucket; o item restringe a imagem ou a PDF) */
 export function mimeServeAoItem(item: ItemDoc, mime: string): boolean {
+  if (mime === MIME_XML) return item.chave === SLOT_A_CONFERIR;   // XML de nota: só no lugar de espera
   if (item.aceita === 'kmz') return MIMES_KMZ.includes(mime);   // KMZ/KML: só neste item, e este item não aceita mais nada
   if (!MIMES_ACEITOS.includes(mime)) return false;
   if (item.aceita === 'ambos') return true;
@@ -288,7 +305,7 @@ export function novoCaminho(linha: Linha, codigo: string, mime: string): string 
   return `${linha}/${codigo}/${crypto.randomUUID()}.${EXT_POR_MIME[mime] ?? 'bin'}`;
 }
 
-const RE_CAMINHO = /^(solar|eletroposto|vendasolar)\/(\d{1,12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(jpg|png|webp|pdf|kmz|kml)$/;
+const RE_CAMINHO = /^(solar|eletroposto|vendasolar)\/(\d{1,12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(jpg|png|webp|pdf|kmz|kml|xml)$/;
 
 /** O caminho INTEIRO tem que casar o formato que o servidor gera. Qualquer outra coisa (`..`, barra extra, outra extensão) é null. */
 export function lerCaminho(caminho: unknown): { linha: Linha; codigo: string; uuid: string; ext: string; mime: string } | null {
@@ -311,7 +328,13 @@ export type ConfiancaSugestao = 'alta' | 'media' | 'baixa';
 export const MOTIVOS_SUGESTAO = ['ok', 'nao_sei', 'grande', 'resposta_invalida', 'obra_fechada'] as const;
 export type MotivoSugestao = typeof MOTIVOS_SUGESTAO[number];
 export interface SugestaoDoc { slot: string | null; confianca: ConfiancaSugestao; motivo: MotivoSugestao; em: string }
-export interface ArquivoDoc { id: string; slot: string; caminho: string; mime: string; bytes: number; em: string; por: string; sugestao?: SugestaoDoc }
+/**
+ * Anexador (05/12/2026): o arquivo de `a_conferir` que já foi levado a um destino que mora FORA de `docs_cliente`. `caixa`: `arquivo_path` é a cópia no bucket
+ * `financeiro-clientes` (a leitura da IA fica ao lado, em `<path>.ia.json`; nada de texto livre aqui). `compra`: marca de "em andamento" (sem caminho) enquanto a Compra
+ * lê e grava o arquivo; some quando o arquivo sai da espera. Só vive enquanto o arquivo espera: quem move ou remove o arquivo perde o `encaminhado`.
+ */
+export interface EncaminhadoDoc { destino: DestinoProprio; arquivo_path?: string; em: string }
+export interface ArquivoDoc { id: string; slot: string; caminho: string; mime: string; bytes: number; em: string; por: string; sugestao?: SugestaoDoc; encaminhado?: EncaminhadoDoc }
 export interface VinculoDoc { proposta: string; por: string; em: string }
 export interface TrilhaDoc { em: string; por: string; acao: 'anexou' | 'removeu' | 'vinculou' | 'moveu'; slot?: string; proposta?: string }
 /** `apagados`: caminhos já removidos. O token de envio vale 2 h, então o mesmo caminho poderia ser reenviado e registrado depois do DELETE. */
@@ -335,6 +358,16 @@ function lerSugestao(v: unknown): SugestaoDoc | null {
   return { slot: x.slot as string | null, confianca, motivo, em: txt(x.em) };
 }
 
+const RE_ARQUIVO_FIN = /^fin\/\d{1,12}\/\d{6}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/;
+/** O `encaminhado` como veio do banco: destino do enum e, no `caixa`, o caminho do formato que o servidor gera (senão é descartado). */
+function lerEncaminhado(v: unknown): EncaminhadoDoc | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const x = v as Record<string, unknown>;
+  if (!ehDestinoProprio(x.destino)) return null;
+  if (x.destino === 'caixa') return typeof x.arquivo_path === 'string' && RE_ARQUIVO_FIN.test(x.arquivo_path) ? { destino: 'caixa', arquivo_path: x.arquivo_path, em: txt(x.em) } : null;
+  return { destino: 'compra', em: txt(x.em) };
+}
+
 /** Normaliza o `value` do banco (pode vir torto). Só entram as chaves conhecidas: nome de arquivo que alguém gravou por fora não passa. */
 export function lerRegistroDocs(value: unknown): RegistroDocs {
   const v = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
@@ -346,7 +379,8 @@ export function lerRegistroDocs(value: unknown): RegistroDocs {
       if (!lerCaminho(x.caminho) || typeof x.id !== 'string' || !x.id || typeof x.slot !== 'string') continue;
       const bytes = typeof x.bytes === 'number' && Number.isFinite(x.bytes) ? x.bytes : 0;
       const sug = lerSugestao(x.sugestao);
-      r.arquivos.push({ id: x.id, slot: x.slot, caminho: x.caminho as string, mime: txt(x.mime), bytes, em: txt(x.em), por: txt(x.por), ...(sug ? { sugestao: sug } : {}) });
+      const enc = x.slot === SLOT_A_CONFERIR ? lerEncaminhado(x.encaminhado) : null;
+      r.arquivos.push({ id: x.id, slot: x.slot, caminho: x.caminho as string, mime: txt(x.mime), bytes, em: txt(x.em), por: txt(x.por), ...(sug ? { sugestao: sug } : {}), ...(enc ? { encaminhado: enc } : {}) });
     }
   }
   if (Array.isArray(v.apagados)) {
@@ -576,11 +610,22 @@ export function semArquivo(reg: RegistroDocs, id: string, por: string, em: strin
     alteracoes: cortaTrilha([...reg.alteracoes, { em, por, acao: 'removeu', ...(a ? { slot: a.slot } : {}) }]),
   };
 }
-/** O arquivo sem a sugestão do Anexador (ela vale só enquanto ele espera em `a_conferir`). */
+/** O arquivo sem o que o Anexador guarda enquanto ele espera em `a_conferir`: a sugestão e o `encaminhado` (nenhum dos dois vale fora da espera). */
 export function semSugestao(a: ArquivoDoc): ArquivoDoc {
-  if (!a.sugestao) return a;
-  const { sugestao: _s, ...resto } = a;
+  if (!a.sugestao && !a.encaminhado) return a;
+  const { sugestao: _s, encaminhado: _e, ...resto } = a;
   return resto;
+}
+/** O arquivo de `a_conferir` com o `encaminhado` gravado (ou tirado, com `null`). Não mexe em mais nada. */
+export function comEncaminhado(reg: RegistroDocs, id: string, enc: EncaminhadoDoc | null): RegistroDocs {
+  return {
+    ...reg,
+    arquivos: reg.arquivos.map((x) => {
+      if (x.id !== id || x.slot !== SLOT_A_CONFERIR) return x;
+      const { encaminhado: _e, ...resto } = x;
+      return enc ? { ...resto, encaminhado: enc } : resto;
+    }),
+  };
 }
 /** Muda o arquivo de item. Só metadado: o caminho no bucket não tem o item. A trilha guarda o item NOVO, nunca rótulo nem nome. */
 export function comArquivoMovido(reg: RegistroDocs, id: string, slot: string, por: string, em: string): RegistroDocs {
@@ -685,6 +730,12 @@ export function assinaturaBate(mime: string, b: Uint8Array): boolean {
     case 'image/webp': return b.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP';
     case 'application/pdf': return b.length >= 4 && ascii(0, 4) === '%PDF';
     // KMZ é um ZIP (PK 03 04); KML é XML (com ou sem BOM e espaços antes de `<?xml` ou `<kml`).
+    // XML: pula o BOM UTF-8 e os brancos; o primeiro byte que sobra tem de ser `<` (o conteúdo de verdade é conferido por `lerNfeXml` na Compra).
+    case MIME_XML: {
+      let k = b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf ? 3 : 0;
+      while (k < b.length && (b[k] === 0x20 || b[k] === 0x09 || b[k] === 0x0a || b[k] === 0x0d)) k++;
+      return k < b.length && b[k] === 0x3c;
+    }
     case 'application/vnd.google-earth.kmz': return b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
     case 'application/vnd.google-earth.kml+xml': return kmlValido(Buffer.from(b).toString('utf8'));
     default: return false;

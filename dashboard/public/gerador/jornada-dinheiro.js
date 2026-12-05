@@ -978,6 +978,7 @@
   window.Jornada.dinheiro = {
     faixa: faixa, gastoDaRegua: gastoDaRegua, gastosDaEtapa: gastosDaEtapa, blocoComissoes: blocoComissoes, abrirLivro: abrirLivro,
     abrirAjustes: abrirAjustes, lancar: lancar, fechamento: fechamento, botoesAnexo: botoesAnexo, prepararArquivo: prepararArquivo, msgArquivo: msgArquivo,
+    formas: FORMAS, categoriasDe: categoriasDe, novoId: novoId, reduzirImagem: reduzirImagem, ehHeic: ehHeic,
     grupoPrevisto: function (livro, slug) { return gruposDoPrevisto(livro && livro.previsto).filter(function (g) { return g.id === slug; })[0] || null; },
   };
 })();

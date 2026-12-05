@@ -34,6 +34,7 @@ import { mountClientes } from './geradorClientes';
 import { mountNexus } from './geradorNexus';
 import { mountClientesEletroposto } from './geradorEletropostoClientes';
 import { mountClientesDocs } from './geradorClientesDocs';
+import { mountDocsDestinos } from './geradorClientesDocsDestinos';
 import { mountBackupContrato } from './geradorBackupContrato';
 import { mountCadastroVenda } from './geradorCadastroVenda';
 import { mountContratosVersoes } from './geradorContratosVersoes';
@@ -1207,6 +1208,7 @@ mountClientes(router);
 mountClientesEletroposto(router);
 // Documentos e relatório de engenharia da ficha de clientes (Solar e Eletroposto): anexos no bucket privado `fichas-docs`.
 mountClientesDocs(router);
+mountDocsDestinos(router);
 // Backup da pasta #CONTRATO: manifesto só de leitura para o script do PC do dono, com token próprio (BACKUP_CONTRATO_TOKEN), fora do login de consultor.
 mountBackupContrato(router);
 // Cadastro da venda do eletroposto (bucket privado) e leitura dos documentos por IA: a ficha e os contratos leem daqui.

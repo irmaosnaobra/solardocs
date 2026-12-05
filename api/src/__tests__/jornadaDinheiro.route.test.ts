@@ -15,6 +15,8 @@ const h = vi.hoisted(() => ({
   linhas: new Map<string, { value: any; updated_at: string }>(),
   priv: new Map<string, string>(),
   bucket: new Map<string, Buffer>(),
+  /** Todo `remove` do Storage (apaga de `bucket` e registra): prova o que o servidor apagou de verdade. */
+  removidos: [] as string[][],
   tique: 0,
   iaChamadas: 0,
   ia: null as null | ((e: { bytes: Buffer; media_type: string }) => unknown),
@@ -65,7 +67,15 @@ function tabela(fonte: () => Array<Record<string, any>>) {
 }
 
 vi.mock('../utils/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
-vi.mock('../middleware/rateLimiter', () => ({ aiLimiter: (_req: unknown, _res: unknown, next: () => void) => next() }));
+// O Anexador (`desfazer-encaminhado`) lê a obra por `lerFase2`; aqui só o dinheiro importa (o livro é o REAL, o mesmo da rota de lançamento).
+vi.mock('../routes/geradorJornadaObra', async (orig) => {
+  const real = await orig<typeof import('../routes/geradorJornadaObra')>();
+  return { ...real, lerFase2: async (g: any) => ({ din: await (await import('../routes/geradorJornadaDinheiro')).lerDinheiro(g), etapa: 4, vend: 'nilce' }) };
+});
+vi.mock('../middleware/rateLimiter', () => {
+  const passa = (_req: unknown, _res: unknown, next: () => void) => next();
+  return { aiLimiter: passa, docsEnvioLimiter: passa, docsEnvioIpLimiter: passa };
+});
 vi.mock('../utils/supabaseGerador', () => ({
   geradorComServiceKey: false,
   supabaseGerador: {
@@ -122,7 +132,8 @@ vi.mock('../utils/supabase', () => ({
       };
     },
     storage: {
-      from: (_bucket: string) => ({
+      from: (bucket: string) => ({
+        remove: async (ps: string[]) => { h.removidos.push([bucket, ...ps]); for (const p of ps) h.bucket.delete(p); return { data: [], error: null }; },
         upload: async (p: string, corpo: Buffer, o: { upsert: boolean }) => {
           if (h.bucket.has(p) && !o.upsert) return { data: null, error: { message: 'The resource already exists' } };
           h.bucket.set(p, Buffer.from(corpo));
@@ -175,6 +186,7 @@ vi.mock('../services/gerador/notaLeitura', async (orig) => ({
 
 import { mountFinanceiro } from '../routes/geradorFinanceiro';
 import { mountJornadaDinheiro } from '../routes/geradorJornadaDinheiro';
+import { mountDocsDestinos } from '../routes/geradorClientesDocsDestinos';
 import { esquecerConferenciaDoBucket } from '../services/gerador/financeiroArquivos';
 import { assinarJornada, normalizarJornada, reiniciarLogsDaJornada } from '../services/gerador/jornadaSolarBanco';
 import { estadoMaterializado } from '../services/gerador/jornadaSolar';
@@ -185,6 +197,7 @@ import { assinarLigacao, invalidarCachesHub, POR_GERADOR, reiniciarLogsDoHub } f
 const r = Router();
 mountFinanceiro(r);
 mountJornadaDinheiro(r);
+mountDocsDestinos(r);
 const app = express();
 app.use(express.json({ limit: '10mb' }));
 app.use('/gerador', r);
@@ -266,7 +279,7 @@ beforeEach(() => {
     cardBase(SOLAR), cardBase(ALHEIA, { vendedor_nome: 'Carla' }),
     cardBase(ELETRO, { created_by: 'lp_eletroposto' }), cardBase(ELETRO_ALHEIO, { created_by: 'lp_eletroposto', vendedor_nome: 'Carla' }),
   ];
-  h.linhas = new Map(); h.priv = new Map(); h.bucket = new Map(); h.tique = 0; h.iaChamadas = 0; h.ia = null; h.nota = null;
+  h.linhas = new Map(); h.priv = new Map(); h.bucket = new Map(); h.removidos = []; h.tique = 0; h.iaChamadas = 0; h.ia = null; h.nota = null;
   process.env.VINCULO_SOLAR_SECRET = 'segredo-de-teste';
   delete process.env.SOLAR_ADM; delete process.env.SOLAR_SOCIOS;
   invalidarCachesHub(); reiniciarLogsDoHub(); reiniciarLogsDaJornada(); esquecerConferenciaDoBucket();
@@ -1466,5 +1479,37 @@ describe('comprovante livre: a saída pode ficar sem comprovante', () => {
       expect(f.faltam).toEqual(expect.arrayContaining(['Falta comprovante: 1 lançamento.', '1 lançamento não conferido pela IA. O Thiago confere.']));
       expect(f).toMatchObject({ pode_fechar: false, pode_fechar_sem_material: false });
     });
+  });
+});
+
+describe('Anexador: desfazer o envio ao caixa não tira a prova do lançamento (05/12/2026)', () => {
+  it('o desfazer só tira a marca do arquivo da espera; um /dinheiro/lancamento com aquele arquivo_path passa, com a cópia e a leitura inteiras', async () => {
+    iaLe(25_000);
+    const { path: p } = await subir('anexador-desfazer', { auth: GIOVANNA });
+    expect(p).toMatch(/^fin\/601\//);
+    const id = 'aaaaaaaa-0000-4000-8000-000000000001';
+    h.linhas.set('docs_cliente:vendasolar:601', {
+      updated_at: 'd0',
+      value: jsonb({
+        arquivos: [{ id, slot: 'a_conferir', caminho: 'vendasolar/601/aaaaaaaa-aaaa-4aaa-8aaa-000000000001.pdf', mime: 'application/pdf', bytes: 40, em: AGORA, por: 'giovanna', encaminhado: { destino: 'caixa', arquivo_path: p, em: AGORA } }],
+        alteracoes: [], apagados: [],
+      }),
+    });
+    const objetosAntes = [...h.bucket.keys()].sort();
+    const d = await post('/clientes/vendasolar/601/docs/desfazer-encaminhado', { id }, GIOVANNA);
+    expect(d.status).toBe(200);
+    expect(h.linhas.get('docs_cliente:vendasolar:601')!.value.arquivos[0].encaminhado).toBeUndefined();
+    expect([...h.bucket.keys()].sort()).toEqual(objetosAntes);                    // nada saiu do bucket do financeiro
+    expect(h.removidos).toEqual([]);                                              // e o Storage não recebeu nenhum `remove` (nem o do `fin/`, nem o do `.ia.json`)
+    expect(h.bucket.has(p) && h.bucket.has(`${p}.ia.json`)).toBe(true);
+    const l = await post(dinheiro(SOLAR, '/lancamento'), corpoGasto(p, { valor_centavos: 25_000 }), GIOVANNA);
+    expect(l.status).toBe(200);
+    expect(gravado()).toHaveLength(1);
+    expect(gravado()[0].arquivo.path).toBe(p);
+    // E agora que o livro usa o caminho, o desfazer recusa.
+    h.linhas.get('docs_cliente:vendasolar:601')!.value.arquivos[0].encaminhado = { destino: 'caixa', arquivo_path: p, em: AGORA };
+    const de = await post('/clientes/vendasolar/601/docs/desfazer-encaminhado', { id }, GIOVANNA);
+    expect(de.status).toBe(409);
+    expect(de.body.error).toBe('ja_lancado');
   });
 });
