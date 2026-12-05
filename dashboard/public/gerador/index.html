@@ -35609,7 +35609,8 @@ function vdcSecoesDe(st) {
   if (!cfg.outrosPorPadrao || !st.docs) return cfg.secoes;
   const usadas = new Set();
   cfg.secoes.forEach(s => s.chaves.forEach(c => usadas.add(c)));
-  const extra = st.docs.slots.filter(s => s && typeof s.chave === 'string' && !usadas.has(s.chave)).map(s => s.chave);
+  // `a_conferir` (Anexador) é fila de espera: quem confere é a Jornada, não o quadro.
+  const extra = st.docs.slots.filter(s => s && typeof s.chave === 'string' && s.chave !== 'a_conferir' && !usadas.has(s.chave)).map(s => s.chave);
   if (!extra.length) return cfg.secoes;
   return cfg.secoes.map(s => s.t === 'Outros' ? { t: s.t, chaves: s.chaves.concat(extra) } : s);
 }
@@ -36534,7 +36535,8 @@ const vdcNomeArq = (st, a) => (typeof a.rotulo === 'string' && a.rotulo.trim()) 
  *  Os de um arquivo só já ocupados ficam: mover para eles pergunta se troca os dois de lugar. */
 function vdcDestinos(st, a) {
   const pdf = String(a.mime || '').toLowerCase() === 'application/pdf';
-  return ((st.docs && st.docs.slots) || []).filter(s => s && typeof s.chave === 'string' && s.chave !== a.slot
+  // `a_conferir` nunca é destino: só o upload e o "Substituir" do Anexador põem arquivo lá.
+  return ((st.docs && st.docs.slots) || []).filter(s => s && typeof s.chave === 'string' && s.chave !== a.slot && s.chave !== 'a_conferir'
     && (s.aceita === 'ambos' || (s.aceita === 'pdf' ? pdf : (s.aceita === 'imagem' && !pdf))));
 }
 /** O item de um arquivo só já tem OUTRO arquivo? (mover para ele pede a troca dos dois de lugar) */
@@ -37381,6 +37383,8 @@ async function vdcEnviar(st, slot, p, substitui) {
     if (vdcSemEspaco(b)) { er2.semEspaco = true; er2.curto = 'sem espaço'; }
     throw er2;
   }
+  // O arquivo registrado (com o id): o Anexador guarda o nome dele só na memória da tela. Quem não precisa ignora.
+  return (b.json && b.json.arquivo && typeof b.json.arquivo === 'object') ? b.json.arquivo : null;
 }
 async function vdcRecarregarDocs(st) {
   const d = await vdcChamar(st, 'GET', '/docs');

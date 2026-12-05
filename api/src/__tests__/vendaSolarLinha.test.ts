@@ -79,13 +79,13 @@ describe('a linha nova em cada ponto fixo', () => {
 
 describe('catálogo da vendasolar', () => {
   const cat = CATALOGO.vendasolar;
-  it('tem os itens (18 + os dois datasheets + o KMZ + os 5 da homologação + os 24 das etapas 4 a 9 da Jornada), com as chaves do dossiê onde elas existem', () => {
+  it('tem os itens (18 + os dois datasheets + o KMZ + os 5 da homologação + os 24 das etapas 4 a 9 da Jornada + a fila `a_conferir` do Anexador), com as chaves do dossiê onde elas existem', () => {
     expect(cat.map((i) => i.chave)).toEqual([
       'documento_titular', 'comprovante_endereco_comprador', 'documento_titular_uc', 'documento_financiamento', 'comprovante_endereco_financiamento',
       'documento_outra_pessoa', 'documento_avalista', 'comprovante_endereco_avalista', 'conta_luz', 'conta_luz_beneficiaria', 'documento_imovel', 'fachada', 'padrao', 'disjuntor', 'medidor',
       'datasheet_modulo', 'datasheet_inversor', 'kmz', 'contrato_assinado', 'contrato_externo', 'procuracao', 'orcamento',
       'art', 'art_comprovante', 'projeto_comprovante', 'protocolo', 'parecer_acesso',
-      'cert_modulo', 'cert_inversor', 'log_documento', 'log_conferencia', 'log_avaria', 'log_assinatura', 'obra_foto', 'ent_vista_geral', 'ent_arranjo', 'ent_inversor', 'ent_quadro', 'ent_aterramento', 'ent_padrao', 'ent_etiquetas', 'ent_local_limpo', 'ent_termo_assinado', 'ent_extra', 'lib_pedido', 'lib_vistoria', 'lib_medidor', 'lib_liberacao', 'lib_exigencia', 'pos_geracao', 'pos_conta', 'outros',
+      'cert_modulo', 'cert_inversor', 'log_documento', 'log_conferencia', 'log_avaria', 'log_assinatura', 'obra_foto', 'ent_vista_geral', 'ent_arranjo', 'ent_inversor', 'ent_quadro', 'ent_aterramento', 'ent_padrao', 'ent_etiquetas', 'ent_local_limpo', 'ent_termo_assinado', 'ent_extra', 'lib_pedido', 'lib_vistoria', 'lib_medidor', 'lib_liberacao', 'lib_exigencia', 'pos_geracao', 'pos_conta', 'outros', 'a_conferir',
     ]);
     // Jornada, fases 2 e pós-venda: os 24 slots das etapas 4 a 9 carregam a etapa e nunca são obrigatórios (a obrigação mora no portão).
     expect(cat.filter((i) => i.etapa !== undefined)).toHaveLength(24);
@@ -119,6 +119,7 @@ describe('catálogo da vendasolar', () => {
   it('vários: contratante, titular da homologação, financiamento, avalista, outra pessoa, beneficiária, imóvel e outros; os demais aceitam um só', () => {
     const varios = cat.filter((i) => i.varios).map((i) => i.chave).sort();
     expect(varios).toEqual([
+      'a_conferir',   // Anexador: fila de espera dos arquivos subidos em lote (até 60 de uma vez)
       'cert_inversor', 'cert_modulo', 'conta_luz_beneficiaria', 'contrato_externo', 'datasheet_inversor', 'datasheet_modulo', 'documento_avalista', 'documento_financiamento', 'documento_imovel', 'documento_outra_pessoa', 'documento_titular', 'documento_titular_uc', 'ent_extra', 'lib_exigencia',
       'log_assinatura', 'log_avaria', 'log_conferencia', 'log_documento', 'obra_foto', 'outros',
     ]);
@@ -350,7 +351,7 @@ describe('leitura por IA da vendasolar', () => {
   });
   it('o prompt cobre cada item do catálogo, a média do consumo, as vagas de beneficiária e não pede o percentual', () => {
     // Os 5 itens da homologação (Jornada, fase 1) não são lidos pela IA: ficam fora do prompt.
-    const naoLidos = ['kmz', 'contrato_externo', 'art', 'art_comprovante', 'projeto_comprovante', 'protocolo', 'parecer_acesso', 'cert_modulo', 'cert_inversor', 'log_documento', 'log_conferencia', 'log_avaria', 'log_assinatura', 'obra_foto', 'ent_vista_geral', 'ent_arranjo', 'ent_inversor', 'ent_quadro', 'ent_aterramento', 'ent_padrao', 'ent_etiquetas', 'ent_local_limpo', 'ent_termo_assinado', 'ent_extra', 'lib_pedido', 'lib_vistoria', 'lib_medidor', 'lib_liberacao', 'lib_exigencia', 'pos_geracao', 'pos_conta'];
+    const naoLidos = ['kmz', 'contrato_externo', 'art', 'art_comprovante', 'projeto_comprovante', 'protocolo', 'parecer_acesso', 'cert_modulo', 'cert_inversor', 'log_documento', 'log_conferencia', 'log_avaria', 'log_assinatura', 'obra_foto', 'ent_vista_geral', 'ent_arranjo', 'ent_inversor', 'ent_quadro', 'ent_aterramento', 'ent_padrao', 'ent_etiquetas', 'ent_local_limpo', 'ent_termo_assinado', 'ent_extra', 'lib_pedido', 'lib_vistoria', 'lib_medidor', 'lib_liberacao', 'lib_exigencia', 'pos_geracao', 'pos_conta', 'a_conferir'];
     for (const i of CATALOGO.vendasolar.filter((x) => x.chave !== 'outros' && !naoLidos.includes(x.chave))) {
       expect(SISTEMA_CADASTRO_SOLAR, i.chave).toContain(`"${i.chave}":`);
       expect(DESCRICAO_DOS_ITENS_SOLAR[i.chave], i.chave).toBeTruthy();

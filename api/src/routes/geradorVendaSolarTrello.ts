@@ -8,7 +8,7 @@ import { ehCodigoDoAlocador } from '../services/gerador/vendaSolarRegistro';
 import { ErroDocs, baixarObjeto } from '../services/gerador/docsClienteBanco';
 import { ErroCadastro, comTrava } from '../services/gerador/cadastroVendaBanco';
 import { lerCadastroVisto, type Cadastro } from '../services/gerador/cadastroVenda';
-import { CATALOGO, SLOTS_FORA_DO_RELATORIO, itemDoCatalogo } from '../services/gerador/docsCliente';
+import { CATALOGO, SLOTS_FORA_DO_RELATORIO, SLOT_A_CONFERIR, itemDoCatalogo } from '../services/gerador/docsCliente';
 import type { CardVendido } from '../services/gerador/fichaEletroposto';
 import { TRELLO_BOARD_ID } from '../services/insightsService';
 import { lerPrivadoJornada } from '../services/gerador/jornadaSolarBanco';
@@ -200,6 +200,7 @@ async function preparar(g: DonoDoCard, publico: boolean): Promise<Preparo> {
   const slots = new Set<string>();
   const brutos: Array<Omit<AnexoPlano, 'nome'>> = [];
   for (const a of docs.reg.arquivos) {
+    if (a.slot === SLOT_A_CONFERIR) continue;   // Anexador: fila de espera, não é documento entregue nem vai ao cartão
     slots.add(a.slot);
     if (naoVaiAoTrello(a.slot)) continue;
     brutos.push({ chave: a.id, slot: a.slot, de: 'card', caminho: a.caminho, mime: a.mime });

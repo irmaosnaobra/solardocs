@@ -24,8 +24,13 @@ import {
   CATALOGO, SLOTS_FORA_DO_RELATORIO, SLOTS_DO_TRELLO_AUTO, extDoArquivo, mimeDoKmz, LIMITE_BYTES, LIMITE_TEXTO, LIMITES, ehLinha, codigoDeRota, itemDoCatalogo, mimeServeAoItem, normalizarMime, novoCaminho,
   lerCaminho, comArquivo, semArquivo, comVinculo, motivoSemEspaco, nomesParecidos, dadosSolarPlanilha, dadosVendaSolar, dadosEletroposto,
   equipamentoDaPlanilha, montarRelatorio, assinaturaBate, assinaturaPedeArquivoInteiro, comArquivoMovido, motivoSemEspacoParaMover, TIPOS_FORA_DA_HOMOLOGACAO,
-  limiteDoItem, tetoDaVenda, SLOT_DO_DOSSIE_NA_VENDASOLAR, comArquivosTrocados, SLOTS_COM_DINHEIRO, normalizarLinkLocal, comLink, semLink, type ArquivoDoc, type Linha, type RegistroDocs, type DocBruto, type DadosHomologacao, type ItemDoc,
+  limiteDoItem, tetoDaVenda, SLOT_DO_DOSSIE_NA_VENDASOLAR, comArquivosTrocados, semSugestao, SLOTS_COM_DINHEIRO, normalizarLinkLocal, comLink, semLink, SLOT_A_CONFERIR,
+  type ArquivoDoc, type Linha, type RegistroDocs, type DocBruto, type DadosHomologacao, type ItemDoc, type SugestaoDoc,
 } from '../services/gerador/docsCliente';
+import { classificarArquivo, montarCandidatos, planejarMoverLote, CHAMADAS_POR_CLASSIFICACAO, type ItemMoverLote } from '../services/gerador/anexador';
+import { cotaDoAnexador, reservar, devolver } from '../services/gerador/leituraRegistro';
+import { obraAbertaParaIa } from '../services/gerador/leituraGravacao';
+import crypto from 'crypto';
 import {
   ErroDocs, garantirBucketDocs, lerPrimeirosBytes, assinarEnvio, sondarObjeto, removerObjeto, assinarVarios, lerDocsComVersao, gravarDocs,
   lerVinculos, lerPropostaResumo, listarPropostasVendidas,
@@ -51,6 +56,8 @@ import { paresDoGerador } from '../services/gerador/linhasGerador';
 //   POST   .../docs/upload-url e .../docs                   aceitam `substitui: <id>` ("Trocar arquivo"): o novo toma o lugar do antigo
 //          do mesmo item numa gravação só e o objeto antigo só é apagado depois dela
 //          (o rótulo mora no bucket privado `cadastros-venda`, nunca no `system_state`; veja services/gerador/docsRotulos.ts)
+//   POST   /clientes/vendasolar/:codigo/docs/classificar    { ids } (até 10, todos em `a_conferir`): a IA SUGERE o item de cada arquivo; grava `sugestao` no arquivo
+//   POST   /clientes/vendasolar/:codigo/docs/mover-lote     { itens: [{ id, slot, trocar? }] } (até 50): leva os arquivos de `a_conferir` para os itens, numa gravação só
 //   GET    /clientes/solar/:codigo/sugestoes-proposta       propostas vendidas de nome parecido
 //   POST   /clientes/solar/:codigo/vincular-proposta        { proposta }
 //   GET    /clientes/:linha/:codigo/relatorio               relatório de engenharia (sem dinheiro, URL de 15 min)
@@ -111,6 +118,22 @@ const MSG_LER = 'Não consegui ler os dados agora. Tente de novo em instantes.';
 const MSG_DO_GERADOR = 'Este cliente é do /gerador. Anexe pelo card.';
 const MSG_GRAVAR = 'Não consegui gravar agora. Tente de novo.';
 const TENTATIVAS = 4;
+/** Anexador: quantos arquivos a IA classifica por chamada e quantos itens o lote move por chamada. */
+const MAX_IDS_CLASSIFICAR = 10;
+const MAX_ITENS_MOVER_LOTE = 50;
+interface ItemClassificado { id: string; slot: string | null; confianca: 'alta' | 'media' | 'baixa'; motivo: string }
+
+/** Roda `fn` para cada item, no máximo `n` ao mesmo tempo. Nunca lança por causa de um item (quem chama cuida do próprio erro). */
+async function emParalelo<T>(itens: readonly T[], n: number, fn: (x: T) => Promise<void>): Promise<void> {
+  let prox = 0;
+  const trabalhador = async (): Promise<void> => {
+    while (prox < itens.length) {
+      const x = itens[prox++];
+      try { await fn(x); } catch (e) { logErro('classificar um arquivo falhou', e); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, itens.length) }, trabalhador));
+}
 const SEG_URL_DOCS = 300;        // 5 min
 const SEG_URL_RELATORIO = 900;   // 15 min
 
@@ -231,11 +254,13 @@ const corpoDe = (req: Request): Record<string, unknown> | null => {
 };
 
 /** `rot`: os rótulos da venda (null = não há ou não foram lidos). `rotulo` e `rotulo_fonte` só saem quando há rótulo. */
-const lerNaTela = (a: { id: string; slot: string; mime: string; bytes: number; em: string; por: string; caminho: string }, urls: Map<string, string>, rot?: Rotulos | null) => {
+const lerNaTela = (a: { id: string; slot: string; mime: string; bytes: number; em: string; por: string; caminho: string; sugestao?: SugestaoDoc }, urls: Map<string, string>, rot?: Rotulos | null) => {
   const r = rot?.rotulos[a.id];
   return {
     id: a.id, slot: a.slot, mime: a.mime, bytes: a.bytes, em: a.em, por: a.por, url: urls.get(a.caminho) ?? null,
     ...(r ? { rotulo: r.rotulo, rotulo_fonte: r.fonte } : {}),
+    // Anexador: o palpite da IA para o arquivo que espera em `a_conferir` (`{ slot, confianca, motivo, em }`).
+    ...(a.sugestao ? { sugestao: a.sugestao } : {}),
   };
 };
 
@@ -384,6 +409,78 @@ export async function lerDocs(ctx: Ctx): Promise<{ reg: RegistroDocs; versao: st
   return { reg: { ...l.reg, arquivos: validos }, versao: l.versao };
 }
 
+/**
+ * O que acontece DEPOIS que um arquivo ficou registrado num item da venda solar (upload direto OU movido de `a_conferir`): o MESMO comportamento nos dois.
+ *  - Fase 1 da Jornada (05/11/2026, SPEC 13): o par contrato + procuração assinados dá o número, no servidor. Chamada longa: o alocador lê o quadro do Trello
+ *    inteiro (até 150 s), e quem chama espera, de propósito. Devolve `numero` para a resposta do upload.
+ *  - Cabeçalho automático da etapa 1: CNH ou conta de luz (item legível) é lida em segundo plano e completa os campos VAZIOS do cadastro. Nunca derruba nada.
+ *  - Jornada (18/11/2026): datasheet, KMZ, contrato ou procuração podem fechar o bloco equipamento da etapa 3; o cartão do Trello sai sozinho em segundo plano.
+ *  - Obra nova (19/11/2026): foto da entrega, termo, foto da carga ou do diário podem ter fechado um portão (confere com autor em dois tempos; falha vira log).
+ * O arquivo em `a_conferir` NUNCA dispara nada (nada o lê antes da confirmação). Só a venda solar pelo card tem ganchos. Com `lote`, as leituras, o Trello e o
+ * portão não rodam aqui: o item entra na lista do lote e quem chama dispara tudo UMA vez no fim (`fecharGanchosDoLote`), sem 50 leituras e 50 conferências de portão ao mesmo tempo.
+ */
+export interface LoteGanchos { leituras: string[]; trello: boolean; portao: string[] }
+const novoLote = (): LoteGanchos => ({ leituras: [], trello: false, portao: [] });
+
+const GERA_NUMERO: readonly string[] = ['contrato_assinado', 'procuracao'];
+/** O número da obra depois de contrato ou procuração (nunca lança). `{ ok, codigo }` ou `{ ok: false, motivo }`. */
+async function tentarNumero(ctx: Ctx, inicio: number): Promise<Record<string, unknown> | undefined> {
+  if (!ctx.card) return undefined;
+  try {
+    const rn = await tentarNumeroDaJornada(ctx.card, { nome: ctx.nome, socio: ctx.socio }, inicio, {});
+    return rn.ok ? { ok: true, codigo: rn.codigo } : { ok: false, motivo: rn.motivo };
+  } catch (e) { logErro('número depois do anexo', e); return { ok: false, motivo: 'banco' }; }
+}
+
+export async function depoisDeRegistrar(
+  ctx: Ctx, arq: ArquivoDoc, o: { inicio?: number; lote?: LoteGanchos } = {},
+): Promise<{ numero?: Record<string, unknown> }> {
+  if (ctx.linha !== 'vendasolar' || !ctx.card || arq.slot === SLOT_A_CONFERIR) return {};
+  const card = ctx.card;
+  let numero: Record<string, unknown> | undefined;
+  // No lote o número NÃO sai daqui: cada tentativa leva até 150 s, e o lote chama `tentarNumero` UMA vez no fim.
+  if (!o.lote && GERA_NUMERO.includes(arq.slot)) numero = await tentarNumero(ctx, o.inicio ?? Date.now());
+  if (SLOTS_LEITURA_AUTO.includes(arq.slot)) {
+    if (o.lote) o.lote.leituras.push(arq.id);
+    else waitUntil(lerCadastroAutomatico({ card, nome: ctx.nome, arquivoId: arq.id }).then(() => undefined, (e) => logErro('leitura automática', e)));
+  }
+  if (SLOTS_DO_TRELLO_AUTO.includes(arq.slot)) {
+    if (o.lote) o.lote.trello = true;
+    else disparaTrelloAuto(ctx);
+  }
+  if (SLOTS_DO_PORTAO.includes(arq.slot)) {
+    if (o.lote) o.lote.portao.push(arq.id);
+    else { try { await (await import('./geradorJornadaSincronia')).sincronizarAposAnexo(ctx, arq.id); } catch (e) { logErro('portão depois do anexo', e); } }
+  }
+  return numero ? { numero } : {};
+}
+
+/** O cartão do Trello sai sozinho em segundo plano (idempotente; falha só vira log). `import()` por causa do ciclo de módulos. */
+function disparaTrelloAuto(ctx: Ctx): void {
+  if (!ctx.card) return;
+  const dono = { nome: ctx.nome, socio: ctx.socio };
+  const card = ctx.card;
+  waitUntil(import('./geradorJornadaTrelloAuto').then((m) => m.tentarTrelloAutomatico(card, dono)).then(() => undefined).catch((e) => logErro('trello automático', e)));
+}
+
+/** Dispara de uma vez o que o lote juntou: as leituras UMA DE CADA VEZ (a cota é de 20 por hora; o que passar fica pendente para o GET da obra), o Trello uma vez e o portão uma vez. */
+async function fecharGanchosDoLote(ctx: Ctx, lote: LoteGanchos): Promise<void> {
+  const card = ctx.card;
+  if (!card) return;
+  if (lote.leituras.length) {
+    const ids = [...lote.leituras];
+    waitUntil((async () => {
+      for (const arquivoId of ids) {
+        try { await lerCadastroAutomatico({ card, nome: ctx.nome, arquivoId }); } catch (e) { logErro('leitura automática', e); }
+      }
+    })());
+  }
+  if (lote.trello) disparaTrelloAuto(ctx);
+  if (lote.portao.length) {
+    try { await (await import('./geradorJornadaSincronia')).sincronizarAposAnexo(ctx, lote.portao); } catch (e) { logErro('portão depois do anexo', e); }
+  }
+}
+
 export function mountClientesDocs(router: Router): void {
   const base = [exigeConsultor, semCache];
   // Só os dois POSTs de anexo (o global não os conta): teto por IP ANTES do login, depois o login, depois o teto por pessoa.
@@ -403,7 +500,8 @@ export function mountClientesDocs(router: Router): void {
         ok: true,
         slots: veDinheiro ? CATALOGO[ctx.linha] : CATALOGO[ctx.linha].filter((i) => !SLOTS_COM_DINHEIRO.includes(i.chave)),
         limite_bytes: LIMITE_BYTES,
-        arquivos: arquivos.map((a) => lerNaTela(a, urls, rot)),
+        // Quem não vê o dinheiro não recebe a sugestão que aponta para um item com preço (nunca devolve um item que a pessoa não pode ver).
+        arquivos: arquivos.map((a) => lerNaTela(!veDinheiro && a.sugestao?.slot && SLOTS_COM_DINHEIRO.includes(a.sugestao.slot) ? semSugestao(a) : a, urls, rot)),
         // Link do endereço no lugar do arquivo (hoje só o `kmz`): slot -> { url, em, por }. Vazio quando não há.
         links: reg.links ?? {},
         ...(indisponivel ? { rotulos_indisponivel: true } : {}),
@@ -537,32 +635,8 @@ export function mountClientesDocs(router: Router): void {
         }
         let urls = new Map<string, string>();
         try { urls = await assinarVarios([caminho], SEG_URL_DOCS); } catch (e) { logErro('assinar falhou', e); }
-        // Fase 1 da Jornada (05/11/2026, SPEC 13): o par contrato + procuração assinados dá o número, no servidor. Vale também para o "Trocar".
-        // Chamada longa: o alocador lê o quadro do Trello inteiro (até 150 s). A resposta espera, de propósito.
-        let numero: Record<string, unknown> | undefined;
-        if (ctx.linha === 'vendasolar' && (item.chave === 'contrato_assinado' || item.chave === 'procuracao') && ctx.card) {
-          try {
-            const rn = await tentarNumeroDaJornada(ctx.card, { nome: ctx.nome, socio: ctx.socio }, inicioDoPedido, {});
-            numero = rn.ok ? { ok: true, codigo: rn.codigo } : { ok: false, motivo: rn.motivo };
-          } catch (e) { logErro('número depois do anexo', e); numero = { ok: false, motivo: 'banco' }; }
-        }
-        // Cabeçalho automático da etapa 1: CNH ou conta de luz enviada (ou trocada) é lida em segundo plano e completa os campos VAZIOS do cadastro.
-        // Nunca derruba o envio: o módulo não lança e tem limite de tempo.
-        if (ctx.linha === 'vendasolar' && ctx.card && SLOTS_LEITURA_AUTO.includes(item.chave)) {
-          waitUntil(lerCadastroAutomatico({ card: ctx.card, nome: ctx.nome, arquivoId: arq.id }).then(() => undefined, (e) => logErro('leitura automática', e)));
-        }
-        // Jornada (18/11/2026): datasheet da placa, datasheet do inversor ou KMZ podem ter fechado o bloco equipamento da etapa 3. O cartão
-        // do Trello sai sozinho em segundo plano (idempotente; falha só vira log). `import()` aqui por causa do ciclo de módulos.
-        if (ctx.linha === 'vendasolar' && ctx.card && SLOTS_DO_TRELLO_AUTO.includes(item.chave)) {
-          const dono = { nome: ctx.nome, socio: ctx.socio };
-          const card = ctx.card;
-          waitUntil(import('./geradorJornadaTrelloAuto').then((m) => m.tentarTrelloAutomatico(card, dono)).then(() => undefined).catch((e) => logErro('trello automático', e)));
-        }
-        // Obra nova (19/11/2026): foto da entrega, termo assinado, foto da carga ou do diário podem ter fechado um portão (a 7 abre a 8, por exemplo).
-        // O sincronizador confere com autor em dois tempos; falha dele só vira log: o arquivo já está salvo e o portão é conferido na próxima gravação.
-        if (ctx.linha === 'vendasolar' && ctx.card && SLOTS_DO_PORTAO.includes(item.chave)) {
-          try { await (await import('./geradorJornadaSincronia')).sincronizarAposAnexo(ctx, arq.id); } catch (e) { logErro('portão depois do anexo', e); }
-        }
+        // Os ganchos de depois do registro (número da obra, leitura por IA, Trello e portão): `depoisDeRegistrar`. `a_conferir` não dispara nenhum.
+        const { numero } = await depoisDeRegistrar(ctx, arq, { inicio: inicioDoPedido });
         res.json({ ok: true, arquivo: lerNaTela(arq, urls), ...(antigo ? { substituiu: antigo.id } : {}), ...(numero ? { numero } : {}) });
         return;
       }
@@ -677,6 +751,8 @@ export function mountClientesDocs(router: Router): void {
     }
     const itemNovo = querSlot ? itemDoCatalogo(ctx.linha, b.slot) : null;
     if (querSlot && !itemNovo) { res.status(400).json({ ok: false, error: 'Item não encontrado.' }); return; }
+    // `a_conferir` (Anexador) só recebe arquivo NOVO (upload) ou o que volta de um `trocar` do mover-lote: ninguém move um arquivo já guardado para a fila.
+    if (itemNovo?.chave === SLOT_A_CONFERIR) { res.status(400).json({ ok: false, motivo: 'destino_invalido', error: 'O item Para conferir só recebe arquivos novos.' }); return; }
     // Quem não vê o dinheiro da venda não mexe no item com preço: nem move para ele, nem renomeia ou move o que já está nele.
     const semDinheiro = ctx.linha === 'vendasolar' && !(await veDinheiroDaVenda(ctx));
     if (semDinheiro && itemNovo && SLOTS_COM_DINHEIRO.includes(itemNovo.chave)) { res.status(403).json({ ok: false, error: MSG_SEM_DINHEIRO }); return; }
@@ -690,6 +766,11 @@ export function mountClientesDocs(router: Router): void {
           const a = reg.arquivos.find((x) => x.id === id);
           if (!a) return { status: 404 as const, corpo: { ok: false, error: 'Arquivo não encontrado.' } };
           if (semDinheiro && SLOTS_COM_DINHEIRO.includes(a.slot)) return { status: 403 as const, corpo: { ok: false, error: MSG_SEM_DINHEIRO } };
+          // Com a origem em `a_conferir`, `trocar` mandaria o arquivo de lá (talvez um orçamento com preço) para a fila, que quem não vê o valor também lista:
+          // a troca a partir da fila é só pelo mover-lote, que respeita a regra do preço.
+          if (b.trocar === true && a.slot === SLOT_A_CONFERIR) {
+            return { status: 400 as const, corpo: { ok: false, motivo: 'troca_so_pelo_lote', error: 'A troca a partir de Para conferir só vale pela confirmação do lote.' } };
+          }
           let atual = a;
           let trocado: ArquivoDoc | null = null;
           if (itemNovo && itemNovo.chave !== a.slot) {
@@ -707,8 +788,8 @@ export function mountClientesDocs(router: Router): void {
               }
               const agora = new Date().toISOString();
               if (!(await gravarDocs(ctx.linha, ctx.codigo, comArquivosTrocados(reg, id, ocupante.id, ctx.nome, agora), versao, agora))) continue;
-              atual = { ...a, slot: itemNovo.chave };
-              trocado = { ...ocupante, slot: a.slot };
+              atual = semSugestao({ ...a, slot: itemNovo.chave });
+              trocado = semSugestao({ ...ocupante, slot: a.slot });
             } else {
               if (motivo) {
                 const error = motivo === 'slot_ocupado' ? 'Este item já tem um arquivo. Troque os dois de lugar ou remova o atual antes de mover.' : mensagemSemEspaco(motivo, itemNovo);
@@ -717,7 +798,7 @@ export function mountClientesDocs(router: Router): void {
               const agora = new Date().toISOString();
               const novo = comArquivoMovido(reg, id, itemNovo.chave, ctx.nome, agora);
               if (!(await gravarDocs(ctx.linha, ctx.codigo, novo, versao, agora))) continue;   // perdeu a corrida: lê de novo
-              atual = { ...a, slot: itemNovo.chave };
+              atual = semSugestao({ ...a, slot: itemNovo.chave });
             }
           }
           if (rot) {
@@ -732,11 +813,14 @@ export function mountClientesDocs(router: Router): void {
               };
             }
           }
-          return { status: 200 as const, arquivo: atual, trocado, rot };
+          return { status: 200 as const, arquivo: atual, trocado, rot, deConferir: a.slot === SLOT_A_CONFERIR && atual.slot !== a.slot };
         }
         return { status: 409 as const, corpo: { ok: false, conflito: true, tentarDeNovo: true, error: 'Outra pessoa estava gravando esta ficha agora. Tente de novo.' } };
       });
       if (feito.status !== 200) { res.status(feito.status).json(feito.corpo); return; }
+      // Saiu de `a_conferir` por aqui (confirmação pelo PATCH): os mesmos ganchos do anexo direto no item de destino.
+      let numero: Record<string, unknown> | undefined;
+      if (feito.deConferir) { try { numero = (await depoisDeRegistrar(ctx, feito.arquivo)).numero; } catch (e) { logErro('ganchos depois de mover', e); } }
       let urls = new Map<string, string>();
       try { urls = await assinarVarios([feito.arquivo.caminho, ...(feito.trocado ? [feito.trocado.caminho] : [])], SEG_URL_DOCS); } catch (e) { logErro('assinar falhou', e); }
       // Só mover: o rótulo que o arquivo já tinha acompanha (leitura que falha não derruba a resposta).
@@ -744,6 +828,7 @@ export function mountClientesDocs(router: Router): void {
       res.json({
         ok: true, arquivo: lerNaTela(feito.arquivo, urls, rotulos),
         ...(feito.trocado ? { trocado: lerNaTela(feito.trocado, urls, rotulos) } : {}),
+        ...(numero ? { numero } : {}),
       });
     } catch (err) {
       if (err instanceof ErroCadastro) {
@@ -756,6 +841,154 @@ export function mountClientesDocs(router: Router): void {
         return;
       }
       falhou(res, 'renomear falhou', err);
+    }
+  });
+
+  // ── Anexador: sugerir o item de cada arquivo que espera em `a_conferir` ─────
+  // Corpo { ids } (1 a 10, todos em `a_conferir`). A IA só SUGERE: nada é movido. Arquivo que já tem `sugestao` volta como está (sem nova chamada). O resto
+  // é classificado com até 3 chamadas ao mesmo tempo, na cota própria (60 por hora por venda); passou da cota, o item volta `slot: null, motivo: 'cota'`
+  // e a resposta segue 200. A `sugestao` é gravada com UMA escrita CAS no fim, sob a trava da venda. Só a venda solar pelo card.
+  router.post('/clientes/:linha/:codigo/docs/classificar', ...envio, async (req: Request, res: Response) => {
+    if (req.params.linha !== 'vendasolar') { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
+    const ctx = await contexto(req, res);
+    if (!ctx) return;
+    const b = corpoDe(req);
+    const ids = b && Array.isArray(b.ids) ? b.ids : null;
+    if (!ids || ids.length < 1 || ids.length > MAX_IDS_CLASSIFICAR || !ids.every((x) => typeof x === 'string' && /^[0-9a-f-]{36}$/.test(x))) {
+      res.status(400).json({ ok: false, error: MSG_PEDIDO });
+      return;
+    }
+    const pedidos = [...new Set(ids as string[])];
+    try {
+      const veDinheiro = await veDinheiroDaVenda(ctx);
+      const { reg } = await lerDocs(ctx);
+      // Obra finalizada, cancelada ou com a conta fechada: nem gasta a IA nem grava nada (a mesma regra da leitura automática).
+      if (ctx.card && !(await obraAbertaParaIa(ctx.card.id))) {
+        res.json({ ok: true, itens: pedidos.map((id) => ({ id, slot: null, confianca: 'baixa', motivo: 'obra_fechada' } as ItemClassificado)) });
+        return;
+      }
+      const saida = new Map<string, ItemClassificado>();
+      const aClassificar: ArquivoDoc[] = [];
+      for (const id of pedidos) {
+        const a = reg.arquivos.find((x) => x.id === id);
+        if (!a || a.slot !== SLOT_A_CONFERIR) saida.set(id, { id, slot: null, confianca: 'baixa', motivo: 'fora_de_conferir' });
+        else if (a.sugestao) {
+          // Nunca devolve um item com preço a quem não vê o valor (a sugestão pode ter sido gravada por quem vê).
+          const escondida = !!a.sugestao.slot && !veDinheiro && SLOTS_COM_DINHEIRO.includes(a.sugestao.slot);
+          saida.set(id, escondida ? { id, slot: null, confianca: 'baixa', motivo: 'nao_sei' } : { id, slot: a.sugestao.slot, confianca: a.sugestao.confianca, motivo: a.sugestao.motivo });
+        } else aClassificar.push(a);
+      }
+
+      // Cota: reserva CHAMADAS_POR_CLASSIFICACAO (2: a chamada e o 1 retry do SDK) por arquivo, em ordem, ANTES de chamar a IA. Só a falha que não chegou a uma
+      // resposta (rede, 429, 5xx) devolve as reservas; resposta cobrada (inclusive recusa, `max_tokens`, JSON torto) fica na conta.
+      const cota = cotaDoAnexador(Number(ctx.codigo));
+      const reservados: Array<{ a: ArquivoDoc; shas: string[] }> = [];
+      const novoSha = (id: string) => crypto.createHash('sha256').update(`anexador:${id}:${Date.now()}:${crypto.randomBytes(8).toString('hex')}`).digest('hex');
+      for (const a of aClassificar) {
+        const shas: string[] = [];
+        let r: 'ok' | 'repetido' | 'cota' = 'ok';
+        for (let k = 0; k < CHAMADAS_POR_CLASSIFICACAO && r === 'ok'; k++) {
+          const sha = novoSha(a.id);
+          try { r = await reservar(cota, ctx.nome, sha, false); } catch (e) { logErro('cota do anexador', e); r = 'cota'; }
+          if (r === 'ok') shas.push(sha);
+        }
+        if (r === 'ok') reservados.push({ a, shas });
+        else {
+          for (const sha of shas) await devolver(cota, ctx.nome, sha);   // a 2ª reserva não coube: solta a 1ª
+          saida.set(a.id, { id: a.id, slot: null, confianca: 'baixa', motivo: 'cota' });
+        }
+      }
+
+      const novas = new Map<string, SugestaoDoc>();
+      await emParalelo(reservados, 3, async ({ a, shas }) => {
+        const r = await classificarArquivo({ arquivo: a, candidatos: montarCandidatos({ veDinheiro, mime: a.mime }) });
+        saida.set(a.id, { id: a.id, slot: r.slot, confianca: r.confianca, motivo: r.motivo });
+        if (r.motivo === 'falha') { for (const sha of shas) await devolver(cota, ctx.nome, sha); return; }   // não chegou a uma resposta: devolve a cota e não grava (a próxima chamada tenta de novo)
+        novas.set(a.id, { slot: r.slot, confianca: r.confianca, motivo: r.motivo, em: new Date().toISOString() });
+      });
+
+      if (novas.size) {
+        try {
+          await comTrava(travaDaVenda(ctx.linha, ctx.codigo), ctx.nome, async () => {
+            for (let t = 0; t < TENTATIVAS; t++) {
+              const { reg: atual, versao } = await lerDocs(ctx);
+              let mudou = false;
+              // Arquivo que sumiu (ou que já saiu de `a_conferir`) no meio do caminho é pulado; quem já ganhou sugestão de outra chamada fica como está.
+              const arquivos = atual.arquivos.map((a) => {
+                const n = novas.get(a.id);
+                if (!n || a.slot !== SLOT_A_CONFERIR || a.sugestao) return a;
+                mudou = true;
+                return { ...a, sugestao: n };
+              });
+              if (!mudou) return;
+              const agora = new Date().toISOString();
+              if (await gravarDocs(ctx.linha, ctx.codigo, { ...atual, arquivos }, versao, agora)) return;   // perdeu a corrida: lê de novo
+            }
+            logErro('gravar sugestões falhou', { codigo: 'conflito' });
+          });
+        } catch (e) { logErro('gravar sugestões falhou', e); }   // o palpite já está na resposta; sem gravar, a próxima chamada pergunta de novo
+      }
+      res.json({ ok: true, itens: pedidos.map((id) => saida.get(id) as ItemClassificado) });
+    } catch (err) {
+      falhou(res, 'classificar falhou', err);
+    }
+  });
+
+  // ── Anexador: mover o lote confirmado de `a_conferir` para os itens ─────────
+  // Corpo { itens: [{ id, slot, trocar? }] } (1 a 50). A mesma posse do upload (tirar de `a_conferir` equivale a anexar no lugar certo). UMA escrita CAS,
+  // sob a trava da venda, com novas tentativas como no PATCH. Depois da gravação, os ganchos do anexo direto (`depoisDeRegistrar`) rodam para cada movido.
+  router.post('/clientes/:linha/:codigo/docs/mover-lote', ...envio, async (req: Request, res: Response) => {
+    if (req.params.linha !== 'vendasolar') { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
+    const ctx = await contexto(req, res);
+    if (!ctx) return;
+    const b = corpoDe(req);
+    const lista = b && Array.isArray(b.itens) ? b.itens : null;
+    if (!lista || lista.length < 1 || lista.length > MAX_ITENS_MOVER_LOTE) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
+    const itens: ItemMoverLote[] = [];
+    for (const x of lista) {
+      const o = x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : null;
+      if (!o || typeof o.id !== 'string' || !/^[0-9a-f-]{36}$/.test(o.id) || typeof o.slot !== 'string' || !o.slot || o.slot.length > 60 || (o.trocar !== undefined && typeof o.trocar !== 'boolean')) {
+        res.status(400).json({ ok: false, error: MSG_PEDIDO });
+        return;
+      }
+      itens.push({ id: o.id, slot: o.slot, ...(o.trocar === true ? { trocar: true } : {}) });
+    }
+    try {
+      await garantirBucketDocs();
+      const semDinheiro = !(await veDinheiroDaVenda(ctx));
+      const feito = await comTrava(travaDaVenda(ctx.linha, ctx.codigo), ctx.nome, async () => {
+        for (let t = 0; t < TENTATIVAS; t++) {
+          const { reg, versao } = await lerDocs(ctx);
+          const agora = new Date().toISOString();
+          const plano = planejarMoverLote({ reg, itens, semDinheiro, podeTrocar: podeRemover(ctx), por: ctx.nome, agora });
+          if (!plano.movidos.length) return { plano, reg: plano.reg };   // nada a gravar: só recusas
+          if (!(await gravarDocs(ctx.linha, ctx.codigo, plano.reg, versao, agora))) continue;   // perdeu a corrida: planeja de novo com o registro novo
+          return { plano, reg: plano.reg };
+        }
+        return null;
+      });
+      if (!feito) {
+        res.status(409).json({ ok: false, conflito: true, tentarDeNovo: true, error: 'Outra pessoa estava gravando esta ficha agora. Tente de novo.' });
+        return;
+      }
+      const { plano } = feito;
+      const inicio = Date.now();
+      const lote = novoLote();
+      for (const m of plano.movidos) {
+        const arq = feito.reg.arquivos.find((x) => x.id === m.id);
+        if (!arq) continue;
+        try { await depoisDeRegistrar(ctx, arq, { inicio, lote }); } catch (e) { logErro('ganchos do lote', e); }
+      }
+      // O número da obra: UMA tentativa no fim (e só se algum movido é contrato ou procuração), não uma por arquivo.
+      const numero = plano.movidos.some((m) => GERA_NUMERO.includes(m.slot)) ? await tentarNumero(ctx, inicio) : undefined;
+      await fecharGanchosDoLote(ctx, lote);
+      res.json({ ok: true, movidos: plano.movidos, devolvidos: plano.devolvidos, recusados: plano.recusados, ...(numero ? { numero } : {}) });
+    } catch (err) {
+      if (err instanceof ErroCadastro && err.codigo === 'ocupado') {
+        res.status(409).json({ ok: false, conflito: true, tentarDeNovo: true, error: 'Outra pessoa estava gravando esta ficha agora. Tente de novo.' });
+        return;
+      }
+      falhou(res, 'mover lote falhou', err);
     }
   });
 
