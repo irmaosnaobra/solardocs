@@ -587,6 +587,21 @@
       '@media (prefers-reduced-motion:reduce){.jor-mandar-ab{transition:none}}',
       '.jor-mandar-c{padding:0 16px 14px;border-top:1px solid var(--n-bd)}',
       '.jor-mandar-q{margin:12px 0 0;font-size:13px;line-height:1.45;color:var(--n-tx2)}',
+      // Os dados do cliente no bloco do contrato: recolhidos, com o nome e o endereço na linha (05/12/2026).
+      '.jor-cad{margin:0 0 12px;border:1px solid var(--n-bd);border-radius:12px;overflow:hidden;background:var(--n-sf)}',
+      '.jor-cad.falta{border-color:var(--io-er-bd)}',
+      '.jor-cad-bt{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:10px 14px;border:0;background:none;color:var(--n-tx);font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}',
+      '.jor-cad-bt:hover{background:var(--n-sf2)}',
+      '.jor-cad-bt:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:-2px}',
+      '.jor-cad-tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}',
+      '.jor-cad-l{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}',
+      '.jor-cad-l b{font-size:14px;font-weight:700;line-height:1.3;color:var(--io-titulo)}',
+      '.jor-cad-st{font-size:13px;font-weight:600;color:var(--io-er-tx)}',
+      '.jor-cad-val{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.4;color:var(--n-tx2);overflow-wrap:anywhere}',
+      '.jor-cad-bt[aria-expanded="true"] .jor-mandar-ab{transform:translateY(2px) rotate(-135deg)}',
+      '.jor-cad-c{padding:0 14px 14px;border-top:1px solid var(--n-bd)}',
+      '.jor-cad-c[hidden]{display:none}',
+      '.jor-cad-q{margin:12px 0 4px;font-size:13px;line-height:1.45;color:var(--n-tx2)}',
       '.jor-pap-esp{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin-top:12px;padding:10px 14px;border:1px dashed var(--n-bd2);border-radius:12px;background:var(--n-sf2)}',
       '.jor-pap-esp-t{margin:0;font-size:14px;font-weight:600;line-height:1.4;color:var(--n-tx2)}',
       '.jor-pap-esp-ac{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin:-6px -8px -8px}',
@@ -1193,7 +1208,7 @@
   function sairDaObra() {
     if (O.vdcNo && typeof vdcFechar === 'function') { try { vdcFechar(O.vdcNo); } catch (e) { /* já fechado */ } }
     O.vdcChave = ''; O.vdcNo = null; O.vdcDet = null; O.obraNo = null; O.fase2 = null; O.dinheiro = null; O.ficha = null; O.erroSlot = {}; O.ocupSlot = {}; O.linkEd = {}; O.linkReg = {}; O.linkFoco = null;
-    O.lendo = null; O.lendoFalhou = ''; if (O.lendoT) { clearTimeout(O.lendoT); O.lendoT = 0; } if (O.leit) { if (O.leit.t) clearTimeout(O.leit.t); O.leit = null; } O.novos = null; if (O.novosT) { clearTimeout(O.novosT); O.novosT = 0; } O.edita = {}; O.rascunho = {}; O.confirmando = {}; O.erroSec = {}; O.vendaEdita = false; O.modeloProc = ''; O.foraAberto = false; O.abertos = {}; O.papelMsg = null; O.faltaGerar = null; O.aba = null; O.abaVista = ''; O.organizar = false; O.outroTipo = ''; O.ratEdita = false;
+    O.lendo = null; O.lendoFalhou = ''; if (O.lendoT) { clearTimeout(O.lendoT); O.lendoT = 0; } if (O.leit) { if (O.leit.t) clearTimeout(O.leit.t); O.leit = null; } O.novos = null; if (O.novosT) { clearTimeout(O.novosT); O.novosT = 0; } O.edita = {}; O.rascunho = {}; O.confirmando = {}; O.erroSec = {}; O.vendaEdita = false; O.modeloProc = ''; O.foraAberto = false; O.abertos = {}; O.papelMsg = null; O.faltaGerar = null; O.cadAb = {}; O.aba = null; O.abaVista = ''; O.organizar = false; O.outroTipo = ''; O.ratEdita = false;
     if (O.debounce) { clearTimeout(O.debounce); O.debounce = 0; }
   }
 
@@ -1231,6 +1246,8 @@
       if (r.status === 200 && r.json && r.json.ok !== false && r.json.finalizada) { O.dados = r.json; sairDoQuadro(); desenharFinalizada(r.json, O.obraNo, O.card); return; }
       if (r.status === 200 && r.json && r.json.ok !== false) {
         O.dados = r.json; acompanharLeitura();
+        // Outra pessoa confirmou em outro aparelho: se a venda e o cliente que o servidor apontou já fecharam, a trava do Gerar sai.
+        if (O.faltaGerar && O.faltaGerar.card === String(card) && O.faltaGerar.falta.every(function (f) { return f === 'venda' ? vendaConfirmada(r.json) : f === 'cliente' ? clienteConfirmado(r.json) : false; })) O.faltaGerar = null;
         // Depois do Trazer (ou de qualquer volta de finalizada), o desenharObra põe o quadro de documentos de volta na etapa.
         montarQuadro(); desenharObra();
       } else {
@@ -3194,6 +3211,8 @@
       if (r.status === 200 && r.json.ok !== false) {
         d.confirmados = d.confirmados || {};
         if (on) d.confirmados[chave] = { em: new Date().toISOString(), por: '' }; else delete d.confirmados[chave];
+        // A venda ou o cliente mudou de confirmação: a recusa antiga do servidor (409) sai e Gerar volta a valer.
+        if (O.faltaGerar && O.faltaGerar.card === String(O.card)) O.faltaGerar = null;
         if (!semReler) releia(); return { ok: true };
       }
       return { ok: false, erro: msgDe(r, 'Não consegui confirmar agora. Tente de novo.') };
@@ -4211,7 +4230,7 @@
       else {
         var g = btn(fora ? 'Gerar mesmo assim' : 'Gerar ' + OQ_PAPEL[tipo], fora ? '' : 'jor-btn-pri', function () { gerarPapel(tipo, extraDe(tipo), g); });
         g.setAttribute('aria-label', 'Gerar: ' + rot);
-        if (o.motivo) { g.disabled = true; g.setAttribute('aria-describedby', o.motivoId); }
+        if (o.motivo) { g.disabled = true; g.setAttribute('aria-disabled', 'true'); g.title = o.motivo; g.setAttribute('aria-describedby', o.motivoId); }
         ac.appendChild(g);
       }
     } else {
@@ -4223,7 +4242,7 @@
       if (!o.resumo) {
         var gn = btn('Gerar de novo', velho ? 'jor-btn-pri' : 'jor-btn-link', function () { gerarDeNovo(tipo, gn); });
         gn.setAttribute('aria-label', 'Gerar de novo: ' + rot);
-        if (o.motivo) { gn.disabled = true; gn.setAttribute('aria-describedby', o.motivoId); }
+        if (o.motivo) { gn.disabled = true; gn.setAttribute('aria-disabled', 'true'); gn.title = o.motivo; gn.setAttribute('aria-describedby', o.motivoId); }
         else if (!d.pode.gerar_papeis) negar(gn, 'Você não tem permissão para gerar os papéis.');
         if (velho) add(ac, gn, v, en); else add(ac, v, en, gn);
       } else add(ac, v, en);
@@ -4265,15 +4284,49 @@
     if (ac.firstChild) w.appendChild(ac);
     b.appendChild(w);
   }
+  /**
+   * Os dados do cliente no bloco do contrato (05/12/2026): uma linha com o que o contrato usa (nome e endereço) e o cadastro inteiro do quadro
+   * recolhido embaixo. Abre sozinho quando falta confirmar o nome ou o endereço (a trava do servidor, 409 `falta: ['cliente']`); o toque manda depois.
+   */
+  function dadosClienteContrato(b, d) {
+    var card = String(O.card);
+    var fg = O.faltaGerar && O.faltaGerar.card === card ? O.faltaGerar : null;
+    var fgCli = !!(fg && fg.falta.indexOf('cliente') >= 0);
+    var nOk = itemOk(d, 'nome'), eOk = itemOk(d, 'endereco');
+    var falta = fgCli || !nOk || !eOk;
+    var ab = O.cadAb || (O.cadAb = {});
+    var aberto = Object.prototype.hasOwnProperty.call(ab, card) ? !!ab[card] : falta;
+    var box = el('div', 'jor-cad' + (falta ? ' falta' : ''));
+    var bt = el('button', 'jor-cad-bt'); bt.type = 'button'; bt.setAttribute('aria-expanded', aberto ? 'true' : 'false'); bt.setAttribute('aria-controls', 'jor-cad-c');
+    var tx = el('span', 'jor-cad-tx'); var lin = el('span', 'jor-cad-l'); lin.appendChild(el('b', '', 'Dados do cliente'));
+    var stTxt = fgCli ? 'Confira o nome e o endereço' : !nOk && !eOk ? 'Falta confirmar o nome e o endereço' : !nOk ? 'Falta confirmar o nome' : !eOk ? 'Falta confirmar o endereço' : 'Nome e endereço ok';
+    if (falta) lin.appendChild(el('span', 'jor-cad-st', stTxt));
+    else { var ok = el('span', 'jor-pe-ok'); ok.appendChild(icone('ok')); ok.appendChild(document.createTextNode(stTxt)); lin.appendChild(ok); }
+    tx.appendChild(lin);
+    var vn = lerCampos(d, cfgCliente('nome')), ve = lerCampos(d, cfgCliente('endereco'));
+    var val = [vn && vn.nome, ve && enderecoTxt(ve)].filter(Boolean).join(' · ');
+    if (val) tx.appendChild(el('span', 'jor-cad-val', val));
+    add(bt, tx, el('span', 'jor-mandar-ab'));
+    var corpo = el('div', 'jor-cad-c'); corpo.id = 'jor-cad-c'; corpo.hidden = !aberto;
+    corpo.appendChild(el('p', 'jor-cad-q', 'A IA lê os documentos anexados e preenche este cadastro. O contrato e a procuração usam o nome, o CPF ou CNPJ, o endereço e a conta de luz (UC e concessionária).'));
+    // Abre e fecha no lugar, sem redesenhar: o que a pessoa digitou no cadastro continua no campo.
+    bt.addEventListener('click', function () { var a = bt.getAttribute('aria-expanded') !== 'true'; ab[card] = a; bt.setAttribute('aria-expanded', a ? 'true' : 'false'); corpo.hidden = !a; });
+    add(box, bt, corpo);
+    b.appendChild(box);
+    emprestar(corpo, ['topo', 'acoes', 'msg', 'pn', 'pes']);
+  }
+  /** O que a tela diz com o Gerar desligado depois da recusa 409. Quem não pode confirmar (o vendedor depois da etapa 1) vê a frase do servidor, que manda procurar a Giovanna ou o ADM. */
+  function textoTrava(d, fg) {
+    if (!fg) return '';
+    return d.pode && !d.pode.confirmar && fg.texto ? fg.texto : 'Confirme os dados acima primeiro.';
+  }
   function blocoContrato(c, d, et) {
     var b = secao('Contrato e procuração', itensPorChave(et, CHAVES_P1.papeis));
     b.id = 'jor-s-papeis'; b.tabIndex = -1;
     if (contratoEspera(d)) { linhaContratoEspera(b, d); c.appendChild(b); return; }
-    // O cadastro que vai no contrato e na procuração (CPF ou CNPJ, endereço, conta de luz): os nós do quadro de documentos.
-    // O quadro mostra o cadastro inteiro (RG, estado civil...), mas os modelos só imprimem nome, CPF ou CNPJ, endereço e conta de luz: a ajuda diz isso.
-    b.appendChild(subTitulo('Cadastro do cliente', ajudaQ('A IA lê os documentos anexados e preenche este cadastro. O contrato e a procuração usam o nome, o CPF ou CNPJ, o endereço e a conta de luz (UC e concessionária). Confira antes de gerar.')));
     var ll = linhaLendo(d); if (ll) b.appendChild(ll);
-    emprestar(b, ['topo', 'acoes', 'msg', 'pn', 'pes']);
+    // O cadastro do quadro (RG, estado civil, profissão...) vem recolhido (05/12/2026): o contrato só usa o nome e o endereço, e o resumo diz isso.
+    dadosClienteContrato(b, d);
     var motivo = motivoGerar(d); var mid = 'jor-mot-gerar';
     var portas = el('div', 'jor-portas');
     // Porta 1: gerar aqui.
@@ -4291,10 +4344,12 @@
       if (irs.firstChild) ax.appendChild(irs);
       p1.appendChild(ax);
     } else if (motivo) { var mo = el('p', 'jor-motivo jor-porta-mot', motivo); mo.id = mid; p1.appendChild(mo); }
-    if (fg && motivo) { var mo2 = el('p', 'jor-motivo', motivo); mo2.id = mid; mo2.hidden = true; p1.appendChild(mo2); }
+    // Com a recusa do servidor na tela, Gerar fica desligado até a pessoa confirmar a venda ou o cliente (confirmarChave zera O.faltaGerar).
+    var trava = textoTrava(d, fg);
+    if (fg) { var mo2 = el('p', 'jor-motivo jor-porta-mot', trava); mo2.id = mid; p1.appendChild(mo2); }
     var lp = el('div', 'jor-pp-l');
-    lp.appendChild(linhaPapel(d, 'contrato', { motivo: motivo, motivoId: mid }));
-    lp.appendChild(linhaPapel(d, 'procuracao', { motivo: motivo, motivoId: mid }));
+    lp.appendChild(linhaPapel(d, 'contrato', { motivo: motivo || trava, motivoId: mid }));
+    lp.appendChild(linhaPapel(d, 'procuracao', { motivo: motivo || trava, motivoId: mid }));
     // O recibo mostra o valor: aparece quando a api mandou o valor (mesma regra do Resumo), não pela regra do Livro.
     if (d.pode.gerar_papeis && vendaDe(d).vede) {
       var lr = el('div', 'jor-pp'); var ir2 = el('div', 'jor-pp-info'); ir2.appendChild(el('span', 'jor-doc-nome', 'Recibo')); ir2.appendChild(etq('Opcional')); lr.appendChild(ir2);
@@ -4567,7 +4622,9 @@
       }
       var m = msgDe(r, 'Não consegui gerar agora.');
       // Contrato e procuração: a frase da api fica no bloco, com o caminho para o que falta (409 traz `falta`: venda e/ou cliente). O recibo segue no aviso.
-      if (tipo !== 'recibo') { O.faltaGerar = { card: String(O.card), tipo: tipo, texto: m, falta: Array.isArray(r.json && r.json.falta) ? r.json.falta : [] }; desenharObra(); setTimeout(function () { irPara('jor-s-papeis'); }, 0); return { ok: false, erro: m }; }
+      // Só a recusa 409 com `falta` trava o Gerar (até a venda ou o cliente fechar). Queda de rede, 500, 403 e 413 só avisam, e o botão segue valendo.
+      var falta = r.status === 409 && r.json && Array.isArray(r.json.falta) ? r.json.falta : [];
+      if (tipo !== 'recibo' && falta.length > 0) { O.faltaGerar = { card: String(O.card), tipo: tipo, texto: m, falta: falta }; if (O.cadAb) delete O.cadAb[String(O.card)]; desenharObra(); setTimeout(function () { irPara('jor-s-papeis'); }, 0); return { ok: false, erro: m }; }
       toast(m); return { ok: false, erro: m };
     });
   }

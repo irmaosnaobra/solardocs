@@ -12,6 +12,8 @@ import { AJUSTES_PADRAO } from '../services/gerador/jornadaDinheiro';
 // para a assinatura ser provada como em produção.
 
 const h = vi.hoisted(() => ({
+  /** Força `podeVerValorDaObra` a negar (nenhum papel real chega aqui: vendedor, Giovanna e ADM sempre veem o valor). */
+  semValor: false,
   usuarios: {} as Record<string, string>,
   agendamentos: [] as Array<Record<string, any>>,
   propostas: [] as Array<Record<string, any>>,
@@ -129,6 +131,10 @@ vi.mock('../utils/supabase', () => ({
     },
   },
 }));
+vi.mock('../services/gerador/jornadaDinheiro', async (orig) => {
+  const real = await orig<typeof import('../services/gerador/jornadaDinheiro')>();
+  return { ...real, podeVerValorDaObra: (...a: Parameters<typeof real.podeVerValorDaObra>) => (h.semValor ? false : real.podeVerValorDaObra(...a)) };
+});
 vi.mock('../services/gerador/cadastroVendaBanco', async (orig) => ({
   ...(await orig<typeof import('../services/gerador/cadastroVendaBanco')>()),
   lerJsonBruto: async (c: string) => (h.priv.has(c) ? JSON.parse(h.priv.get(c) as string) : null),
@@ -284,6 +290,7 @@ beforeEach(() => {
     { codigo: 'P1', cliente_nome: 'Cliente Inventado', cliente_cidade: 'Uberlândia', consultor_nome: 'Nilce', kwp: 8.25, created_at: '2026-10-25T10:00:00.000Z', tipo: 'solar', vendido: false, tel: '34999990001', tel2: null, qtd_placas: 14, inversor: 'Growatt 10K', qtd_inversor: 1, dados: { tab: { mod: 'Canadian CS7N', pot: 590 } } },
     { codigo: 'P2', cliente_nome: 'Cliente Inventado', cliente_cidade: 'Uberlândia', consultor_nome: 'Carla', kwp: 5, created_at: '2026-10-25T10:00:00.000Z', tipo: 'solar', vendido: false, tel: '34999990001', tel2: null, dados: {} },
   ];
+  h.semValor = false;
   h.linhas = new Map(); h.priv = new Map(); h.cad = {}; h.obrasPlanilha = []; h.planilhaCai = false; h.tique = 0; h.fetchs = 0; h.disparos = []; h.relatorios = []; h.relatorioFalha = null; h.fontes = {}; h.docs = {}; h.leitura.chamadas = []; h.lerTudo = { resultado: { acao: 'ok', preenchidos: ['rg_ie'], ignorados: 1 }, chamadas: [] };
   h.aloc.chamadas = []; h.aloc.resultado = { ok: true, acao: 'criou', codigo: '#0070' };
   process.env.VINCULO_SOLAR_SECRET = 'segredo-de-teste';
@@ -684,6 +691,73 @@ describe('papéis da SolarDoc', () => {
     expect(sem.status).toBe(409);
     expect(sem.body).toMatchObject({ precisa: 'cadastro' });
     expect((await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, DIEGO)).status).toBe(403);
+  });
+  it('409 de venda não confirmada: quem não confirma (vendedor depois da etapa 1) é mandado à Giovanna ou ao ADM; quem confirma leva o texto de sempre; `falta` é igual', async () => {
+    semear(304, concluida1); cadastroOk();   // etapa 1 concluída e a venda NÃO confirmada
+    const vend = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' });   // Nilce gera, mas já não confirma
+    expect(vend.status).toBe(409);
+    expect(vend.body.falta).toContain('venda');
+    expect(vend.body.erro).toBe('A venda precisa ser confirmada de novo. Peça à Giovanna ou ao ADM.');
+    expect(vend.body.error).toBe(vend.body.erro);
+    const giov = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);   // Giovanna confirma: texto atual
+    expect(giov.status).toBe(409);
+    expect(giov.body.falta).toEqual(vend.body.falta);
+    expect(giov.body.erro).toMatch(/^Confirme os dados da venda/);
+  });
+  it('409 do vendedor com só o cliente faltando: a mensagem também manda pedir à Giovanna ou ao ADM; Giovanna recebe o pedido de confirmar o cliente', async () => {
+    semear(304, concluida1); cadastroOk();
+    for (const chave of ['placas', 'inversor', 'valor', 'pagamento']) {
+      expect((await post('/jornada-solar/obra/304/confirmar', { chave, confirmar: true, ...(chave === 'placas' || chave === 'inversor' ? { texto: '14 x Canadian 590 W' } : {}) }, GIOVANNA)).status).toBe(200);
+    }
+    const vend = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' });   // Nilce: só falta o cliente, e ela não confirma
+    expect(vend.status).toBe(409);
+    expect(vend.body.falta).toEqual(['cliente']);
+    expect(vend.body.erro).toBe('O nome e o endereço do cliente precisam ser confirmados. Peça à Giovanna ou ao ADM.');
+    expect(vend.body.error).toBe(vend.body.erro);
+    const giov = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);
+    expect(giov.status).toBe(409);
+    expect(giov.body.falta).toEqual(['cliente']);
+    expect(giov.body.erro).toBe('Confirme o nome e o endereço do cliente antes de gerar o papel.');
+  });
+  it('obra antiga sem estado da jornada (só deduzida): o ADM refaz o contrato (a trava de confirmação não vale sem estado), e o vendedor não ganha o poder de confirmar', async () => {
+    cadastroOk();
+    const { assinarLigacao } = await import('../services/gerador/vendaSolarHub');
+    const lig = { proposta: null, venda: '#0057', por: 'nilce', em: AGORA };
+    h.linhas.set('venda_solar:304', { updated_at: 'v', value: { ...lig, sig: assinarLigacao(304, lig) } });
+    h.obrasPlanilha = [obraPlanilha({ codigo: '#0057', consultor: 'Nilce' })];
+    expect(estadoGravado(304)).toBeNull();
+    const o = await obra(304, THIAGO);
+    expect(o.body.trilho).toBe('deduzida');
+    expect(o.body.pode).toMatchObject({ gerar_papeis: true, confirmar: false });
+    expect((await obra(304, NILCE)).body.pode.confirmar).toBe(false);
+    expect((await post('/jornada-solar/obra/304/confirmar', { chave: 'nome', confirmar: true }, NILCE)).status).toBe(403);
+    const x = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, THIAGO);
+    expect(x.status, JSON.stringify(x.body)).toBe(200);
+    expect(x.body.conteudo).toContain('Marcos Andrade');
+    // A primeira geração gravou o estado (etapa 1 concluída): dali em diante vale a trava, o ADM passa a poder confirmar e refaz o contrato; o vendedor segue sem poder.
+    const nova = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, THIAGO);
+    expect(nova.status).toBe(409);
+    expect(nova.body.falta).toEqual(['venda', 'cliente']);
+    expect((await obra(304, THIAGO)).body.pode.confirmar).toBe(true);
+    expect((await obra(304, NILCE)).body.pode.confirmar).toBe(false);
+    await confirmarVenda(THIAGO);
+    expect((await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, THIAGO)).status).toBe(200);
+  });
+  it('POST /papel só devolve o conteúdo a quem o GET abriria: sem direito de ver o valor, 403 igual ao do GET e nada é gerado nem guardado', async () => {
+    semear(304, concluida1); cadastroOk(); await confirmarVenda();
+    h.semValor = true;
+    const x = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);
+    const g = await get('/jornada-solar/obra/304/papel/contrato', GIOVANNA);
+    expect(x.status).toBe(403);
+    expect(x.status).toBe(g.status);
+    expect(x.body.erro).toBe(g.body.erro);
+    expect(x.body.conteudo).toBeUndefined();
+    expect(estadoGravado(304)!.etapas[2].papeis.contrato).toBeNull();
+    expect((await post('/jornada-solar/obra/304/papel', { tipo: 'procuracao', modelo: 1 }, GIOVANNA)).status).toBe(200);   // a procuração não leva dinheiro
+    h.semValor = false;
+    const ok = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);
+    expect(ok.status).toBe(200);
+    expect(ok.body.conteudo).toContain('Marcos Andrade');
   });
 });
 

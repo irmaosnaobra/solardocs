@@ -1513,7 +1513,13 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
     if (l.estado?.cancelada) { res.status(409).json({ ok: false, error: 'Venda cancelada.' }); return; }
     // Conta fechada: o contrato guardado (e o Termo que sai dele) não é regravado. Só o Thiago reabre.
     if (l.obraEstado?.fechada) { res.status(409).json({ ok: false, error: 'A conta desta obra está fechada. Só o Thiago reabre.' }); return; }
-    if (!podeDe(g, l, pos).gerar_papeis) { res.status(403).json({ ok: false, error: 'Você não pode gerar os papéis desta venda agora.' }); return; }
+    const poderes = podeDe(g, l, pos);
+    if (!poderes.gerar_papeis) { res.status(403).json({ ok: false, error: 'Você não pode gerar os papéis desta venda agora.' }); return; }
+    // A mesma regra do GET /papel/:tipo: o conteúdo do contrato e do recibo leva o valor, então só volta a quem pode abri-lo (antes de gerar ou gravar qualquer coisa).
+    if (!verPapel(tipo as TipoPapel, tipo === 'procuracao' || await veValorDaObra(g, l.estado))) {
+      const msg = 'Só quem vê o valor da venda abre este papel.';
+      res.status(403).json({ ok: false, erro: msg, error: msg }); return;
+    }
     const { v, cliente, outorgante } = dadosDoPapel(l);
     const venda = l.privado?.venda ?? null;
     const faltam: string[] = [];
@@ -1533,7 +1539,9 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
     if (faltam.length) { res.status(409).json({ ok: false, precisa: 'cadastro', faltam, error: `Falta no cadastro: ${faltam.join(', ')}.` }); return; }
     // Trava do servidor: contrato e procuração só saem com a venda (placas, inversor, valor, pagamento) e o cliente (nome, endereço) CONFIRMADOS.
     // Telefone e e-mail não entram. O recibo não tem essa trava. Vale para gerar sempre; só LER o papel guardado é livre.
-    if (tipo !== 'recibo') {
+    // Obra antiga SEM estado da jornada (só deduzida): ninguém pode confirmar (`pode.confirmar` exige o estado gravado; gravar um agora, sem a planilha, poderia voltar a obra de etapa),
+    // então a trava não existe para ela, como antes da trava. Com estado, vale sempre.
+    if (tipo !== 'recibo' && l.estado) {
       const itens = itensDaEtapa(1, entradaDe(l, l.estado));
       const ok = (c: string): boolean => !!itens.find((i) => i.chave === c)?.feito;
       const falta: Array<'venda' | 'cliente'> = [];
@@ -1541,7 +1549,11 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
       if (!['nome', 'endereco'].every(ok)) falta.push('cliente');
       if (falta.length) {
         const msg = `Confirme ${falta.map((f) => (f === 'venda' ? 'os dados da venda (placas, inversor, valor e pagamento)' : 'o nome e o endereço do cliente')).join(' e ')} antes de gerar o papel.`;
-        res.status(409).json({ ok: false, erro: msg, error: msg, falta }); return;
+        // Quem gera mas não confirma (o vendedor depois da etapa 1) não resolve sozinho, falte a venda ou o cliente: o texto manda procurar quem confirma (`pode.confirmar`: Giovanna e ADM).
+        const msgFinal = !poderes.confirmar
+          ? (falta.includes('venda') ? 'A venda precisa ser confirmada de novo. Peça à Giovanna ou ao ADM.' : 'O nome e o endereço do cliente precisam ser confirmados. Peça à Giovanna ou ao ADM.')
+          : msg;
+        res.status(409).json({ ok: false, erro: msgFinal, error: msgFinal, falta }); return;
       }
     }
 

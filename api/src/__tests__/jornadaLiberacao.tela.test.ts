@@ -370,8 +370,7 @@ describe('a faixa da etapa liberada', () => {
 describe('itens com vários arquivos na linha de documentos (frente e verso)', () => {
   class NoV extends No {
     get isConnected() { return true; }
-  get firstChild() { return this.children[0] ?? null; }
-  replaceChildren() { this.children = []; }
+    get firstChild() { return this.children[0] ?? null; }
     replaceChildren() { this.children = []; }
   }
   /** `anexo` é trocado por um bloco simples (o anexo comum já tem as suas provas); o resto vem do jornada.js de verdade. */
@@ -967,6 +966,94 @@ describe('o passo 1 novo', () => {
       await esperar();
       expect(c.chamadas.map((x) => [x.rota, x.metodo, x.corpo])).toEqual([['/gerador/jornada-solar/obra/777/etapa', 'POST', { etapa: 1 }]]);
       expect(c.recargas.length).toBe(1);
+    });
+  });
+});
+
+describe('a trava do Gerar depois da recusa do servidor (05/12/2026)', () => {
+  const vazio = () => undefined;
+  const CHAVES = ['nome', 'endereco', 'placas', 'inversor', 'valor', 'pagamento'];
+  const dados = (feitos: string[]) => ({ ok: true, etapas: [{ n: 1, itens: CHAVES.map((chave) => ({ chave, texto: chave, feito: feitos.includes(chave) })) }], pode: { gerar_papeis: true } });
+  const MSG_GIOV = 'A venda precisa ser confirmada de novo. Peça à Giovanna ou ao ADM.';
+
+  describe('gerarPapel: só o 409 com `falta` trava', () => {
+    const cenaG = () => montar({ mais: ['gerarPapel', 'empresaDoAparelho', 'limparEmpresa'], stubs: { desenharObra: vazio, irPara: vazio, setTimeout: () => 0, imprimir: vazio } });
+    const gerar = async (c: Cena, status: number, json: unknown) => {
+      c.resposta = { status, json };
+      const botao = new No('button');
+      Object.assign(c.ctx, { B: botao });
+      const r = await vm.runInContext('gerarPapel("contrato", {}, B)', c.ctx) as { ok: boolean; erro: string };
+      return { r, botao };
+    };
+    it('queda de rede (status 0), 500, 403 e 413 só avisam: o Gerar não trava e o botão volta a valer', async () => {
+      const casos: Array<[number, any, string]> = [
+        [0, {}, 'Sem conexão. Tente de novo.'],
+        [500, { error: 'Erro interno.' }, 'Erro interno.'],
+        [403, { error: 'Só quem vê o valor da venda abre este papel.' }, 'Só quem vê o valor da venda abre este papel.'],
+        [413, { error: 'O papel ficou grande demais para guardar.' }, 'O papel ficou grande demais para guardar.'],
+        [500, {}, 'Não consegui gerar agora.'],
+      ];
+      for (const [status, json, texto] of casos) {
+        const c = cenaG();
+        const { r, botao } = await gerar(c, status, json);
+        expect(c.ctx.O.faltaGerar, `status ${status}`).toBeFalsy();
+        expect(r).toEqual({ ok: false, erro: texto });
+        expect(c.toasts).toEqual([texto]);
+        expect(botao.disabled).toBe(false);
+      }
+      // um 409 sem `falta` (cadastro incompleto, venda cancelada) também não trava
+      const c2 = cenaG();
+      await gerar(c2, 409, { error: 'Falta no cadastro: CPF ou CNPJ do contratante.', precisa: 'cadastro', faltam: ['CPF'] });
+      expect(c2.ctx.O.faltaGerar).toBeFalsy();
+      const c3 = cenaG();
+      await gerar(c3, 409, { error: 'Venda cancelada.', falta: [] });
+      expect(c3.ctx.O.faltaGerar).toBeFalsy();
+    });
+    it('409 com `falta` trava o Gerar: guarda o texto do servidor e o que falta (e não faz toast)', async () => {
+      const c = cenaG();
+      const { r } = await gerar(c, 409, { error: 'Confirme o nome e o endereço do cliente antes de gerar o papel.', falta: ['cliente'] });
+      expect(c.ctx.O.faltaGerar).toMatchObject({ card: '777', tipo: 'contrato', texto: 'Confirme o nome e o endereço do cliente antes de gerar o papel.', falta: ['cliente'] });
+      expect(r.ok).toBe(false);
+      expect(c.toasts).toEqual([]);
+    });
+  });
+
+  describe('o texto da trava na tela', () => {
+    const cenaT = () => montar({ mais: ['textoTrava'] });
+    const texto = (c: Cena, d: unknown, fg: unknown) => { Object.assign(c.ctx, { D: d, FG: fg }); return vm.runInContext('textoTrava(D, FG)', c.ctx); };
+    it('quem não pode confirmar vê a frase do servidor (Giovanna ou ADM); quem pode vê "Confirme os dados acima primeiro."; sem recusa, nada', () => {
+      const c = cenaT();
+      const fg = { card: '777', texto: MSG_GIOV, falta: ['cliente'] };
+      expect(texto(c, { pode: { gerar_papeis: true, confirmar: false } }, fg)).toBe(MSG_GIOV);
+      expect(texto(c, { pode: { gerar_papeis: true, confirmar: true } }, fg)).toBe('Confirme os dados acima primeiro.');
+      expect(texto(c, { pode: { gerar_papeis: true, confirmar: false } }, null)).toBe('');
+    });
+  });
+
+  describe('carregarObra: a trava sai quando outra pessoa confirma', () => {
+    const cenaC = (fg: unknown) => {
+      const c = montar({ mais: ['carregarObra', 'vendaConfirmada', 'clienteConfirmado', 'itemOk', 'itensDe'], maisVars: ['GERAR_VENDA', 'GERAR_CLIENTE'],
+        stubs: { acompanharLeitura: vazio, montarQuadro: vazio, desenharObra: vazio, sairDoQuadro: vazio, desenharFinalizada: vazio } });
+      Object.assign(c.ctx.O, { seq: 0, obraNo: new No('div'), faltaGerar: fg });
+      return c;
+    };
+    const recarregar = async (c: Cena, feitos: string[]) => { c.resposta = { status: 200, json: dados(feitos) }; await vm.runInContext('carregarObra()', c.ctx); };
+    it('as confirmações fecharam (venda e cliente): a trava limpa', async () => {
+      const c = cenaC({ card: '777', texto: MSG_GIOV, falta: ['venda', 'cliente'] });
+      await recarregar(c, CHAVES);
+      expect(c.ctx.O.faltaGerar).toBeNull();
+      expect(c.ctx.O.dados.etapas[0].itens.length).toBe(6);
+    });
+    it('ainda falta algo do que o servidor apontou: a trava fica (e uma trava de outra obra não é tocada)', async () => {
+      const c = cenaC({ card: '777', texto: MSG_GIOV, falta: ['venda', 'cliente'] });
+      await recarregar(c, ['nome', 'endereco', 'placas', 'inversor', 'valor']);   // falta o pagamento
+      expect(c.ctx.O.faltaGerar).toMatchObject({ card: '777', falta: ['venda', 'cliente'] });
+      const c2 = cenaC({ card: '777', texto: 'x', falta: ['cliente'] });
+      await recarregar(c2, ['placas', 'inversor', 'valor', 'pagamento']);   // a venda fechou, o cliente não
+      expect(c2.ctx.O.faltaGerar).not.toBeNull();
+      const c3 = cenaC({ card: '999', texto: 'x', falta: ['cliente'] });
+      await recarregar(c3, CHAVES);
+      expect(c3.ctx.O.faltaGerar).toMatchObject({ card: '999' });
     });
   });
 });
