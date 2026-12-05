@@ -151,6 +151,8 @@ type ObraPrivadaVistoria = NonNullable<Awaited<ReturnType<typeof lerObraPrivada>
 type ObraPrivadaBanco = NonNullable<Awaited<ReturnType<typeof lerObraPrivada>>>['banco'];
 
 interface Leitura {
+  /** `versao` da linha da jornada: null = a linha NÃO existe no banco (obra antiga). Linha com estado inválido tem versão, então não é null. */
+  jornadaVersao: string | null;
   lig: Ligacao;
   estado: EstadoJornada | null;
   /** Fase 2: o estado das etapas 4 a 8 (`jornada_obra:<card>`). */
@@ -177,7 +179,7 @@ interface Leitura {
 }
 
 async function ler(g: Guarda, comProposta = true): Promise<Leitura> {
-  const [{ lig }, { estado }, privado, cad, docs, dv, { estado: obraEstado }, homolog] = await Promise.all([
+  const [{ lig }, { estado, versao: jornadaVersao }, privado, cad, docs, dv, { estado: obraEstado }, homolog] = await Promise.all([
     lerLigacao(g.id), lerJornadaComVersao(g.id), lerPrivadoJornada(g.id).catch((e) => { logErro('privado', e); return null; }),
     lerCadastroVisto(g.id, 'vendasolar'), lerDocs(g.ctx), dossieDaVendaSolar(g.ctx, 0, false).catch((e) => { logErro('dossiê', e); return null; }),
     lerObraComVersao(g.id), lerRegistroHomolog(g.id).catch((e) => { logErro('homologação do Trello', e); return null; }),
@@ -193,7 +195,7 @@ async function ler(g: Guarda, comProposta = true): Promise<Leitura> {
   const proposta = comProposta && lig.proposta ? await lerProposta(lig.proposta).catch((e) => { logErro('proposta', e); return null; }) : null;
   const equip = proposta ? equipamentoDaProposta({ qtd_placas: proposta.qtd_placas, inversor: proposta.inversor, qtd_inversor: proposta.qtd_inversor, dados: proposta.dados }) : null;
   const op = comProposta ? await lerObraPrivada(g.id).catch((e) => { logErro('obra privada', e); return null; }) : null;
-  return { lig, estado, obraEstado, privado, cad, slots, slotsDoCard, arquivos: docs.reg.arquivos, links: docs.reg.links ?? {}, origem, tem_cartao: !!lig.trello_card, homolog, proposta, equip, obra: op ? { vistoria: op.vistoria, banco: op.banco, versoes: op.versoes, itens: op.compra.itens, documentos: op.compra.documentos, compras: op.compra.compras, serie: op.entrega.monitoramento.serie } : null };
+  return { lig, estado, jornadaVersao, obraEstado, privado, cad, slots, slotsDoCard, arquivos: docs.reg.arquivos, links: docs.reg.links ?? {}, origem, tem_cartao: !!lig.trello_card, homolog, proposta, equip, obra: op ? { vistoria: op.vistoria, banco: op.banco, versoes: op.versoes, itens: op.compra.itens, documentos: op.compra.documentos, compras: op.compra.compras, serie: op.entrega.monitoramento.serie } : null };
 }
 
 /**
@@ -303,6 +305,13 @@ function podeDe(g: Guarda, l: Leitura, pos: Posicao) {
     ligar_proposta: !cancelada && (ehVend || g.adm) && e1Aberta,
   };
 }
+
+/**
+ * A trava de confirmação do Gerar (contrato e procuração) vale para a obra? A ÚNICA regra: vale sempre, menos para a obra antiga cuja linha da jornada
+ * NÃO existe no banco (ninguém consegue confirmar nela: `pode.confirmar` exige o estado gravado). Linha que existe com estado nulo ou assinatura inválida
+ * continua com a trava. O GET manda isto em `pode.trava_confirmacao` e o POST /papel usa a mesma função.
+ */
+const travaConfirmacaoVale = (l: Leitura): boolean => l.jornadaVersao !== null;
 
 /** O `base()` da materialização para esta leitura (SPEC 3.6). */
 const baseDe = (g: Guarda, l: Leitura) => baseDaJornada(g.card, l.slots, l.lig);
@@ -690,7 +699,7 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
         ...(nEstado === 'confirmar' && g.adm ? { candidatos: [] } : {}) },
       cancelada: l.estado?.cancelada ? { ...l.estado.cancelada, motivo: l.privado?.cancelamento?.motivo ?? '' } : null,
       esperando: l.estado?.esperando ?? null,
-      pode: { ...pode, liberar, ver_papel: { contrato: verPapel('contrato', veValor), procuracao: verPapel('procuracao', veValor), recibo: verPapel('recibo', veValor) } },
+      pode: { ...pode, liberar, trava_confirmacao: travaConfirmacaoVale(l), ver_papel: { contrato: verPapel('contrato', veValor), procuracao: verPapel('procuracao', veValor), recibo: verPapel('recibo', veValor) } },
       sou_vendedor: ehVendedorDaObra,   // a tela só escreve "Sua comissão" para quem vendeu (quem apenas edita a venda não)
       liberacoes,
       leitura,
@@ -1539,9 +1548,9 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
     if (faltam.length) { res.status(409).json({ ok: false, precisa: 'cadastro', faltam, error: `Falta no cadastro: ${faltam.join(', ')}.` }); return; }
     // Trava do servidor: contrato e procuração só saem com a venda (placas, inversor, valor, pagamento) e o cliente (nome, endereço) CONFIRMADOS.
     // Telefone e e-mail não entram. O recibo não tem essa trava. Vale para gerar sempre; só LER o papel guardado é livre.
-    // Obra antiga SEM estado da jornada (só deduzida): ninguém pode confirmar (`pode.confirmar` exige o estado gravado; gravar um agora, sem a planilha, poderia voltar a obra de etapa),
-    // então a trava não existe para ela, como antes da trava. Com estado, vale sempre.
-    if (tipo !== 'recibo' && l.estado) {
+    // Obra antiga cuja linha da jornada NÃO existe no banco: ninguém pode confirmar (`pode.confirmar` exige o estado gravado; gravar um agora, sem a planilha, poderia voltar a obra de etapa),
+    // então a trava não existe para ela. Linha que existe (mesmo com estado inválido) mantém a trava. A regra é `travaConfirmacaoVale`, a mesma de `pode.trava_confirmacao`.
+    if (tipo !== 'recibo' && travaConfirmacaoVale(l)) {
       const itens = itensDaEtapa(1, entradaDe(l, l.estado));
       const ok = (c: string): boolean => !!itens.find((i) => i.chave === c)?.feito;
       const falta: Array<'venda' | 'cliente'> = [];

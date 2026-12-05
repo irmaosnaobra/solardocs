@@ -4148,12 +4148,17 @@
   var GERAR_CLIENTE = ['nome', 'endereco'];
   function vendaConfirmada(d) { return GERAR_VENDA.every(function (k) { return itemOk(d, k); }); }
   function clienteConfirmado(d) { return GERAR_CLIENTE.every(function (k) { return itemOk(d, k); }); }
+  /** A api diz que a trava de confirmação NÃO vale para esta obra (`pode.trava_confirmacao === false`: obra antiga sem linha da jornada, onde ninguém confirma). Comparação estrita: resposta antiga, sem o campo, continua travando. */
+  function semTravaDeConfirmacao(d) { return !!d.pode && d.pode.trava_confirmacao === false; }
+  /** O que o Gerar exige de confirmação: a venda e o cliente, salvo quando a api tirou a trava. */
+  function faltaConfirmarVenda(d) { return !semTravaDeConfirmacao(d) && !vendaConfirmada(d); }
+  function faltaConfirmarCliente(d) { return !semTravaDeConfirmacao(d) && !clienteConfirmado(d); }
   /** Por que ainda não dá para gerar o contrato e a procuração ('' = pode). Mesma regra da api, para o botão nunca prometer o que o servidor recusa. */
   function motivoGerar(d) {
     if (!d.pode || !d.pode.gerar_papeis) return 'Você não tem permissão para gerar os papéis.';
     var f = [];
-    if (!vendaConfirmada(d)) f.push('a venda fechada');
-    if (!clienteConfirmado(d)) f.push('o nome e o endereço do cliente');
+    if (faltaConfirmarVenda(d)) f.push('a venda fechada');
+    if (faltaConfirmarCliente(d)) f.push('o nome e o endereço do cliente');
     return f.length ? 'Para gerar, confirme antes ' + juntar(f) + '.' : '';
   }
   /** O papel guardado ficou para trás: a venda ou os dados mudaram depois de gerar (`papeis.<tipo>.desatualizado`, a api compara a base). */
@@ -4273,7 +4278,7 @@
   }
   function linhaContratoEspera(b, d) {
     var semPerm = !d.pode || !d.pode.gerar_papeis;
-    var fv = !vendaConfirmada(d), fc = !clienteConfirmado(d);
+    var fv = faltaConfirmarVenda(d), fc = faltaConfirmarCliente(d);
     var txt = semPerm ? 'Você não tem permissão para gerar o contrato e a procuração.'
       : 'Confirme ' + (fv && fc ? 'a venda e o cliente' : fv ? 'a venda fechada' : 'o nome e o endereço do cliente') + ' para gerar.';
     var w = el('div', 'jor-pap-esp');

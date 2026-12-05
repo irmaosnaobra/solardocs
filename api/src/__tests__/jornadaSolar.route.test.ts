@@ -743,6 +743,33 @@ describe('papéis da SolarDoc', () => {
     await confirmarVenda(THIAGO);
     expect((await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, THIAGO)).status).toBe(200);
   });
+  it('`pode.trava_confirmacao`: false só quando a linha da jornada NÃO existe (o ADM gera, sem 409); com estado vale true; linha existente com estado inválido continua travando (409)', async () => {
+    cadastroOk();
+    const { assinarLigacao } = await import('../services/gerador/vendaSolarHub');
+    const lig = { proposta: null, venda: '#0057', por: 'nilce', em: AGORA };
+    h.linhas.set('venda_solar:304', { updated_at: 'v', value: { ...lig, sig: assinarLigacao(304, lig) } });
+    h.obrasPlanilha = [obraPlanilha({ codigo: '#0057', consultor: 'Nilce' })];
+    // sem linha da jornada: a trava não vale e o ADM gera o contrato
+    expect(h.linhas.has('jornada_solar:304')).toBe(false);
+    expect((await obra(304, THIAGO)).body.pode.trava_confirmacao).toBe(false);
+    expect((await obra(304, NILCE)).body.pode.trava_confirmacao).toBe(false);
+    // linha existente com a assinatura inválida: estado nulo, mas a trava segue ligada
+    h.linhas.set('jornada_solar:304', { updated_at: 'j0', value: { qualquer: 'coisa', sig: 'assinatura-invalida' } });
+    const inv = await obra(304, THIAGO);
+    expect(inv.body.pode.trava_confirmacao).toBe(true);
+    const bloqueado = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, THIAGO);
+    expect(bloqueado.status, JSON.stringify(bloqueado.body)).toBe(409);
+    expect(bloqueado.body.falta).toEqual(['venda', 'cliente']);
+    // sem a linha de novo: o ADM gera
+    h.linhas.delete('jornada_solar:304');
+    const livre = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, THIAGO);
+    expect(livre.status, JSON.stringify(livre.body)).toBe(200);
+  });
+  it('`pode.trava_confirmacao` é true na obra com estado gravado', async () => {
+    semear(304);
+    expect((await obra(304, GIOVANNA)).body.pode.trava_confirmacao).toBe(true);
+    expect((await obra(304, NILCE)).body.pode.trava_confirmacao).toBe(true);
+  });
   it('POST /papel só devolve o conteúdo a quem o GET abriria: sem direito de ver o valor, 403 igual ao do GET e nada é gerado nem guardado', async () => {
     semear(304, concluida1); cadastroOk(); await confirmarVenda();
     h.semValor = true;

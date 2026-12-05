@@ -499,7 +499,7 @@ describe('o passo 1 novo', () => {
   });
 
   describe('gerar, ver e enviar o contrato e a procuração', () => {
-    const PAPEL = ['motivoGerar', 'vendaConfirmada', 'clienteConfirmado', 'itemOk', 'itensDe', 'linhaPapel', 'papelVelho', 'podeVerPapel', 'extraDe', 'verPapel', 'gerarDeNovo', 'temSlot', 'marcaFalta', 'etq', 'etqFalta', 'negar'];
+    const PAPEL = ['motivoGerar', 'semTravaDeConfirmacao', 'faltaConfirmarVenda', 'faltaConfirmarCliente', 'vendaConfirmada', 'clienteConfirmado', 'itemOk', 'itensDe', 'linhaPapel', 'papelVelho', 'podeVerPapel', 'extraDe', 'verPapel', 'gerarDeNovo', 'temSlot', 'marcaFalta', 'etq', 'etqFalta', 'negar'];
     const VARS = ['GERAR_VENDA', 'GERAR_CLIENTE', 'ROT_PAPEL', 'OQ_PAPEL', 'TXT_DESAT'];
     const cena = () => {
       const gerados: string[] = []; const impressos: Array<[string, string]> = []; const desenhos: number[] = [];
@@ -542,6 +542,24 @@ describe('o passo 1 novo', () => {
       // telefone, e-mail e usina não travam o papel (a api também não trava)
       expect(linha(c, base([...VENDA, ...CLI]), 'contrato').m).toBe('');
       expect(linha(c, { ...base([...VENDA, ...CLI]), pode: {} }, 'contrato').m).toBe('Você não tem permissão para gerar os papéis.');
+    });
+
+    it('`pode.trava_confirmacao`: false (obra sem linha da jornada) liga o Gerar mesmo sem confirmação; true, ausente ou outra coisa continua desligado; a permissão e o resto seguem valendo', () => {
+      const { c, gerados } = cena();
+      for (const tipo of ['contrato', 'procuracao']) {
+        const livre = linha(c, base([], { pode: { gerar_papeis: true, trava_confirmacao: false } }), tipo);
+        expect(livre.m).toBe('');
+        const g = livre.l.achar_todos('button')[0];
+        expect(g.disabled).toBe(false);
+        g.click();
+        for (const trava of [true, undefined, 0, null, 'false']) {
+          const x = linha(c, base([], { pode: { gerar_papeis: true, trava_confirmacao: trava } }), tipo);
+          expect(x.m).toBe('Para gerar, confirme antes a venda fechada e o nome e o endereço do cliente.');
+          expect(x.l.achar_todos('button')[0].disabled).toBe(true);
+        }
+      }
+      expect(gerados).toEqual(['contrato', 'procuracao']);
+      expect(linha(c, base([], { pode: { trava_confirmacao: false } }), 'contrato').m).toBe('Você não tem permissão para gerar os papéis.');
     });
 
     it('confirmados: o Gerar liga e chama o POST; gerado vira Ver e imprimir, Enviar ao cliente e Gerar de novo (quieto)', () => {
@@ -804,7 +822,7 @@ describe('o passo 1 novo', () => {
   });
 
   describe('o contrato espera numa linha enquanto não dá para gerar', () => {
-    const cena = () => montar({ mais: ['contratoEspera', 'linhaContratoEspera', 'blocoContrato', 'motivoGerar', 'vendaConfirmada', 'clienteConfirmado', 'itemOk', 'itensDe', 'temSlot', 'itensPorChave'], maisVars: ['GERAR_VENDA', 'GERAR_CLIENTE'],
+    const cena = () => montar({ mais: ['contratoEspera', 'linhaContratoEspera', 'blocoContrato', 'motivoGerar', 'semTravaDeConfirmacao', 'faltaConfirmarVenda', 'faltaConfirmarCliente', 'vendaConfirmada', 'clienteConfirmado', 'itemOk', 'itensDe', 'temSlot', 'itensPorChave'], maisVars: ['GERAR_VENDA', 'GERAR_CLIENTE'],
       stubs: { quadroDoCard: () => null, secao: (t: string) => { const n = new No('div'); const h = new No('h3'); h.textContent = t; n.appendChild(h); return n; }, vendaDe: () => ({ vede: true }), desenharObra: () => undefined, setTimeout: () => 0,
         subTitulo: () => { throw new Error('não deveria montar o cadastro'); } } });
     const itens = (feitos: string[]) => ['nome', 'endereco', 'placas', 'inversor', 'valor', 'pagamento', 'papel_contrato', 'papel_procuracao'].map((chave) => ({ chave, texto: chave, feito: feitos.includes(chave) }));
@@ -821,6 +839,15 @@ describe('o passo 1 novo', () => {
       expect(bts.map((x) => x.textContent)).toEqual(['Tenho um contrato feito fora']);
       bts[0].click();
       expect(c.ctx.O.foraAberto).toBe(true);
+    });
+    it('sem a trava (`pode.trava_confirmacao === false`) o contrato não espera: abre o bloco do Gerar; com `true` continua na linha de espera', () => {
+      const c = cena();
+      Object.assign(c.ctx, { D: dd([], { pode: { gerar_papeis: true, trava_confirmacao: false } }) });
+      expect(vm.runInContext('contratoEspera(D)', c.ctx)).toBe(false);
+      expect(vm.runInContext('motivoGerar(D)', c.ctx)).toBe('');
+      Object.assign(c.ctx, { D: dd([], { pode: { gerar_papeis: true, trava_confirmacao: true } }) });
+      expect(vm.runInContext('contratoEspera(D)', c.ctx)).toBe(true);
+      expect(bloco(c, dd([], { pode: { gerar_papeis: true, trava_confirmacao: true } })).achar('.jor-pap-esp-t')!.textContent).toBe('Confirme a venda e o cliente para gerar.');
     });
     it('o motivo diz o que falta: só a venda, só o cliente, ou a falta de permissão', () => {
       const c = cena();
