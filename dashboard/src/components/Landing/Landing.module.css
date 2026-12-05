@@ -2577,7 +2577,8 @@
   align-items: start;
 }
 @media (min-width: 900px) {
-  .offerGrid { grid-template-columns: 1fr 1fr; gap: 24px; max-width: 1000px; }
+  /* Só sobrou o plano mensal: uma coluna centralizada em vez de meia grade vazia. */
+  .offerGrid { grid-template-columns: minmax(0, 520px); justify-content: center; gap: 24px; max-width: 1000px; }
 }
 .offer {
   position: relative;
@@ -3527,4 +3528,124 @@
 @media (max-width: 420px) {
   .rodaEmLista { gap: 7px; }
   .rodaEmLista li { padding: 6px 10px 6px 8px; font-size: 11.5px; }
+}
+
+/* ============================================================
+   FUNIL V2 (05/12/2026): depoimentos com "Ver mais", botao depois das
+   provas e botao do topo dentro da dobra no computador.
+   ============================================================ */
+.depoOculto { display: none !important; }
+.depoCard:focus-visible { outline: 2px solid #fbbf24; outline-offset: 3px; }
+.depoMaisWrap { display: flex; justify-content: center; margin-top: 22px; }
+.depoMais {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 11px 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(30, 41, 59, 0.6);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.depoMais svg { flex: none; }
+.depoMais:hover { border-color: rgba(251, 191, 36, 0.7); color: #fff; background: rgba(245, 158, 11, 0.08); }
+.depoMais:focus-visible { outline: 2px solid #fbbf24; outline-offset: 3px; }
+
+.provaCta { display: flex; justify-content: center; margin-top: -16px; }
+.finalCtaBtn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+@media (max-width: 640px) {
+  .provaCta { margin-top: 0; }
+}
+
+/* Botao do topo dentro da dobra em 1280x800: menos respiro em cima, a sub em
+   3 linhas em vez de 4 e o mockup um pouco menor. A ordem (promessa, produto,
+   botao) nao muda. */
+@media (min-width: 980px) {
+  .hero { padding-top: 30px; }
+  .hero .lead { max-width: 700px; }
+  .heroProduct { max-width: 470px; margin-bottom: 18px; }
+  .hero .h1 { margin-bottom: 18px; }
+}
+
+/* ============================================================
+   FUNIL V2, rodada 2 (05/12/2026)
+   ============================================================ */
+
+/* Garantia colada nos dois botoes do card de planos. */
+.offerGarantia {
+  display: block;
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #cbd5e1;
+  text-align: center;
+  text-wrap: balance;
+}
+.offerGarantia svg { display: inline-block; vertical-align: -3px; margin-right: 6px; color: #4ade80; }
+
+/* Alvos de toque de 44 px. FAQ: o respiro sai do card e vai pro summary, que
+   e' o que se toca. */
+.faqItem { padding: 0; }
+.faqItem summary { padding: 20px 24px; min-height: 44px; }
+.faqItem summary:focus-visible { outline: 2px solid #fbbf24; outline-offset: -2px; border-radius: 14px; }
+.faqAnswer { margin-top: 0; padding: 0 24px 20px; }
+@media (max-width: 640px) {
+  .faqItem { padding: 0; }
+  .faqItem summary { padding: 16px 18px; }
+  .faqAnswer { margin-top: 0; padding: 0 18px 16px; }
+}
+
+/* Pontos do carrossel: o desenho continua o traco de 5 px; a area de toque
+   cresce por ::before. Na altura chega a 45 px; na largura vai ate' o meio do
+   vao vizinho (37 px), porque 9 pontos de 44 nao cabem em 390. */
+.dot { position: relative; }
+.dot::before { content: ''; position: absolute; inset: -20px -5px; }
+.dot:focus-visible { outline: 2px solid #fbbf24; outline-offset: 4px; }
+
+.navLink { display: inline-flex; align-items: center; min-height: 44px; }
+.footerLinks a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
+
+/* "Por que SolarDoc" no celular: os 6 cards viram uma lista com icone dentro
+   de um bloco so', com o mesmo texto. Encurta a secao sem tirar nada. */
+@media (max-width: 759px) {
+  .diffsGrid {
+    gap: 0;
+    margin-top: 28px !important;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 16px;
+    background: var(--color-bg);
+    overflow: hidden;
+  }
+  .diffCard {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: start;
+    padding: 16px 16px 16px 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    transform: none !important;
+  }
+  .diffCard + .diffCard { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+  .diffCard:hover { transform: none; box-shadow: none; }
+  .diffIcon {
+    grid-row: span 2;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    margin: 2px 0 0;
+    box-shadow: none;
+  }
+  .diffIcon svg { width: 20px; height: 20px; }
+  .diffH { font-size: 15.5px; margin: 0 0 4px; }
+  .diffP { font-size: 13.5px; line-height: 1.5; }
 }
