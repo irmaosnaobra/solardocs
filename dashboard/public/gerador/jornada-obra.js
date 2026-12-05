@@ -1,4 +1,4 @@
-/* Jornada da obra (19/11/2026): as abas 6 Compra (etapa 4 da api), 7 Logística (5), 8 Obra (6) e 9 Comissionamento (7 e 8, com o botão
+/* Jornada da obra (19/11/2026): as abas 5 Compra (etapa 4 da api), 6 Logística (5), 7 Obra (6) e 8 Comissionamento (7 e 8, com o botão
  * final "Concluir e preencher a planilha"), e os três papéis: relatório de vistoria (etapa 1), proposta de banco (etapa 2) e termo de entrega.
  * Script clássico, um IIFE. Pega os ajudantes de window.Jornada.h na hora da chamada e se registra em Jornada.etapas e Jornada.extras.
  * Os papéis chamam as funções do index.html (fsBancoPaginado, fsTermoHTML, fsVistoriaBlocos, epPaginar, epPreview, solEmp) sempre com typeof.
@@ -213,7 +213,7 @@
       '.jor-ob-campo-er{color:var(--io-er-tx,#FCA5A5);font-size:12px;font-weight:600}',
       '.jor-ob-campo-er:empty{display:none}',
       '.jor-ob-fotos8{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 18px}',
-      // A obra nova (19/11/2026): a área de arquivos da Compra, as linhas de item com o tique, a carga, o diário e as seções da aba 9.
+      // A obra nova (19/11/2026): a área de arquivos da Compra, as linhas de item com o tique, a carga, o diário e as seções da aba 8.
       '.jor-ob-drop{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:18px 20px;border:2px dashed var(--n-bd2,#475569);border-radius:14px;background:var(--n-sf2,#182338);transition:border-color .15s,background-color .15s}',
       '.jor-ob-drop.on{border-color:var(--io-marcado,#2E6CEA);background:var(--io-azul-sf,rgba(96,165,250,.16))}',
       '.jor-ob-drop-ic{flex:0 0 44px;width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;background:var(--n-sf,#1E293B);color:var(--io-azul-tx,#93C5FD);box-shadow:inset 0 0 0 1px var(--n-bd,#334155)}',
@@ -468,8 +468,8 @@
     });
   }
 
-  // ── A obra nova (19/11/2026): 6 Compra, 7 Logística, 8 Obra e 9 Comissionamento ─────────────────────────
-  // As etapas 4, 5 e 6 da api abrem a seguinte sozinhas (sem Concluir). A aba 9 junta a 7 e a 8 da api e tem o botão final.
+  // ── A obra nova (19/11/2026): 5 Compra, 6 Logística, 7 Obra e 8 Comissionamento ─────────────────────────
+  // As etapas 4, 5 e 6 da api abrem a seguinte sozinhas (sem Concluir). A aba 8 junta a 7 e a 8 da api e tem o botão final.
   // Nenhum botão de "Ler": anexou, o servidor lê e preenche só o que está vazio. Dinheiro mora no caixa do Resumo; aqui só o que falta pagar.
   var ORIGEM_TXT = { proposta: 'Da proposta', lista: 'Lista pronta', manual: 'Digitado', nota: 'Da nota', arquivo: 'Lido de um arquivo' };
   var TIPO_DOC = { orcamento: 'Orçamento', pedido: 'Pedido', nota_fiscal: 'Nota' };
@@ -526,7 +526,7 @@
     });
     return al;
   }
-  /** A seção grande da aba 9: título com a situação ao lado e divisória grossa em cima. */
+  /** A seção grande da aba 8 (Comissionamento): título com a situação ao lado e divisória grossa em cima. */
   function secao(titulo, etiq, id) {
     var s = el('section', 'jor-ob-secao'); if (id) s.id = id;
     var t = el('h3', 'jor-ob-secao-t'); t.appendChild(el('span', '', titulo)); if (etiq) t.appendChild(etiq); s.appendChild(t); return s;
@@ -1477,13 +1477,13 @@
   function fraseBookTravado(n) {
     return n === 1 ? 'O Book ainda tem 1 pendência e só vai ao cliente depois que ela for corrigida.' : 'O Book ainda tem ' + n + ' pendências e só vai ao cliente depois que forem corrigidas.';
   }
-  /** Onde se corrige cada trava do Book: equipamento e garantia no Editar item da Compra, garantia de contrato no passo 2, foto e teste na Entrega. */
+  /** Onde se corrige cada trava do Book: equipamento e garantia no Editar item da Compra, garantia de contrato no passo 1, foto e teste na Entrega. */
   function ondeCorrige(t) {
     var x = String(t || '');
-    if (/contrato|instala/i.test(x)) return { aba: 'p2', rot: 'Corrigir no passo 2' };
+    if (/contrato|instala/i.test(x)) return { aba: 'p1', rot: 'Corrigir no passo 1' };
     if (/s[ée]rie|monitor|aplicativo|senha/i.test(x)) return { aba: 'e7', alvo: 'jor-s-monit', rot: 'Ir ao Monitoramento' };
     if (/foto|teste|termo|entrega/i.test(x)) return { aba: 'e7', alvo: 'jor-s-entrega', rot: 'Ir à Entrega' };
-    return { aba: 'e4', rot: 'Corrigir em 6 Compra' };
+    return { aba: 'e4', rot: 'Corrigir em 5 Compra' };
   }
   /** Vai aonde a pendência se corrige: outra aba, ou a seção desta. */
   function irCorrigir(onde) {

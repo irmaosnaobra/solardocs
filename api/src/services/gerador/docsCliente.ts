@@ -167,6 +167,9 @@ export const CATALOGO: Record<Linha, readonly ItemDoc[]> = {
     // Link do endereço (01/12/2026): no lugar do arquivo, aceita o link do Google Maps ou as coordenadas (`RegistroDocs.links`). Conta como feito.
     { ...it('kmz', 'KMZ do local', 'kmz', false), link: true },
     it('contrato_assinado', 'Contrato assinado', 'ambos', true),
+    // Contrato feito FORA da plataforma (etapa 1 da Jornada): em vez de gerar o contrato, a pessoa anexa o que já tem (várias páginas ou fotos). Não
+    // dá o número da obra (só o assinado dá), não vai ao Trello nem ao relatório final (tem dinheiro) e a IA não o lê nem o classifica.
+    it('contrato_externo', 'Contrato feito fora da plataforma', 'ambos', false, true),
     it('procuracao', 'Procuração assinada', 'ambos', true),
     // Orçamento ou proposta (19/11/2026): opcional. Tem valor em dinheiro: fora do relatório e do Trello; a IA lê dele o kit, o valor e o prazo.
     it('orcamento', 'Orçamento ou proposta', 'ambos', false),
@@ -234,7 +237,7 @@ export const SLOTS_FORA_DO_RELATORIO: ReadonlySet<string> = new Set([
 export const SLOTS_DO_TRELLO_AUTO: readonly string[] = ['datasheet_modulo', 'datasheet_inversor', 'kmz', 'contrato_assinado', 'procuracao'];
 
 /** Itens da venda solar que mostram PREÇO: só quem vê o valor da obra (`podeVerValorDaObra`) lista, abre, envia, move ou remove o arquivo deles. */
-export const SLOTS_COM_DINHEIRO: readonly string[] = ['orcamento'];
+export const SLOTS_COM_DINHEIRO: readonly string[] = ['orcamento', 'contrato_externo'];   // o contrato feito fora da plataforma tem o preço; o `contrato_assinado` segue livre (como era)
 
 export const itemDoCatalogo =(linha: Linha, chave: unknown): ItemDoc | null =>
   typeof chave === 'string' ? (CATALOGO[linha].find((x) => x.chave === chave) ?? null) : null;

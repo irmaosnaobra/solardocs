@@ -11,6 +11,7 @@ import type { Cadastro } from './cadastroVenda';
 import { nomeComparavel } from './docsCliente';
 import { titularDaVenda, type EquipamentoProposta } from './trelloVendaSolar';
 import type { BancoObra, VistoriaObra } from './jornadaObra';
+import type { KitEditado } from './kitEditado';
 import { ehFeriadoBR } from '../../utils/feriadosBR';
 import { diaDeBrasilia } from '../agenda/viradaDoDia';
 
@@ -32,7 +33,8 @@ export type AcaoHistorico = typeof ACOES_HISTORICO[number];
 export type TipoPapel = 'contrato' | 'procuracao' | 'recibo';
 export const TIPOS_PAPEL: readonly TipoPapel[] = ['contrato', 'procuracao', 'recibo'];
 
-export interface PapelGerado { gerado_em: string; por: string }
+/** `base`: impressão digital dos dados na hora de gerar (ausente no papel antigo). `guardado`: a cópia do papel está no bucket (`papelGuardado.ts`). */
+export interface PapelGerado { gerado_em: string; por: string; base?: string; guardado?: true }
 export interface EtapaBase { aberta_em: string | null; concluida_em: string | null; concluida_por: string }
 /** Confirmação de um dado da etapa 1: `marca` é o hash do valor no momento (mudou o valor, a confirmação deixa de valer). */
 export interface Confirmacao { em: string; por: string; marca: string }
@@ -85,6 +87,8 @@ export interface PrivadoJornada {
     combinado_por: string;
     combinado_em: string;
     editado: Array<{ em: string; por: string; campos: string[] }>;
+    /** O kit EDITADO (a venda real): vale mais que a proposta e que `kit_texto`, item a item. Ausente = vale a proposta. Ver `kitEditado.ts`. */
+    kit?: KitEditado;
     /** O que a leitura por IA gravou e ninguém editou depois: campo -> item (slot) do documento de onde veio. Edição à mão apaga a marca. Não é confirmação. */
     ia?: Partial<Record<'valor' | 'pagamento' | 'prazo', string>>;
   } | null;
@@ -317,6 +321,8 @@ export interface EntradaItens {
   estado: EstadoJornada | null;
   /** O espelho do cartão do Trello (`trello_homolog:<card>`): só o que a etapa 3 precisa. Ausente = o item "parecer aprovado" fica por fazer (quando há cartão). */
   homolog?: { parecer_aprovado: boolean } | null;
+  /** O contrato ou a procuração gerados já não batem com os dados de agora (cliente, kit ou valor mudaram): o item volta a ficar por fazer. */
+  papelDesatualizado?: { contrato?: boolean; procuracao?: boolean };
 }
 
 export function valorPagamentoFecha(v: PrivadoJornada['venda']): boolean {
@@ -415,6 +421,9 @@ export function valorConfirmavel(chave: ChaveConfirmar, f: EntradaItens): string
       return p[0] && p[2] && p[3] ? p.join('|') : '';
     }
     case 'placas': case 'inversor': {
+      // O kit EDITADO da venda (a venda real) vale primeiro: editar o kit muda este texto e a confirmação anterior deixa de valer.
+      if (chave === 'placas' && v?.kit?.placas) { const k = v.kit.placas; return `editado|${k.qtd}|${k.modelo}|${k.potencia_w ?? ''}`; }
+      if (chave === 'inversor' && v?.kit?.inversor) { const k = v.kit.inversor; return `editado|${k.qtd}|${k.modelo}`; }
       // Com dado na proposta vale o da proposta; sem ele, o texto que a pessoa escreveu (a confirmação é sobre esse texto).
       if (kitCompleto(chave, f.equip)) {
         const e = f.equip!;
@@ -485,10 +494,10 @@ export function itensDaEtapa(n: number, f: EntradaItens): ItemEtapa[] {
       { chave: 'financiamento', bloco: 'venda', texto: 'Precisa de proposta de banco ou financiamento?', feito: fin !== null },
     ];
     if (fin === 'proprio') itens.push({ chave: 'proposta_banco', bloco: 'venda', texto: 'Proposta de banco preenchida', feito: bancoPreenchido(f.obra?.banco) });
-    // O papel assinado anexado prova que o papel existiu: obra antiga fez o papel fora do sistema e só anexou o assinado.
+    // O papel assinado anexado prova que o papel existiu: obra antiga fez o papel fora do sistema e só anexou o assinado. O contrato feito fora da plataforma (`contrato_externo`) também fecha o item.
     itens.push(
-      { chave: 'papel_contrato', bloco: 'papeis', texto: 'Contrato gerado', feito: !!papeis?.contrato || tem('contrato_assinado') },
-      { chave: 'papel_procuracao', bloco: 'papeis', texto: 'Procuração gerada', feito: !!papeis?.procuracao || tem('procuracao') },
+      { chave: 'papel_contrato', bloco: 'papeis', texto: 'Contrato gerado', feito: (!!papeis?.contrato && !f.papelDesatualizado?.contrato) || tem('contrato_assinado') || tem('contrato_externo') },
+      { chave: 'papel_procuracao', bloco: 'papeis', texto: 'Procuração gerada', feito: (!!papeis?.procuracao && !f.papelDesatualizado?.procuracao) || tem('procuracao') },
     );
     // Primeiro se pede a lista de documentos ao cliente, depois se anexa: cada item fecha quando o ARQUIVO existe (o tique de pedido continua
     // gravado em `etapas[1].pedidos`, mas não é mais item).

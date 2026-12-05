@@ -37,6 +37,7 @@ function extrair(nome: string): string {
 class No {
   tagName: string; className = ''; id = ''; type = ''; value = ''; placeholder = ''; maxLength = -1; disabled = false; checked = false; tabIndex = 0;
   children: Array<No | string> = []; attrs: Record<string, string> = {}; ouvintes: Record<string, Array<(e: any) => void>> = {}; pai: No | null = null;
+  style: Record<string, string> = {}; hidden = false; title = ''; name = ''; accept = '';
   constructor(tag: string) { this.tagName = tag.toUpperCase(); }
   get textContent(): string { return this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); }
   set textContent(v: string) { this.children = v === '' ? [] : [String(v)]; }
@@ -61,6 +62,11 @@ class No {
   }
   querySelector(sel: string) { return this.achar(sel); }
   querySelectorAll(sel: string) { return this.achar_todos(sel); }
+  get isConnected() { return true; }
+  get firstChild() { return this.children[0] ?? null; }
+  replaceChildren() { this.children = []; }
+  contains(x: unknown) { return this.todos().includes(x as No); }
+  getBoundingClientRect() { return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
 }
 
 interface Cena {
@@ -88,8 +94,9 @@ function montar(o: Record<string, any>): Cena {
   vm.createContext(ctx);
   const nomes = ['el', 'add', 'btn', 'api', 'msgDe', 'toast', 'nomeBonito', 'ddmm', 'dataCurta', 'plural', 'minus', 'juntar', 'opc', 'fecharDlg', 'escDlg', 'dialogo', 'forcarDialogo',
     'faltaDaEtapa', 'fraseFalta', 'quemConclui', 'etapaFeita', 'atualEtapa', 'etapasMescladas', 'rodapePasso', 'botaoLiberarObra', 'liberacaoDoPasso', 'faixaLiberada',
-    'termoDialogo', 'termoEtapa', 'termoObra'];
-  const vars = ['FALTA_ROT', 'TERMO_TEXTO'];
+    'termoDialogo', 'termoEtapa', 'termoObra', 'papelVelho', 'ordemDaTela', 'blocoDaFalta', ...(o.mais ?? [])];
+  const vars = ['FALTA_ROT', 'FALTA_BLOCO', 'TERMO_TEXTO', 'BLOCOS_P1', 'CHAVES_P1', ...(o.maisVars ?? [])];
+  Object.assign(ctx, o.stubs ?? {});
   vm.runInContext(`var O = ${JSON.stringify({ card: 777, dados: o.dados ?? { etapa_atual: 1 }, fase2: o.fase2 ?? null, msg: '' })};\n${vars.map(extrair).join('\n')}\n${nomes.map(extrair).join('\n')}\n`, ctx);
   cena.ctx = ctx;
   return cena;
@@ -115,7 +122,7 @@ describe('o termo (diálogo)', () => {
     expect(d.achar('h3')!.textContent).toBe('Liberar por minha conta');
     const todo = d.textContent;
     expect(todo).toContain('Estou avançando sem concluir o que está pendente nesta etapa. Assumo a responsabilidade por esta decisão e sei que as pendências continuam aparecendo neste cliente.');
-    expect(d.achar_todos('li').map((l) => l.textContent)).toEqual(['Confirmar os dados do cliente', 'Confirmar a venda']);   // o mesmo texto do "Para concluir, falta:"
+    expect(d.achar_todos('li').map((l) => l.textContent)).toEqual(['Confirmar a venda', 'Confirmar os dados do cliente']);   // o mesmo texto do "Para concluir, falta:", na ordem dos blocos da tela
     const ta = d.achar('textarea')!; const ck = d.achar('input')!; const ok = botaoLiberar(d);
     expect(ta.maxLength).toBe(300);
     expect(ck.type).toBe('checkbox');
@@ -283,25 +290,27 @@ describe('o termo (diálogo)', () => {
 describe('o botão: só com `pode.liberar`', () => {
   const rodape = (c: Cena, pode: Record<string, unknown>) => {
     const e = { ...etapa1 };
-    const p = { id: 'p2', num: 2, titulo: 'Contrato e procuração', etapa: 1, api: true };
-    const prox = { id: 'p3', num: 3, titulo: 'Assinaturas', etapa: 2, livre: true };
+    const p = { id: 'p1', num: 1, titulo: 'Documentos', etapa: 1, api: true };
+    const prox = { id: 'p3', num: 2, titulo: 'Contrato e assinaturas', etapa: 2, livre: true };
     Object.assign(c.ctx, { D: { pode }, P: p, M: { lista: [p, prox], ets: [e, { n: 2, nome: 'Assinaturas' }] } });
     return vm.runInContext('rodapePasso(D, P, M)', c.ctx) as No;
   };
-  const rotulos = (n: No) => n.achar_todos('button').map((b) => b.textContent);
+  // Os atalhos do "Para concluir, falta" (jor-pe-at) têm o próprio teste; aqui contam só o Concluir e o Liberar.
+  const acoes = (n: No) => n.achar_todos('button').filter((b) => !b.className.includes('jor-pe-at'));
+  const rotulos = (n: No) => acoes(n).map((b) => b.textContent);
 
   it('etapas 1 a 3: aparece ao lado do "Concluir" desabilitado quando a etapa está em `pode.liberar`; sem ela (ou em outra etapa), não', () => {
     const c = montar({ dados: { etapa_atual: 1, etapas: [etapa1] } });
     const com = rodape(c, { concluir: [1], liberar: [1] });
-    expect(rotulos(com)).toEqual(['Concluir e ir para o passo 3', 'Liberar a próxima etapa por minha conta']);
-    const principal = com.achar_todos('button')[0];
+    expect(rotulos(com)).toEqual(['Concluir e ir para o passo 2', 'Liberar a próxima etapa por minha conta']);
+    const principal = acoes(com)[0];
     expect(principal.disabled).toBe(true);   // a sequência segue travada por padrão
-    const link = com.achar_todos('button')[1];
+    const link = acoes(com)[1];
     expect(link.className).toContain('jor-btn-link');
     link.click();
     expect(c.corpoDoc.achar('.jor-dlg')).not.toBeNull();
     for (const pode of [{ concluir: [1], liberar: [] }, { concluir: [1] }, { concluir: [1], liberar: [2, 3] }, { concluir: [], liberar: [] }]) {
-      expect(rotulos(rodape(c, pode))).toEqual(['Concluir e ir para o passo 3']);
+      expect(rotulos(rodape(c, pode))).toEqual(['Concluir e ir para o passo 2']);
     }
   });
 
@@ -336,7 +345,7 @@ describe('a faixa da etapa liberada', () => {
   it('diz quem liberou, quando, o motivo e o que ficou pendente, sempre como texto (nunca HTML)', () => {
     const c = montar({});
     const lb = { etapa: 1, em: '2026-12-03T15:00:00.000Z', por: 'diego', motivo: 'Urgência <img src=x onerror=alert(1)>', pendentes: ['Telefone do cliente', 'Valor <b>da</b> venda'] };
-    Object.assign(c.ctx, { P: { id: 'p2', etapa: 1, api: true }, M: { ets: [{ n: 1, liberacao: lb }] } });
+    Object.assign(c.ctx, { P: { id: 'p1', etapa: 1, api: true }, M: { ets: [{ n: 1, liberacao: lb }] } });
     const f = vm.runInContext('faixaLiberada(P, M)', c.ctx) as No;
     const ps = f.achar_todos('p').map((p) => p.textContent);
     expect(ps).toEqual(['Liberada por Diego em 03/12: Urgência <img src=x onerror=alert(1)>', 'Pendente: Telefone do cliente, Valor <b>da</b> venda']);
@@ -347,10 +356,10 @@ describe('a faixa da etapa liberada', () => {
   });
   it('sem liberação (ou passo que não é da api), não há faixa; sem pendentes, só a primeira linha; obra usa a etapa do passo', () => {
     const c = montar({});
-    Object.assign(c.ctx, { P: { id: 'p2', etapa: 1, api: true }, M: { ets: [{ n: 1 }] } });
+    Object.assign(c.ctx, { P: { id: 'p1', etapa: 1, api: true }, M: { ets: [{ n: 1 }] } });
     expect(vm.runInContext('faixaLiberada(P, M)', c.ctx)).toBeNull();
-    Object.assign(c.ctx, { P: { id: 'p1', etapa: 1 }, M: { ets: [{ n: 1, liberacao: { em: '2026-12-03T15:00:00.000Z', por: 'x', motivo: 'm', pendentes: [] } }] } });
-    expect(vm.runInContext('faixaLiberada(P, M)', c.ctx)).toBeNull();   // p1 não é o passo que conclui a etapa
+    Object.assign(c.ctx, { P: { id: 'p3', etapa: 2 }, M: { ets: [{ n: 1 }, { n: 2, liberacao: { em: '2026-12-03T15:00:00.000Z', por: 'x', motivo: 'm', pendentes: [] } }] } });
+    expect(vm.runInContext('faixaLiberada(P, M)', c.ctx)).toBeNull();   // o p3 fecha pelos itens na tela, não pela api: sem faixa
     const ets = [4, 5, 6, 7].map((n) => ({ n, ...(n === 5 ? { liberacao: { etapa: 5, em: '2026-12-03T15:00:00.000Z', por: 'diego', motivo: 'Kit já está na obra', pendentes: [] } } : {}) }));
     Object.assign(c.ctx, { P: { id: 'logistica', obra: true, api: true, etapas: [5], etapa: 5 }, M: { ets: [{ n: 1 }, { n: 2 }, { n: 3 }, ...ets] } });
     const f = vm.runInContext('faixaLiberada(P, M)', c.ctx) as No;
@@ -361,6 +370,7 @@ describe('a faixa da etapa liberada', () => {
 describe('itens com vários arquivos na linha de documentos (frente e verso)', () => {
   class NoV extends No {
     get isConnected() { return true; }
+    get firstChild() { return this.children[0] ?? null; }
     replaceChildren() { this.children = []; }
   }
   /** `anexo` é trocado por um bloco simples (o anexo comum já tem as suas provas); o resto vem do jornada.js de verdade. */
@@ -437,10 +447,6 @@ describe('itens com vários arquivos na linha de documentos (frente e verso)', (
   });
 });
 
-describe('o cache do service worker sobe junto', () => {
-  it('sw.js está na v492', () => { expect(SW).toContain("gerador-propostas-v492"); });
-});
-
 describe('"Sua comissão" só para quem vendeu (04/12/2026)', () => {
   const ctx: Record<string, any> = {};
   vm.createContext(ctx);
@@ -460,4 +466,625 @@ describe('"Sua comissão" só para quem vendeu (04/12/2026)', () => {
     expect(f({ sou_vendedor: true, pode: { editar_venda: true } }, { ...com, nome: 'outra' }, e1)).toBe(false);
     expect(f({ sou_vendedor: true, pode: { editar_venda: true } }, null, e1)).toBe(false);
   });
+});
+
+// ── A etapa 1 em 4 passos (04/12/2026): o passo 1 junta documentos, venda fechada, cliente e papéis ──────────────────────
+describe('o passo 1 novo', () => {
+  const vazio = () => undefined;
+  const etapas3 = [1, 2, 3].map((n) => ({ n, nome: `E${n}`, falta: 0, itens: [] }));
+
+  it('os passos são numerados de 1 a 4 pela posição; as abas da obra viram 5 a 8; o id antigo p2 abre o p1', () => {
+    const c = montar({ dados: { etapa_atual: 1, etapas: etapas3 }, mais: ['modelo', 'abaAtual', 'passoPorId', 'ehComissionamento'], maisVars: ['ABAS_OBRA'],
+      stubs: { corpoP1: vazio, corpoP3: vazio, corpoP4: vazio, corpoP5: vazio, corpoAbaObra: vazio, pendentesDe: () => [], faltaDoP3: () => ['x'] } });
+    const m = vm.runInContext('modelo(O.dados)', c.ctx) as { lista: Array<{ id: string; num: number; titulo: string; etapa: number }>; atual: string };
+    expect(m.lista.map((p) => [p.id, p.num])).toEqual([['p1', 1], ['p3', 2], ['p4', 3], ['p5', 4], ['e4', 5], ['e5', 6], ['e6', 7], ['e7', 8]]);
+    expect(m.lista.map((p) => p.titulo).slice(0, 4)).toEqual(['Documentos', 'Contrato e assinaturas', 'Vistoria', 'Homologação']);
+    expect(m.lista.filter((p) => p.id === 'p2')).toEqual([]);
+    expect(m.lista.map((p) => p.etapa).slice(0, 4)).toEqual([1, 2, 2, 3]);
+    expect(m.atual).toBe('p1');
+    expect(vm.runInContext('abaAtual("p2")', c.ctx)).toBe('p1');
+    expect(vm.runInContext('abaAtual("p3")', c.ctx)).toBe('p3');
+    expect(vm.runInContext('ehComissionamento({ id: "e7" })', c.ctx)).toBe(true);
+    expect(vm.runInContext('ehComissionamento({ id: "e6" })', c.ctx)).toBe(false);
+  });
+
+  it('a ordem dos blocos: Venda fechada, Documentos do cliente, Cliente, Contrato e procuração', () => {
+    const marca = (k: string) => (cx: No) => { const n = new No('section'); n.id = k; cx.appendChild(n); };
+    const c = montar({ dados: { etapa_atual: 1, etapas: etapas3 }, mais: ['corpoP1', 'blocoCompleto', 'itensPorChave', 'opc'], maisVars: ['TIT_P1'],
+      stubs: { linhaLendo: () => null, pendentesDe: () => [], blocoVendaFechada: marca('venda'), blocoDocumentos: marca('documentos'), blocoCliente: marca('cliente'), blocoContrato: marca('papeis') } });
+    const cx = new No('div'); Object.assign(c.ctx, { CX: cx });
+    vm.runInContext('corpoP1(CX)', c.ctx);
+    expect(cx.achar_todos('section').map((n) => n.id)).toEqual(['venda', 'documentos', 'cliente', 'papeis']);
+    expect(vm.runInContext('BLOCOS_P1', c.ctx)).toEqual(['venda', 'documentos', 'cliente', 'papeis']);
+  });
+
+  describe('gerar, ver e enviar o contrato e a procuração', () => {
+    const PAPEL = ['motivoGerar', 'semTravaDeConfirmacao', 'faltaConfirmarVenda', 'faltaConfirmarCliente', 'vendaConfirmada', 'clienteConfirmado', 'itemOk', 'itensDe', 'linhaPapel', 'papelVelho', 'podeVerPapel', 'extraDe', 'verPapel', 'gerarDeNovo', 'temSlot', 'marcaFalta', 'etq', 'etqFalta', 'negar'];
+    const VARS = ['GERAR_VENDA', 'GERAR_CLIENTE', 'ROT_PAPEL', 'OQ_PAPEL', 'TXT_DESAT'];
+    const cena = () => {
+      const gerados: string[] = []; const impressos: Array<[string, string]> = []; const desenhos: number[] = [];
+      const c = montar({ mais: PAPEL, maisVars: VARS,
+        stubs: { exigido: () => true, quadroDoCard: () => null, abrirBloco: vazio, enviarPapel: vazio, desenharObra: () => { desenhos.push(1); },
+          gerarPapel: (t: string) => { gerados.push(t); }, imprimir: (_c: string, _f: string, tit: string, sub: string) => { impressos.push([tit, sub]); } } });
+      return { c, gerados, impressos, desenhos };
+    };
+    // A regra real: os itens da etapa 1 que a api manda (a mesma trava do POST .../papel).
+    const itens = (feitos: string[]) => ['nome', 'telefone', 'endereco', 'endereco_usina', 'email', 'placas', 'inversor', 'valor', 'pagamento', 'papel_contrato', 'papel_procuracao']
+      .map((chave) => ({ chave, texto: chave, feito: feitos.includes(chave) }));
+    const VENDA = ['placas', 'inversor', 'valor', 'pagamento']; const CLI = ['nome', 'endereco'];
+    const base = (feitos: string[], x: Record<string, unknown> = {}) => ({ pode: { gerar_papeis: true }, papeis: {}, slots: {}, etapas: [{ n: 1, itens: itens(feitos) }], ...x });
+    const linha = (c: Cena, d: unknown, tipo: string, o: Record<string, unknown> = {}) => {
+      Object.assign(c.ctx, { D: d, T: tipo, OP: o });
+      return vm.runInContext('(function () { var m = motivoGerar(D); return { m: m, l: linhaPapel(D, T, Object.assign({ motivo: m, motivoId: "jor-mot-gerar" }, OP)) }; })()', c.ctx) as { m: string; l: No };
+    };
+    const rot = (l: No) => l.achar_todos('button').map((b) => b.textContent);
+    const G = { gerado_em: '2026-12-04T13:00:00.000Z', por: 'nilce', desatualizado: false, guardado: true };
+
+    it('a regra real: sem a venda (placas, inversor, valor, pagamento) e o cliente (nome, endereço) confirmados, o Gerar fica desligado com o motivo', () => {
+      const { c, gerados } = cena();
+      const casos: Array<[string[], string]> = [
+        [[], 'Para gerar, confirme antes a venda fechada e o nome e o endereço do cliente.'],
+        [[...VENDA, 'nome'], 'Para gerar, confirme antes o nome e o endereço do cliente.'],
+        [[...CLI, 'placas', 'inversor', 'valor'], 'Para gerar, confirme antes a venda fechada.'],
+      ];
+      for (const [feitos, motivo] of casos) {
+        for (const tipo of ['contrato', 'procuracao']) {
+          const { m, l } = linha(c, base(feitos), tipo);
+          expect(m).toBe(motivo);
+          const g = l.achar_todos('button')[0];
+          expect(g.textContent).toBe(tipo === 'contrato' ? 'Gerar o contrato' : 'Gerar a procuração');
+          expect(g.disabled).toBe(true);
+          expect(g.getAttribute('aria-describedby')).toBe('jor-mot-gerar');
+          g.click();
+        }
+      }
+      expect(gerados).toEqual([]);
+      // telefone, e-mail e usina não travam o papel (a api também não trava)
+      expect(linha(c, base([...VENDA, ...CLI]), 'contrato').m).toBe('');
+      expect(linha(c, { ...base([...VENDA, ...CLI]), pode: {} }, 'contrato').m).toBe('Você não tem permissão para gerar os papéis.');
+    });
+
+    it('`pode.trava_confirmacao`: false (obra sem linha da jornada) liga o Gerar mesmo sem confirmação; true, ausente ou outra coisa continua desligado; a permissão e o resto seguem valendo', () => {
+      const { c, gerados } = cena();
+      for (const tipo of ['contrato', 'procuracao']) {
+        const livre = linha(c, base([], { pode: { gerar_papeis: true, trava_confirmacao: false } }), tipo);
+        expect(livre.m).toBe('');
+        const g = livre.l.achar_todos('button')[0];
+        expect(g.disabled).toBe(false);
+        g.click();
+        for (const trava of [true, undefined, 0, null, 'false']) {
+          const x = linha(c, base([], { pode: { gerar_papeis: true, trava_confirmacao: trava } }), tipo);
+          expect(x.m).toBe('Para gerar, confirme antes a venda fechada e o nome e o endereço do cliente.');
+          expect(x.l.achar_todos('button')[0].disabled).toBe(true);
+        }
+      }
+      expect(gerados).toEqual(['contrato', 'procuracao']);
+      expect(linha(c, base([], { pode: { trava_confirmacao: false } }), 'contrato').m).toBe('Você não tem permissão para gerar os papéis.');
+    });
+
+    it('confirmados: o Gerar liga e chama o POST; gerado vira Ver e imprimir, Enviar ao cliente e Gerar de novo (quieto)', () => {
+      const { c, gerados } = cena();
+      const ok = linha(c, base([...VENDA, ...CLI]), 'contrato');
+      const g = ok.l.achar_todos('button')[0];
+      expect(g.disabled).toBe(false);
+      g.click();
+      expect(gerados).toEqual(['contrato']);
+      expect(linha(c, base([...VENDA, ...CLI]), 'procuracao').l.achar('select')!.getAttribute('aria-label')).toBe('Modelo da procuração');
+      const feito = linha(c, base([...VENDA, ...CLI], { papeis: { contrato: G } }), 'contrato');
+      expect(rot(feito.l)).toEqual(['Ver e imprimir', 'Enviar ao cliente', 'Gerar de novo']);
+      expect(feito.l.achar_todos('button')[2].className).toContain('jor-btn-link');
+      expect(feito.l.achar('.jor-etq')!.textContent).toBe('Gerado em 04/12');
+    });
+
+    it('Ver e imprimir chama o GET do papel guardado e nunca o POST; mostra quando e quem gerou', async () => {
+      const { c, gerados, impressos } = cena();
+      c.resposta = { status: 200, json: { ok: true, tipo: 'contrato', conteudo: '<p>x</p>', formato: 'html', titulo: 'Contrato', gerado_em: '2026-12-04T13:00:00.000Z', por: 'nilce', desatualizado: false } };
+      const { l } = linha(c, base([...VENDA, ...CLI], { papeis: { contrato: G } }), 'contrato');
+      l.achar_todos('button')[0].click();
+      await esperar(); await esperar();
+      expect(c.chamadas.map((x) => [x.rota, x.metodo])).toEqual([['/gerador/jornada-solar/obra/777/papel/contrato', 'GET']]);
+      expect(gerados).toEqual([]);
+      expect(impressos).toEqual([['Contrato', 'Gerado em 04/12 por Nilce.']]);
+    });
+
+    it('Ver sem cópia guardada (404): a frase na linha do papel, sem gerar nada', async () => {
+      const { c, gerados, desenhos } = cena();
+      c.resposta = { status: 404, json: { ok: false, erro: 'Este papel não foi guardado. Gere de novo.' } };
+      const d = base([...VENDA, ...CLI], { papeis: { contrato: G } });
+      linha(c, d, 'contrato').l.achar_todos('button')[0].click();
+      await esperar(); await esperar();
+      expect(gerados).toEqual([]);
+      expect(desenhos.length).toBe(1);
+      const de = linha(c, d, 'contrato').l.achar('.jor-erro')!;
+      expect(de.textContent).toBe('Esta obra não tem cópia guardada do contrato. Gere de novo.');
+      expect(de.getAttribute('role')).toBe('alert');
+      // papel de antes da cópia (guardado: false): nem mostra o Ver
+      expect(rot(linha(c, base([...VENDA, ...CLI], { papeis: { contrato: { ...G, guardado: false } } }), 'contrato').l)).toEqual(['Enviar ao cliente', 'Gerar de novo']);
+    });
+
+    it('Gerar de novo pede confirmação antes de chamar o POST', () => {
+      const { c, gerados } = cena();
+      const { l } = linha(c, base([...VENDA, ...CLI], { papeis: { contrato: G } }), 'contrato');
+      l.achar_todos('button')[2].click();
+      const dlg = c.corpoDoc.achar('.jor-dlg') as No;
+      expect(dlg.achar('h3')!.textContent).toBe('Gerar o contrato de novo?');
+      expect(dlg.textContent).toContain('Isto substitui o contrato guardado por um novo, com os dados de agora.');
+      expect(gerados).toEqual([]);
+      dlg.achar_todos('button').filter((b) => b.textContent === 'Gerar de novo')[0].click();
+      expect(gerados).toEqual(['contrato']);
+    });
+
+    it('desatualizado: Gerar de novo em destaque, Enviar desligado com o motivo; o Ver continua', () => {
+      const { c } = cena();
+      const { l } = linha(c, base([...VENDA, ...CLI], { papeis: { contrato: { ...G, desatualizado: true } } }), 'contrato');
+      expect(rot(l)).toEqual(['Gerar de novo', 'Ver e imprimir', 'Enviar ao cliente']);
+      const [gn, ver, env] = l.achar_todos('button');
+      expect(gn.className).toContain('jor-btn-pri');
+      expect(ver.disabled).toBe(false);
+      expect(env.disabled).toBe(true);
+      expect(env.getAttribute('aria-describedby')).toBe('jor-pp-av-contrato');
+      expect(l.achar('.jor-pp-av')!.textContent).toBe('Desatualizado: a venda ou os dados mudaram depois de gerar. Gere de novo antes de enviar.');
+      expect(l.achar('.jor-etq')!.textContent).toBe('Gerado em 04/12, desatualizado');
+      // no passo 2 (resumo) só Ver e Enviar, nunca gerar
+      expect(rot(linha(c, base([...VENDA, ...CLI], { papeis: { contrato: { ...G, desatualizado: true } } }), 'contrato', { resumo: true }).l)).toEqual(['Ver e imprimir', 'Enviar ao cliente']);
+    });
+
+    it('contrato feito fora anexado: não pede para gerar, mostra "Feito fora, anexado"', () => {
+      const { c } = cena();
+      const { l } = linha(c, base([...VENDA, ...CLI], { slots: { contrato_externo: true } }), 'contrato');
+      expect(l.achar('.jor-etq')!.textContent).toBe('Feito fora, anexado');
+      expect(rot(l)).toEqual(['Gerar mesmo assim']);
+    });
+  });
+
+  describe('as mensagens do Enviar ao cliente (texto do redator)', () => {
+    const cena = (nome: string, tel: string) => {
+      const abertos: string[] = [];
+      const c = montar({ mais: ['mensagemPapel', 'enviarPapel', 'primeiroNome', 'telefoneWa', 'soDig', 'abrirWa'], stubs: { window: { open: (u: string) => { abertos.push(u); } }, copiarTexto: () => Promise.resolve(true) } });
+      Object.assign(c.ctx, { D: { dados_cliente: { nome, telefone: tel }, card: { cliente: nome } } });
+      return { c, abertos };
+    };
+    const msg = (c: Cena, tipo: string, oq?: string) => vm.runInContext(`mensagemPapel(D, ${JSON.stringify(tipo)}, ${JSON.stringify(oq ?? '')})`, c.ctx) as string;
+    it('com o primeiro nome', () => {
+      const { c } = cena('marcos vinícius andrade', '(34) 99999-0000');
+      expect(msg(c, 'contrato')).toBe('Olá, Marcos.\nSegue o contrato do seu projeto de energia solar.\nConfira com calma se os seus dados estão corretos.\nEstando tudo certo, é só assinar e me devolver por aqui, em foto nítida ou PDF.\nQualquer dúvida, estou à disposição.');
+      expect(msg(c, 'procuracao')).toBe('Olá, Marcos.\nSegue a procuração do seu projeto de energia solar.\nEla autoriza a nossa empresa a cuidar da papelada de ligação junto à distribuidora de energia, em seu nome.\nÉ só assinar e me devolver por aqui, em foto nítida ou PDF.\nQualquer dúvida, estou à disposição.');
+      expect(msg(c, 'ambos')).toBe('Olá, Marcos.\nSeguem o contrato e a procuração do seu projeto de energia solar.\nConfira os dados do contrato com calma.\nA procuração autoriza a nossa empresa a cuidar da papelada de ligação junto à distribuidora de energia, em seu nome.\nEstando tudo certo, é só assinar os dois e me devolver por aqui, em foto nítida ou PDF.');
+      expect(msg(c, 'lembrete', 'o contrato e a procuração')).toBe('Olá, Marcos, tudo bem?\nSó um lembrete sobre o contrato e a procuração que te enviei.\nQuando puder, assine e devolva por aqui, em foto nítida ou PDF.\nQualquer dúvida, é só me chamar.');
+    });
+    it('sem o primeiro nome, a primeira linha vira "Olá, tudo bem?"', () => {
+      const { c } = cena('', '');
+      expect(msg(c, 'contrato').split('\n')[0]).toBe('Olá, tudo bem?');
+      expect(msg(c, 'ambos').split('\n')[0]).toBe('Olá, tudo bem?');
+      expect(msg(c, 'lembrete', 'a procuração')).toBe('Olá, tudo bem?\nSó um lembrete sobre a procuração que te enviei.\nQuando puder, assine e devolva por aqui, em foto nítida ou PDF.\nQualquer dúvida, é só me chamar.');
+    });
+    it('o wa.me leva o telefone do cadastro e o texto codificado', () => {
+      const { c, abertos } = cena('Marcos', '(34) 99999-0000');
+      vm.runInContext('enviarPapel(D, "ambos")', c.ctx);
+      expect(abertos).toEqual(['https://wa.me/5534999990000?text=' + encodeURIComponent(msg(c, 'ambos'))]);
+      expect(c.toasts).toEqual(['WhatsApp aberto. Anexe os PDFs do contrato e da procuração na conversa.']);
+    });
+  });
+
+  describe('o editor do kit (PUT /venda)', () => {
+    const KIT = ['editorKit', 'campoRot', 'marcaFalta', 'etq', 'kitAtual', 'kitDaProposta', 'lerKitTxt', 'txtItemKit'];
+    const d = { venda: { kit: { placas: { qtd: 10, modelo: 'Jinko Tiger Neo', potencia_w: 610 } } }, kit_proposta: { placas: '14 × Canadian HiKu7 590 W', inversor: '1 × Growatt MIN 8000TL-X' },
+      kit_vendido: { placas: '10 × Jinko Tiger Neo 610 W', inversor: '1 × Growatt MIN 8000TL-X', editado: ['placas'], faltando: [], manual: [] } };
+    const abrir = (dd: unknown = d) => {
+      const c = montar({ mais: KIT, maisVars: ['KIT_ROT'] }); Object.assign(c.ctx, { D: dd });
+      const ed = vm.runInContext('editorKit(D)', c.ctx) as { no: No; patch: () => any; erroCampo: (c: string | undefined, m: string) => boolean };
+      const campo = (nome: string) => ed.no.achar_todos('input').filter((i) => (i as any).name === nome)[0];
+      return { c, ed, campo };
+    };
+    it('sem mudança, nada; mudou só o inversor, só o inversor vai', () => {
+      const { ed, campo } = abrir();
+      expect(ed.patch()).toEqual({ patch: null });
+      campo('kit-inversor-qtd').digitar('2');
+      expect(JSON.parse(JSON.stringify(ed.patch()))).toEqual({ patch: { inversor: { qtd: 2, modelo: 'Growatt MIN 8000TL-X' } } });
+    });
+    it('null só pelo "Voltar ao da proposta"; apagar os três campos não some calado', () => {
+      const { ed, campo } = abrir();
+      ['kit-placas-qtd', 'kit-placas-modelo', 'kit-placas-potencia'].forEach((n) => { campo(n).value = ''; });
+      const r = ed.patch();
+      expect(r.patch).toBeUndefined();
+      expect(r.erro).toBe('Placas: para voltar ao da proposta, use Voltar ao da proposta.');
+      const volta = ed.no.achar_todos('button').filter((b) => b.textContent === 'Voltar ao da proposta')[0];
+      expect(volta.getAttribute('aria-label')).toBe('Voltar as placas ao da proposta');
+      volta.click();
+      expect(JSON.parse(JSON.stringify(ed.patch()))).toEqual({ patch: { placas: null } });
+      // item que não foi editado, apagado: pede o que falta
+      const { ed: ed2, campo: c2 } = abrir();
+      ['kit-inversor-qtd', 'kit-inversor-modelo'].forEach((n) => { c2(n).value = ''; });
+      expect(ed2.patch().erro).toBe('Inversor: preencha a quantidade e o modelo.');
+    });
+    it('o 400 da api com `campo`: potência, quantidade e modelo vão para o campo certo; sem `campo`, não', () => {
+      const { ed, campo } = abrir();
+      campo('kit-placas-modelo').digitar('Risen Titan');
+      expect(campo('kit-placas-potencia').value).toBe('');   // modelo novo esvazia a potência
+      ed.patch();
+      expect(ed.erroCampo('potencia', 'Informe a potência de cada placa, em watts.')).toBe(true);
+      expect(ed.no.achar('.jor-erro')!.textContent).toBe('Informe a potência de cada placa, em watts.');
+      expect(campo('kit-placas-potencia').className).toContain('jor-fx-ob');
+      const { ed: e2, campo: c2 } = abrir();
+      c2('kit-inversor-qtd').digitar('3'); e2.patch();
+      expect(e2.erroCampo('qtd', 'Quantidade inválida.')).toBe(true);
+      expect(c2('kit-inversor-qtd').className).toContain('jor-fx-ob');
+      expect(e2.erroCampo(undefined, 'Outro erro.')).toBe(false);
+    });
+  });
+
+  describe('o bloco completo recolhe numa linha', () => {
+    it('venda completa vira linha-resumo; os blocos com falta ficam abertos; tocar abre', () => {
+      const marca = (k: string) => (cx: No) => { const n = new No('section'); n.id = k; cx.appendChild(n); };
+      const desenhos: number[] = [];
+      const its = ['proposta', 'placas', 'inversor', 'valor', 'pagamento', 'prazo'].map((chave) => ({ chave, texto: chave, feito: true }))
+        .concat([{ chave: 'documento', texto: 'CNH', feito: false }, { chave: 'nome', texto: 'Nome', feito: false }, { chave: 'papel_contrato', texto: 'Contrato', feito: false }]);
+      const c = montar({ dados: { etapa_atual: 1, etapas: [{ n: 1, itens: its }] }, mais: ['corpoP1', 'blocoCompleto', 'blocoRecolhido', 'itensPorChave', 'opc'], maisVars: ['TIT_P1', 'ID_P1'],
+        stubs: { setTimeout: () => 0, linhaLendo: () => null, pendentesDe: () => [], resumoBloco: () => 'R$ 48.900,00 · 14 × Canadian · confirmada', icone: () => new No('svg'), desenharObra: () => { desenhos.push(1); },
+          blocoVendaFechada: marca('venda'), blocoDocumentos: marca('documentos'), blocoCliente: marca('cliente'), blocoContrato: marca('papeis') } });
+      const cx = new No('div'); Object.assign(c.ctx, { CX: cx });
+      vm.runInContext('corpoP1(CX)', c.ctx);
+      const filhos = cx.children as No[];
+      expect(filhos.map((n) => n.id)).toEqual(['jor-s-vendafechada', 'documentos', 'cliente', 'papeis']);
+      const bt = filhos[0].achar('button')!;
+      expect(filhos[0].className).toContain('jor-rec');
+      expect(bt.getAttribute('aria-expanded')).toBe('false');
+      expect(bt.textContent).toBe('Venda fechadaR$ 48.900,00 · 14 × Canadian · confirmadaAbrir');
+      bt.click();
+      expect(c.ctx.O.abertos.venda).toBe(true);
+      expect(desenhos.length).toBe(1);
+      const cx2 = new No('div'); Object.assign(c.ctx, { CX: cx2 });
+      vm.runInContext('corpoP1(CX)', c.ctx);
+      expect((cx2.children as No[]).map((n) => n.id)).toEqual(['venda', 'documentos', 'cliente', 'papeis']);
+    });
+  });
+
+  describe('o rodapé do passo 1: a ordem da tela e o papel desatualizado', () => {
+    it('lista na ordem dos blocos (venda, documentos, cliente, papéis) e pede para gerar de novo o desatualizado', () => {
+      const c = montar({ dados: { etapa_atual: 1, etapas: [], papeis: { contrato: { gerado_em: '2026-12-04T13:00:00.000Z', desatualizado: true }, procuracao: null } } });
+      const e = { n: 1, itens: ['nome', 'telefone', 'placas', 'financiamento', 'papel_contrato', 'papel_procuracao', 'documento'].map((chave) => ({ chave, texto: chave, feito: false })) };
+      Object.assign(c.ctx, { E: e });
+      expect(vm.runInContext('faltaDaEtapa(E)', c.ctx)).toEqual(['confirmar a venda', 'responder se tem financiamento', 'documentos e fotos do cliente', 'confirmar os dados do cliente', 'gerar o contrato de novo (os dados mudaram)', 'gerar a procuração']);
+    });
+  });
+
+  // ── Rodada 3 (04/12/2026): a tela inicial mais curta, o Ver só para quem pode, o "?" ao toque e os atalhos do rodapé ──────────
+  describe('a linha de documento: nome curto, situação e um Anexar', () => {
+    const cena = (rec: boolean, ped: Record<string, unknown> | null = null) => {
+      const c = montar({ mais: ['linhaDoc', 'anexoDoSlot', 'anexo', 'seletor', 'marcaFalta', 'etq', 'etqFalta'], maisVars: ['PEDIDOS'],
+        stubs: { docRecebido: () => rec, slotDoc: (_d: unknown, p: { item: string }) => p.item, slotVarios: () => false, podeMexer: () => false, icone: () => new No('svg'), dataBr: () => '03/12/2026',
+          ACEITA_PADRAO: 'image/*,application/pdf', arquivoDoSlot: () => ({ nome: 'fachada.jpg', url: 'https://x/fachada.jpg', em: '2026-12-03T14:00:00Z' }), enviarArquivo: () => undefined, setTimeout: () => 0, Date } });
+      Object.assign(c.ctx.O, { ocupSlot: {}, erroSlot: {}, linkReg: {}, linkEd: {} });
+      Object.assign(c.ctx, { D: { pedidos: ped ? { pedido_fachada: ped, pedido_cnh: ped } : {} } });
+      return c;
+    };
+    const linha = (c: Cena, item: string) => vm.runInContext(`linhaDoc(D, PEDIDOS.filter(function (p) { return p.item === ${JSON.stringify(item)}; })[0])`, c.ctx) as No;
+    it('falta: "Falta" e um Anexar só (com o nome inteiro no rótulo), que abre o seletor do aparelho', () => {
+      const l = linha(cena(false), 'documento');
+      expect(l.className).toContain('jor-dl');
+      expect(l.className).toContain('jor-fx-ob');
+      expect(l.achar('.jor-doc-nome')!.textContent).toBe('CNH ou identidade');
+      expect(l.achar('.st')!.textContent).toBe('Falta');
+      const bts = l.achar_todos('label');
+      expect(bts.map((b) => b.textContent)).toEqual(['Anexar']);
+      expect(bts[0].getAttribute('role')).toBe('button');
+      expect(bts[0].getAttribute('aria-label')).toBe('Anexar: CNH ou identidade');
+      const inp = l.achar('input')!;
+      expect(inp.type).toBe('file');
+      expect(inp.accept).toBe('image/*,application/pdf');
+      expect(inp.getAttribute('capture')).toBeNull();   // sem forçar a câmera: o aparelho oferece câmera, galeria e arquivos
+    });
+    it('foto: nome curto na grade (o nome inteiro no title e no rótulo do Anexar); pedido mostra a data', () => {
+      const l = linha(cena(false, { em: '2026-12-03T10:00:00Z' }), 'fachada');
+      expect(l.className).toContain('jor-ft');
+      expect(l.achar('.jor-doc-nome')!.textContent).toBe('Fachada');
+      expect(l.achar('.jor-doc-nome')!.title).toBe('Foto da fachada');
+      expect(l.achar('.st')!.textContent).toBe('Pedido em 03/12');
+      expect(l.achar('label')!.getAttribute('aria-label')).toBe('Anexar: Foto da fachada');
+    });
+    it('recebido: "Recebido", a miniatura e nenhum Anexar; a linha não pinta falta', () => {
+      const l = linha(cena(true), 'fachada');
+      expect(l.className).toContain('tem');
+      expect(l.className).not.toContain('jor-fx-ob');
+      expect(l.achar('.st')!.textContent).toBe('Recebido');
+      expect(l.achar('.jor-anexo-ok')).not.toBeNull();
+      expect(l.achar('img')).not.toBeNull();
+      expect(l.achar_todos('label')).toEqual([]);
+    });
+    it('as 4 fotos vão na grade e os 2 documentos ficam em linha', () => {
+      const c = cena(false);
+      expect(vm.runInContext('PEDIDOS.filter(function (p) { return p.foto; }).map(function (p) { return p.item; })', c.ctx)).toEqual(['fachada', 'padrao', 'disjuntor', 'medidor']);
+      expect(vm.runInContext('PEDIDOS.filter(function (p) { return !p.foto; }).map(function (p) { return p.item; })', c.ctx)).toEqual(['documento', 'conta_luz']);
+    });
+  });
+
+  describe('a lista ao cliente começa recolhida', () => {
+    it('uma linha que abre; aberta, mostra o que vai e os botões', () => {
+      const desenhos: number[] = [];
+      const c = montar({ mais: ['blocoMandarLista', 'mensagemPedido', 'primeiroNome', 'telefoneWa', 'soDig', 'etq'], maisVars: ['PEDIDOS'],
+        stubs: { docRecebido: () => false, temSlot: () => false, tipoFin: () => 'nao', desenharObra: () => { desenhos.push(1); }, window: { scrollBy: () => undefined } } });
+      Object.assign(c.ctx, { D: { excedente: 'nao', dados_cliente: { nome: 'Marcos', telefone: '(34) 99999-0000' } } });
+      const fechado = vm.runInContext('blocoMandarLista(D)', c.ctx) as No;
+      const bt = fechado.achar('.jor-mandar-bt')!;
+      expect(bt.tagName).toBe('BUTTON');
+      expect(bt.getAttribute('aria-expanded')).toBe('false');
+      expect(bt.textContent).toBe('Mandar a lista de documentos ao cliente6 itens para pedir');
+      expect(fechado.achar('.jor-vai')).toBeNull();
+      expect(fechado.achar_todos('button').length).toBe(1);
+      bt.click();
+      expect(c.ctx.O.listaAberta).toBe('777');
+      expect(desenhos.length).toBe(1);
+      const aberto = vm.runInContext('blocoMandarLista(D)', c.ctx) as No;
+      expect(aberto.achar('.jor-mandar-bt')!.getAttribute('aria-expanded')).toBe('true');
+      expect(aberto.achar_todos('li').length).toBe(6);
+      expect(aberto.achar_todos('button').map((b) => b.textContent)).toEqual(['Mandar a lista de documentos ao cliente6 itens para pedir', 'WhatsApp', 'Copiar']);
+    });
+  });
+
+  describe('o contrato espera numa linha enquanto não dá para gerar', () => {
+    const cena = () => montar({ mais: ['contratoEspera', 'linhaContratoEspera', 'blocoContrato', 'motivoGerar', 'semTravaDeConfirmacao', 'faltaConfirmarVenda', 'faltaConfirmarCliente', 'vendaConfirmada', 'clienteConfirmado', 'itemOk', 'itensDe', 'temSlot', 'itensPorChave'], maisVars: ['GERAR_VENDA', 'GERAR_CLIENTE'],
+      stubs: { quadroDoCard: () => null, secao: (t: string) => { const n = new No('div'); const h = new No('h3'); h.textContent = t; n.appendChild(h); return n; }, vendaDe: () => ({ vede: true }), desenharObra: () => undefined, setTimeout: () => 0,
+        subTitulo: () => { throw new Error('não deveria montar o cadastro'); } } });
+    const itens = (feitos: string[]) => ['nome', 'endereco', 'placas', 'inversor', 'valor', 'pagamento', 'papel_contrato', 'papel_procuracao'].map((chave) => ({ chave, texto: chave, feito: feitos.includes(chave) }));
+    const dd = (feitos: string[], x: Record<string, unknown> = {}) => ({ pode: { gerar_papeis: true }, papeis: {}, slots: {}, etapas: [{ n: 1, itens: itens(feitos) }], ...x });
+    const bloco = (c: Cena, d: unknown) => { const cx = new No('div'); Object.assign(c.ctx, { D: d, CX: cx }); vm.runInContext('blocoContrato(CX, D, D.etapas[0])', c.ctx); return cx.children[0] as No; };
+    it('nada confirmado: uma linha com o motivo, sem as duas portas nem o Gerar; o feito fora continua a um toque', () => {
+      const c = cena();
+      const b = bloco(c, dd([]));
+      expect(b.id).toBe('jor-s-papeis');
+      expect(b.achar('.jor-pap-esp-t')!.textContent).toBe('Confirme a venda e o cliente para gerar.');
+      expect(b.achar('.jor-pap-esp-t')!.id).toBe('jor-mot-gerar');
+      expect(b.achar('.jor-portas')).toBeNull();
+      const bts = b.achar_todos('button');
+      expect(bts.map((x) => x.textContent)).toEqual(['Tenho um contrato feito fora']);
+      bts[0].click();
+      expect(c.ctx.O.foraAberto).toBe(true);
+    });
+    it('sem a trava (`pode.trava_confirmacao === false`) o contrato não espera: abre o bloco do Gerar; com `true` continua na linha de espera', () => {
+      const c = cena();
+      Object.assign(c.ctx, { D: dd([], { pode: { gerar_papeis: true, trava_confirmacao: false } }) });
+      expect(vm.runInContext('contratoEspera(D)', c.ctx)).toBe(false);
+      expect(vm.runInContext('motivoGerar(D)', c.ctx)).toBe('');
+      Object.assign(c.ctx, { D: dd([], { pode: { gerar_papeis: true, trava_confirmacao: true } }) });
+      expect(vm.runInContext('contratoEspera(D)', c.ctx)).toBe(true);
+      expect(bloco(c, dd([], { pode: { gerar_papeis: true, trava_confirmacao: true } })).achar('.jor-pap-esp-t')!.textContent).toBe('Confirme a venda e o cliente para gerar.');
+    });
+    it('o motivo diz o que falta: só a venda, só o cliente, ou a falta de permissão', () => {
+      const c = cena();
+      expect(bloco(c, dd(['nome', 'endereco'])).achar('.jor-pap-esp-t')!.textContent).toBe('Confirme a venda fechada para gerar.');
+      expect(bloco(c, dd(['placas', 'inversor', 'valor', 'pagamento'])).achar('.jor-pap-esp-t')!.textContent).toBe('Confirme o nome e o endereço do cliente para gerar.');
+      expect(bloco(c, dd([], { pode: {} })).achar('.jor-pap-esp-t')!.textContent).toBe('Você não tem permissão para gerar o contrato e a procuração.');
+    });
+    it('abre sozinho quando libera, e nunca esconde papel gerado, feito fora, recusa do servidor ou o feito fora aberto', () => {
+      const c = cena();
+      const tudo = ['nome', 'endereco', 'placas', 'inversor', 'valor', 'pagamento'];
+      const espera = (d: unknown) => { Object.assign(c.ctx, { D: d }); return vm.runInContext('contratoEspera(D)', c.ctx); };
+      expect(espera(dd([]))).toBe(true);
+      expect(espera(dd(tudo))).toBe(false);
+      expect(espera(dd([], { papeis: { contrato: { gerado_em: 'x' } } }))).toBe(false);
+      expect(espera(dd([], { slots: { contrato_externo: true } }))).toBe(false);
+      c.ctx.O.faltaGerar = { card: '777', falta: ['venda'] }; expect(espera(dd([]))).toBe(false); c.ctx.O.faltaGerar = null;
+      c.ctx.O.foraAberto = true; expect(espera(dd([]))).toBe(false);
+    });
+  });
+
+  describe('Ver e imprimir só para quem pode (pode.ver_papel)', () => {
+    const G = { gerado_em: '2026-12-04T13:00:00.000Z', por: 'nilce', desatualizado: false, guardado: true };
+    const rot = (vp: unknown, tipo: string, o: Record<string, unknown> = {}) => {
+      const c = montar({ mais: ['linhaPapel', 'papelVelho', 'podeVerPapel', 'temSlot', 'etq', 'etqFalta', 'negar'], maisVars: ['ROT_PAPEL', 'OQ_PAPEL', 'TXT_DESAT'],
+        stubs: { quadroDoCard: () => null, exigido: () => true, abrirBloco: () => undefined, enviarPapel: () => undefined, verPapel: () => undefined, gerarDeNovo: () => undefined } });
+      Object.assign(c.ctx, { D: { pode: { gerar_papeis: true, ...(vp === undefined ? {} : { ver_papel: vp }) }, papeis: { contrato: G, procuracao: G }, slots: {} }, T: tipo, OP: o });
+      return (vm.runInContext('linhaPapel(D, T, OP)', c.ctx) as No).achar_todos('button').map((b) => b.textContent);
+    };
+    it('false esconde o Ver; true mostra; sem o campo (servidor antigo), mostra como antes; vale no passo 2 também', () => {
+      expect(rot({ contrato: false, procuracao: true, recibo: false }, 'contrato')).toEqual(['Enviar ao cliente', 'Gerar de novo']);
+      expect(rot({ contrato: false, procuracao: true, recibo: false }, 'procuracao')).toEqual(['Ver e imprimir', 'Enviar ao cliente', 'Gerar de novo']);
+      expect(rot(undefined, 'contrato')).toEqual(['Ver e imprimir', 'Enviar ao cliente', 'Gerar de novo']);
+      expect(rot({}, 'contrato')).toEqual(['Ver e imprimir', 'Enviar ao cliente', 'Gerar de novo']);
+      expect(rot({ contrato: false }, 'contrato', { resumo: true })).toEqual(['Enviar ao cliente']);
+    });
+  });
+
+  describe('o "?" abre ao toque', () => {
+    const toque = (b: No) => b.dispararEvento('click', { preventDefault: () => undefined, stopPropagation: () => undefined });
+    it('toca: abre o balão (aria-expanded); toca de novo, fora ou Esc: fecha; Esc devolve o foco', () => {
+      const c = montar({ mais: ['ajudaQ', 'fecharAjuda', 'ouvirAjuda'], stubs: { Q_ABERTO: null, Q_SEQ: 0, window: { innerWidth: 390 }, getComputedStyle: () => ({ left: '-120px' }) } });
+      const w = vm.runInContext('ajudaQ("Excedente é a energia das placas que vai para outra conta.")', c.ctx) as No;
+      const q = w.achar('button')!; const pop = w.achar('.jor-q-pop')!;
+      expect(q.type).toBe('button');
+      expect(q.getAttribute('aria-label')).toBe('Ajuda');
+      expect(q.getAttribute('aria-controls')).toBe(pop.id);
+      expect(q.getAttribute('aria-describedby')).toBe(pop.id);
+      expect(pop.textContent).toBe('Excedente é a energia das placas que vai para outra conta.');
+      expect(pop.hidden).toBe(true); expect(q.getAttribute('aria-expanded')).toBe('false');
+      toque(q);
+      expect(pop.hidden).toBe(false); expect(q.getAttribute('aria-expanded')).toBe('true');
+      toque(q);
+      expect(pop.hidden).toBe(true); expect(q.getAttribute('aria-expanded')).toBe('false');
+      // abre; tocar no próprio balão não fecha; tocar fora fecha
+      toque(q);
+      for (const f of c.ouvintesDoc.click ?? []) f({ target: pop });
+      expect(pop.hidden).toBe(false);
+      for (const f of c.ouvintesDoc.click ?? []) f({ target: new No('div') });
+      expect(pop.hidden).toBe(true); expect(q.getAttribute('aria-expanded')).toBe('false');
+      // abre e Esc: fecha e o foco volta ao "?"
+      toque(q);
+      (globalThis as any).__foco = null;
+      for (const f of c.ouvintesDoc.keydown ?? []) f({ key: 'Escape', preventDefault: () => undefined });
+      expect(pop.hidden).toBe(true); expect(q.getAttribute('aria-expanded')).toBe('false');
+      expect((globalThis as any).__foco).toBe(q);
+      // um aberto por vez, e o ouvinte do documento entra uma vez só
+      const w2 = vm.runInContext('ajudaQ("Outra ajuda.")', c.ctx) as No;
+      toque(q); toque(w2.achar('button')!);
+      expect(pop.hidden).toBe(true); expect(w2.achar('.jor-q-pop')!.hidden).toBe(false);
+      expect((c.ouvintesDoc.click ?? []).length).toBe(1);
+      expect(w2.achar('.jor-q-pop')!.id).not.toBe(pop.id);
+    });
+    it('o alvo do "?" tem 44 px (o círculo de 22 fica dentro)', () => {
+      expect(FONTE).toContain("'.jor-q{display:inline-grid;place-items:center;width:44px;height:44px;");
+    });
+  });
+
+  describe('as pendências do rodapé são atalhos', () => {
+    const rodape = (c: Cena, e: Record<string, unknown>, pid = 'p1') => {
+      const p = { id: pid, num: 1, titulo: 'Documentos', etapa: 1, api: true };
+      const prox = { id: 'p3', num: 2, titulo: 'Contrato e assinaturas', etapa: 2 };
+      Object.assign(c.ctx, { D: { pode: { concluir: [1] } }, P: p, M: { lista: [p, prox], ets: [e, { n: 2, nome: 'E2' }] } });
+      return vm.runInContext('rodapePasso(D, P, M)', c.ctx) as No;
+    };
+    it('no passo 1, cada pendência é um botão que abre o bloco dela e rola até ele', () => {
+      const abertos: string[] = [];
+      const c = montar({ dados: { etapa_atual: 1, etapas: [etapa1] }, mais: ['concluir'], stubs: { abrirBloco: (k: string) => { abertos.push(k); } } });
+      const e = { ...etapa1, falta: 4, itens: ['placas', 'documento', 'nome', 'papel_procuracao'].map((chave) => ({ chave, texto: chave, feito: false })) };
+      const at = rodape(c, e).achar_todos('.jor-pe-at');
+      expect(at.map((b) => b.tagName)).toEqual(['BUTTON', 'BUTTON', 'BUTTON', 'BUTTON']);
+      expect(at.map((b) => b.type)).toEqual(['button', 'button', 'button', 'button']);
+      expect(at.map((b) => b.getAttribute('aria-label'))).toEqual(['Confirmar a venda: ir até lá', 'Documentos e fotos do cliente: ir até lá', 'Confirmar os dados do cliente: ir até lá', 'Gerar a procuração: ir até lá']);
+      at.forEach((b) => b.click());
+      expect(abertos).toEqual(['venda', 'documentos', 'cliente', 'papeis']);
+    });
+    it('toda chave da etapa 1 leva ao bloco onde ela está na tela', () => {
+      const c = montar({});
+      const r = vm.runInContext('Object.keys(CHAVES_P1).map(function (k) { return CHAVES_P1[k].map(function (ch) { return [ch, k, blocoDaFalta(FALTA_ROT[ch])]; }); })', c.ctx) as Array<Array<[string, string, string]>>;
+      for (const [ch, k, alvo] of r.flat()) expect([ch, alvo]).toEqual([ch, k]);
+      expect(vm.runInContext('blocoDaFalta("gerar o contrato de novo (os dados mudaram)")', c.ctx)).toBe('papeis');
+      expect(vm.runInContext('blocoDaFalta("o pendente do passo 1 (conta de luz)")', c.ctx)).toBe('documentos');
+    });
+    it('fora do passo 1, a pendência é texto simples, sem cara de botão', () => {
+      const c = montar({ dados: { etapa_atual: 1, etapas: [etapa1] }, mais: ['concluir'] });
+      const r = rodape(c, etapa1, 'p5');
+      expect(r.achar_todos('.jor-pe-at')).toEqual([]);
+      expect(r.achar_todos('li').map((l) => l.className)).toEqual(['tx', 'tx']);
+    });
+  });
+
+  describe('o 403 do PUT /venda', () => {
+    it('com o kit no pedido: "Você não pode alterar a venda deste cliente."; sem kit, a frase do servidor', () => {
+      const c = montar({ mais: ['erroDaVenda'] });
+      Object.assign(c.ctx, { R: { status: 403, json: { error: 'Você não pode alterar o valor desta venda.' } } });
+      expect(vm.runInContext('erroDaVenda(R, { valor_centavos: 1, kit: { placas: null } })', c.ctx)).toBe('Você não pode alterar a venda deste cliente.');
+      expect(vm.runInContext('erroDaVenda(R, { valor_centavos: 1 })', c.ctx)).toBe('Você não pode alterar o valor desta venda.');
+      expect(vm.runInContext('erroDaVenda({ status: 500, json: {} }, { kit: {} })', c.ctx)).toBe('Não consegui salvar agora.');
+    });
+  });
+
+  describe('o rodapé do passo 1 fecha a etapa 1 da api', () => {
+    const rodape = (c: Cena, e: Record<string, unknown>) => {
+      const p = { id: 'p1', num: 1, titulo: 'Documentos', etapa: 1, api: true };
+      const prox = { id: 'p3', num: 2, titulo: 'Contrato e assinaturas', etapa: 2 };
+      Object.assign(c.ctx, { D: { pode: { concluir: [1] } }, P: p, M: { lista: [p, prox], ets: [e, { n: 2, nome: 'E2' }] } });
+      return vm.runInContext('rodapePasso(D, P, M)', c.ctx) as No;
+    };
+    it('com pendência: o Concluir fica desligado e diz o que falta', () => {
+      const c = montar({ dados: { etapa_atual: 1, etapas: [etapa1] }, mais: ['concluir'] });
+      const r = rodape(c, etapa1);
+      const b = r.achar_todos('button').filter((x) => !x.className.includes('jor-pe-at'))[0];
+      expect(b.textContent).toBe('Concluir e ir para o passo 2');
+      expect(b.disabled).toBe(true);
+      expect(b.getAttribute('aria-describedby')).toBe('jor-pe-motivo');
+      expect(r.textContent).toContain('Para concluir, falta:');
+    });
+    it('completa: o Concluir chama a etapa 1 da api', async () => {
+      const e = { ...etapa1, falta: 0, itens: etapa1.itens.map((i) => ({ ...i, feito: true })) };
+      const c = montar({ dados: { etapa_atual: 1, etapas: [e] }, mais: ['concluir'], stubs: { desenharObra: vazio, window: { Jornada: { extras: {} } } } });
+      const b = rodape(c, e).achar_todos('button')[0];
+      expect(b.disabled).toBe(false);
+      b.click();
+      await esperar();
+      expect(c.chamadas.map((x) => [x.rota, x.metodo, x.corpo])).toEqual([['/gerador/jornada-solar/obra/777/etapa', 'POST', { etapa: 1 }]]);
+      expect(c.recargas.length).toBe(1);
+    });
+  });
+});
+
+describe('a trava do Gerar depois da recusa do servidor (05/12/2026)', () => {
+  const vazio = () => undefined;
+  const CHAVES = ['nome', 'endereco', 'placas', 'inversor', 'valor', 'pagamento'];
+  const dados = (feitos: string[]) => ({ ok: true, etapas: [{ n: 1, itens: CHAVES.map((chave) => ({ chave, texto: chave, feito: feitos.includes(chave) })) }], pode: { gerar_papeis: true } });
+  const MSG_GIOV = 'A venda precisa ser confirmada de novo. Peça à Giovanna ou ao ADM.';
+
+  describe('gerarPapel: só o 409 com `falta` trava', () => {
+    const cenaG = () => montar({ mais: ['gerarPapel', 'empresaDoAparelho', 'limparEmpresa'], stubs: { desenharObra: vazio, irPara: vazio, setTimeout: () => 0, imprimir: vazio } });
+    const gerar = async (c: Cena, status: number, json: unknown) => {
+      c.resposta = { status, json };
+      const botao = new No('button');
+      Object.assign(c.ctx, { B: botao });
+      const r = await vm.runInContext('gerarPapel("contrato", {}, B)', c.ctx) as { ok: boolean; erro: string };
+      return { r, botao };
+    };
+    it('queda de rede (status 0), 500, 403 e 413 só avisam: o Gerar não trava e o botão volta a valer', async () => {
+      const casos: Array<[number, any, string]> = [
+        [0, {}, 'Sem conexão. Tente de novo.'],
+        [500, { error: 'Erro interno.' }, 'Erro interno.'],
+        [403, { error: 'Só quem vê o valor da venda abre este papel.' }, 'Só quem vê o valor da venda abre este papel.'],
+        [413, { error: 'O papel ficou grande demais para guardar.' }, 'O papel ficou grande demais para guardar.'],
+        [500, {}, 'Não consegui gerar agora.'],
+      ];
+      for (const [status, json, texto] of casos) {
+        const c = cenaG();
+        const { r, botao } = await gerar(c, status, json);
+        expect(c.ctx.O.faltaGerar, `status ${status}`).toBeFalsy();
+        expect(r).toEqual({ ok: false, erro: texto });
+        expect(c.toasts).toEqual([texto]);
+        expect(botao.disabled).toBe(false);
+      }
+      // um 409 sem `falta` (cadastro incompleto, venda cancelada) também não trava
+      const c2 = cenaG();
+      await gerar(c2, 409, { error: 'Falta no cadastro: CPF ou CNPJ do contratante.', precisa: 'cadastro', faltam: ['CPF'] });
+      expect(c2.ctx.O.faltaGerar).toBeFalsy();
+      const c3 = cenaG();
+      await gerar(c3, 409, { error: 'Venda cancelada.', falta: [] });
+      expect(c3.ctx.O.faltaGerar).toBeFalsy();
+    });
+    it('409 com `falta` trava o Gerar: guarda o texto do servidor e o que falta (e não faz toast)', async () => {
+      const c = cenaG();
+      const { r } = await gerar(c, 409, { error: 'Confirme o nome e o endereço do cliente antes de gerar o papel.', falta: ['cliente'] });
+      expect(c.ctx.O.faltaGerar).toMatchObject({ card: '777', tipo: 'contrato', texto: 'Confirme o nome e o endereço do cliente antes de gerar o papel.', falta: ['cliente'] });
+      expect(r.ok).toBe(false);
+      expect(c.toasts).toEqual([]);
+    });
+  });
+
+  describe('o texto da trava na tela', () => {
+    const cenaT = () => montar({ mais: ['textoTrava'] });
+    const texto = (c: Cena, d: unknown, fg: unknown) => { Object.assign(c.ctx, { D: d, FG: fg }); return vm.runInContext('textoTrava(D, FG)', c.ctx); };
+    it('quem não pode confirmar vê a frase do servidor (Giovanna ou ADM); quem pode vê "Confirme os dados acima primeiro."; sem recusa, nada', () => {
+      const c = cenaT();
+      const fg = { card: '777', texto: MSG_GIOV, falta: ['cliente'] };
+      expect(texto(c, { pode: { gerar_papeis: true, confirmar: false } }, fg)).toBe(MSG_GIOV);
+      expect(texto(c, { pode: { gerar_papeis: true, confirmar: true } }, fg)).toBe('Confirme os dados acima primeiro.');
+      expect(texto(c, { pode: { gerar_papeis: true, confirmar: false } }, null)).toBe('');
+    });
+  });
+
+  describe('carregarObra: a trava sai quando outra pessoa confirma', () => {
+    const cenaC = (fg: unknown) => {
+      const c = montar({ mais: ['carregarObra', 'vendaConfirmada', 'clienteConfirmado', 'itemOk', 'itensDe'], maisVars: ['GERAR_VENDA', 'GERAR_CLIENTE'],
+        stubs: { acompanharLeitura: vazio, montarQuadro: vazio, desenharObra: vazio, sairDoQuadro: vazio, desenharFinalizada: vazio } });
+      Object.assign(c.ctx.O, { seq: 0, obraNo: new No('div'), faltaGerar: fg });
+      return c;
+    };
+    const recarregar = async (c: Cena, feitos: string[]) => { c.resposta = { status: 200, json: dados(feitos) }; await vm.runInContext('carregarObra()', c.ctx); };
+    it('as confirmações fecharam (venda e cliente): a trava limpa', async () => {
+      const c = cenaC({ card: '777', texto: MSG_GIOV, falta: ['venda', 'cliente'] });
+      await recarregar(c, CHAVES);
+      expect(c.ctx.O.faltaGerar).toBeNull();
+      expect(c.ctx.O.dados.etapas[0].itens.length).toBe(6);
+    });
+    it('ainda falta algo do que o servidor apontou: a trava fica (e uma trava de outra obra não é tocada)', async () => {
+      const c = cenaC({ card: '777', texto: MSG_GIOV, falta: ['venda', 'cliente'] });
+      await recarregar(c, ['nome', 'endereco', 'placas', 'inversor', 'valor']);   // falta o pagamento
+      expect(c.ctx.O.faltaGerar).toMatchObject({ card: '777', falta: ['venda', 'cliente'] });
+      const c2 = cenaC({ card: '777', texto: 'x', falta: ['cliente'] });
+      await recarregar(c2, ['placas', 'inversor', 'valor', 'pagamento']);   // a venda fechou, o cliente não
+      expect(c2.ctx.O.faltaGerar).not.toBeNull();
+      const c3 = cenaC({ card: '999', texto: 'x', falta: ['cliente'] });
+      await recarregar(c3, CHAVES);
+      expect(c3.ctx.O.faltaGerar).toMatchObject({ card: '999' });
+    });
+  });
+});
+
+describe('o cache do service worker sobe junto', () => {
+  it('sw.js está na v493', () => { expect(SW).toContain("gerador-propostas-v493"); });
 });

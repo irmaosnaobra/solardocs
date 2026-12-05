@@ -157,6 +157,7 @@
       '.jor-bloco-t{display:flex;align-items:center;gap:8px 12px;font-size:16px;font-weight:600;line-height:1.35;color:var(--io-titulo);margin:0 0 12px;flex-wrap:wrap}',
       '.jor-bloco-t em{font-style:normal;margin-left:auto}',
       '.jor-bloco-t .jor-btn{margin-left:auto}',
+      '.jor-bloco-t em+.jor-btn{margin-left:0}',
       '.jor-sub-t{margin:16px 0 8px;font-size:14px;font-weight:600;color:var(--io-titulo);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}',
       '.jor-campos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}',
       '.jor-campo{display:flex;flex-direction:column;gap:4px;min-width:0}',
@@ -266,8 +267,13 @@
       '.jor-cl-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--io-er-tx);font:inherit;font-size:13px;font-weight:600;padding:8px 10px;border-radius:8px;cursor:pointer}',
       '.jor-cl-menu button:hover{background:var(--io-er-sf)}',
       // A página do cliente (18/11/2026): o resumo no topo e a linha do tempo. Cor só por token.
-      '.jor-q{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;border-radius:50%;border:1px solid var(--n-bd2);color:var(--n-tx2);font-size:12px;font-weight:700;font-style:normal;cursor:help;vertical-align:middle;flex:0 0 22px}',
-      '.jor-q:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jor-q-w{position:relative;display:inline-flex;vertical-align:middle;flex:0 0 auto;margin-left:-4px}',
+      '.jor-q{display:inline-grid;place-items:center;width:44px;height:44px;margin:-11px -10px -11px -4px;padding:0;border:0;background:none;color:var(--n-tx2);cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
+      '.jor-q-c{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--n-bd2);font-size:12px;font-weight:700;line-height:1;transition:background-color .15s,border-color .15s,color .15s}',
+      '.jor-q:hover .jor-q-c,.jor-q[aria-expanded="true"] .jor-q-c{border-color:var(--io-azul-tx);color:var(--io-azul-tx)}',
+      '.jor-q:focus-visible{outline:none}.jor-q:focus-visible .jor-q-c{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jor-q-pop{position:absolute;z-index:20;top:calc(100% + 4px);left:-120px;width:min(280px,calc(100vw - 32px));padding:10px 12px;border-radius:10px;background:var(--n-sf);color:var(--n-tx);border:1px solid var(--n-bd2);box-shadow:0 8px 24px rgba(10,36,80,.14);font-size:13px;font-weight:400;line-height:1.45;text-transform:none;letter-spacing:0;white-space:normal;text-align:left}',
+      '.jor-q-pop[hidden]{display:none}',
       // Resumo
       '.jor-res-g{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px 24px;margin-top:18px}',
       '.jor-grp{min-width:0;scroll-margin-top:16px}',
@@ -358,8 +364,105 @@
       '#jor-s-vistoria .jor-ob-par{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}',
       '#jor-s-vistoria .jor-bloco>label .jor-sel{align-self:flex-start}',
       '#jor-s-vistoria .jor-ob-grupo{margin-top:18px;font-size:14px;color:var(--io-titulo)}',
+      // Passo 1 (04/12/2026): a Venda fechada, o editor do kit, as duas portas do contrato e o resumo do passo 2. Cor só por token.
+      '.jor-vf-sub{margin:-4px 0 12px;font-size:13px;line-height:1.45;color:var(--n-tx2)}',
+      '.jor-vf{border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf);padding:0 16px 14px}',
+      '.jor-vf-prop{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:0;padding:12px 0;font-size:13px;color:var(--n-tx2)}',
+      '.jor-vf-prop b{font-size:15px;font-weight:700;color:var(--io-titulo)}',
+      '.jor-vf-kit,.jor-vf-din{margin:0}',
+      '.jor-vf-l{display:grid;grid-template-columns:112px minmax(0,1fr);gap:4px 16px;align-items:baseline;padding:10px 0;border-top:1px solid var(--n-bd)}',
+      '.jor-vf-l:is(.jor-fx-ob,.jor-fx-op){margin:4px -8px;padding:10px 8px;border-radius:10px;border-top-color:transparent}',
+      '.jor-vf-l dt{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--n-tx2)}',
+      '.jor-vf-l dt svg{flex:0 0 14px;width:14px;height:14px;color:var(--io-ok-fg)}',
+      '.jor-vf-l dd{margin:0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}',
+      '.jor-vf-l dd .jor-etq{margin-left:0}',
+      '.jor-vf-v{font-size:15px;font-weight:600;line-height:1.4;color:var(--io-titulo);overflow-wrap:anywhere}',
+      '.jor-vf-v.vazio{font-size:14px;font-weight:500;color:var(--n-tx3)}',
+      '.jor-vf-l:is(.jor-fx-ob,.jor-fx-op) .jor-vf-v.vazio{color:var(--fx-tx);font-weight:600}',
+      '.jor-vf-valor{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}',
+      '.jor-vf-pg{display:flex;flex-direction:column}',
+      '.jor-vf-dif{font-size:12.5px;line-height:1.4;font-weight:500;color:var(--n-tx2)}',
+      '.jor-vf-l .jor-vf-dif{flex:1 0 100%}',
+      '.jor-vf-in{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%}',
+      '.jor-vf-in small{font-size:12.5px;color:var(--n-tx2)}',
+      '.jor-vf>.jor-conf{padding:12px 0 0;border-top:1px solid var(--n-bd)}',
+      '.jor-vf-form{margin-top:0}',
+      '.jor-vf-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}',
+      '.jor-kit-ed{display:flex;flex-direction:column;gap:12px}',
+      '.jor-kit-it{padding:12px 14px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
+      '.jor-kit-t{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;font-weight:700;color:var(--io-titulo)}',
+      '.jor-kit-t .jor-etq{margin-left:0}',
+      '.jor-kit-cps{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px 12px}',
+      '.jor-kit-cps.tres{grid-template-columns:96px minmax(0,1fr) 128px}',
+      '.jor-kit-msg{margin:6px 0 0;font-size:12.5px;line-height:1.4;font-weight:600;color:var(--io-av-tx)}',
+      '.jor-kit-msg:empty{display:none}',
+      '.jor-kit-msg.jor-erro{color:var(--io-er-tx)}',
+      '.jor-kit-volta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin:10px 0 0;padding-top:8px;border-top:1px dashed var(--n-bd2);font-size:13px;color:var(--n-tx2)}',
+      '.jor-portas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;margin-top:16px}',
+      '.jor-porta{min-width:0;display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
+      '.jor-porta h4{margin:0;font-size:15px;font-weight:700;line-height:1.35;color:var(--io-titulo)}',
+      '.jor-porta-d{margin:0;font-size:13px;line-height:1.45;color:var(--n-tx2)}',
+      '.jor-porta-mot{margin:0;padding:8px 10px;border-radius:8px;background:var(--io-av-sf);color:var(--io-ambar-tx);font-weight:600}',
+      '.jor-pp-l{border:1px solid var(--n-bd);border-radius:10px;background:var(--n-sf)}',
+      '.jor-pp{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 12px;border-top:1px solid var(--n-bd)}',
+      '.jor-pp:first-child{border-top:0}',
+      '.jor-pp:is(.jor-fx-ob,.jor-fx-op){margin:4px;border-radius:8px;border-top-color:transparent}',
+      '.jor-pp:is(.jor-fx-ob,.jor-fx-op)+.jor-pp{border-top-color:transparent}',
+      '.jor-pp-info{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}',
+      '.jor-pp-info .jor-etq{margin-left:0}',
+      '.jor-pp-ac{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
+      '.jor-pp-ac .jor-sel{width:auto;flex:1 1 170px;min-width:0}',
+      '.jor-porta .jor-pp-info{flex:1 0 100%}',
+      '.jor-porta .jor-pp-ac .jor-sel{flex:1 0 100%}',
+      '.jor-porta-ou{display:flex;flex-direction:column;align-items:flex-start;gap:6px}',
+      '.jor-pp-av{flex:1 0 100%;margin:0;font-size:12.5px;line-height:1.4;font-weight:600;color:var(--io-ambar-tx)}',
+      '.jor-fotos.uma{grid-template-columns:minmax(0,1fr)}',
+      '.jor-pronto{margin:0 0 16px;padding:14px 16px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
+      '.jor-pronto-cab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}',
+      '.jor-pronto-cab h4{margin:0;font-size:16px;font-weight:700;color:var(--io-titulo)}',
+      '.jor-pronto-cab .jor-etq{margin-left:0}',
+      '.jor-pronto-vt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin:14px 0 6px;font-size:13px;font-weight:700;color:var(--n-tx2)}',
+      '.jor-pronto-venda{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 16px;margin:0;padding:10px 12px;border-radius:10px;background:var(--n-sf2)}',
+      '.jor-pronto-venda dt{font-size:12px;font-weight:600;color:var(--n-tx2)}',
+      '.jor-pronto-venda dd{margin:0;font-size:14px;font-weight:600;line-height:1.4;color:var(--io-titulo);overflow-wrap:anywhere}',
+      // Rodada 2 (04/12/2026): bloco completo recolhido, recusa do servidor no bloco, envio dos dois juntos.
+      '.jor-rec>.jor-rec-bt{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf);color:var(--n-tx);font:inherit;text-align:left;cursor:pointer}',
+      '.jor-rec>.jor-rec-bt:hover{background:var(--n-sf2)}',
+      '.jor-rec>.jor-rec-bt:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jor-rec-ok{flex:0 0 24px;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--io-ok);color:var(--n-inv)}',
+      '.jor-rec-ok svg{width:13px;height:13px}',
+      '.jor-rec-tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}',
+      '.jor-rec-tx b{font-size:15px;font-weight:700;line-height:1.3;color:var(--io-titulo)}',
+      '.jor-rec-res{font-size:13px;line-height:1.4;color:var(--n-tx2);overflow-wrap:anywhere}',
+      '.jor-rec-ab{flex:0 0 auto;font-size:13px;font-weight:600;color:var(--io-azul-tx)}',
+      '.jor-bloco-t .jor-rec-fecha{margin-left:0}',
+      '.jor-porta-er{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--io-er-bd);border-radius:8px;background:var(--io-er-sf);color:var(--io-er-tx);font-weight:600;font-size:13px;line-height:1.45}',
+      '.jor-porta-er p{margin:0}',
+      '.jor-porta-er-ac{display:flex;flex-wrap:wrap;gap:4px 8px}',
+      '.jor-pp-dois,.jor-pronto-ac{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
+      '.jor-pronto-ac{margin:12px 0 0}',
+      '.jor-pp.velho .jor-pp-av{color:var(--io-ambar-tx)}',
+      '.jor-pp .jor-erro.jor-pp-av{color:var(--io-er-tx)}',
+      '.jor-pp-av.jor-pp-nota{font-weight:500;color:var(--n-tx2)}',
+      '.jor-passo-corpo>.jor-bloco:is(.jor-fx-ob,.jor-fx-op){padding:16px;border-radius:12px;border-top-color:transparent}',
+      '.ep-prev-tit .jor-prev-sub{display:block;margin-top:2px;font-size:12.5px;font-weight:600;opacity:.85}',
       '@media (max-width:760px){',
       '.jor-res-g,.jor-ficha-g{grid-template-columns:minmax(0,1fr)}',
+      '.jor-portas{grid-template-columns:minmax(0,1fr)}',
+      '.jor-vf{padding:0 12px 12px}',
+      '.jor-vf-l{grid-template-columns:88px minmax(0,1fr);gap:4px 12px}',
+      '.jor-kit-cps.tres{grid-template-columns:96px minmax(0,1fr)}',
+      '.jor-kit-cps .m{order:1;grid-column:1/-1}',
+      '.jor-pp-dois .jor-btn,.jor-pronto-ac .jor-btn{flex:1 1 auto;min-height:44px}',
+      '.jor-pagina :is(.jor-btn,.jor-sel){min-height:44px}',
+      '.jor-porta .jor-pp-ac>:is(.jor-btn,.jor-sel){flex:1 1 100%}',
+      '.jor-bloco-t:has(.jor-rec-fecha)>em{order:1}',
+      '.jor-bloco-t:has(.jor-rec-fecha)::after{content:"";flex-basis:100%;order:2}',
+      '.jor-bloco-t:has(.jor-rec-fecha)>.jor-btn{order:3;margin-left:0}',
+      '.jor-pp-ac{width:100%}',
+      '.jor-pp-ac .jor-btn{flex:1 1 auto;min-height:44px}',
+      '.jor-porta .jor-btn,.jor-vf-acoes .jor-btn,.jor-vf .jor-btn{min-height:44px}',
+      '.jor-pronto{padding:12px}',
       '.jor-doc,.jor-papel{grid-template-columns:minmax(0,1fr)}',
       '.jor-papel-ac{justify-content:flex-start}',
       '.jor-fc-ed{min-height:44px}',
@@ -437,7 +540,8 @@
       '.jor-prazo-ac{margin-left:auto}',
       '.jor-prazo-av{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px 12px}',
       '.jor-prazo-av .jor-nota{margin:0}',
-      '.jor-passo-corpo>.jor-bloco{margin-top:24px;padding-top:20px;border-top:1px solid var(--n-bd)}',
+      '.jor-passo-corpo>.jor-bloco{margin-top:20px;padding-top:16px;border-top:1px solid var(--n-bd)}',
+      '.jor-passo-corpo>.jor-bloco.jor-rec{margin-top:12px;padding-top:0;border-top:0}',
       '.jor-passo-corpo>.jor-bloco:first-child{margin-top:16px;padding-top:0;border-top:0}',
       '.jor-passo-corpo>.jor-aviso:first-child{margin-top:16px}',
       '.jor-pe{margin-top:24px}',
@@ -456,6 +560,52 @@
       '.jor-aviso-ac{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 0}',
       '.jor-doc-add{grid-template-columns:minmax(0,1fr) auto}',
       '.jor-doc-add .jor-sel{width:100%}',
+      // Rodada 3 (04/12/2026): documento numa linha (nome, situação e Anexar), fotos em grade, lista ao cliente e contrato recolhidos.
+      '.jor-doc.jor-dl{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:8px 8px 8px 14px;min-height:60px}',
+      '.jor-doc.jor-dl.tem{grid-template-columns:minmax(0,1fr) minmax(0,320px)}',
+      '.jor-dl-info{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-width:0}',
+      '.jor-dl-info .jor-doc-est{display:inline-flex}',
+      '.jor-anexo-bts.um{padding:0;border:0;background:none}',
+      '.jor-anexo-um{flex:0 0 auto;min-width:104px;padding:6px 18px;color:var(--io-azul-tx);border-color:var(--io-azul-tx)}',
+      '.jor-fotos-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}',
+      '.jor-doc.jor-ft{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;min-height:0;padding:10px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
+      '.jor-doc.jor-ft:is(.jor-fx-ob,.jor-fx-op){border-color:transparent}',
+      '.jor-ft .jor-anexo-um{width:100%;min-width:0;padding:6px 8px}',
+      '.jor-ft .jor-anexo-leg{display:none}',
+      '.jor-ft .jor-anexo-ok{padding:4px;gap:4px}',
+      '.jor-ft .jor-anexo-acoes{margin-left:0;flex-wrap:wrap}',
+      '.jor-ft .jor-anexo-trocar{padding:0 8px}',
+      '.jor-mandar-rec{padding:0;overflow:hidden}',
+      '.jor-mandar-bt{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 14px;border:0;background:none;color:var(--n-tx);font:inherit;text-align:left;cursor:pointer;touch-action:manipulation}',
+      '.jor-mandar-bt:hover{background:var(--n-sf2)}',
+      '.jor-mandar-bt:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:-2px}',
+      '.jor-mandar-tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}',
+      '.jor-mandar-tx b{font-size:14px;font-weight:700;line-height:1.3;color:var(--io-titulo)}',
+      '.jor-mandar-res{font-size:13px;color:var(--n-tx2)}',
+      '.jor-mandar-ab{flex:0 0 10px;width:10px;height:10px;margin:0 4px -2px 0;border-right:2px solid var(--io-azul-tx);border-bottom:2px solid var(--io-azul-tx);transform:translateY(-3px) rotate(45deg);transition:transform .15s}',
+      '.jor-mandar-bt[aria-expanded="true"] .jor-mandar-ab{transform:translateY(2px) rotate(-135deg)}',
+      '@media (prefers-reduced-motion:reduce){.jor-mandar-ab{transition:none}}',
+      '.jor-mandar-c{padding:0 16px 14px;border-top:1px solid var(--n-bd)}',
+      '.jor-mandar-q{margin:12px 0 0;font-size:13px;line-height:1.45;color:var(--n-tx2)}',
+      // Os dados do cliente no bloco do contrato: recolhidos, com o nome e o endereço na linha (05/12/2026).
+      '.jor-cad{margin:0 0 12px;border:1px solid var(--n-bd);border-radius:12px;overflow:hidden;background:var(--n-sf)}',
+      '.jor-cad.falta{border-color:var(--io-er-bd)}',
+      '.jor-cad-bt{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:10px 14px;border:0;background:none;color:var(--n-tx);font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}',
+      '.jor-cad-bt:hover{background:var(--n-sf2)}',
+      '.jor-cad-bt:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:-2px}',
+      '.jor-cad-tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}',
+      '.jor-cad-l{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}',
+      '.jor-cad-l b{font-size:14px;font-weight:700;line-height:1.3;color:var(--io-titulo)}',
+      '.jor-cad-st{font-size:13px;font-weight:600;color:var(--io-er-tx)}',
+      '.jor-cad-val{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.4;color:var(--n-tx2);overflow-wrap:anywhere}',
+      '.jor-cad-bt[aria-expanded="true"] .jor-mandar-ab{transform:translateY(2px) rotate(-135deg)}',
+      '.jor-cad-c{padding:0 14px 14px;border-top:1px solid var(--n-bd)}',
+      '.jor-cad-c[hidden]{display:none}',
+      '.jor-cad-q{margin:12px 0 4px;font-size:13px;line-height:1.45;color:var(--n-tx2)}',
+      '.jor-pap-esp{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin-top:12px;padding:10px 14px;border:1px dashed var(--n-bd2);border-radius:12px;background:var(--n-sf2)}',
+      '.jor-pap-esp-t{margin:0;font-size:14px;font-weight:600;line-height:1.4;color:var(--n-tx2)}',
+      '.jor-pap-esp-ac{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin:-6px -8px -8px}',
+      '.jor-doc-add{grid-template-columns:minmax(0,1fr) auto}',
       '.jor-conf-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}',
       '.jor-conf-c{min-width:0;display:flex;flex-direction:column;gap:10px}',
       '.jor-conf-ct{font-size:13px;font-weight:700;color:var(--n-tx2)}',
@@ -497,13 +647,23 @@
       '#jor-s-ligacoes{margin-top:16px}',
       '.jor-libera-forcar{justify-content:flex-start;text-align:left}',
       '@media (max-width:760px){',
+      '.jor-doc.jor-dl:not(.tem){grid-template-columns:minmax(0,1fr) auto}',
+      '.jor-doc.jor-dl.tem{grid-template-columns:minmax(0,1fr);padding:8px 8px 8px 12px}',
+      '.jor-fotos-g{grid-template-columns:repeat(2,minmax(0,1fr))}',
+      '.jor-pe-falta .jor-pe-at{min-height:44px}',
+      '.jor-pap-esp-ac .jor-btn{min-height:44px}',
+      '.jor-pergs{gap:0;margin-top:12px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf2);overflow:hidden}',
+      '.jor-perg-c{padding:12px 14px;border:0;border-radius:0;background:none}',
+      '.jor-perg-c+.jor-perg-c{border-top:1px solid var(--n-bd)}',
+      '.jor-vf-l{padding:8px 0}',
+      '.jor-doc.jor-dl{min-height:56px;padding:6px 6px 6px 12px}',
+      '.jor-doc.jor-ft{padding:8px}',
       '.jor-painel{padding:16px}',
       '.jor-pergs,.jor-conf-g{grid-template-columns:minmax(0,1fr)}',
       '.jor-passo-tt h3,.jor-obra-cab h2{font-size:20px}',
       '.jor-ab{padding:6px 12px 6px 6px}',
       '.jor-ab.num:not(.sel):not(.ob) .jor-ab-t{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
       '.jor-ab.num:not(.sel):not(.ob){padding:6px 10px}',
-      '.jor-doc-add{grid-template-columns:minmax(0,1fr)}',
       '.jor-prazo-ac{margin-left:0}',
       '.jor-and-l .jor-btn-link,a.jor-rdocs-ab,.jor-grp-t .jor-btn-link{min-height:44px}',
       '.jor-pagina .jor-btn-link,.jor-pagina .jor-btn-disc,.jor-pagina .jor-chip,.jor-pagina .jor-fc-ed,.jor-dlg .jor-btn-link{min-height:44px}',
@@ -574,7 +734,7 @@
       '.jor-lt-trena{position:relative;display:block;height:8px;max-width:180px;border-radius:4px;background:var(--n-sf3);overflow:hidden}',
       '.jor-lt-trena i{position:absolute;top:0;bottom:0;left:0;background:var(--io-amarelo)}',
       '.jor-lt-trena i.jor-lt-vez{opacity:.4}',
-      '.jor-lt-trena::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--io-trena-marca,.5);background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),var(--io-tinta) calc(10% - 1px),var(--io-tinta) 10%)}',
+      '.jor-lt-trena::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--io-trena-marca,.5);background:repeating-linear-gradient(90deg,transparent 0,transparent calc(100% / 9 - 1px),var(--io-tinta) calc(100% / 9 - 1px),var(--io-tinta) calc(100% / 9))}',
       '.jor-lt-pzw{display:flex;flex-direction:column;gap:2px;min-width:0}',
       '.jor-lt-pzp{font-size:13px;font-weight:600;color:var(--n-tx);display:inline-flex;align-items:center;gap:6px}',
       '.jor-lt-pzp::before{content:"";flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:var(--n-bd2)}',
@@ -703,6 +863,13 @@
       '.jor-pe-falta{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:8px 0 0;padding:0}',
       '.jor-pe-falta li{padding:3px 10px;border-radius:8px;background:var(--n-sf);color:var(--io-er-tx);box-shadow:inset 0 0 0 1.5px var(--io-er);font-size:13px;font-weight:600;line-height:1.4}',
       '.jor-pe-falta li.op{color:var(--io-av-tx);box-shadow:inset 0 0 0 1.5px var(--io-amarelo-forte)}',
+      '.jor-pe-falta li.tx{padding:0;background:none;box-shadow:none;font-weight:600}',
+      '.jor-pe-falta li.tx:not(:last-child)::after{content:";"}',
+      '.jor-pe-falta li.at{padding:0;background:none;box-shadow:none}',
+      '.jor-pe-at{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:8px;border:0;background:var(--n-sf);color:var(--io-er-tx);box-shadow:inset 0 0 0 1.5px var(--io-er);font:inherit;font-size:13px;font-weight:600;line-height:1.3;cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;transition:background-color .15s;touch-action:manipulation}',
+      '.jor-pe-at:hover{background:var(--n-sf2)}',
+      '.jor-pe-at:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jor-pe-seta{display:inline-block;font-size:17px;line-height:1;text-decoration:none}',
       // O que libera a próxima aba da obra (6, 7 e 8 não têm Concluir): uma linha, o que falta embaixo, e o Ir para quando liberou.
       '.jor-libera{display:flex;align-items:flex-start;gap:12px;margin:0 0 16px;padding:12px 14px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf2)}',
       '.jor-libera-ic{flex:0 0 28px;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--n-sf);color:var(--n-tx2);box-shadow:inset 0 0 0 1.5px var(--n-bd2)}',
@@ -803,18 +970,19 @@
     });
   }
 
-  // A lista fala a língua da página do cliente: os passos 1 a 5 e as etapas da obra. A api manda a etapa de 1 a 9
-  // (a 1 são os passos 1 e 2, a 2 os passos 3 e 4, a 3 o passo 5). A trena tem 10 marcas: 5 passos e 5 etapas da obra; o Pós-venda enche a fita.
+  // A lista fala a língua da página do cliente: os passos 1 a 4 e as etapas da obra. A api manda a etapa de 1 a 9
+  // (a 1 é o passo 1, a 2 os passos 2 e 3, a 3 o passo 4). A trena tem 9 marcas: 4 passos e 5 etapas da obra; o Pós-venda enche a fita.
+  var TRENA_MARCAS = 9;
   var FASES = [null,
-    { nome: 'Documentos e contrato', onde: 'Passos 1 e 2 de 5', feito: 0, vez: 2 },
-    { nome: 'Assinaturas e vistoria', onde: 'Passos 3 e 4 de 5', feito: 2, vez: 2 },
-    { nome: 'Homologação', onde: 'Passo 5 de 5', feito: 4, vez: 1 },
-    { nome: 'Compra', onde: 'Obra, etapa 1 de 5', feito: 5, vez: 1 },
-    { nome: 'Logística', onde: 'Obra, etapa 2 de 5', feito: 6, vez: 1 },
-    { nome: 'Obra', onde: 'Obra, etapa 3 de 5', feito: 7, vez: 1 },
-    { nome: 'Entrega', onde: 'Obra, etapa 4 de 5', feito: 8, vez: 1 },
-    { nome: 'Liberação', onde: 'Obra, etapa 5 de 5', feito: 9, vez: 1 },
-    { nome: 'Pós-venda', onde: 'Obra entregue', feito: 10, vez: 0 },
+    { nome: 'Documentos e venda', onde: 'Passo 1 de 4', feito: 0, vez: 1 },
+    { nome: 'Contrato e vistoria', onde: 'Passos 2 e 3 de 4', feito: 1, vez: 2 },
+    { nome: 'Homologação', onde: 'Passo 4 de 4', feito: 3, vez: 1 },
+    { nome: 'Compra', onde: 'Obra, etapa 1 de 5', feito: 4, vez: 1 },
+    { nome: 'Logística', onde: 'Obra, etapa 2 de 5', feito: 5, vez: 1 },
+    { nome: 'Obra', onde: 'Obra, etapa 3 de 5', feito: 6, vez: 1 },
+    { nome: 'Entrega', onde: 'Obra, etapa 4 de 5', feito: 7, vez: 1 },
+    { nome: 'Liberação', onde: 'Obra, etapa 5 de 5', feito: 8, vez: 1 },
+    { nome: 'Pós-venda', onde: 'Obra entregue', feito: 9, vez: 0 },
   ];
   var ICONES = {
     mapa: 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
@@ -833,8 +1001,9 @@
   /** A trena da linha: o que já foi feito em amarelo cheio, a fase da vez em amarelo claro. */
   function trena(feito, vez) {
     var t = el('span', 'jor-lt-trena'); t.setAttribute('aria-hidden', 'true');
-    var f = el('i', 'jor-lt-feito'); f.style.width = (feito * 10) + '%'; t.appendChild(f);
-    if (vez) { var v = el('i', 'jor-lt-vez'); v.style.left = (feito * 10) + '%'; v.style.width = (vez * 10) + '%'; t.appendChild(v); }
+    var u = 100 / TRENA_MARCAS;
+    var f = el('i', 'jor-lt-feito'); f.style.width = (feito * u) + '%'; t.appendChild(f);
+    if (vez) { var v = el('i', 'jor-lt-vez'); v.style.left = (feito * u) + '%'; v.style.width = (vez * u) + '%'; t.appendChild(v); }
     return t;
   }
   /** "Recebido R$ 1,00 · A receber ... · Saldo R$ -2,00" em pares. Texto que não segue o molde volta vazio. */
@@ -972,7 +1141,7 @@
       if (l.dono) { var av = el('span', 'jor-lt-av', l.dono.iniciais); av.title = 'Com ' + nomeBonito(l.dono.nome); av.setAttribute('aria-label', 'Com ' + nomeBonito(l.dono.nome)); av.setAttribute('role', 'img'); and.appendChild(av); }
       else if (!l.finalizada && l.grupo !== 'canceladas') and.appendChild(el('span', 'jor-lt-av vazio'));
       var at = el('div', 'jor-lt-andt');
-      if (l.finalizada) { at.appendChild(el('span', 'jor-lt-fase', 'Finalizada')); at.appendChild(trena(10, 0)); }
+      if (l.finalizada) { at.appendChild(el('span', 'jor-lt-fase', 'Finalizada')); at.appendChild(trena(TRENA_MARCAS, 0)); }
       else if (l.grupo === 'canceladas') { at.appendChild(el('span', 'jor-lt-fase apagada', fase ? 'Parou em ' + minus(fase.nome) : 'Cancelada')); }
       else if (fase) {
         var fn = el('span', 'jor-lt-fase', fase.nome); fn.title = fase.onde; at.appendChild(fn);
@@ -1039,7 +1208,7 @@
   function sairDaObra() {
     if (O.vdcNo && typeof vdcFechar === 'function') { try { vdcFechar(O.vdcNo); } catch (e) { /* já fechado */ } }
     O.vdcChave = ''; O.vdcNo = null; O.vdcDet = null; O.obraNo = null; O.fase2 = null; O.dinheiro = null; O.ficha = null; O.erroSlot = {}; O.ocupSlot = {}; O.linkEd = {}; O.linkReg = {}; O.linkFoco = null;
-    O.lendo = null; O.lendoFalhou = ''; if (O.lendoT) { clearTimeout(O.lendoT); O.lendoT = 0; } if (O.leit) { if (O.leit.t) clearTimeout(O.leit.t); O.leit = null; } O.novos = null; if (O.novosT) { clearTimeout(O.novosT); O.novosT = 0; } O.edita = {}; O.rascunho = {}; O.confirmando = {}; O.erroSec = {}; O.vendaEdita = false; O.aba = null; O.abaVista = ''; O.organizar = false; O.outroTipo = ''; O.ratEdita = false;
+    O.lendo = null; O.lendoFalhou = ''; if (O.lendoT) { clearTimeout(O.lendoT); O.lendoT = 0; } if (O.leit) { if (O.leit.t) clearTimeout(O.leit.t); O.leit = null; } O.novos = null; if (O.novosT) { clearTimeout(O.novosT); O.novosT = 0; } O.edita = {}; O.rascunho = {}; O.confirmando = {}; O.erroSec = {}; O.vendaEdita = false; O.modeloProc = ''; O.foraAberto = false; O.abertos = {}; O.papelMsg = null; O.faltaGerar = null; O.cadAb = {}; O.aba = null; O.abaVista = ''; O.organizar = false; O.outroTipo = ''; O.ratEdita = false;
     if (O.debounce) { clearTimeout(O.debounce); O.debounce = 0; }
   }
 
@@ -1077,6 +1246,8 @@
       if (r.status === 200 && r.json && r.json.ok !== false && r.json.finalizada) { O.dados = r.json; sairDoQuadro(); desenharFinalizada(r.json, O.obraNo, O.card); return; }
       if (r.status === 200 && r.json && r.json.ok !== false) {
         O.dados = r.json; acompanharLeitura();
+        // Outra pessoa confirmou em outro aparelho: se a venda e o cliente que o servidor apontou já fecharam, a trava do Gerar sai.
+        if (O.faltaGerar && O.faltaGerar.card === String(card) && O.faltaGerar.falta.every(function (f) { return f === 'venda' ? vendaConfirmada(r.json) : f === 'cliente' ? clienteConfirmado(r.json) : false; })) O.faltaGerar = null;
         // Depois do Trazer (ou de qualquer volta de finalizada), o desenharObra põe o quadro de documentos de volta na etapa.
         montarQuadro(); desenharObra();
       } else {
@@ -1404,8 +1575,12 @@
       if (ed) linha.appendChild(editorLink(chave, ck, ed));
       else if (lk) linha.appendChild(blocoLink(chave, ck, rotulo, lk));
       else if (!temArq) {
-        var bts = el('div', 'jor-anexo-bts');
-        if (opts.aceita) add(bts, entrada('Arquivo', aceitaTudo, false, 'jor-anexo-bt'));
+        var bts = el('div', 'jor-anexo-bts' + (opts.umBotao ? ' um' : ''));
+        if (opts.umBotao) {
+          // Linha compacta (04/12/2026): um Anexar só. O seletor do aparelho já oferece câmera, galeria e arquivos.
+          var um = entrada('Anexar', aceitaTudo, false, 'jor-anexo-bt jor-anexo-um'); um.setAttribute('role', 'button'); um.setAttribute('aria-label', 'Anexar: ' + rotulo);
+          bts.appendChild(um);
+        } else if (opts.aceita) add(bts, entrada('Arquivo', aceitaTudo, false, 'jor-anexo-bt'));
         else add(bts, entrada('Foto', 'image/*', true, 'jor-anexo-bt'), entrada('Arquivo', aceitaTudo, false, 'jor-anexo-bt'), entrada('Print', 'image/*', false, 'jor-anexo-bt'));
         if (opts.link) {   // colar o link = a mesma permissão do botão Arquivo (o link substitui o envio)
           var cl = el('button', 'jor-anexo-bt', 'Colar link'); cl.type = 'button'; cl.setAttribute('data-lk', 'colar'); cl.setAttribute('aria-label', 'Colar o link do Google Maps: ' + rotulo);
@@ -1672,6 +1847,11 @@
   }
   function subTitulo(txt, etiq) { var t = el('div', 'jor-sub-t'); t.appendChild(el('span', '', txt)); if (etiq) t.appendChild(etiq); return t; }
 
+  /** A recusa do PUT /venda em palavras. 403 com o kit no pedido: a recusa é de editar a venda, então a frase não fala só do valor. */
+  function erroDaVenda(r, pedido) {
+    if (r && r.status === 403 && pedido && pedido.kit !== undefined) return 'Você não pode alterar a venda deste cliente.';
+    return msgDe(r, 'Não consegui salvar agora.');
+  }
   /** O formulário do bloco "Você confirma". O formato do PUT /venda é o mesmo de sempre: valor, kit, prazo, nota, desconto e de 1 a 6 formas de pagamento. */
   /** Preencher: as sugestões da ficha para um formulário (sempre um objeto). */
   function sugs(form) { var f = O.ficha && O.ficha.sugestoes; return (f && f[form]) || {}; }
@@ -1681,7 +1861,10 @@
     if (inp) inp.addEventListener('input', function () { if (m.parentNode) m.parentNode.removeChild(m); }, { once: true });
     return m;
   }
-  function formVenda(pai, d, onSalvo, et) {
+  /** opc (04/12/2026, a venda fechada do passo 1): kit (o formulário do kit vendido vem primeiro e vai no mesmo PUT) e cancelar (o botão Cancelar ao lado do Salvar). */
+  function formVenda(pai, d, onSalvo, et, opc) {
+    opc = opc || {};
+    var kitEd = opc.kit ? editorKit(d) : null;
     var v = d.venda || { valor_centavos: 0, pagamento: [], desconto_centavos: null, prazo_prometido: '', nota: '', kit_confirmado: false };
     var f = el('div'); var info = el('p', 'jor-erro'); info.setAttribute('role', 'status');
     var valor = el('input', 'jor-in'); valor.type = 'text'; valor.inputMode = 'decimal'; valor.setAttribute('aria-label', 'Valor vendido'); valor.value = v.valor_centavos ? (v.valor_centavos / 100).toFixed(2).replace('.', ',') : '';
@@ -1723,15 +1906,29 @@
     var pgSug = !v.pagamento.length && sv.forma && sv.valor_centavos && FORMAS_OK.indexOf(String(sv.forma.valor)) >= 0 ? [{ forma: String(sv.forma.valor), valor_centavos: Number(sv.valor_centavos.valor), obs: '' }] : null;
     (v.pagamento.length ? v.pagamento : (pgSug || [null])).forEach(addLinha);
     var mais = btn('Mais uma forma', '', function () { if (linhas.length < 6) { addLinha(null); recalc(); } });
-    var salvar = btn('Salvar', 'jor-btn-pri', function () {
-      salvar.disabled = true; info.textContent = '';
+    var salvar = btn(opc.kit ? 'Salvar a venda' : 'Salvar', 'jor-btn-pri', function () {
+      info.textContent = '';
+      var kp = kitEd ? kitEd.patch() : null;
+      if (kp && kp.erro) { info.textContent = kp.erro; if (kp.foco) kp.foco.focus(); return; }
+      salvar.disabled = true;
       var pedido = {
         valor_centavos: cents(valor.value), kit_confirmado: !!v.kit_confirmado, prazo_prometido: prazo.value.trim(), nota: nota.value.trim(),
         desconto_centavos: desc.value.trim() ? cents(desc.value) : null,
         pagamento: linhas.map(function (l) { return { forma: l.fs.value, valor_centavos: cents(l.vl.value), obs: l.ob.value.trim() }; }),
       };
+      if (kp && kp.patch) pedido.kit = kp.patch;   // só o item que mudou; null volta ao da proposta
       api('/gerador/jornada-solar/obra/' + encodeURIComponent(O.card) + '/venda', 'PUT', pedido).then(function (r) {
-        if (r.status === 200 && r.json.ok !== false) { if (r.json.aviso) toast(r.json.aviso); toast('Valor salvo.'); onSalvo(); } else { salvar.disabled = false; info.textContent = msgDe(r, 'Não consegui salvar agora.'); }
+        if (r.status === 200 && r.json.ok !== false) {
+          // Contrato gerado antes da mudança: o aviso da api fica no papel até gerar de novo.
+          // Contrato gerado antes da mudança: a api avisa, e a obra relida traz o papel como desatualizado.
+          toast(r.json.aviso ? 'Venda salva. ' + r.json.aviso : (opc.kit ? 'Venda salva.' : 'Valor salvo.')); onSalvo();
+          return;
+        }
+        salvar.disabled = false;
+        var m = erroDaVenda(r, pedido);
+        // O 400 com `campo` (potencia, qtd, modelo): o recado vai para o campo do kit.
+        if (kitEd && r.status === 400 && r.json && r.json.campo && kitEd.erroCampo(r.json.campo, m)) { info.textContent = ''; return; }
+        info.textContent = m;
       });
     });
     function recalc() {
@@ -1747,18 +1944,59 @@
     // Duas fontes que discordam: a de baixo aparece como nota (só quem vê as duas recebe a "alt").
     var cv = O.ficha && O.ficha.campos && O.ficha.campos['venda.valor_centavos'];
     var difere = (cv && cv.alt && typeof cv.alt.valor === 'number') ? el('p', 'jor-nota', 'A ' + cv.alt.rotulo + ' diz ' + reais(cv.alt.valor) + '.') : null;
-    add(f, grade, difere, subTitulo('Forma de pagamento', pgSug ? veio(sv.forma) : null), pgBox, mais, subTitulo('Nota da negociação', mNota), nota, info, el('div', 'jor-sub-t'), salvar);
+    var acoes = el('div', 'jor-vf-acoes'); acoes.appendChild(salvar);
+    if (opc.cancelar) acoes.appendChild(btn('Cancelar', '', opc.cancelar));
+    if (kitEd) add(f, subTitulo('Equipamento vendido', ajudaQ('Vale o que foi vendido de verdade. Item diferente da proposta ganha o selo Editado e entra no contrato. Placa de outro modelo pede a potência de cada placa.')), kitEd.no, subTitulo('Valor, pagamento e prazo'));
+    add(f, grade, difere, subTitulo('Forma de pagamento', pgSug ? veio(sv.forma) : null), pgBox, mais, subTitulo('Nota da negociação', mNota), nota, info, acoes);
     pai.appendChild(f);
   }
 
   // ── A página do cliente (19/11/2026): o Resumo e os passos em abas ───────────────────────────────────────────
-  // No topo, a barra fixa: Resumo, 1 Documentos, 2 Contrato, 3 Assinaturas, 4 Vistoria, 5 Homologação e as etapas da obra.
+  // No topo, a barra fixa: Resumo, 1 Documentos, 2 Contrato, 3 Vistoria, 4 Homologação e as etapas da obra (5 a 8).
   // Concluir um passo libera o próximo. Passo travado não abre. Passo feito reabre para editar. A página abre no passo da vez.
   // O Resumo junta o que já está ok: cliente, venda, andamento, documentos recebidos e o caixa. Cada dado aparece num lugar só.
-  // A api tem as etapas 1 a 9: a etapa 1 são os passos 1 e 2, a etapa 2 os passos 3 e 4, a etapa 3 o passo 5. Os passos 1 e 3 fecham pela tela.
+  // A api tem as etapas 1 a 9: a etapa 1 é o passo 1 (desde 04/12/2026 o antigo passo 2 "Contrato e procuração" mora nele), a etapa 2 os passos 2 e 3,
+  // a etapa 3 o passo 4. O passo 2 fecha pela tela. Os ids não mudaram (p1, p3, p4, p5): o número sai da posição. Um 'p2' guardado vai para o p1.
 
   /** O "?" com a explicação longa no title (e no leitor de tela). */
-  function ajudaQ(txt) { var q = el('span', 'jor-q', '?'); q.title = txt; q.tabIndex = 0; q.setAttribute('role', 'img'); q.setAttribute('aria-label', 'Ajuda: ' + txt); return q; }
+  /**
+   * O "?" de ajuda (04/12/2026): um botão que abre um balão curto ao toque (o title não abre no celular).
+   * Fecha ao tocar de novo, ao tocar fora ou com Esc (o foco volta para o "?"). Um balão aberto por vez. Alvo de 44 px.
+   */
+  var Q_ABERTO = null; var Q_SEQ = 0;
+  function fecharAjuda(focar) {
+    var a = Q_ABERTO; if (!a) return; Q_ABERTO = null;
+    a.pop.hidden = true; a.b.setAttribute('aria-expanded', 'false');
+    if (focar && a.b.isConnected) a.b.focus();
+  }
+  function ouvirAjuda() {
+    if (O.qOuvindo) return; O.qOuvindo = true;
+    document.addEventListener('click', function (e) { if (Q_ABERTO && !Q_ABERTO.w.contains(e.target)) fecharAjuda(false); });
+    document.addEventListener('keydown', function (e) { if (Q_ABERTO && e.key === 'Escape') { e.preventDefault(); fecharAjuda(true); } });
+  }
+  function ajudaQ(txt) {
+    var w = el('span', 'jor-q-w');
+    var q = el('button', 'jor-q'); q.type = 'button';
+    q.appendChild(el('span', 'jor-q-c', '?'));
+    var id = 'jor-qp-' + (++Q_SEQ);
+    var pop = el('span', 'jor-q-pop', txt); pop.id = id; pop.hidden = true; pop.setAttribute('role', 'note');
+    q.setAttribute('aria-label', 'Ajuda'); q.setAttribute('aria-expanded', 'false'); q.setAttribute('aria-controls', id); q.setAttribute('aria-describedby', id);
+    q.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (Q_ABERTO && Q_ABERTO.b === q) { fecharAjuda(false); return; }
+      fecharAjuda(false); ouvirAjuda();
+      pop.hidden = false; q.setAttribute('aria-expanded', 'true'); Q_ABERTO = { b: q, pop: pop, w: w };
+      // O balão nunca sai da tela: mede e encosta na borda que sobrar.
+      pop.style.left = '';
+      try {
+        var r = pop.getBoundingClientRect(); var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+        if (vw && r.right > vw - 8) pop.style.left = (parseFloat(getComputedStyle(pop).left) - (r.right - (vw - 8))) + 'px';
+        else if (r.left < 8) pop.style.left = (parseFloat(getComputedStyle(pop).left) + (8 - r.left)) + 'px';
+      } catch (er) { /* sem medida */ }
+    });
+    w.appendChild(q); w.appendChild(pop);
+    return w;
+  }
   /** Texto só para o leitor de tela. */
   function srTxt(t) { var s = el('span', '', t); s.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap'; return s; }
   function juntar(l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; }
@@ -1800,11 +2038,9 @@
     { slot: 'documento_financiamento', rot: 'Documento do titular do financiamento', msg: 'CNH ou documento do titular do financiamento' },
     { slot: 'comprovante_endereco_financiamento', rot: 'Comprovante de endereço do titular do financiamento', msg: 'Comprovante de endereço do titular do financiamento' },
   ];
-  // Opcionais do passo 1 que a IA lê: o orçamento, o contrato e a procuração (os dois últimos também no passo 3, o mesmo arquivo).
+  // Opcionais do passo 1 que a IA lê: o orçamento, o contrato e a procuração (os dois últimos também no passo 2, o mesmo arquivo).
   var DOCS_LIDOS_OPC = [
     { slot: 'orcamento', rot: 'Orçamento ou proposta' },
-    { slot: 'contrato_assinado', rot: 'Contrato assinado' },
-    { slot: 'procuracao', rot: 'Procuração assinada' },
   ];
   var OUTROS_DOCS = [
     { slot: 'documento_titular_uc', rot: 'Documento do titular da conta de luz' },
@@ -1846,19 +2082,20 @@
   function modelo(d) {
     var ets = etapasMescladas(); var atual = atualEtapa();
     var f1 = etapaFeita(ets[0], atual), f2 = etapaFeita(ets[1], atual), f3 = etapaFeita(ets[2], atual);
+    // 04/12/2026: 4 passos. O passo 1 junta documentos, a venda fechada, o cliente e os papéis, e fecha a etapa 1 da api (Concluir). O número é a posição.
     var P = [
-      { id: 'p1', num: 1, titulo: 'Documentos', curto: 'Documentos', etapa: 1, feito: f1 || !faltaDoP1(d).length, aviso: f1 && pendentesDe(d).length > 0, corpo: corpoP1 },
-      { id: 'p2', num: 2, titulo: 'Contrato e procuração', curto: 'Contrato', etapa: 1, feito: f1, corpo: corpoP2, api: true },
-      { id: 'p3', num: 3, titulo: 'Assinaturas', curto: 'Assinaturas', etapa: 2, feito: f2 || !faltaDoP3(d).length, corpo: corpoP3 },
-      { id: 'p4', num: 4, titulo: 'Vistoria', curto: 'Vistoria', etapa: 2, feito: f2, corpo: corpoP4, api: true },
-      { id: 'p5', num: 5, titulo: 'Homologação', curto: 'Homologação', etapa: 3, feito: f3, corpo: corpoP5, api: true },
+      { id: 'p1', titulo: 'Documentos', curto: 'Documentos', etapa: 1, feito: f1, aviso: f1 && pendentesDe(d).length > 0, corpo: corpoP1, api: true },
+      { id: 'p3', titulo: 'Contrato e assinaturas', curto: 'Contrato', etapa: 2, feito: f2 || !faltaDoP3(d).length, corpo: corpoP3 },
+      { id: 'p4', titulo: 'Vistoria', curto: 'Vistoria', etapa: 2, feito: f2, corpo: corpoP4, api: true },
+      { id: 'p5', titulo: 'Homologação', curto: 'Homologação', etapa: 3, feito: f3, corpo: corpoP5, api: true },
     ];
-    // A obra (19/11/2026): 6 Compra, 7 Logística, 8 Obra e 9 Comissionamento, a partir de `abas[]` do fase2. O pós-venda não é aba: aparece no fim da 9.
+    P.forEach(function (p, i) { p.num = i + 1; });
+    // A obra (19/11/2026): 5 Compra, 6 Logística, 7 Obra e 8 Comissionamento, a partir de `abas[]` do fase2 (lá numeradas de 6 a 9). O pós-venda não é aba: aparece no fim da 8.
     // As 4 abas existem sempre, mesmo antes de a api mandar as etapas 4 a 8 (20/11/2026): sem dado, ficam travadas até o passo anterior concluir.
     var abasF2 = (O.fase2 && Array.isArray(O.fase2.abas)) ? O.fase2.abas : null;
     ABAS_OBRA.forEach(function (a) {
       var es = a.etapas.map(function (n) { return ets[n - 1]; }).filter(Boolean);
-      var x = abasF2 ? abasF2.filter(function (y) { return y.numero === a.num; })[0] || null : null;
+      var x = abasF2 ? abasF2.filter(function (y) { return y.aba === a.abaApi || y.numero === a.nApi; })[0] || null : null;
       var nE = a.etapas.length > 1 && atual >= a.etapas[1] ? a.etapas[1] : a.etapas[0];
       P.push({ id: a.id, num: a.num, titulo: a.titulo, curto: a.titulo, etapa: nE, etapas: a.etapas, obra: true, aba: x, api: true,
         feito: x ? !!x.concluida : es.length > 0 && es.every(function (e) { return etapaFeita(e, atual); }), aberta: x ? !!x.aberta : es.some(function (e) { return !!e.aberta_em; }),
@@ -1869,25 +2106,29 @@
     return { lista: P, atual: vez.id, ets: ets };
   }
   function passoPorId(m, id) { return m.lista.filter(function (p) { return p.id === id; })[0] || null; }
+  /** Id de aba vindo de antes de 04/12/2026: o passo 2 "Contrato e procuração" (p2) virou parte do passo 1. */
+  function abaAtual(id) { return id === 'p2' ? 'p1' : id; }
   /** O nome da etapa da api para o dinheiro e os avisos: diz quais passos ela junta. */
   function rotEtapa(n) {
     n = Number(n);
-    if (n === 1) return 'Passos 1 e 2 · Documentos e contrato';
-    if (n === 2) return 'Passos 3 e 4 · Assinaturas e vistoria';
-    if (n === 3) return 'Passo 5 · Homologação';
+    if (n === 1) return 'Passo 1 · Documentos e venda';
+    if (n === 2) return 'Passos 2 e 3 · Contrato e vistoria';
+    if (n === 3) return 'Passo 4 · Homologação';
     var ab = ABAS_OBRA.filter(function (a) { return a.etapas.indexOf(n) >= 0; })[0];
     if (ab) return 'Passo ' + ab.num + ' · ' + ab.titulo;
     if (n === 9) return 'Pós-venda';
     var e = O.dados && O.dados.etapas ? O.dados.etapas[n - 1] : null;
     return e ? e.nome : 'Etapa ' + n;
   }
-  /** As abas da obra e as etapas da api que cada uma junta. A 9 (Comissionamento) é a entrega (7) e a liberação (8). */
+  /** As abas da obra e as etapas da api que cada uma junta. A 8 (Comissionamento, id e7) é a entrega (7) e a liberação (8). `abaApi` e `nApi`: como o fase2 chama a aba (lá de 6 a 9). */
   var ABAS_OBRA = [
-    { id: 'e4', num: 6, titulo: 'Compra', etapas: [4], art: 'a', libera: 'quando as placas e o inversor estiverem comprados' },
-    { id: 'e5', num: 7, titulo: 'Logística', etapas: [5], art: 'a', libera: 'quando a carga do kit estiver completa' },
-    { id: 'e6', num: 8, titulo: 'Obra', etapas: [6], art: 'a', libera: 'com o checklist completo e 1 dia no diário com foto' },
-    { id: 'e7', num: 9, titulo: 'Comissionamento', etapas: [7, 8], art: 'o', libera: '' },
+    { id: 'e4', num: 5, nApi: 6, abaApi: 'compra', titulo: 'Compra', etapas: [4], art: 'a', libera: 'quando as placas e o inversor estiverem comprados' },
+    { id: 'e5', num: 6, nApi: 7, abaApi: 'logistica', titulo: 'Logística', etapas: [5], art: 'a', libera: 'quando a carga do kit estiver completa' },
+    { id: 'e6', num: 7, nApi: 8, abaApi: 'obra', titulo: 'Obra', etapas: [6], art: 'a', libera: 'com o checklist completo e 1 dia no diário com foto' },
+    { id: 'e7', num: 8, nApi: 9, abaApi: 'comissionamento', titulo: 'Comissionamento', etapas: [7, 8], art: 'o', libera: '' },
   ];
+  /** A última aba da obra (Comissionamento): o pós-venda aparece no fim dela. */
+  function ehComissionamento(p) { return !!p && p.id === 'e7'; }
 
   // ── Os nós do quadro de documentos (index.html) que esta página usa no lugar certo ───────────────────────────────
   // O quadro continua montado e escondido: é ele que fala com a api de documentos e cadastro. A página pega emprestados os pedaços
@@ -1944,7 +2185,7 @@
     var guardados = O.manter ? guardarCampos(n) : null;
     devolverNos();
     var m = modelo(d);
-    var aba = O.aba;
+    var aba = abaAtual(O.aba);
     if (aba !== 'resumo') { var pa = passoPorId(m, aba); if (!pa || !pa.livre) aba = m.atual; }
     O.abaVista = aba;
     var raiz = el('div', 'jor-pagina');
@@ -1993,7 +2234,7 @@
   }
   /** Troca de aba: desenha, devolve o foco à aba e sobe a página até a barra quando ela já passou do topo. */
   function irAba(id, foco) {
-    O.aba = id; desenharObra();
+    id = abaAtual(id); O.aba = id; desenharObra();
     var b = document.getElementById('jor-ab-' + id);
     // O foco volta à aba (leitor de tela e setas), sem abrir a dica: ela é para o mouse e para quem navega pelo teclado.
     if (b && foco !== false) { O.focoAba = true; try { b.focus({ preventScroll: true }); } catch (e) { /* sem foco */ } O.focoAba = false; }
@@ -2013,7 +2254,8 @@
     var topo = el('header', 'jor-obra-cab');
     topo.appendChild(el('span', 'jor-num jor-res-cod', d.codigo || '*'));
     var t = el('div', 'jor-cab-t'); var h = el('h2', '', d.card.cliente || 'Cliente sem nome'); h.id = 'jor-res-tit'; t.appendChild(h);
-    var kwpTxt = d.proposta && d.proposta.kwp ? String(d.proposta.kwp).replace('.', ',') + ' kWp' : '';
+    var kwpV = (d.kit_vendido && d.kit_vendido.kwp) || (d.proposta && d.proposta.kwp);   // o vendido de verdade; sem ele, a proposta
+    var kwpTxt = kwpV ? String(kwpV).replace('.', ',') + ' kWp' : '';
     t.appendChild(el('span', '', [kwpTxt, cidadeUF(d.card.cidade)].filter(Boolean).join(' · ')));
     topo.appendChild(t);
     var cac = el('div', 'jor-cab-ac');
@@ -2036,7 +2278,7 @@
     return topo;
   }
 
-  var BLOCOS_PASSO = { p2: ['cliente', 'venda', 'papeis'], p4: ['vistoria'] };
+  var BLOCOS_PASSO = { p4: ['vistoria'] };
   /** O item da etapa 1 a 3 é deste passo? (a mesma conta do ponto da aba e da dica) */
   /** Item que a api manda como `opcional` (ART, protocolo, cartão do Trello): informativo, nunca entra na falta vermelha nem trava. */
   function opc(i) { return !!(i && (i.opcional === true || i.nivel === 'opcional')); }
@@ -2049,7 +2291,7 @@
     if (!d || !p || p.resumo || !p.livre) return '';
     // Abas da obra: o `falta` (vermelho) e o `falta_opcional` (amarelo) que a api manda. Depois de concluída, a 9 fica com o pós-venda.
     if (p.obra) {
-      if (p.feito) return p.num === 9 && window.Jornada.extras.pendenciaPos ? window.Jornada.extras.pendenciaPos(O.fase2) : '';
+      if (p.feito) return ehComissionamento(p) && window.Jornada.extras.pendenciaPos ? window.Jornada.extras.pendenciaPos(O.fase2) : '';
       var x = p.aba;
       if (x) return x.falta > 0 ? 'ob' : x.falta_opcional > 0 ? 'op' : '';
       var its = []; (p.etapas || []).forEach(function (n) { var e0 = m.ets[n - 1]; (e0 && e0.itens || []).forEach(function (i) { if (!i.feito) its.push(i); }); });
@@ -2057,13 +2299,11 @@
     }
     if (p.aviso) return 'ob';
     if (p.feito) return '';
-    if (p.id === 'p1') return faltaDoP1(d).length ? 'ob' : '';
     if (p.id === 'p3') return faltaDoP3(d).length ? 'ob' : '';
     var e = m.ets[p.etapa - 1]; if (!e) return '';
     if (e.n === 9) return window.Jornada.extras.pendenciaPos ? window.Jornada.extras.pendenciaPos(O.fase2) : '';
-    // Etapas 1 a 3 da api: conta só os itens deste passo. O bloco 'pendentes' é herança do passo 1; na etapa 1 os documentos e o
-    // excedente são do passo 1 (o p2 fica com cliente, venda e papéis); na etapa 2 o contrato e a procuração são do passo 3 (o p4 só
-    // responde pela vistoria).
+    // Etapas 1 a 3 da api: conta só os itens deste passo. O bloco 'pendentes' é herança do passo 1; a etapa 1 inteira é do passo 1;
+    // na etapa 2 o contrato e a procuração assinados são do passo 2 (o p3 da tela) e o p4 só responde pela vistoria.
     var n = e.n <= 3 && e.itens
       ? e.itens.filter(function (i) { return !i.feito && !opc(i) && itemDoPasso(p, i); }).length
       : typeof e.falta === 'number' ? e.falta : (e.itens || []).filter(function (i) { return !i.feito; }).length;
@@ -2074,8 +2314,8 @@
   }
 
   // ── A dica da aba (19/11/2026): o que falta no passo, com as mesmas contas do ponto e do "Para concluir, falta:" ──
-  /** O que libera cada passo 1 a 5, para a dica da aba seguinte quando ela está travada. */
-  var FIM_PASSO = { p1: 'os Documentos estiverem completos', p2: 'o Contrato estiver concluído', p3: 'as Assinaturas estiverem completas', p4: 'a Vistoria for concluída', p5: 'a Homologação for concluída' };
+  /** O que libera cada passo 1 a 4, para a dica da aba seguinte quando ela está travada. */
+  var FIM_PASSO = { p1: 'o passo 1 for concluído', p3: 'o contrato e a procuração assinados estiverem anexados', p4: 'a Vistoria for concluída', p5: 'a Homologação for concluída' };
   /** Quando uma aba travada abre: o que o passo anterior precisa ter feito (nas abas da obra, o `libera` da aba anterior). Sem o ponto final. */
   function textoAbre(lista, i) {
     var antes = lista[i - 1]; var abA = antes && antes.obra ? ABAS_OBRA.filter(function (a) { return a.num === antes.num; })[0] : null;
@@ -2087,7 +2327,7 @@
     function pe(l, t) { t = String(t || ''); t = t.charAt(0).toUpperCase() + t.slice(1); if (t && l.indexOf(t) < 0) l.push(t); }
     if (p.feito) {
       if (p.aviso) pendentesDe(d).forEach(function (i) { var q = PEDIDOS.filter(function (x) { return x.item === i.chave; })[0]; pe(ob, q ? q.rot : i.texto); });
-      else if (p.obra && p.num === 9 && pendencia(d, p, m) === 'op') pe(op, 'Pedido do pós-venda esperando o cliente');
+      else if (ehComissionamento(p) && pendencia(d, p, m) === 'op') pe(op, 'Pedido do pós-venda esperando o cliente');
       return { ob: ob, op: op };
     }
     if (p.obra) {
@@ -2096,8 +2336,7 @@
         var e0 = m.ets[n - 1]; if (!e0 || e0.concluida_em) return;
         (e0.itens || []).forEach(function (i) { if (!i.feito) pe(opc(i) ? op : ob, i.texto); });
       });
-    } else if (p.id === 'p1') faltaDoP1(d).forEach(function (t) { pe(ob, t); });
-    else if (p.id === 'p3') faltaDoP3(d).forEach(function (t) { pe(ob, t); });
+    } else if (p.id === 'p3') faltaDoP3(d).forEach(function (t) { pe(ob, t); });
     else {
       var e = m.ets[p.etapa - 1];
       if (e && e.n <= 3) {
@@ -2159,7 +2398,7 @@
   function barraAbas(m, aba) {
     var cx = el('nav', 'jor-abas-p'); cx.setAttribute('aria-label', 'Passos da obra');
     var trilho = el('div', 'jor-abas-tr'); trilho.setAttribute('role', 'tablist');
-    // Resumo, 1 a 5 e 6 a 9 (a obra). As 4 abas da obra aparecem sempre, com o nome; antes da hora ficam travadas. Depois que a obra abre, os passos 1 a 5 encolhem para o número.
+    // Resumo, 1 a 4 e 5 a 8 (a obra). As 4 abas da obra aparecem sempre, com o nome; antes da hora ficam travadas. Depois que a obra abre, os passos 1 a 4 encolhem para o número.
     var obraLivre = obraAberta(m);
     var itens = [{ id: 'resumo', curto: 'Resumo', livre: true, resumo: true }].concat(m.lista);
     var anteriorNum = 0;
@@ -2206,7 +2445,7 @@
     return cx;
   }
 
-  /** A obra (abas 6 a 9) abre depois do passo 5. Fechada, as 4 abas aparecem travadas, cada uma com o que a abre. */
+  /** A obra (abas 5 a 8) abre depois do passo 4. Fechada, as 4 abas aparecem travadas, cada uma com o que a abre. */
   function obraAberta(m) { return m.lista.some(function (p) { return p.obra && p.livre; }); }
 
   // ── Um passo ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -2214,7 +2453,7 @@
     var e = m.ets[p.etapa - 1];
     var cab = el('div', 'jor-passo-cab');
     var tt = el('div', 'jor-passo-tt');
-    tt.appendChild(el('span', 'jor-passo-de', p.num ? 'Passo ' + p.num + ' de 9' : 'Obra'));
+    tt.appendChild(el('span', 'jor-passo-de', p.num ? 'Passo ' + p.num + ' de ' + m.lista.length : 'Obra'));
     var h = el('h3', '', p.titulo); tt.appendChild(h);
     cab.appendChild(tt);
     var ld = el('div', 'jor-passo-ld');
@@ -2226,7 +2465,7 @@
     cab.appendChild(ld);
     c.appendChild(cab);
     if (p.obra) { var fl = faixaLibera(p, m); if (fl) c.appendChild(fl); }
-    if (p.obra && p.num === 9) { var fe = forcarEntrega(p); if (fe) c.appendChild(fe); }
+    if (ehComissionamento(p)) { var fe = forcarEntrega(p); if (fe) c.appendChild(fe); }
     var fq = faixaLiberada(p, m); if (fq) c.appendChild(fq);
     if (p.id === m.atual && e && !etapaFeita(e, atualEtapa())) { var pz = faixaPrazo(d, e); if (pz) c.appendChild(pz); }
     var corpoP = el('div', 'jor-passo-corpo'); corpoP.id = 'jor-s-' + p.id;
@@ -2235,13 +2474,13 @@
     var pe = rodapePasso(d, p, m); if (pe) c.appendChild(pe);
   }
   /**
-   * As abas 6, 7 e 8 não têm Concluir: abrem a seguinte sozinhas. Uma linha diz o que libera a próxima e o que falta
+   * As abas 5, 6 e 7 não têm Concluir: abrem a seguinte sozinhas. Uma linha diz o que libera a próxima e o que falta
    * (vermelho o que trava, amarelo o que não trava). Feita, diz quando liberou e leva à próxima.
    */
   function faixaLibera(p, m) {
     var ab = ABAS_OBRA.filter(function (a) { return a.num === p.num; })[0]; if (!ab || !ab.libera) return null;
     var prox = m.lista[m.lista.indexOf(p) + 1] || null; if (!prox) return null;
-    var nomeProx = (prox.num === 9 ? 'o ' : 'a ') + prox.num + ' ' + prox.titulo;
+    var nomeProx = (ehComissionamento(prox) ? 'o ' : 'a ') + prox.num + ' ' + prox.titulo;
     var f = el('div', 'jor-libera' + (p.feito ? ' ok' : '')); f.setAttribute('role', 'status');
     var ic = el('span', 'jor-libera-ic'); ic.appendChild(icone(p.feito ? 'ok' : 'cadeado')); f.appendChild(ic);
     var tx = el('div', 'jor-libera-tx');
@@ -2255,7 +2494,7 @@
   }
   /**
    * O Comissionamento junta a Entrega (7) e a Liberação (8) e não tem faixa de "libera". Obra antiga presa na Entrega (ex.: sem a senha no cofre):
-   * o ADM abre a Liberação mesmo assim, igual às abas 6 a 8. A etapa 8 não se força: só conclui pelo botão final.
+   * o ADM abre a Liberação mesmo assim, igual às abas 5 a 7. A etapa 8 não se força: só conclui pelo botão final.
    */
   function forcarEntrega(p) {
     if (p.feito || atualEtapa() !== 7) return null;
@@ -2418,27 +2657,56 @@
   /** O nome do que falta, pelo passo onde se resolve (nunca a lista crua de chaves). */
   var FALTA_ROT = {
     nome: 'confirmar os dados do cliente', telefone: 'confirmar os dados do cliente', endereco: 'confirmar os dados do cliente', endereco_usina: 'confirmar os dados do cliente', email: 'confirmar os dados do cliente',
-    placas: 'confirmar a venda', inversor: 'confirmar a venda', valor: 'confirmar a venda', pagamento: 'confirmar a venda', prazo: 'o prazo prometido (no Resumo)', proposta: 'ligar a proposta aceita',
-    financiamento: 'responder se tem financiamento (passo 1)', proposta_banco: 'a proposta de banco', papel_contrato: 'gerar o contrato', papel_procuracao: 'gerar a procuração',
-    documento: 'documentos do passo 1', conta_luz: 'documentos do passo 1', fachada: 'documentos do passo 1', padrao: 'documentos do passo 1', disjuntor: 'documentos do passo 1', medidor: 'documentos do passo 1',
-    documento_financiamento: 'documentos do passo 1', comprovante_endereco_financiamento: 'documentos do passo 1', excedente: 'excedente do passo 1', conta_excedente: 'excedente do passo 1',
-    contrato_assinado: 'assinaturas do passo 3', procuracao: 'assinaturas do passo 3', vistoria: 'vistoria com 80% preenchido',
+    placas: 'confirmar a venda', inversor: 'confirmar a venda', valor: 'confirmar a venda', pagamento: 'confirmar a venda', prazo: 'o prazo prometido', proposta: 'ligar a proposta aceita',
+    financiamento: 'responder se tem financiamento', proposta_banco: 'a proposta de banco', papel_contrato: 'gerar o contrato ou anexar o feito fora', papel_procuracao: 'gerar a procuração',
+    documento: 'documentos e fotos do cliente', conta_luz: 'documentos e fotos do cliente', fachada: 'documentos e fotos do cliente', padrao: 'documentos e fotos do cliente', disjuntor: 'documentos e fotos do cliente', medidor: 'documentos e fotos do cliente',
+    documento_financiamento: 'documentos e fotos do cliente', comprovante_endereco_financiamento: 'documentos e fotos do cliente', excedente: 'o excedente', conta_excedente: 'o excedente',
+    contrato_assinado: 'assinaturas do passo 2', procuracao: 'assinaturas do passo 2', vistoria: 'vistoria com 80% preenchido',
   };
+  /** A ordem dos itens da etapa 1 como a tela mostra (venda, documentos, cliente, papéis): o rodapé segue a mesma. */
+  function ordemDaTela(itens) {
+    var ordem = BLOCOS_P1.reduce(function (a, k) { return a.concat(CHAVES_P1[k]); }, []);
+    var pos = function (i) { var x = ordem.indexOf(i.chave); return x < 0 ? ordem.length : x; };
+    return itens.map(function (i, n) { return { i: i, n: n }; }).sort(function (a, b) { return pos(a.i) - pos(b.i) || a.n - b.n; }).map(function (x) { return x.i; });
+  }
   function faltaDaEtapa(e, ok) {
     var out = []; var pend = [];
-    (e.itens || []).forEach(function (i) {
+    (e.n === 1 ? ordemDaTela(e.itens || []) : (e.itens || [])).forEach(function (i) {
       if (i.feito || opc(i) || (ok && !ok(i))) return;
       if (i.bloco === 'pendentes') { var q = PEDIDOS.filter(function (p) { return p.item === i.chave; })[0]; pend.push(minus(q ? q.rot : i.texto)); return; }
       var t = e.n <= 3 && FALTA_ROT[i.chave] ? FALTA_ROT[i.chave] : minus(i.texto);
+      // Papel gerado mas desatualizado: a api manda o item como não feito; o recado é gerar de novo.
+      if (i.chave === 'papel_contrato' && papelVelho(O.dados, 'contrato')) t = 'gerar o contrato de novo (os dados mudaram)';
+      if (i.chave === 'papel_procuracao' && papelVelho(O.dados, 'procuracao')) t = 'gerar a procuração de novo (os dados mudaram)';
       if (out.indexOf(t) < 0) out.push(t);
     });
     if (pend.length) out.push('o pendente do passo 1 (' + juntar(pend) + ')');
     return out;
   }
-  /** "Para concluir, falta:" e uma etiqueta vermelha por item (o que a api exige). */
-  function fraseFalta(txt, itens) {
+  /** O bloco do passo 1 onde se resolve cada frase do rodapé (o atalho leva até ele). */
+  var FALTA_BLOCO = {
+    'confirmar a venda': 'venda', 'o prazo prometido': 'venda', 'ligar a proposta aceita': 'venda',
+    'responder se tem financiamento': 'documentos', 'a proposta de banco': 'documentos', 'documentos e fotos do cliente': 'documentos', 'o excedente': 'documentos',
+    'confirmar os dados do cliente': 'cliente',
+    'gerar o contrato ou anexar o feito fora': 'papeis', 'gerar a procuração': 'papeis', 'gerar o contrato de novo (os dados mudaram)': 'papeis', 'gerar a procuração de novo (os dados mudaram)': 'papeis',
+  };
+  function blocoDaFalta(t) { return FALTA_BLOCO[t] || (/^o pendente do passo 1/.test(t) ? 'documentos' : null); }
+  /**
+   * "Para concluir, falta:" e um item por pendência (o que a api exige). Com `alvo(t)` devolvendo uma função, o item é um atalho:
+   * tocar abre o bloco e rola até ele. Sem atalho, é só texto (sem cara de botão).
+   */
+  function fraseFalta(txt, itens, alvo) {
     var f = el('div', 'jor-portao-frase'); f.appendChild(el('span', '', txt));
-    var ul = el('ul', 'jor-pe-falta'); itens.forEach(function (t) { ul.appendChild(el('li', '', t.charAt(0).toUpperCase() + t.slice(1))); });
+    var ul = el('ul', 'jor-pe-falta');
+    itens.forEach(function (t) {
+      var rot = t.charAt(0).toUpperCase() + t.slice(1); var ir = alvo ? alvo(t) : null;
+      var li = el('li', ir ? 'at' : 'tx');
+      if (ir) {
+        var b = el('button', 'jor-pe-at'); b.type = 'button'; b.appendChild(el('span', '', rot)); b.appendChild(el('span', 'jor-pe-seta', '›'));
+        b.setAttribute('aria-label', rot + ': ir até lá'); b.addEventListener('click', ir); li.appendChild(b);
+      } else li.textContent = rot;
+      ul.appendChild(li);
+    });
     f.appendChild(ul); return f;
   }
   /** Quem pode concluir a etapa: `conclui_por` (nomes, que a api manda) ou, sem ele, os donos da etapa. */
@@ -2455,13 +2723,13 @@
     var cx = el('div', 'jor-pe'); var barra = el('div', 'jor-portao-barra'); cx.appendChild(barra);
     var irProx = prox ? (prox.num ? 'o passo ' + prox.num : prox.titulo) : '';
     if (O.msg) { var mm = el('p', 'jor-erro', O.msg); mm.setAttribute('role', 'status'); cx.insertBefore(mm, barra); }
-    // A obra não tem Concluir: as abas 6 a 8 abrem a seguinte sozinhas e a 9 tem o botão final dentro dela.
+    // A obra não tem Concluir: as abas 5 a 7 abrem a seguinte sozinhas e a 8 tem o botão final dentro dela.
     if (p.obra) return null;
     if (!p.api) {
-      // Passos 1 e 3: fecham pelos itens, aqui na tela.
-      var falta = p.id === 'p1' ? faltaDoP1(d) : faltaDoP3(d);
+      // Passo 2 (o p3): fecha pelos itens, aqui na tela. O passo 1 fecha a etapa 1 da api, como os outros.
+      var falta = faltaDoP3(d);
       var ja = etapaFeita(e, atual);
-      barra.appendChild(falta.length && !ja ? fraseFalta('Para seguir, falta:', falta) : el('p', 'jor-portao-frase', ja ? 'Passo concluído.' : 'Tudo pronto neste passo.'));
+      barra.appendChild(falta.length && !ja ? fraseFalta('Para seguir, falta:', falta, function () { return function () { irPara('jor-s-assinados'); }; }) : el('p', 'jor-portao-frase', ja ? 'Passo concluído.' : 'Tudo pronto neste passo.'));
       if (prox) {
         var b1 = btn(prox.feito || ja ? 'Ir para ' + irProx : 'Concluir e ir para ' + irProx, prox.feito || ja ? 'jor-btn-grande' : 'jor-btn-pri jor-btn-grande', function () { irAba(prox.id); });
         b1.disabled = !!falta.length && !ja; barra.appendChild(b1);
@@ -2479,7 +2747,8 @@
     var pode = podeLista.indexOf(e.n) >= 0 && e.falta === 0;
     // Botão cinza sempre com o motivo escrito ao lado: o que falta, ou (tudo pronto, sem permissão) quem conclui este passo.
     var frase = null;
-    if (e.falta > 0) frase = fraseFalta('Para concluir, falta:', faltaE.length ? faltaE : [plural(e.falta, 'item', 'itens')]);
+    var atalho = p.id === 'p1' ? function (t) { var k = blocoDaFalta(t); return k ? function () { abrirBloco(k); } : null; } : null;
+    if (e.falta > 0) frase = fraseFalta('Para concluir, falta:', faltaE.length ? faltaE : [plural(e.falta, 'item', 'itens')], atalho);
     else if (pode) frase = el('p', 'jor-portao-frase', 'Tudo pronto para concluir.');
     else { var qc = quemConclui(e); frase = el('p', 'jor-portao-frase', qc.length ? 'Tudo pronto. Quem conclui este passo: ' + juntar(qc) + '.' : 'Tudo pronto. Você não tem permissão para concluir este passo.'); }
     frase.id = 'jor-pe-motivo'; barra.appendChild(frase);
@@ -2500,10 +2769,10 @@
     if (e.n === 8) cx.appendChild(el('p', 'jor-nota', 'Fechada, a conta trava. Só o Thiago reabre, com motivo.'));
     return cx;
   }
-  /** Abas 6 a 9: o que jornada-obra.js desenha. A 9 junta a entrega e a liberação, e o pós-venda (jornada-posvenda.js) no fim. */
+  /** Abas 5 a 8: o que jornada-obra.js desenha. A 8 junta a entrega e a liberação, e o pós-venda (jornada-posvenda.js) no fim. */
   function corpoAbaObra(c, d, a) {
     var J = window.Jornada.etapas;
-    if (O.fase2 && a.num === 9 && J.comissionamento) { J.comissionamento(c, d, O.fase2, O.fase3); return; }
+    if (O.fase2 && ehComissionamento(a) && J.comissionamento) { J.comissionamento(c, d, O.fase2, O.fase3); return; }
     var e = etapasMescladas()[a.etapas[0] - 1];
     if (O.fase2 && e && J[a.etapas[0]]) { J[a.etapas[0]](c, d, e, O.fase2); return; }
     c.appendChild(el('p', 'jor-erro', 'Não consegui ler esta parte agora.')); c.appendChild(btn('Tentar de novo', '', carregarObra));
@@ -2536,7 +2805,7 @@
     var its = itensDe(d, CAMPOS_CLIENTE.map(function (c) { return c.chave; }).filter(function (k) { return k !== 'endereco_usina'; }));
     var falta = its.filter(function (i) { return !i.feito; }).length;
     var tg = tituloGrupo('Cliente', its.length ? etq(falta ? 'Falta confirmar ' + falta : 'Confirmado', falta ? 'fo' : 'ok') : null);
-    tg.appendChild(ajudaQ('A IA lê a CNH, a conta de luz, o contrato, a procuração, o orçamento e o comprovante, e preenche o que estiver vazio. Ela nunca troca um dado já preenchido. Ao lado de cada dado aparece de onde ele veio. Nome, CPF, telefone, e-mail e endereços editados voltam a pedir confirmação no passo 2.'));
+    tg.appendChild(ajudaQ('A IA lê a CNH, a conta de luz, o contrato, a procuração, o orçamento e o comprovante, e preenche o que estiver vazio. Ela nunca troca um dado já preenchido. Ao lado de cada dado aparece de onde ele veio. Nome, CPF, telefone, e-mail e endereços editados voltam a pedir confirmação no passo 1.'));
     box.appendChild(tg);
     var g = el('div', 'jor-ficha-g'); var et1 = d.etapas[0];
     fichaCliente().forEach(function (x) { g.appendChild(campoFicha(d, et1, x[0], !!x[1])); });
@@ -2582,9 +2851,9 @@
   function grupoVenda(d) {
     var box = el('div', 'jor-grp'); box.id = 'jor-s-venda'; box.tabIndex = -1;
     var V = vendaDe(d); var vv = V.vv; var kv = d.kit_vendido || {};
-    var editaVenda = !!d.pode.editar_venda && O.vendaEdita;
     var tg = tituloGrupo('Venda');
-    if (d.pode.editar_venda && !editaVenda) { var be = btn(vv ? 'Editar' : 'Preencher', 'jor-btn-link', function () { O.vendaEdita = true; desenharObra(); }); be.setAttribute('aria-label', (vv ? 'Editar' : 'Preencher') + ' valor, pagamento e prazo'); tg.appendChild(be); }
+    // A venda se edita num lugar só (04/12/2026): a "Venda fechada" do passo 1, com o kit, o valor, o pagamento e o prazo no mesmo formulário.
+    if (d.pode.editar_venda) { var be = btn(vv ? 'Editar' : 'Preencher', 'jor-btn-link', function () { abrirVendaFechada(true); }); be.setAttribute('aria-label', (vv ? 'Editar' : 'Preencher') + ' a venda no passo 1'); tg.appendChild(be); }
     box.appendChild(tg);
     var g = el('div', 'jor-resumo uma');
     var kw = kv.kwp || (d.proposta && d.proposta.kwp);
@@ -2604,7 +2873,7 @@
       var o = ef ? 'comprado' : orgP; if (x[1] && o) r.appendChild(el('span', 'jor-rc-org', o));
       // O equipamento muda em qualquer etapa: o comprado se corrige na Compra; o da venda, no passo 2.
       if (!semEquip(d) && d.kit_vendido) {
-        var ch = x[2]; var bc = btn(ef ? 'Editar na Compra' : 'Editar', 'jor-fc-ed', function () { if (ef) { irAba('e4'); return; } O.edita['kit.' + ch] = true; irAba('p2'); });
+        var ch = x[2]; var bc = btn(ef ? 'Editar na Compra' : 'Editar', 'jor-fc-ed', function () { if (ef) { irAba('e4'); return; } if (!d.pode.editar_venda) O.edita['kit.' + ch] = true; abrirVendaFechada(!!d.pode.editar_venda); });
         bc.setAttribute('aria-label', (ef ? 'Editar na Compra: ' : 'Editar ') + x[0].toLowerCase()); r.appendChild(bc);
       }
       g.appendChild(r);
@@ -2620,12 +2889,6 @@
     g.appendChild(linhaRes('Vendedor', nomeBonito(d.card.vendedor) + (vEm ? ' · ' + vEm : '')));
     if (vv && vv.nota) g.appendChild(linhaRes('Nota', vv.nota));
     box.appendChild(g);
-    if (editaVenda) {
-      var fx = el('div', 'jor-venda-form'); fx.appendChild(subTitulo(vv ? 'Editar valor, pagamento e prazo' : 'Valor, pagamento e prazo'));
-      formVenda(fx, d, function () { O.vendaEdita = false; carregarObra(); }, e1);
-      fx.appendChild(btn('Cancelar', '', function () { O.vendaEdita = false; desenharObra(); }));
-      box.appendChild(fx);
-    }
     var com = (d.comissoes || []).filter(function (x) { return x.papel === 'venda'; })[0];
     if (mostraSuaComissao(d, com, e1) && !comissoesNaTela()) {
       box.appendChild(el('p', 'jor-nota', 'Sua comissão: ' + reais(com.valor_centavos) + ' (' + (com.pb / 100) + '% do vendido). Paga depois que a entrada entrar.'));
@@ -2664,7 +2927,7 @@
     if (est === 'travado') return txt(abre ? abre + '.' : 'Abre depois ' + (p.num > 1 ? 'do passo ' + (p.num - 1) : 'da etapa anterior') + '.');
     if (p.obra) {
       var eo = etapasMescladas(); var eu = eo[p.etapas[p.etapas.length - 1] - 1];
-      if (p.feito) return txt('Concluído' + (eu && eu.concluida_em ? ' em ' + dataCurta(eu.concluida_em) : '') + (p.num === 9 ? '. Pós-venda em andamento.' : '.'));
+      if (p.feito) return txt('Concluído' + (eu && eu.concluida_em ? ' em ' + dataCurta(eu.concluida_em) : '') + (ehComissionamento(p) ? '. Pós-venda em andamento.' : '.'));
       var fz = []; p.etapas.forEach(function (n) { ((eo[n - 1] || {}).itens || []).forEach(function (i) { if (!i.feito && !opc(i)) fz.push(i.texto); }); });
       return txt(fz.length ? fz[0] + (fz.length > 1 ? ' (e mais ' + (fz.length - 1) + ')' : '') + '.' : 'Em andamento.');
     }
@@ -2674,15 +2937,12 @@
     if (p.id === 'p1') {
       var pend = pendentesDe(d);
       if (p.aviso) { s.className += ' av'; return txt('Concluído com pendência: ' + juntar(pend.map(function (i) { var q = PEDIDOS.filter(function (x) { return x.item === i.chave; })[0]; return minus(q ? q.rot : i.texto); })) + '.'); }
-      var f = faltaDoP1(d);
-      var extras = [d.excedente === 'sim' ? 'com excedente' : d.excedente === 'nao' ? 'sem excedente' : '', { proprio: 'com financiamento próprio', financeira: 'com financeira', nao: 'sem financiamento' }[tipoFin(d)] || ''].filter(Boolean);
-      return txt((f.length ? 'Falta ' + plural(f.length, 'item', 'itens') : 'Tudo recebido') + (extras.length ? ', ' + extras.join(', ') : '') + '.');
-    }
-    if (p.id === 'p2') {
       if (p.feito) return txt(fezEm + '.');
+      // O passo 1 fecha a etapa 1 da api: o que falta é o que ela conta (documentos, venda, cliente e papéis).
+      var nf = e && typeof e.falta === 'number' ? e.falta : faltaDoP1(d).length;
       var pp = d.papeis || {};
-      var l2 = [pp.contrato ? 'Contrato gerado em ' + dataCurta(pp.contrato.gerado_em) : 'Contrato a gerar', pp.procuracao ? 'procuração gerada em ' + dataCurta(pp.procuracao.gerado_em) : 'procuração a gerar'];
-      return txt(l2.join(', ') + '.');
+      var ctr = pp.contrato ? 'contrato gerado em ' + dataCurta(pp.contrato.gerado_em) : temSlot(d, 'contrato_externo') ? 'contrato feito fora anexado' : '';
+      return txt((nf ? 'Falta ' + plural(nf, 'item', 'itens') : 'Tudo pronto para concluir') + (ctr ? ', ' + ctr : '') + '.');
     }
     if (p.id === 'p3') {
       var f3 = faltaDoP3(d);
@@ -2895,7 +3155,7 @@
     var pend = cfg.chaves.filter(function (k) { return abertos.indexOf(k) < 0 && !conf(d, k) && cfg.temValor(k); });
     var vazios = cfg.chaves.filter(function (k) { return abertos.indexOf(k) < 0 && !cfg.temValor(k); });
     var marca = ultimaMarca(d, cfg.chaves);
-    // compacto (passo 2): sem o título, porque o cartão já mostra cada dado; o "Confirmado" vai na linha dos botões.
+    // compacto (passo 1): sem o título, porque o cartão já mostra cada dado; o "Confirmado" vai na linha dos botões.
     var cab = el('div', 'jor-conf-t'); if (!cfg.compacto) cab.appendChild(el('b', '', cfg.titulo));
     if (!pend.length && !abertos.length && !vazios.length) {
       var ok = el('span', 'jor-pe-ok'); ok.appendChild(icone('ok')); ok.appendChild(document.createTextNode('Confirmado' + quem(marca)));
@@ -2951,6 +3211,8 @@
       if (r.status === 200 && r.json.ok !== false) {
         d.confirmados = d.confirmados || {};
         if (on) d.confirmados[chave] = { em: new Date().toISOString(), por: '' }; else delete d.confirmados[chave];
+        // A venda ou o cliente mudou de confirmação: a recusa antiga do servidor (409) sai e Gerar volta a valer.
+        if (O.faltaGerar && O.faltaGerar.card === String(O.card)) O.faltaGerar = null;
         if (!semReler) releia(); return { ok: true };
       }
       return { ok: false, erro: msgDe(r, 'Não consegui confirmar agora. Tente de novo.') };
@@ -3030,10 +3292,10 @@
   var CPF_CFG = { chave: 'cpf', semConfirmar: true, rot: 'CPF', campos: [{ k: 'cpf_cnpj', dc: 'cpf', rot: 'CPF', tipo: 'text', ex: '000.000.000-00', fmt: fmtDoc, norm: soDig }],
     valida: function (v) { var n = soDig(v.cpf_cnpj).length; return n === 11 || n === 14 ? '' : 'CPF com 11 dígitos (ou CNPJ com 14).'; } };
   function cfgCliente(chave) { return CAMPOS_CLIENTE.filter(function (c) { return c.chave === chave; })[0]; }
-  /** Os dados que o passo 2 confere (com Confirmar). O Resumo mostra mais: veja fichaCliente e fichaConta. */
+  /** Os dados que o passo 1 confere (com Confirmar). O Resumo mostra mais: veja fichaCliente e fichaConta. */
   function ficha() { return [cfgCliente('nome'), CPF_CFG, cfgCliente('telefone'), cfgCliente('email'), cfgCliente('endereco'), cfgCliente('endereco_usina')]; }
 
-  // Os dados que a IA lê dos documentos além da ficha do passo 2 (19/11/2026). Gravam pelo mesmo PUT /cadastro, sem confirmação no passo 2.
+  // Os dados que a IA lê dos documentos além da ficha do passo 1 (19/11/2026). Gravam pelo mesmo PUT /cadastro, sem confirmação no passo 1.
   // `k` é o campo do cadastro; `dc`, a chave em dados_cliente quando ela é outra (o RG). `txt` mostra o valor; `fmt` só prepara o campo de edição.
   function dataBrDe(v) { var x = soDig(v); return x.length === 8 ? x.slice(0, 2) + '/' + x.slice(2, 4) + '/' + x.slice(4) : String(v || '').trim(); }
   var CLASSES_UC = [['residencial', 'Residencial'], ['comercial', 'Comercial'], ['rural', 'Rural'], ['industrial', 'Industrial'], ['poder_publico', 'Poder público']];
@@ -3176,7 +3438,7 @@
           return window.vdcCamposGravar(st, env);
         }).catch(function () { return { ok: false, erro: 'Não consegui salvar agora. Tente de novo.' }; }).then(function (r) {
           if (r && r.ok) {
-            toast(cfg.semConfirmar ? 'Salvo.' : 'Salvo. Confirme no passo 2.');
+            toast(cfg.semConfirmar ? 'Salvo.' : 'Salvo. Confirme no passo 1.');
             if (String(O.card) !== card) return;
             vals = env; delete O.edita[cfg.chave]; limparRasc(); O.lendoFalhou = '';
             // A tela mostra o novo valor já, sem esperar a releitura: o dado foi digitado.
@@ -3202,12 +3464,12 @@
 
   // ── Documentos do cliente: o pedido e o anexo na mesma linha ───────────────────────────────────────────────
   var PEDIDOS = [
-    { chave: 'pedido_cnh', item: 'documento', rot: 'CNH ou identidade', msg: 'CNH ou identidade', slots: ['documento', 'documento_titular', 'documento_titular_uc'] },
-    { chave: 'pedido_conta_luz', item: 'conta_luz', rot: 'Conta de luz', msg: 'Conta de luz', slots: ['conta_luz'] },
-    { chave: 'pedido_fachada', item: 'fachada', rot: 'Foto da fachada', msg: 'Foto da fachada da casa', slots: ['fachada'] },
-    { chave: 'pedido_padrao', item: 'padrao', rot: 'Foto do padrão de entrada', msg: 'Foto do padrão de entrada', slots: ['padrao'] },
-    { chave: 'pedido_disjuntor', item: 'disjuntor', rot: 'Foto do disjuntor do padrão', msg: 'Foto do disjuntor do padrão', slots: ['disjuntor'] },
-    { chave: 'pedido_medidor', item: 'medidor', rot: 'Foto do medidor (relógio de luz)', msg: 'Foto do medidor (relógio de luz)', slots: ['medidor'] },
+    { chave: 'pedido_cnh', item: 'documento', rot: 'CNH ou identidade', curto: 'CNH ou identidade', msg: 'CNH ou identidade', slots: ['documento', 'documento_titular', 'documento_titular_uc'] },
+    { chave: 'pedido_conta_luz', item: 'conta_luz', rot: 'Conta de luz', curto: 'Conta de luz', msg: 'Conta de luz', slots: ['conta_luz'] },
+    { chave: 'pedido_fachada', item: 'fachada', rot: 'Foto da fachada', curto: 'Fachada', foto: true, msg: 'Foto da fachada da casa', slots: ['fachada'] },
+    { chave: 'pedido_padrao', item: 'padrao', rot: 'Foto do padrão de entrada', curto: 'Padrão', foto: true, msg: 'Foto do padrão de entrada', slots: ['padrao'] },
+    { chave: 'pedido_disjuntor', item: 'disjuntor', rot: 'Foto do disjuntor do padrão', curto: 'Disjuntor', foto: true, msg: 'Foto do disjuntor do padrão', slots: ['disjuntor'] },
+    { chave: 'pedido_medidor', item: 'medidor', rot: 'Foto do medidor (relógio de luz)', curto: 'Medidor', foto: true, msg: 'Foto do medidor (relógio de luz)', slots: ['medidor'] },
   ];
   function recebido(d, p) { return p.slots.some(function (s) { return !!(d.slots && d.slots[s]); }); }
   function docRecebido(d, p) { if (pendentesDe(d).some(function (i) { return i.chave === p.item; })) return false; var x = itensDe(d, [p.item]).filter(function (i) { return i.bloco === 'documentos' || i.bloco === 'fotos'; })[0]; return (x && !!x.feito) || recebido(d, p); }
@@ -3278,16 +3540,20 @@
     });
     return seq.then(function () { if (fila.length) releia(); });
   }
-  /** Uma linha do passo 1: o nome, a situação em uma palavra (Falta, Pedido em dd/mm, Recebido) e o anexo com Trocar e Apagar. */
+  /**
+   * Uma linha do passo 1 (04/12/2026, compacta): o nome curto, a situação em uma palavra (Falta, Pedido em dd/mm, Recebido) e um Anexar.
+   * Anexado: a miniatura com Trocar e Apagar. As 4 fotos usam o mesmo, em grade 2 x 2 (classe jor-ft).
+   */
   function linhaDoc(d, p) {
     var rec = docRecebido(d, p); var ped = (d.pedidos && d.pedidos[p.chave]) || null; var slot = slotDoc(d, p);
-    var row = el('div', 'jor-doc');
+    var row = el('div', 'jor-doc jor-dl' + (p.foto ? ' jor-ft' : '') + (rec ? ' tem' : ''));
+    row.setAttribute('data-doc', p.item);
     if (!rec) marcaFalta(row, 'ob');   // os 6 do cliente travam o passo 1 (faltaDoP1)
-    var info = el('div'); info.appendChild(el('span', 'jor-doc-nome', p.rot));
+    var info = el('div', 'jor-dl-info'); var nm = el('span', 'jor-doc-nome', p.curto || p.rot); if (p.curto && p.curto !== p.rot) nm.title = p.rot; info.appendChild(nm);
     var est = el('div', 'jor-doc-est');
     est.appendChild(el('span', 'st ' + (rec ? 'st-ok' : ped ? 'st-ped' : 'st-falta'), rec ? 'Recebido' : ped ? 'Pedido' + (ped.em ? ' em ' + dataCurta(ped.em) : '') : 'Falta'));
     info.appendChild(est); row.appendChild(info);
-    row.appendChild(anexoDoSlot(slot, p.rot, rec));
+    row.appendChild(anexoDoSlot(slot, p.rot, rec, { umBotao: true }));
     if (O.lendo && O.lendo.slot === slot && O.lendo.card === String(O.card)) {
       var ld = el('p', 'jor-lendo'); ld.setAttribute('role', 'status'); ld.appendChild(el('i')); ld.appendChild(document.createTextNode('Lendo o documento…')); row.appendChild(ld);
     }
@@ -3333,32 +3599,67 @@
       lf.appendChild(btn('Preencher no Resumo', 'jor-btn-link', function () { irResumo('jor-s-cliente'); }));
       c.appendChild(lf);
     }
+    // A, B, C e D (04/12/2026): a venda fechada, os documentos, o cliente e o contrato. O Concluir do pé fecha a etapa 1 da api.
+    // Bloco completo recolhe numa linha-resumo (a pessoa vê só o que falta). Abre se ela pedir, se está sendo editado ou se a api apontou falta nele.
+    var MONTA = { venda: blocoVendaFechada, documentos: blocoDocumentos, cliente: blocoCliente, papeis: blocoContrato };
+    var ab = O.abertos || (O.abertos = {});
+    var fg = O.faltaGerar && O.faltaGerar.card === String(O.card) ? O.faltaGerar.falta : [];
+    BLOCOS_P1.forEach(function (k) {
+      var completo = blocoCompleto(et, k);
+      var alvo = fg.indexOf(k) >= 0 || (k === 'papeis' && !!O.faltaGerar) || (k === 'venda' && O.vendaEdita) || (k === 'papeis' && !!O.papelMsg) || (k === 'papeis' && O.foraAberto);
+      if (completo && !ab[k] && !alvo) { c.appendChild(blocoRecolhido(k, d)); return; }
+      MONTA[k](c, d, et);
+      var bl = c.lastChild;
+      if (bl && fg.indexOf(k) >= 0) marcaFalta(bl, 'ob');
+      if (completo && bl && bl.firstChild) {
+        var rc = btn('Recolher', 'jor-btn-link jor-rec-fecha', function () { ab[k] = false; if (k === 'venda') O.vendaEdita = false; desenharObra(); });
+        rc.setAttribute('aria-expanded', 'true'); rc.setAttribute('aria-label', 'Recolher: ' + TIT_P1[k]);
+        bl.firstChild.appendChild(rc);
+      }
+    });
+  }
+  /** Bloco B: as duas perguntas, a lista ao cliente, os anexos e, com financiamento próprio, a proposta de banco. */
+  function blocoDocumentos(c, d, et) {
+    var b = secao('Documentos do cliente', itensPorChave(et, CHAVES_P1.documentos));
+    b.id = 'jor-s-documentos'; b.tabIndex = -1;
     // As duas perguntas que mudam a lista.
     var pq = el('div', 'jor-pergs');
-    var q1 = el('div', 'jor-perg-c'); q1.appendChild(pergunta('Tem financiamento?', 'Próprio: o passo 2 pede os dados da proposta de banco. Financeira: só se ela pedir algum documento a mais, em Documentos extras.'));
+    var q1 = el('div', 'jor-perg-c'); q1.appendChild(pergunta('Tem financiamento?', 'Próprio: este passo pede os dados da proposta de banco. Financeira: só se ela pedir algum documento a mais, em Documentos extras.'));
     q1.appendChild(simNao(d, 'financiamento', tipoFin(d) || null, !!d.pode.marcar_excedente, 'Tem financiamento?', [['nao', 'Não'], ['proprio', 'Próprio'], ['financeira', 'Financeira']]));
     var q2 = el('div', 'jor-perg-c'); q2.appendChild(pergunta('Tem excedente?', 'Excedente é a energia das placas que vai para outra conta de luz. Com excedente, a lista pede a conta de cada imóvel que recebe.'));
     q2.appendChild(simNao(d, 'excedente', d.excedente, !!d.pode.marcar_excedente, 'Tem excedente?'));
     // Sem resposta, a pergunta trava o passo 1 (faltaDoP1).
     marcaFalta(q1, tipoFin(d) ? '' : 'ob'); marcaFalta(q2, d.excedente === 'sim' || d.excedente === 'nao' ? '' : 'ob');
-    add(pq, q1, q2); c.appendChild(pq);
-    c.appendChild(blocoMandarLista(d));
+    add(pq, q1, q2); b.appendChild(pq);
+    b.appendChild(blocoMandarLista(d));
     // Os documentos: sempre os 6 do cliente; o excedente só com Sim; os do financiamento são extras, opcionais.
     var stc = subTitulo('Do cliente', ajudaQ('A IA lê cada documento assim que ele chega e preenche o Resumo.'));
-    c.appendChild(stc);
-    var lista = el('div', 'jor-docs-l'); PEDIDOS.forEach(function (p) { lista.appendChild(linhaDoc(d, p)); }); c.appendChild(lista);
+    b.appendChild(stc);
+    var lista = el('div', 'jor-docs-l'); PEDIDOS.filter(function (p) { return !p.foto; }).forEach(function (p) { lista.appendChild(linhaDoc(d, p)); }); b.appendChild(lista);
+    b.appendChild(subTitulo('Fotos do local'));
+    var gf = el('div', 'jor-fotos-g'); PEDIDOS.filter(function (p) { return p.foto; }).forEach(function (p) { gf.appendChild(linhaDoc(d, p)); }); b.appendChild(gf);
     // O que o cliente já tem assinado ou orçado: opcional aqui, e a IA tira dele a ficha e a venda.
     var opcLidos = DOCS_LIDOS_OPC.filter(function (o) { return !(o.slot === 'orcamento' && !vendaDe(d).vede); });   // o orçamento tem preço: só quem vê o valor
-    c.appendChild(subTitulo('Contrato e orçamento', etqGrupoOpc('Se tiver', opcLidos, d)));
-    var lco = el('div', 'jor-docs-l'); opcLidos.forEach(function (o) { lco.appendChild(linhaSlot(d, o.slot, o.rot, true)); }); c.appendChild(lco);   // o orçamento tem preço: só quem vê o valor
-    if (d.excedente === 'sim') blocoExcedente(c, d, et);
+    // O contrato e a procuração assinados moram só no passo 2 (04/12/2026).
+    if (opcLidos.length) {
+      b.appendChild(subTitulo('Orçamento', etqGrupoOpc('Se tiver', opcLidos, d)));
+      var lco = el('div', 'jor-docs-l'); opcLidos.forEach(function (o) { lco.appendChild(linhaSlot(d, o.slot, o.rot, true)); }); b.appendChild(lco);
+    }
+    if (d.excedente === 'sim') blocoExcedente(b, d, et);
     // Com Próprio ou Financeira entram os dois, opcionais. Com Não (ou sem resposta) só os que já têm arquivo: documento anexado nunca some.
     var finExtras = FIN_DOCS.filter(function (f) { return tipoFin(d) === 'proprio' || tipoFin(d) === 'financeira' || temSlot(d, f.slot); });
     if (finExtras.length) {
-      c.appendChild(subTitulo('Documentos extras', etqGrupoOpc('Se pedirem', finExtras, d)));
-      var lf2 = el('div', 'jor-docs-l'); finExtras.forEach(function (f) { lf2.appendChild(linhaSlot(d, f.slot, f.rot, true)); }); c.appendChild(lf2);
+      b.appendChild(subTitulo('Documentos extras', etqGrupoOpc('Se pedirem', finExtras, d)));
+      var lf2 = el('div', 'jor-docs-l'); finExtras.forEach(function (f) { lf2.appendChild(linhaSlot(d, f.slot, f.rot, true)); }); b.appendChild(lf2);
     }
-    blocoOutrosDocs(c, d);
+    blocoOutrosDocs(b, d);
+    // Financiamento próprio: a proposta de banco (antes no passo 2).
+    if (tipoFin(d) === 'proprio') {
+      b.appendChild(el('div', 'jor-sep'));
+      if (window.Jornada.extras.banco) window.Jornada.extras.banco(b, d);
+      else b.appendChild(el('p', 'jor-nota', 'A proposta de banco não carregou. Atualize a página.'));
+    }
+    c.appendChild(b);
   }
   /** A etiqueta de um grupo opcional: âmbar enquanto falta algum, cinza quando todos chegaram. */
   function etqGrupoOpc(txt, lista, d) { return lista.some(function (o) { return !temSlot(d, o.slot); }) ? etqFalta(txt, 'op') : etq(txt); }
@@ -3368,11 +3669,20 @@
     var faltam = PEDIDOS.filter(function (p) { return !docRecebido(d, p); });
     var excFalta = d.excedente === 'sim' && !temSlot(d, 'conta_luz_beneficiaria');
     var nomes = faltam.map(function (p) { return p.rot; }); if (excFalta) nomes.push('Conta do excedente');
-    var t = el('div', 'jor-mandar-t'); t.appendChild(el('b', '', 'Mandar a lista ao cliente'));
-    if (!nomes.length) { t.appendChild(el('span', 'jor-pe-ok', 'Tudo recebido')); box.appendChild(t); return box; }
-    t.appendChild(etq('Falta ' + nomes.length, 'fo'));
-    t.appendChild(ajudaQ('Quem envia é você, pela sua conversa com o cliente. O que for na lista fica marcado como pedido.'));
-    box.appendChild(t);
+    var TIT = 'Mandar a lista de documentos ao cliente';
+    if (!nomes.length) { var t0 = el('div', 'jor-mandar-t'); t0.appendChild(el('b', '', TIT)); t0.appendChild(el('span', 'jor-pe-ok', 'Tudo recebido')); box.appendChild(t0); return box; }
+    // Recolhido por padrão (04/12/2026): uma linha que abre a lista e a mensagem pronta.
+    var aberta = O.listaAberta === String(O.card);
+    box.className = 'jor-mandar jor-mandar-rec' + (aberta ? ' aberta' : '');
+    var bt = el('button', 'jor-mandar-bt'); bt.type = 'button'; bt.setAttribute('aria-expanded', aberta ? 'true' : 'false'); bt.setAttribute('aria-controls', 'jor-mandar-c');
+    var tx = el('span', 'jor-mandar-tx'); tx.appendChild(el('b', '', TIT)); tx.appendChild(el('span', 'jor-mandar-res', plural(nomes.length, 'item', 'itens') + ' para pedir'));
+    add(bt, tx, el('span', 'jor-mandar-ab'));
+    bt.addEventListener('click', function () { O.listaAberta = aberta ? null : String(O.card); var y = bt.getBoundingClientRect().top; desenharObra(); var nb = document.querySelector('.jor-mandar-bt'); if (nb) { nb.focus({ preventScroll: true }); var dy = nb.getBoundingClientRect().top - y; if (dy) window.scrollBy(0, dy); } });
+    box.appendChild(bt);
+    if (!aberta) return box;
+    var corpo = el('div', 'jor-mandar-c'); corpo.id = 'jor-mandar-c'; box.appendChild(corpo);
+    var t = el('p', 'jor-mandar-q'); t.appendChild(document.createTextNode('Quem envia é você, pela sua conversa com o cliente. O que for na lista fica marcado como pedido.')); corpo.appendChild(t);
+    var fora = box; box = corpo;
     var ul = el('ul', 'jor-vai'); nomes.forEach(function (x) { ul.appendChild(el('li', '', x)); }); box.appendChild(ul);
     var txt = mensagemPedido(d, faltam, excFalta); var tel = telefoneWa(d);
     var pre = el('pre', 'jor-ped-msg', txt); pre.hidden = true;
@@ -3385,7 +3695,7 @@
     if (!tel) ac.appendChild(el('p', 'jor-nota', 'Sem telefone do cliente: só dá para copiar.'));
     if ((d.excedente !== 'sim' && d.excedente !== 'nao') || !tipoFin(d)) ac.appendChild(el('p', 'jor-nota', 'Responda as duas perguntas antes, para a lista sair completa.'));
     box.appendChild(ac); box.appendChild(pre);
-    return box;
+    return fora;
   }
   /** As contas do excedente, a conferência do CPF e o pedido de troca de titularidade. */
   function blocoExcedente(c, d, et) {
@@ -3460,22 +3770,23 @@
     return raiz;
   }
   /** O anexo de um item da linha de documentos: um arquivo (o anexo comum) ou, nos itens com vários, um bloco por arquivo e o botão de somar outro. */
-  function anexoDoSlot(slot, rot, tem) {
-    if (!slotVarios(slot)) return anexo(slot, rot, tem, { compacto: true });
+  function anexoDoSlot(slot, rot, tem, extra) {
+    var um = !!(extra && extra.umBotao);
+    if (!slotVarios(slot)) return anexo(slot, rot, tem, { compacto: true, umBotao: um });
     var CK_NOVO = slot + '#novo';
     var raiz = el('div', 'jor-anexos');
     var esperou = false;
     function pinta() {
       raiz.replaceChildren();
       // O quadro pode chegar dizendo que o item não aceita vários (api antiga): volta ao anexo comum, sem o botão de somar.
-      if (!slotVarios(slot)) { raiz.appendChild(anexo(slot, rot, tem, { compacto: true })); return; }
+      if (!slotVarios(slot)) { raiz.appendChild(anexo(slot, rot, tem, { compacto: true, umBotao: um })); return; }
       var st = quadroDoCard();
       var lista = (st && !st.carregando && st.docs && Array.isArray(st.docs.arquivos)) ? st.docs.arquivos.filter(function (a) { return a && a.slot === slot; }) : null;
       if (lista === null && tem && !esperou) { esperou = true; quadroPronto(raiz).then(function () { if (raiz.isConnected) pinta(); }); }
       if (lista === null && tem) { raiz.appendChild(el('p', 'jor-nota', 'Carregando…')); return; }
       // Sem arquivo do card: o anexo comum, com Foto, Arquivo e Print.
       if (!lista || !lista.length) {
-        raiz.appendChild(anexo(slot, rot, tem, { compacto: true }));
+        raiz.appendChild(anexo(slot, rot, tem, { compacto: true, umBotao: um }));
         // Frente que veio do dossiê da proposta (só leitura): o verso se soma pelo card, então o botão aparece logo abaixo.
         var fora = tem ? arquivoDoSlot(slot) : null;
         if (fora && fora.fora) maisArquivo();
@@ -3496,12 +3807,12 @@
   /** Uma linha de documento sem pedido: nome, situação e o anexo. `opcional`: sem arquivo diz "Opcional" em vez de "Falta". */
   function linhaSlot(d, slot, rot, opcional) {
     var tem = temSlot(d, slot);
-    var row = el('div', 'jor-doc');
+    var row = el('div', 'jor-doc jor-dl' + (tem ? ' tem' : ''));
     if (!tem) marcaFalta(row, opcional ? 'op' : 'ob');
-    var info = el('div'); info.appendChild(el('span', 'jor-doc-nome', rot));
+    var info = el('div', 'jor-dl-info'); info.appendChild(el('span', 'jor-doc-nome', rot));
     var est = el('div', 'jor-doc-est'); est.appendChild(el('span', 'st ' + (tem ? 'st-ok' : opcional ? 'st-opc' : 'st-falta'), tem ? 'Recebido' : opcional ? 'Opcional' : 'Falta')); info.appendChild(est);
     row.appendChild(info);
-    row.appendChild(anexoDoSlot(slot, rot, tem));
+    row.appendChild(anexoDoSlot(slot, rot, tem, { umBotao: true }));
     if (O.lendo && O.lendo.slot === slot && O.lendo.card === String(O.card)) {
       var ld = el('p', 'jor-lendo'); ld.setAttribute('role', 'status'); ld.appendChild(el('i')); ld.appendChild(document.createTextNode('Lendo o documento…')); row.appendChild(ld);
     }
@@ -3523,7 +3834,7 @@
     c.appendChild(typeof v === 'string' ? el('div', 'jor-rc-v', v) : v);
     return c;
   }
-  // ── Passo 2: contrato e procuração (conferir os dados, financiamento, cadastro completo e os papéis) ───────────────
+  // ── Passo 1: a proposta ligada e o cartão de conferir o cliente (antes no passo 2 "Contrato e procuração") ───────────────
   function abrirLigacoes() { irResumo('jor-s-ligacoes'); }
   function ligarProposta(d, et, c) {
     if (d.proposta) return;
@@ -3550,7 +3861,7 @@
     else r.appendChild(el('div', 'jor-rc-v' + (valor ? '' : ' vazio' + (nivel === 'ob' ? ' fo' : nivel === 'op' ? ' fp' : '')), valor || falta || 'Falta preencher'));
     return r;
   }
-  /** O cartão do passo 2 fica contornado enquanto tem dado a confirmar ou a preencher que a api exige; amarelo quando só falta o que não trava. */
+  /** O cartão de conferir fica contornado enquanto tem dado a confirmar ou a preencher que a api exige; amarelo quando só falta o que não trava. */
   function marcaConf(g, d, chaves, temValor) {
     var ob = false, op = false;
     chaves.forEach(function (k) {
@@ -3561,9 +3872,9 @@
     marcaFalta(g, ob ? 'ob' : op ? 'op' : '');
   }
   var ROT_CURTO = { nome: 'Nome', cpf: 'CPF', telefone: 'Telefone', email: 'E-mail', endereco: 'Endereço', endereco_usina: 'Usina' };
-  function cartaoConfCliente(d, et) {
+  function cartaoConfCliente(d, et, semTitulo) {
     var box = el('div', 'jor-conf-c');
-    box.appendChild(el('div', 'jor-conf-ct', 'Cliente'));
+    if (!semTitulo) box.appendChild(el('div', 'jor-conf-ct', 'Cliente'));
     var g = el('div', 'jor-resumo uma'); var carregando = false;
     ficha().forEach(function (cfg) {
       var v = lerCampos(d, cfg); if (v === null) carregando = true;
@@ -3582,45 +3893,223 @@
     box.appendChild(lc);
     return box;
   }
-  function cartaoConfVenda(d, et) {
-    var box = el('div', 'jor-conf-c');
-    box.appendChild(el('div', 'jor-conf-ct', 'Venda'));
-    var V = vendaDe(d); var kv = d.kit_vendido || null; var vv = V.vv;
-    var temDin = V.vede;
-    var g = el('div', 'jor-resumo uma');
-    var kitIn = {};
-    KITS.forEach(function (k) {
-      var ch = k[0]; var ek = 'kit.' + ch; var falta = !!(kv && Array.isArray(kv.faltando) && kv.faltando.indexOf(ch) >= 0);
-      if (kv && (falta || O.edita[ek])) {
-        // A proposta não diz o kit (ou a pessoa pediu para corrigir): o campo entra no lugar do valor e vai junto com o Confirmar.
-        var lin = el('div', 'jor-rc-v');
-        var inp = el('input', 'jor-in' + (falta ? ' jor-fx-ob' : '')); inp.type = 'text'; inp.maxLength = 120; inp.autocomplete = 'off'; inp.name = 'kit-' + ch; inp.placeholder = k[2]; inp.setAttribute('aria-label', k[1] + ' (quantidade e marca)');
-        inp.value = O.rascunho[ek] != null ? O.rascunho[ek] : (falta ? '' : txtKit(kv[ch]));
-        inp.addEventListener('input', function () { O.rascunho[ek] = inp.value; });
-        inp.disabled = !!semEquip(d); lin.appendChild(inp);
-        if (falta) lin.appendChild(el('small', '', 'A proposta não diz. Digite a quantidade e a marca.'));
-        else { var cn = btn('Cancelar', 'jor-btn-link', function () { delete O.edita[ek]; delete O.rascunho[ek]; desenharObra(); }); cn.setAttribute('aria-label', 'Cancelar a edição: ' + k[1]); lin.appendChild(cn); }
-        kitIn[ch] = inp; g.appendChild(linhaConf(k[1], lin, false));
-        return;
+  // ── Passo 1, bloco A: a venda fechada (04/12/2026) ─────────────────────────────────────────────────────────
+  // O que foi vendido de verdade: o kit (placas e inversor), o valor, o pagamento e o prazo. A proposta é o ponto de partida; o que a conversa mudou
+  // se edita aqui (PUT /venda com `kit`) e vale no contrato. Item editado ganha o selo e a linha discreta "Na proposta: ...".
+  /** O kit da proposta, pelos campos da ficha que vieram dela (`fonte` ou `alt` = proposta). Cada item null quando a ficha não diz. */
+  function kitDaProposta(d) {
+    if (d && d.kit_proposta) return { placas: lerKitTxt(d.kit_proposta.placas, 'placas'), inversor: lerKitTxt(d.kit_proposta.inversor, 'inversor') };
+    var c = (O.ficha && O.ficha.campos) || {};
+    function prop(k) { var x = c[k]; if (!x) return null; if (x.fonte === 'proposta') return x.valor; if (x.alt && x.alt.fonte === 'proposta') return x.alt.valor; return null; }
+    var mp = prop('sistema.modulo_modelo'); var mi = prop('sistema.inversor_modelo');
+    return {
+      placas: mp ? { qtd: Number(prop('sistema.modulos_qtd')) || null, modelo: String(mp), potencia_w: Number(prop('sistema.modulo_w')) || null } : null,
+      inversor: mi ? { qtd: Number(prop('sistema.inversores_qtd')) || null, modelo: String(mi) } : null,
+    };
+  }
+  /** "10 × Jinko Tiger 550 W" a partir do item estruturado (a potência só entra se o modelo ainda não a traz, como no servidor). */
+  function txtItemKit(x, ch) {
+    if (!x || !x.modelo) return '';
+    return (x.qtd ? x.qtd + ' × ' : '') + x.modelo + (ch === 'placas' && x.potencia_w && !/\d\s*w/i.test(x.modelo) ? ' ' + x.potencia_w + ' W' : '');
+  }
+  /** O texto do kit (como a api manda em `kit_vendido`) de volta em quantidade, modelo e potência. */
+  function lerKitTxt(t, ch) {
+    t = String(t || '').trim(); if (!t) return null;
+    var m = /^(\d+)\s*[×x]\s*(.+)$/i.exec(t); var r = m ? { qtd: Number(m[1]), modelo: m[2].trim() } : { qtd: null, modelo: t };
+    if (ch === 'placas') { var w = /^(.*\S)\s+(\d{2,4})\s*W$/i.exec(r.modelo); if (w) { r.modelo = w[1]; r.potencia_w = Number(w[2]); } }
+    return r;
+  }
+  /** O item como está valendo agora, para abrir o formulário: o editado, senão o da proposta, senão o texto. */
+  function kitAtual(d, ch) {
+    var vk = d.venda && d.venda.kit && d.venda.kit[ch]; if (vk) return vk;
+    var kv = d.kit_vendido || {};
+    if ((kv.faltando || []).indexOf(ch) >= 0) return null;
+    if ((kv.manual || []).indexOf(ch) < 0) { var kp = kitDaProposta(d)[ch]; if (kp && kp.qtd) return kp; }
+    return lerKitTxt(kv[ch], ch);
+  }
+  var KIT_ROT = { placas: 'Placas', inversor: 'Inversor' };
+  /** As chaves da venda que a api pede confirmação (o kit só quando a api manda `kit_vendido`; valor e pagamento só para quem vê o valor). */
+  function chavesDaVenda(d) { return (d.kit_vendido ? ['placas', 'inversor'] : []).concat(vendaDe(d).vede ? ['valor', 'pagamento'] : []); }
+  /** Abre a venda fechada no passo 1 (o Resumo manda para cá: a venda se edita num lugar só). */
+  function abrirVendaFechada(edita) {
+    O.vendaEdita = !!edita && !!(O.dados && O.dados.pode && O.dados.pode.editar_venda);
+    (O.abertos || (O.abertos = {})).venda = true;
+    irAba('p1', false); setTimeout(function () { irPara('jor-s-vendafechada'); }, 0);
+  }
+
+  /** O formulário do kit vendido (dentro do formulário da venda). `patch()` monta o `kit` do PUT só com o que mudou; `erroPot(msg)` marca a potência. */
+  function editorKit(d) {
+    var kv = d.kit_vendido || {}; var ed = kv.editado || []; var prop = kitDaProposta(d);
+    var box = el('div', 'jor-kit-ed'); var ctl = {};
+    ['placas', 'inversor'].forEach(function (ch) {
+      var rot = KIT_ROT[ch]; var base = kitAtual(d, ch) || {};
+      var it = el('div', 'jor-kit-it');
+      var t = el('div', 'jor-kit-t'); t.appendChild(el('span', '', rot)); if (ed.indexOf(ch) >= 0) t.appendChild(etq('Editado', 'auto')); it.appendChild(t);
+      var g = el('div', 'jor-kit-cps' + (ch === 'placas' ? ' tres' : ''));
+      function campo(nome, rotulo, max, num, val, ex) {
+        var i = el('input', 'jor-in'); i.type = 'text'; i.name = 'kit-' + ch + '-' + nome; i.autocomplete = 'off'; i.maxLength = max;
+        if (num) { i.inputMode = 'numeric'; i.setAttribute('pattern', '[0-9]*'); }
+        i.value = val ? String(val) : ''; if (ex) i.placeholder = ex; i.setAttribute('aria-label', rot + ': ' + rotulo.toLowerCase());
+        return i;
       }
-      g.appendChild(linhaConf(k[1], kv ? txtKit(kv[ch]) : '', !!conf(d, ch), '', exigido(ch) ? 'ob' : 'op'));
+      var q = campo('qtd', 'Quantidade', 4, true, base.qtd, '');
+      var mo = campo('modelo', 'Modelo', 120, false, base.modelo, ch === 'placas' ? 'Ex.: Jinko Tiger Neo' : 'Ex.: Growatt MIN 10000TL-X');
+      var cq = campoRot('Quantidade', q); cq.classList.add('q'); var cm = campoRot('Modelo', mo); cm.classList.add('m');
+      add(g, cq, cm);
+      var pot = null; var potMsg = null;
+      if (ch === 'placas') {
+        pot = campo('potencia', 'Potência de cada placa em watts', 4, true, base.potencia_w, 'Ex.: 550');
+        var cp = campoRot('Potência (W)', pot); cp.classList.add('p'); g.appendChild(cp);
+        potMsg = el('p', 'jor-kit-msg'); potMsg.id = 'jor-kit-pot-msg'; potMsg.setAttribute('role', 'status'); pot.setAttribute('aria-describedby', potMsg.id);
+        // Trocou o modelo: a potência de antes não vale para o modelo novo. O campo esvazia e pede a nova.
+        mo.addEventListener('input', function () {
+          var novo = mo.value.trim() !== String(base.modelo || '').trim();
+          if (novo && base.potencia_w && pot.value === String(base.potencia_w)) pot.value = '';
+          potMsg.className = 'jor-kit-msg';
+          potMsg.textContent = novo && !pot.value.trim() ? 'Modelo novo: informe a potência de cada placa.' : '';
+          marcaFalta(pot, novo && !pot.value.trim() ? 'op' : '');
+        });
+        pot.addEventListener('input', function () { if (pot.value.trim()) { potMsg.textContent = ''; marcaFalta(pot, ''); } });
+      }
+      it.appendChild(g); if (potMsg) it.appendChild(potMsg);
+      var msg = potMsg; if (!msg) { msg = el('p', 'jor-kit-msg'); msg.id = 'jor-kit-' + ch + '-msg'; msg.setAttribute('role', 'status'); it.appendChild(msg); }
+      var c = { q: q, mo: mo, pot: pot, potMsg: potMsg, msg: msg, base: base, voltar: false, ed: ed.indexOf(ch) >= 0 };
+      // Editado: a proposta aparece embaixo e dá para voltar a ela (o PUT manda `null` neste item).
+      var pt = txtItemKit(prop[ch], ch);
+      if (ed.indexOf(ch) >= 0) {
+        var vl = el('div', 'jor-kit-volta');
+        var nt = el('span', '', pt ? 'Na proposta: ' + pt : 'O item da proposta volta a valer.'); vl.appendChild(nt);
+        var bv = btn('Voltar ao da proposta', 'jor-btn-link', function () {
+          c.voltar = !c.voltar;
+          [q, mo, pot].forEach(function (x) { if (x) x.disabled = c.voltar; });
+          bv.textContent = c.voltar ? 'Manter o editado' : 'Voltar ao da proposta';
+          nt.textContent = c.voltar ? 'Ao salvar, volta a valer o da proposta' + (pt ? ': ' + pt : '') + '.' : (pt ? 'Na proposta: ' + pt : 'O item da proposta volta a valer.');
+        });
+        bv.setAttribute('aria-label', 'Voltar ' + (ch === 'placas' ? 'as placas' : 'o inversor') + ' ao da proposta');
+        vl.appendChild(bv); it.appendChild(vl);
+      }
+      ctl[ch] = c; box.appendChild(it);
     });
-    if (temDin) {
-      g.appendChild(linhaConf('Valor', V.valorC ? reais(V.valorC) : '', !!conf(d, 'valor'), '', exigido('valor') ? 'ob' : 'op'));
-      var pv = null; if (V.pgs.length) { pv = el('div', 'jor-rc-v'); txtPagamento(V.pgs).forEach(function (t) { pv.appendChild(el('span', 'jor-rc-lin', t)); }); }
-      g.appendChild(linhaConf('Pagamento', pv, !!conf(d, 'pagamento'), '', exigido('pagamento') ? 'ob' : 'op'));
+    var ultimo = null;
+    function patch() {
+      var out = {}; var tem = false; ultimo = null;
+      for (var i = 0; i < 2; i++) {
+        var ch = i ? 'inversor' : 'placas'; var c = ctl[ch]; var b = c.base;
+        if (c.voltar) { out[ch] = null; tem = true; continue; }
+        var qv = c.q.value.trim(); var mv = c.mo.value.trim(); var pv = c.pot ? c.pot.value.trim() : '';
+        var igual = qv === String(b.qtd || '') && mv === String(b.modelo || '').trim() && (!c.pot || pv === String(b.potencia_w || ''));
+        if (igual) continue;
+        // Os três campos apagados: não vira "sem kit" calado. Editado volta à proposta pelo botão; o da proposta pede o que falta.
+        if (!qv && !mv && !pv) {
+          if (!b.qtd && !b.modelo) continue;
+          marcaFalta(c.q, 'ob'); marcaFalta(c.mo, 'ob');
+          return { erro: KIT_ROT[ch] + (c.ed ? ': para voltar ao da proposta, use Voltar ao da proposta.' : ': preencha a quantidade e o modelo.'), foco: c.q };
+        }
+        var qn = Number(qv);
+        if (!/^\d+$/.test(qv) || qn < 1 || qn > 9999) { marcaFalta(c.q, 'ob'); return { erro: 'Quantidade ' + (ch === 'placas' ? 'de placas' : 'de inversores') + ': de 1 a 9999.', foco: c.q }; }
+        if (!mv) { marcaFalta(c.mo, 'ob'); return { erro: 'Diga o modelo ' + (ch === 'placas' ? 'das placas.' : 'do inversor.'), foco: c.mo }; }
+        var item = { qtd: qn, modelo: mv.slice(0, 120) };
+        if (c.pot && pv) {
+          var pn = Number(pv);
+          if (!/^\d+$/.test(pv) || pn < 1 || pn > 2000) { marcaFalta(c.pot, 'ob'); return { erro: 'Potência de cada placa: de 1 a 2000 W.', foco: c.pot }; }
+          item.potencia_w = pn;
+        }
+        out[ch] = item; tem = true;
+      }
+      ultimo = tem ? out : null;
+      return { patch: ultimo };
     }
-    g.appendChild(linhaConf('Prazo', vv && vv.prazo_prometido ? vv.prazo_prometido : '', itemOk(d, 'prazo'), '', exigido('prazo') ? 'ob' : 'op'));
-    marcaConf(g, d, (kv ? ['placas', 'inversor'] : []).concat(temDin ? ['valor', 'pagamento'] : []).concat(['prazo']), function (k) {
-      if (k === 'valor') return V.valorC > 0; if (k === 'pagamento') return V.pgs.length > 0; if (k === 'prazo') return !!(vv && vv.prazo_prometido);
-      return !!txtKit(kv && kv[k]) && !(Array.isArray(kv.faltando) && kv.faltando.indexOf(k) >= 0);
+    function erroPot(msg) { var c = ctl.placas; if (!c || !c.pot) return false; c.potMsg.className = 'jor-kit-msg jor-erro'; c.potMsg.setAttribute('role', 'alert'); c.potMsg.textContent = msg; marcaFalta(c.pot, 'ob'); c.pot.focus(); return true; }
+    /** O 400 da api com `campo` (potencia, qtd ou modelo): o recado vai para o campo certo. Sem `campo`, fica no pé do formulário. */
+    function erroCampo(campo, msg) {
+      if (campo === 'potencia') return erroPot(msg);
+      if (campo !== 'qtd' && campo !== 'modelo') return false;
+      var ch = ultimo && ultimo.inversor && !ultimo.placas ? 'inversor' : 'placas'; var c = ctl[ch];
+      var f = campo === 'qtd' ? c.q : c.mo; marcaFalta(f, 'ob');
+      c.msg.className = 'jor-kit-msg jor-erro'; c.msg.setAttribute('role', 'alert'); c.msg.textContent = msg; f.setAttribute('aria-describedby', c.msg.id); f.focus();
+      return true;
+    }
+    return { no: box, patch: patch, erroPot: erroPot, erroCampo: erroCampo };
+  }
+
+  /** Uma linha da lista da venda fechada: rótulo (com o tique de confirmado), o valor e, embaixo, a diferença da proposta. */
+  function linhaVf(rot, valor, ok, extra, falta) {
+    var r = el('div', 'jor-vf-l');
+    var dt = el('dt', '', rot); if (ok) { dt.appendChild(icone('ok')); dt.appendChild(srTxt('confirmado')); } r.appendChild(dt);
+    var dd = el('dd');
+    if (valor && typeof valor !== 'string') dd.appendChild(valor);
+    else dd.appendChild(el('span', 'jor-vf-v' + (valor ? '' : ' vazio'), valor || falta || 'Falta'));
+    (extra || []).forEach(function (x) { if (x) dd.appendChild(x); });
+    r.appendChild(dd);
+    return r;
+  }
+  function blocoVendaFechada(c, d, et) {
+    var b = secao('Venda fechada', itensPorChave(et, CHAVES_P1.venda));
+    b.id = 'jor-s-vendafechada'; b.tabIndex = -1;
+    var V = vendaDe(d); var vv = V.vv; var kv = d.kit_vendido || null;
+    var edita = !!d.pode.editar_venda && O.vendaEdita;
+    if (d.pode.editar_venda && !edita) {
+      var be = btn(vv ? 'Editar' : 'Preencher', 'jor-btn', function () { O.vendaEdita = true; desenharObra(); setTimeout(function () { var x = document.querySelector('#jor-s-vendafechada input'); if (x) x.focus(); }, 0); });
+      be.setAttribute('aria-label', (vv ? 'Editar' : 'Preencher') + ' a venda: kit, valor, pagamento e prazo'); b.firstChild.appendChild(be);
+    }
+    b.appendChild(el('p', 'jor-vf-sub', 'O que foi vendido de verdade. É isto que vai no contrato.'));
+    ligarProposta(d, et, b);
+    if (edita) {
+      var fx = el('div', 'jor-venda-form jor-vf-form');
+      formVenda(fx, d, function () { O.vendaEdita = false; carregarObra(); }, et, { kit: !!kv, cancelar: function () { O.vendaEdita = false; desenharObra(); } });
+      b.appendChild(fx); c.appendChild(b); return;
+    }
+    var card = el('div', 'jor-vf');
+    if (d.proposta) {
+      var kwp = kv && kv.kwp ? String(kv.kwp).replace('.', ',') + ' kWp' : '';
+      var pkw = d.proposta.kwp ? String(d.proposta.kwp).replace('.', ',') + ' kWp' : '';
+      var top = el('p', 'jor-vf-prop'); top.appendChild(el('span', '', 'Proposta ' + d.proposta.codigo));
+      if (kwp) { top.appendChild(el('b', '', 'Sistema de ' + kwp)); if (pkw && pkw !== kwp) top.appendChild(el('span', 'jor-vf-dif', 'na proposta, ' + pkw)); }
+      card.appendChild(top);
+    }
+    // O kit: placas e inversor, o vendido de verdade. Item editado: o selo e a proposta embaixo.
+    var dl = el('dl', 'jor-vf-kit'); var prop = kitDaProposta(d); var kitIn = {};
+    ['placas', 'inversor'].forEach(function (ch) {
+      var falta = !!(kv && Array.isArray(kv.faltando) && kv.faltando.indexOf(ch) >= 0);
+      var editado = !!(kv && (kv.editado || []).indexOf(ch) >= 0);
+      if (kv && !d.pode.editar_venda && !semEquip(d) && (falta || O.edita['kit.' + ch])) {
+        // Quem confirma mas não edita a venda: o campo de texto de antes (vai junto com o Confirmar, como `texto`).
+        var lin = el('div', 'jor-vf-in');
+        var inp = el('input', 'jor-in' + (falta ? ' jor-fx-ob' : '')); inp.type = 'text'; inp.maxLength = 120; inp.autocomplete = 'off'; inp.name = 'kit-' + ch; inp.placeholder = ch === 'placas' ? 'Ex.: 14 x Canadian 590 W' : 'Ex.: 1 x Growatt 10K'; inp.setAttribute('aria-label', KIT_ROT[ch] + ' (quantidade e marca)');
+        inp.value = O.rascunho['kit.' + ch] != null ? O.rascunho['kit.' + ch] : (falta ? '' : txtKit(kv[ch]));
+        inp.addEventListener('input', function () { O.rascunho['kit.' + ch] = inp.value; }); lin.appendChild(inp);
+        if (falta) lin.appendChild(el('small', '', 'A proposta não diz. Digite a quantidade e a marca.'));
+        else { var cn = btn('Cancelar', 'jor-btn-link', function () { delete O.edita['kit.' + ch]; delete O.rascunho['kit.' + ch]; desenharObra(); }); cn.setAttribute('aria-label', 'Cancelar a edição: ' + KIT_ROT[ch]); lin.appendChild(cn); }
+        kitIn[ch] = inp; dl.appendChild(linhaVf(KIT_ROT[ch], lin, false)); return;
+      }
+      var vt = kv && !falta ? txtKit(kv[ch]) : '';
+      var ex = [];
+      if (vt && editado) { var se = etq('Editado', 'auto'); se.title = 'Diferente da proposta: vale o que foi vendido.'; ex.push(se); }
+      var pt = (d.kit_proposta && d.kit_proposta[ch]) || txtItemKit(prop[ch], ch);
+      if (vt && editado && pt && pt !== vt) ex.push(el('span', 'jor-vf-dif', 'Na proposta: ' + pt));
+      var l = linhaVf(KIT_ROT[ch], vt, !!conf(d, ch), ex, falta ? (d.pode.editar_venda ? 'Falta. A proposta não diz: use Editar.' : 'Falta') : 'Falta');
+      if (!vt) marcaFalta(l, exigido(ch) ? 'ob' : 'op');
+      dl.appendChild(l);
     });
-    box.appendChild(g);
-    var rotK = { placas: 'placas', inversor: 'inversor', valor: 'valor', pagamento: 'forma de pagamento' };
+    card.appendChild(dl);
+    // O dinheiro e o prazo: o valor em destaque, as formas de pagamento uma por linha.
+    var dn = el('dl', 'jor-vf-din');
+    if (V.vede) {
+      var vc = null; if (V.valorC) { vc = el('span', 'jor-vf-v jor-vf-valor', reais(V.valorC)); }
+      var lv = linhaVf('Valor', vc, !!conf(d, 'valor'), vv && vv.desconto_centavos > 0 ? [el('small', 'jor-vf-dif', 'Desconto de ' + reais(vv.desconto_centavos))] : []);
+      if (!V.valorC) marcaFalta(lv, exigido('valor') ? 'ob' : 'op'); dn.appendChild(lv);
+      var pv = null; if (V.pgs.length) { pv = el('span', 'jor-vf-v jor-vf-pg'); txtPagamento(V.pgs).forEach(function (t) { pv.appendChild(el('span', 'jor-rc-lin', t)); }); }
+      var lp = linhaVf('Pagamento', pv, !!conf(d, 'pagamento')); if (!V.pgs.length) marcaFalta(lp, exigido('pagamento') ? 'ob' : 'op'); dn.appendChild(lp);
+    }
+    var temPrazo = !!(vv && vv.prazo_prometido);
+    var lz = linhaVf('Prazo', temPrazo ? vv.prazo_prometido : '', false); if (!temPrazo) marcaFalta(lz, exigido('prazo') ? 'ob' : 'op'); dn.appendChild(lz);
+    card.appendChild(dn);
+    // Confirmar: o mesmo fluxo de sempre (POST /confirmar por chave). O kit escrito à mão vai junto.
+    var chaves = chavesDaVenda(d);
     var lc = linhaConfirmar(d, et, {
-      sec: 'venda', titulo: 'Venda', compacto: true, chaves: (kv ? ['placas', 'inversor'] : []).concat(temDin ? ['valor', 'pagamento'] : []), rotulo: 'Confirmar a venda', aria: 'Confirmar a venda',
-      temValor: function (k) { if (k === 'valor') return V.valorC > 0; if (k === 'pagamento') return V.pgs.length > 0; return !!txtKit(kv && kv[k]); },
-      rotDe: function (k) { return rotK[k]; },
+      sec: 'venda', titulo: 'Venda', compacto: true, chaves: chaves, rotulo: 'Confirmar a venda', aria: 'Confirmar a venda: kit, valor e pagamento',
+      temValor: function (k) { if (k === 'valor') return V.valorC > 0; if (k === 'pagamento') return V.pgs.length > 0; return !!txtKit(kv && kv[k]) && !((kv.faltando || []).indexOf(k) >= 0); },
+      rotDe: function (k) { return { placas: 'placas', inversor: 'inversor', valor: 'valor', pagamento: 'forma de pagamento' }[k]; },
       coletar: {
         chaves: function () { return Object.keys(kitIn); },
         lista: function () {
@@ -3638,55 +4127,372 @@
       },
     });
     var acs = lc.querySelector('.jor-din-acoes');
-    if (!(vv && vv.prazo_prometido) && d.pode.editar_venda) acs.appendChild(btn('Preencher o prazo no Resumo', 'jor-btn-link', function () { O.vendaEdita = true; irResumo('jor-s-venda'); }));
-    else if (d.pode.editar_venda) acs.appendChild(btn('Editar no Resumo', 'jor-btn-link', function () { O.vendaEdita = true; irResumo('jor-s-venda'); }));
-    // Placas e inversor sempre têm Corrigir (não só o kit digitado à mão): o equipamento não trava com a homologação nem com a conta fechada.
-    if (kv && !semEquip(d)) ['placas', 'inversor'].forEach(function (ch) {
+    if (!temPrazo && d.pode.editar_venda) acs.appendChild(btn('Preencher o prazo', 'jor-btn-link', function () { O.vendaEdita = true; desenharObra(); }));
+    // Quem não edita a venda e pode mexer no equipamento corrige o kit em texto, como antes.
+    if (kv && !d.pode.editar_venda && !semEquip(d)) ['placas', 'inversor'].forEach(function (ch) {
       if (O.edita['kit.' + ch] || (kv.faltando || []).indexOf(ch) >= 0) return;
       acs.appendChild(btn('Corrigir ' + (ch === 'placas' ? 'as placas' : 'o inversor'), 'jor-btn-link', function () { O.edita['kit.' + ch] = true; desenharObra(); }));
     });
-    if (!et.concluida_em) lc.appendChild(el('p', 'jor-nota', 'Com a venda confirmada, a equipe toda recebe o aviso de venda no WhatsApp.'));
-    box.appendChild(lc);
-    return box;
+    if (!et.concluida_em && !vendaConfirmada(d)) lc.appendChild(el('p', 'jor-nota', 'Com a venda confirmada, a equipe toda recebe o aviso de venda no WhatsApp.'));
+    card.appendChild(lc);
+    b.appendChild(card);
+    c.appendChild(b);
   }
-  function corpoP2(c) {
-    var d = O.dados; var et = d.etapas[0];
-    ligarProposta(d, et, c);
-    c.appendChild(subTitulo('Conferir os dados', ajudaQ('Os dados vêm da proposta e dos documentos lidos pela IA. Para mudar um dado, edite no Resumo. Dado editado volta a pedir confirmação aqui.')));
-    var gc = el('div', 'jor-conf-g'); add(gc, cartaoConfCliente(d, et), cartaoConfVenda(d, et)); c.appendChild(gc);
-    if (tipoFin(d) === 'proprio') {
-      c.appendChild(el('div', 'jor-sep'));
-      if (window.Jornada.extras.banco) window.Jornada.extras.banco(c, d);
-      else c.appendChild(el('p', 'jor-nota', 'A proposta de banco não carregou. Atualize a página.'));
+
+  // ── Passo 1, bloco D: contrato e procuração. Duas portas: gerar na plataforma ou anexar o contrato feito fora ──────────────
+  var ROT_PAPEL = { contrato: 'Contrato', procuracao: 'Procuração', recibo: 'Recibo' };
+  var OQ_PAPEL = { contrato: 'o contrato', procuracao: 'a procuração', ambos: 'o contrato e a procuração' };
+  var TXT_DESAT = 'Desatualizado: a venda ou os dados mudaram depois de gerar';
+  /** O que a api exige para gerar contrato e procuração (a mesma trava do POST .../papel): venda e cliente confirmados. */
+  var GERAR_VENDA = ['placas', 'inversor', 'valor', 'pagamento'];
+  var GERAR_CLIENTE = ['nome', 'endereco'];
+  function vendaConfirmada(d) { return GERAR_VENDA.every(function (k) { return itemOk(d, k); }); }
+  function clienteConfirmado(d) { return GERAR_CLIENTE.every(function (k) { return itemOk(d, k); }); }
+  /** A api diz que a trava de confirmação NÃO vale para esta obra (`pode.trava_confirmacao === false`: obra antiga sem linha da jornada, onde ninguém confirma). Comparação estrita: resposta antiga, sem o campo, continua travando. */
+  function semTravaDeConfirmacao(d) { return !!d.pode && d.pode.trava_confirmacao === false; }
+  /** O que o Gerar exige de confirmação: a venda e o cliente, salvo quando a api tirou a trava. */
+  function faltaConfirmarVenda(d) { return !semTravaDeConfirmacao(d) && !vendaConfirmada(d); }
+  function faltaConfirmarCliente(d) { return !semTravaDeConfirmacao(d) && !clienteConfirmado(d); }
+  /** Por que ainda não dá para gerar o contrato e a procuração ('' = pode). Mesma regra da api, para o botão nunca prometer o que o servidor recusa. */
+  function motivoGerar(d) {
+    if (!d.pode || !d.pode.gerar_papeis) return 'Você não tem permissão para gerar os papéis.';
+    var f = [];
+    if (faltaConfirmarVenda(d)) f.push('a venda fechada');
+    if (faltaConfirmarCliente(d)) f.push('o nome e o endereço do cliente');
+    return f.length ? 'Para gerar, confirme antes ' + juntar(f) + '.' : '';
+  }
+  /** O papel guardado ficou para trás: a venda ou os dados mudaram depois de gerar (`papeis.<tipo>.desatualizado`, a api compara a base). */
+  function papelVelho(d, tipo) { var p = d && d.papeis && d.papeis[tipo]; return !!(p && p.desatualizado); }
+  function extraDe(tipo) { return tipo === 'procuracao' ? { modelo: Number(O.modeloProc || '1') } : {}; }
+  /** A mensagem ao cliente que acompanha o papel (texto do redator, 04/12/2026). `oq` só no lembrete: o contrato, a procuração ou os dois. */
+  function mensagemPapel(d, tipo, oq) {
+    var n = primeiroNome(d);
+    if (tipo === 'lembrete') {
+      return (n ? 'Olá, ' + n + ', tudo bem?' : 'Olá, tudo bem?') + '\nSó um lembrete sobre ' + oq + ' que te enviei.\nQuando puder, assine e devolva por aqui, em foto nítida ou PDF.\nQualquer dúvida, é só me chamar.';
     }
-    c.appendChild(subTitulo('Cadastro do contrato', ajudaQ('A IA lê os documentos anexados e preenche o resto do cadastro que vai no contrato e na procuração (RG, estado civil, titular da conta). Confira antes de gerar.')));
-    var llP2 = linhaLendo(d); if (llP2) c.appendChild(llP2);
-    emprestar(c, ['topo', 'acoes', 'msg', 'pn', 'pes']);
-    c.appendChild(subTitulo('Gerar os papéis'));
-    var lista = el('div', 'jor-docs-l');
-    function linhaPapel(rot, tipo, extraCtl, gerarFn) {
-      var gp = d.papeis && d.papeis[tipo];
-      var l = el('div', 'jor-papel'); var info = el('div'); info.appendChild(el('span', 'jor-doc-nome', rot));
-      if (!gp && !(d.slots && d.slots[tipo === 'contrato' ? 'contrato_assinado' : 'procuracao'])) marcaFalta(l, 'ob');   // papel_contrato e papel_procuracao da api
-      var est = el('div', 'jor-doc-est'); est.appendChild(el('span', 'st ' + (gp ? 'st-ok' : 'st-falta'), gp ? 'Gerado em ' + dataCurta(gp.gerado_em) : 'Falta gerar')); info.appendChild(est);
-      l.appendChild(info);
-      var ac = el('div', 'jor-papel-ac'); if (extraCtl) ac.appendChild(extraCtl);
-      var g = btn(gp ? 'Gerar de novo' : 'Gerar ' + rot.toLowerCase(), gp ? '' : 'jor-btn-pri', function () { gerarFn(g); });
-      g.setAttribute('aria-label', (gp ? 'Gerar de novo: ' : 'Gerar: ') + rot);
-      negar(g, d.pode.gerar_papeis ? '' : 'Você não tem permissão para gerar os papéis.'); ac.appendChild(g);
-      l.appendChild(ac); lista.appendChild(l);
+    var oi = n ? 'Olá, ' + n + '.' : 'Olá, tudo bem?';
+    if (tipo === 'ambos') return oi + '\nSeguem o contrato e a procuração do seu projeto de energia solar.\nConfira os dados do contrato com calma.\nA procuração autoriza a nossa empresa a cuidar da papelada de ligação junto à distribuidora de energia, em seu nome.\nEstando tudo certo, é só assinar os dois e me devolver por aqui, em foto nítida ou PDF.';
+    if (tipo === 'procuracao') return oi + '\nSegue a procuração do seu projeto de energia solar.\nEla autoriza a nossa empresa a cuidar da papelada de ligação junto à distribuidora de energia, em seu nome.\nÉ só assinar e me devolver por aqui, em foto nítida ou PDF.\nQualquer dúvida, estou à disposição.';
+    return oi + '\nSegue o contrato do seu projeto de energia solar.\nConfira com calma se os seus dados estão corretos.\nEstando tudo certo, é só assinar e me devolver por aqui, em foto nítida ou PDF.\nQualquer dúvida, estou à disposição.';
+  }
+  /** Enviar ao cliente: abre o WhatsApp dele com a mensagem pronta (o PDF a pessoa anexa na conversa). Sem telefone, copia o texto. */
+  function enviarPapel(d, tipo, oq) {
+    var txt = mensagemPapel(d, tipo, oq); var tel = telefoneWa(d);
+    var pdf = tipo === 'lembrete' ? '' : tipo === 'ambos' ? ' Anexe os PDFs do contrato e da procuração na conversa.' : ' Anexe o PDF ' + (tipo === 'procuracao' ? 'da procuração' : 'do contrato') + ' na conversa.';
+    if (tel) { abrirWa(tel, txt); toast('WhatsApp aberto.' + pdf); return; }
+    copiarTexto(txt).then(function (ok) { toast(ok ? 'Mensagem copiada. Cole na conversa com o cliente.' + pdf : 'Não consegui copiar. Sem telefone do cliente no cadastro.'); });
+  }
+  /** Ver e imprimir: abre a cópia GUARDADA (GET), a mesma que foi gerada e enviada. Não gera nem grava nada. */
+  function verPapel(tipo, botao) {
+    botao.disabled = true;
+    return api('/gerador/jornada-solar/obra/' + encodeURIComponent(O.card) + '/papel/' + tipo, 'GET', undefined, 20000).then(function (r) {
+      botao.disabled = false;
+      if (r.status === 200 && r.json.ok !== false && r.json.conteudo) {
+        O.papelMsg = null;
+        var sub = (tipo === 'procuracao' ? 'Gerada' : 'Gerado') + ' em ' + dataCurta(r.json.gerado_em) + (r.json.por ? ' por ' + nomeBonito(r.json.por) : '') + '.' + (r.json.desatualizado ? ' ' + TXT_DESAT + '.' : '');
+        imprimir(r.json.conteudo, r.json.formato, r.json.titulo || ROT_PAPEL[tipo], sub);
+        return { ok: true };
+      }
+      var m = r.status === 404 ? 'Esta obra não tem cópia guardada ' + (tipo === 'procuracao' ? 'da procuração' : 'do contrato') + '. Gere de novo.' : msgDe(r, 'Não consegui abrir o papel agora.');
+      O.papelMsg = { card: String(O.card), tipo: tipo, texto: m }; desenharObra();
+      return { ok: false, erro: m };
+    });
+  }
+  /** Quem pode abrir a cópia guardada: `pode.ver_papel[tipo]` da api. Sem o campo (servidor antigo), pode, como antes. */
+  function podeVerPapel(d, tipo) { var vp = d && d.pode && d.pode.ver_papel; return !(vp && typeof vp === 'object' && vp[tipo] === false); }
+  /** Gerar de novo: substitui a cópia guardada. Sempre com confirmação, porque o cliente pode já ter a anterior. */
+  function gerarDeNovo(tipo, botao) {
+    var oq = OQ_PAPEL[tipo]; var fem = tipo === 'procuracao';
+    dialogo('Gerar ' + oq + ' de novo?', function (c) {
+      c.appendChild(el('p', '', 'Isto substitui ' + oq + ' guardad' + (fem ? 'a' : 'o') + ' por um' + (fem ? 'a' : '') + ' nov' + (fem ? 'a' : 'o') + ', com os dados de agora.'));
+      c.appendChild(el('p', 'jor-nota', 'Se o cliente já recebeu a versão anterior, mande a nova e peça para assinar esta.'));
+    }, 'Gerar de novo', function () { fecharDlg(); gerarPapel(tipo, extraDe(tipo), botao); });
+  }
+  /**
+   * Uma linha de papel (contrato, procuração): o nome, a situação e as ações. Sem gerar: Gerar (desligado com o motivo escrito no topo da porta).
+   * Gerado: Ver e imprimir (a cópia guardada), Gerar de novo (com confirmação) e Enviar ao cliente (desligado se desatualizado). `resumo`: passo 2, sem gerar.
+   */
+  function linhaPapel(d, tipo, o) {
+    o = o || {};
+    var rot = ROT_PAPEL[tipo]; var fem = tipo === 'procuracao'; var gp = d.papeis && d.papeis[tipo];
+    var fora = tipo === 'contrato' && temSlot(d, 'contrato_externo') && !gp;
+    var velho = papelVelho(d, tipo);
+    var chave = 'papel_' + tipo; var avId = 'jor-pp-av-' + tipo + (o.resumo ? '-r' : '');
+    var l = el('div', 'jor-pp' + (velho ? ' velho' : ''));
+    var info = el('div', 'jor-pp-info'); info.appendChild(el('span', 'jor-doc-nome', rot));
+    var st = gp ? (velho ? etq((fem ? 'Gerada' : 'Gerado') + ' em ' + dataCurta(gp.gerado_em) + ', desatualizad' + (fem ? 'a' : 'o'), 'av') : etq((fem ? 'Gerada' : 'Gerado') + ' em ' + dataCurta(gp.gerado_em), 'ok'))
+      : fora ? etq('Feito fora, anexado', 'ok') : etqFalta('Falta gerar', exigido(chave) ? 'ob' : 'op');
+    info.appendChild(st); l.appendChild(info);
+    var ac = el('div', 'jor-pp-ac');
+    if (tipo === 'procuracao' && !o.resumo) {
+      var mod = el('select', 'jor-sel'); mod.setAttribute('aria-label', 'Modelo da procuração'); mod.name = 'modelo-procuracao';
+      [['1', 'Modelo padrão'], ['2', 'Modelo jurídico'], ['3', 'Concessionária e ANEEL']].forEach(function (x) { var op = el('option', '', x[1]); op.value = x[0]; mod.appendChild(op); });
+      mod.value = O.modeloProc || '1'; mod.addEventListener('change', function () { O.modeloProc = mod.value; });
+      ac.appendChild(mod);
     }
-    linhaPapel('Contrato', 'contrato', null, function (g) { gerarPapel('contrato', {}, g); });
-    var mod = el('select', 'jor-sel'); mod.setAttribute('aria-label', 'Modelo da procuração');
-    [['1', 'Padrão'], ['2', 'Jurídico'], ['3', 'Concessionária e ANEEL']].forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; mod.appendChild(op); });
-    linhaPapel('Procuração', 'procuracao', mod, function (g) { gerarPapel('procuracao', { modelo: Number(mod.value) }, g); });
+    if (!gp) {
+      if (o.resumo) { if (!fora) ac.appendChild(btn('Gerar no passo 1', 'jor-btn-link', function () { abrirBloco('papeis'); })); }
+      else {
+        var g = btn(fora ? 'Gerar mesmo assim' : 'Gerar ' + OQ_PAPEL[tipo], fora ? '' : 'jor-btn-pri', function () { gerarPapel(tipo, extraDe(tipo), g); });
+        g.setAttribute('aria-label', 'Gerar: ' + rot);
+        if (o.motivo) { g.disabled = true; g.setAttribute('aria-disabled', 'true'); g.title = o.motivo; g.setAttribute('aria-describedby', o.motivoId); }
+        ac.appendChild(g);
+      }
+    } else {
+      // Papel de antes da cópia guardada (`guardado: false`): não há o que ver; o caminho é gerar de novo.
+      var semCopia = gp.guardado === false;
+      var v = semCopia || !podeVerPapel(d, tipo) ? null : btn('Ver e imprimir', '', function () { verPapel(tipo, v); }); if (v) v.setAttribute('aria-label', 'Ver e imprimir ' + OQ_PAPEL[tipo] + ' guardad' + (fem ? 'a' : 'o'));
+      var en = btn('Enviar ao cliente', '', function () { enviarPapel(d, tipo); }); en.setAttribute('aria-label', 'Enviar ao cliente: ' + rot);
+      if (velho) { en.disabled = true; en.title = 'Gere de novo antes de enviar: ' + minus(TXT_DESAT) + '.'; en.setAttribute('aria-describedby', avId); }
+      if (!o.resumo) {
+        var gn = btn('Gerar de novo', velho ? 'jor-btn-pri' : 'jor-btn-link', function () { gerarDeNovo(tipo, gn); });
+        gn.setAttribute('aria-label', 'Gerar de novo: ' + rot);
+        if (o.motivo) { gn.disabled = true; gn.setAttribute('aria-disabled', 'true'); gn.title = o.motivo; gn.setAttribute('aria-describedby', o.motivoId); }
+        else if (!d.pode.gerar_papeis) negar(gn, 'Você não tem permissão para gerar os papéis.');
+        if (velho) add(ac, gn, v, en); else add(ac, v, en, gn);
+      } else add(ac, v, en);
+    }
+    l.appendChild(ac);
+    if (gp && gp.guardado === false && !velho) l.appendChild(el('p', 'jor-pp-av jor-pp-nota', 'Sem cópia guardada: ' + (fem ? 'esta procuração' : 'este contrato') + ' saiu antes de a plataforma guardar os papéis. ' + (o.resumo ? 'Gere de novo no passo 1 para ver e imprimir.' : 'Gere de novo para ver e imprimir.')));
+    if (velho) { var pv = el('p', 'jor-pp-av', TXT_DESAT + '. ' + (o.resumo ? 'Gere de novo no passo 1 antes de enviar.' : 'Gere de novo antes de enviar.')); pv.id = avId; l.appendChild(pv); }
+    var pm = O.papelMsg; if (pm && pm.card === String(O.card) && pm.tipo === tipo) { var em = el('p', 'jor-erro jor-pp-av', pm.texto); em.setAttribute('role', 'alert'); l.appendChild(em); }
+    return l;
+  }
+  /** "Enviar os dois juntos": um clique, um texto com o contrato e a procuração. Só quando os dois foram gerados e nenhum ficou desatualizado. */
+  function botaoDoisJuntos(d) {
+    var p = d.papeis || {}; if (!p.contrato || !p.procuracao) return null;
+    var b = btn('Enviar os dois juntos', '', function () { enviarPapel(d, 'ambos'); });
+    b.setAttribute('aria-label', 'Enviar ao cliente o contrato e a procuração juntos');
+    if (papelVelho(d, 'contrato') || papelVelho(d, 'procuracao')) negar(b, 'Gere de novo o papel desatualizado antes de enviar.');
+    return b;
+  }
+  /**
+   * Ainda não dá para gerar e nada saiu (04/12/2026): o bloco vira uma linha com o motivo e os atalhos.
+   * Ele abre sozinho quando a venda e o cliente forem confirmados (a tela é redesenhada a cada mudança).
+   */
+  function contratoEspera(d) {
+    var gp = d.papeis || {};
+    if (gp.contrato || gp.procuracao || temSlot(d, 'contrato_externo')) return false;
+    if (O.foraAberto || (O.faltaGerar && O.faltaGerar.card === String(O.card)) || (O.papelMsg && O.papelMsg.card === String(O.card))) return false;
+    return !!motivoGerar(d);
+  }
+  function linhaContratoEspera(b, d) {
+    var semPerm = !d.pode || !d.pode.gerar_papeis;
+    var fv = faltaConfirmarVenda(d), fc = faltaConfirmarCliente(d);
+    var txt = semPerm ? 'Você não tem permissão para gerar o contrato e a procuração.'
+      : 'Confirme ' + (fv && fc ? 'a venda e o cliente' : fv ? 'a venda fechada' : 'o nome e o endereço do cliente') + ' para gerar.';
+    var w = el('div', 'jor-pap-esp');
+    var mo = el('p', 'jor-pap-esp-t', txt); mo.id = 'jor-mot-gerar'; w.appendChild(mo);
+    var ac = el('div', 'jor-pap-esp-ac');
+    // O contrato feito fora não depende da venda confirmada: a porta continua a um toque. Ele tem preço: só quem vê o valor.
+    if (vendaDe(d).vede) ac.appendChild(btn('Tenho um contrato feito fora', 'jor-btn-link', function () { O.foraAberto = true; desenharObra(); setTimeout(function () { irPara('jor-s-papeis'); }, 0); }));
+    if (ac.firstChild) w.appendChild(ac);
+    b.appendChild(w);
+  }
+  /**
+   * Os dados do cliente no bloco do contrato (05/12/2026): uma linha com o que o contrato usa (nome e endereço) e o cadastro inteiro do quadro
+   * recolhido embaixo. Abre sozinho quando falta confirmar o nome ou o endereço (a trava do servidor, 409 `falta: ['cliente']`); o toque manda depois.
+   */
+  function dadosClienteContrato(b, d) {
+    var card = String(O.card);
+    var fg = O.faltaGerar && O.faltaGerar.card === card ? O.faltaGerar : null;
+    var fgCli = !!(fg && fg.falta.indexOf('cliente') >= 0);
+    var nOk = itemOk(d, 'nome'), eOk = itemOk(d, 'endereco');
+    var falta = fgCli || !nOk || !eOk;
+    var ab = O.cadAb || (O.cadAb = {});
+    var aberto = Object.prototype.hasOwnProperty.call(ab, card) ? !!ab[card] : falta;
+    var box = el('div', 'jor-cad' + (falta ? ' falta' : ''));
+    var bt = el('button', 'jor-cad-bt'); bt.type = 'button'; bt.setAttribute('aria-expanded', aberto ? 'true' : 'false'); bt.setAttribute('aria-controls', 'jor-cad-c');
+    var tx = el('span', 'jor-cad-tx'); var lin = el('span', 'jor-cad-l'); lin.appendChild(el('b', '', 'Dados do cliente'));
+    var stTxt = fgCli ? 'Confira o nome e o endereço' : !nOk && !eOk ? 'Falta confirmar o nome e o endereço' : !nOk ? 'Falta confirmar o nome' : !eOk ? 'Falta confirmar o endereço' : 'Nome e endereço ok';
+    if (falta) lin.appendChild(el('span', 'jor-cad-st', stTxt));
+    else { var ok = el('span', 'jor-pe-ok'); ok.appendChild(icone('ok')); ok.appendChild(document.createTextNode(stTxt)); lin.appendChild(ok); }
+    tx.appendChild(lin);
+    var vn = lerCampos(d, cfgCliente('nome')), ve = lerCampos(d, cfgCliente('endereco'));
+    var val = [vn && vn.nome, ve && enderecoTxt(ve)].filter(Boolean).join(' · ');
+    if (val) tx.appendChild(el('span', 'jor-cad-val', val));
+    add(bt, tx, el('span', 'jor-mandar-ab'));
+    var corpo = el('div', 'jor-cad-c'); corpo.id = 'jor-cad-c'; corpo.hidden = !aberto;
+    corpo.appendChild(el('p', 'jor-cad-q', 'A IA lê os documentos anexados e preenche este cadastro. O contrato e a procuração usam o nome, o CPF ou CNPJ, o endereço e a conta de luz (UC e concessionária).'));
+    // Abre e fecha no lugar, sem redesenhar: o que a pessoa digitou no cadastro continua no campo.
+    bt.addEventListener('click', function () { var a = bt.getAttribute('aria-expanded') !== 'true'; ab[card] = a; bt.setAttribute('aria-expanded', a ? 'true' : 'false'); corpo.hidden = !a; });
+    add(box, bt, corpo);
+    b.appendChild(box);
+    emprestar(corpo, ['topo', 'acoes', 'msg', 'pn', 'pes']);
+  }
+  /** O que a tela diz com o Gerar desligado depois da recusa 409. Quem não pode confirmar (o vendedor depois da etapa 1) vê a frase do servidor, que manda procurar a Giovanna ou o ADM. */
+  function textoTrava(d, fg) {
+    if (!fg) return '';
+    return d.pode && !d.pode.confirmar && fg.texto ? fg.texto : 'Confirme os dados acima primeiro.';
+  }
+  function blocoContrato(c, d, et) {
+    var b = secao('Contrato e procuração', itensPorChave(et, CHAVES_P1.papeis));
+    b.id = 'jor-s-papeis'; b.tabIndex = -1;
+    if (contratoEspera(d)) { linhaContratoEspera(b, d); c.appendChild(b); return; }
+    var ll = linhaLendo(d); if (ll) b.appendChild(ll);
+    // O cadastro do quadro (RG, estado civil, profissão...) vem recolhido (05/12/2026): o contrato só usa o nome e o endereço, e o resumo diz isso.
+    dadosClienteContrato(b, d);
+    var motivo = motivoGerar(d); var mid = 'jor-mot-gerar';
+    var portas = el('div', 'jor-portas');
+    // Porta 1: gerar aqui.
+    var p1 = el('section', 'jor-porta'); p1.setAttribute('aria-labelledby', 'jor-porta1-t');
+    var h1 = el('h4', '', 'Gerar na plataforma'); h1.id = 'jor-porta1-t'; p1.appendChild(h1);
+    p1.appendChild(el('p', 'jor-porta-d', 'Sai com o nome, o CPF ou CNPJ e o endereço do cliente, e com o valor, o pagamento, o kit e o prazo da venda fechada.'));
+    // O servidor recusou (409, 413 ou outro): a frase dele, com o caminho para o que falta.
+    var fg = O.faltaGerar && O.faltaGerar.card === String(O.card) ? O.faltaGerar : null;
+    if (fg) {
+      var ax = el('div', 'jor-porta-er'); ax.setAttribute('role', 'alert');
+      ax.appendChild(el('p', '', fg.texto));
+      var irs = el('div', 'jor-porta-er-ac');
+      if (fg.falta.indexOf('venda') >= 0) irs.appendChild(btn('Ir para a venda fechada', 'jor-btn-link', function () { irPara('jor-s-vendafechada'); }));
+      if (fg.falta.indexOf('cliente') >= 0) irs.appendChild(btn('Ir para o cliente', 'jor-btn-link', function () { irPara('jor-s-confcliente'); }));
+      if (irs.firstChild) ax.appendChild(irs);
+      p1.appendChild(ax);
+    } else if (motivo) { var mo = el('p', 'jor-motivo jor-porta-mot', motivo); mo.id = mid; p1.appendChild(mo); }
+    // Com a recusa do servidor na tela, Gerar fica desligado até a pessoa confirmar a venda ou o cliente (confirmarChave zera O.faltaGerar).
+    var trava = textoTrava(d, fg);
+    if (fg) { var mo2 = el('p', 'jor-motivo jor-porta-mot', trava); mo2.id = mid; p1.appendChild(mo2); }
+    var lp = el('div', 'jor-pp-l');
+    lp.appendChild(linhaPapel(d, 'contrato', { motivo: motivo || trava, motivoId: mid }));
+    lp.appendChild(linhaPapel(d, 'procuracao', { motivo: motivo || trava, motivoId: mid }));
     // O recibo mostra o valor: aparece quando a api mandou o valor (mesma regra do Resumo), não pela regra do Livro.
     if (d.pode.gerar_papeis && vendaDe(d).vede) {
-      var lr = el('div', 'jor-papel'); var ir2 = el('div'); ir2.appendChild(el('span', 'jor-doc-nome', 'Recibo')); var er2 = el('div', 'jor-doc-est'); er2.appendChild(el('span', 'st st-opc', 'Opcional')); ir2.appendChild(er2); lr.appendChild(ir2);
-      var ar = el('div', 'jor-papel-ac'); var br = btn('Gerar recibo', '', function () { reciboDialogo(d, br); }); ar.appendChild(br); lr.appendChild(ar); lista.appendChild(lr);
+      var lr = el('div', 'jor-pp'); var ir2 = el('div', 'jor-pp-info'); ir2.appendChild(el('span', 'jor-doc-nome', 'Recibo')); ir2.appendChild(etq('Opcional')); lr.appendChild(ir2);
+      var ar = el('div', 'jor-pp-ac'); var br = btn('Gerar recibo', '', function () { reciboDialogo(d, br); }); ar.appendChild(br); lr.appendChild(ar); lp.appendChild(lr);
     }
-    c.appendChild(lista);
-    c.appendChild(el('p', 'jor-nota', 'Assinados, eles entram no passo 3.'));
+    p1.appendChild(lp);
+    var dj = botaoDoisJuntos(d); if (dj) { var lj = el('div', 'jor-pp-dois'); lj.appendChild(dj); p1.appendChild(lj); }
+    if (d.papeis && (d.papeis.contrato || d.papeis.procuracao)) {
+      var vePdf = podeVerPapel(d, 'contrato') || podeVerPapel(d, 'procuracao');
+      p1.appendChild(el('p', 'jor-porta-d', (telefoneWa(d) ? 'Enviar ao cliente abre o WhatsApp com a mensagem.' : 'Sem telefone do cliente: Enviar ao cliente copia a mensagem.') + (vePdf ? ' Salve o PDF em Ver e imprimir e anexe na conversa.' : ' Peça o PDF a quem pode ver os papéis e anexe na conversa.')));
+    }
+    portas.appendChild(p1);
+    // Porta 2: o contrato que já foi feito fora (vários arquivos). Ele tem preço: só quem vê o valor anexa.
+    var p2 = el('section', 'jor-porta'); p2.setAttribute('aria-labelledby', 'jor-porta2-t');
+    var h2 = el('h4', '', 'Já tenho um contrato feito fora'); h2.id = 'jor-porta2-t'; p2.appendChild(h2);
+    var jaGerado = !!(d.papeis && d.papeis.contrato) && !temSlot(d, 'contrato_externo');
+    if (vendaDe(d).vede && jaGerado && !O.foraAberto) {
+      // O contrato já saiu pela plataforma: esta porta fica quieta, com a saída para o caso raro de o cliente ter assinado outro.
+      var ou = el('div', 'jor-porta-ou');
+      ou.appendChild(el('p', 'jor-porta-d', 'O contrato já foi gerado aqui. Anexe outro só se o cliente assinou um contrato feito fora.'));
+      ou.appendChild(btn('Anexar um contrato feito fora', 'jor-btn-link', function () { O.foraAberto = true; desenharObra(); }));
+      p2.appendChild(ou);
+    } else if (vendaDe(d).vede) {
+      p2.appendChild(el('p', 'jor-porta-d', 'Anexe o contrato que já foi feito. Pode ter várias páginas ou fotos.'));
+      p2.appendChild(listaVarios(d, et, { slot: 'contrato_externo', rotBase: 'Arquivo', add: 'Adicionar outro arquivo', item: null, titulo: '', cartaoVazio: true, neutro: true, uma: true }));
+      p2.appendChild(el('p', 'jor-porta-d', 'A procuração continua saindo pela plataforma.'));
+    } else p2.appendChild(el('p', 'jor-porta-d', 'Só quem vê o valor da venda anexa o contrato feito fora.'));
+    portas.appendChild(p2);
+    b.appendChild(portas);
+    c.appendChild(b);
+  }
+
+  // ── Passo 1: a ordem dos blocos (04/12/2026): A venda fechada, B documentos, C cliente, D contrato e procuração ─────────────
+  var BLOCOS_P1 = ['venda', 'documentos', 'cliente', 'papeis'];
+  /** Os itens da etapa 1 de cada bloco, na ordem da tela (o rodapé lista o que falta nesta mesma ordem). */
+  var CHAVES_P1 = {
+    venda: ['proposta', 'placas', 'inversor', 'valor', 'pagamento', 'prazo'],
+    documentos: ['financiamento', 'proposta_banco', 'documento', 'conta_luz', 'fachada', 'padrao', 'disjuntor', 'medidor', 'excedente', 'conta_excedente'],
+    cliente: ['nome', 'telefone', 'endereco', 'endereco_usina', 'email'],
+    papeis: ['papel_contrato', 'papel_procuracao'],
+  };
+  var TIT_P1 = { venda: 'Venda fechada', documentos: 'Documentos do cliente', cliente: 'Cliente', papeis: 'Contrato e procuração' };
+  var ID_P1 = { venda: 'jor-s-vendafechada', documentos: 'jor-s-documentos', cliente: 'jor-s-confcliente', papeis: 'jor-s-papeis' };
+  /** Bloco completo: todos os itens dele feitos (ou opcionais). Bloco sem item nenhum nunca conta como completo. */
+  function blocoCompleto(et, k) {
+    var its = itensPorChave(et, CHAVES_P1[k]);
+    return its.length > 0 && its.every(function (i) { return i.feito || opc(i); });
+  }
+  /** Abre um bloco do passo 1 (recolhido ou não) e leva a tela até ele. */
+  function abrirBloco(k) {
+    (O.abertos || (O.abertos = {}))[k] = true;
+    if (O.aba !== 'p1') irAba('p1', false); else desenharObra();
+    setTimeout(function () { irPara(ID_P1[k]); }, 0);
+  }
+  /** A linha-resumo de um bloco completo: o que foi decidido, numa frase. */
+  function resumoBloco(k, d) {
+    var V = vendaDe(d); var kv = d.kit_vendido || {}; var dc = d.dados_cliente || {}; var p = d.papeis || {};
+    if (k === 'venda') return [V.vede && V.valorC ? reais(V.valorC) : '', txtKit(kv.placas), 'confirmada'].filter(Boolean).join(' · ');
+    if (k === 'documentos') {
+      var fin = { nao: 'Sem financiamento', proprio: 'Financiamento próprio', financeira: 'Pela financeira' }[tipoFin(d)] || '';
+      return [fin, 'documentos e fotos recebidos'].filter(Boolean).join(' · ');
+    }
+    if (k === 'cliente') return [dc.nome || (d.card && d.card.cliente) || '', dc.telefone || ''].filter(Boolean).join(' · ');
+    var ct = p.contrato ? 'Contrato gerado em ' + dataCurta(p.contrato.gerado_em) : temSlot(d, 'contrato_externo') ? 'Contrato feito fora' : '';
+    var pr = p.procuracao ? 'procuração gerada em ' + dataCurta(p.procuracao.gerado_em) : '';
+    return [ct, pr].filter(Boolean).join(' · ');
+  }
+  function blocoRecolhido(k, d) {
+    var b = el('div', 'jor-bloco jor-rec'); b.id = ID_P1[k]; b.tabIndex = -1;
+    var bt = el('button', 'jor-rec-bt'); bt.type = 'button'; bt.setAttribute('aria-expanded', 'false');
+    var mk = el('span', 'jor-rec-ok'); mk.appendChild(icone('ok'));
+    var tx = el('span', 'jor-rec-tx'); tx.appendChild(el('b', '', TIT_P1[k])); tx.appendChild(el('span', 'jor-rec-res', resumoBloco(k, d)));
+    var ab = el('span', 'jor-rec-ab', 'Abrir');
+    add(bt, mk, tx, ab);
+    bt.setAttribute('aria-label', TIT_P1[k] + ', completo. ' + resumoBloco(k, d) + '. Abrir.');
+    bt.addEventListener('click', function () { (O.abertos || (O.abertos = {}))[k] = true; desenharObra(); setTimeout(function () { var x = document.getElementById(ID_P1[k]); if (x) x.focus({ preventScroll: true }); }, 0); });
+    b.appendChild(bt);
+    return b;
+  }
+  function blocoCliente(c, d, et) {
+    var b = secao('Cliente', itensPorChave(et, CHAVES_P1.cliente));
+    b.id = 'jor-s-confcliente'; b.tabIndex = -1;
+    b.appendChild(cartaoConfCliente(d, et, true));
+    c.appendChild(b);
+  }
+
+  // ── Passo 2: o que foi gerado ou anexado, pronto para assinar, e a venda fechada só para ler ─────────────
+  /** O que já foi entregue ao cliente e ainda não voltou assinado: o lembrete fala disso. */
+  function faltaAssinado(d) {
+    var p = d.papeis || {}; var s = d.slots || {}; var out = [];
+    if ((p.contrato || temSlot(d, 'contrato_externo')) && !s.contrato_assinado) out.push('contrato');
+    if (p.procuracao && !s.procuracao) out.push('procuracao');
+    return out;
+  }
+  function resumoParaAssinar(c, d) {
+    var box = el('section', 'jor-pronto'); box.setAttribute('aria-labelledby', 'jor-pronto-t');
+    var cab = el('div', 'jor-pronto-cab'); var h = el('h4', '', 'Para assinar'); h.id = 'jor-pronto-t'; cab.appendChild(h);
+    var gp = d.papeis || {}; var fora = temSlot(d, 'contrato_externo');
+    var velho = papelVelho(d, 'contrato') || papelVelho(d, 'procuracao');
+    cab.appendChild(velho ? etq('Desatualizado', 'av') : (gp.contrato || fora) && gp.procuracao ? etq('Pronto', 'ok') : etqFalta('Falta papel', 'ob'));
+    box.appendChild(cab);
+    var lp = el('div', 'jor-pp-l');
+    lp.appendChild(linhaPapel(d, 'contrato', { resumo: true }));
+    if (fora) {
+      var st = quadroDoCard(); var arqs = (st && st.docs && Array.isArray(st.docs.arquivos)) ? st.docs.arquivos.filter(function (a) { return a && a.slot === 'contrato_externo'; }) : [];
+      var lf = el('div', 'jor-pp'); var inf = el('div', 'jor-pp-info'); inf.appendChild(el('span', 'jor-doc-nome', 'Contrato feito fora'));
+      inf.appendChild(etq(arqs.length ? plural(arqs.length, 'arquivo', 'arquivos') : 'Anexado', 'ok')); lf.appendChild(inf);
+      var al = el('div', 'jor-pp-ac');
+      arqs.forEach(function (a, i) { var lk = linkFora(a.url, arqs.length > 1 ? 'Abrir o ' + (i + 1) : 'Abrir', 'Abrir o contrato feito fora, arquivo ' + (i + 1)); if (lk) { lk.className = 'jor-btn'; al.appendChild(lk); } });
+      if (al.firstChild) lf.appendChild(al);
+      lp.appendChild(lf);
+    }
+    lp.appendChild(linhaPapel(d, 'procuracao', { resumo: true }));
+    box.appendChild(lp);
+    // Os dois juntos e o lembrete: o que se manda ao cliente depois de gerar.
+    var ac = el('div', 'jor-pronto-ac');
+    var dj = botaoDoisJuntos(d); if (dj) ac.appendChild(dj);
+    var fa = faltaAssinado(d);
+    if (fa.length) {
+      var oq = fa.length === 2 ? OQ_PAPEL.ambos : OQ_PAPEL[fa[0]];
+      var lb = btn('Lembrar o cliente', 'jor-btn-link', function () { enviarPapel(d, 'lembrete', oq); });
+      lb.setAttribute('aria-label', 'Lembrar o cliente de devolver ' + oq + ' assinad' + (fa.length === 1 && fa[0] === 'procuracao' ? 'a' : 'o') + (fa.length === 2 ? 's' : ''));
+      if (velho) negar(lb, 'Gere de novo o papel desatualizado antes de lembrar o cliente.');
+      ac.appendChild(lb);
+    }
+    if (ac.firstChild) box.appendChild(ac);
+    // A venda fechada, só para ler: o que vai no contrato.
+    var V = vendaDe(d); var kv = d.kit_vendido || {}; var vv = V.vv;
+    var dl = el('dl', 'jor-pronto-venda');
+    function par(rot, v) { if (!v) return; var r = el('div'); r.appendChild(el('dt', '', rot)); var dd = el('dd'); if (typeof v === 'string') dd.textContent = v; else dd.appendChild(v); r.appendChild(dd); dl.appendChild(r); }
+    par('Placas', txtKit(kv.placas)); par('Inversor', txtKit(kv.inversor));
+    if (V.vede && V.valorC) par('Valor', reais(V.valorC));
+    if (V.vede && V.pgs.length) { var pg = el('span'); txtPagamento(V.pgs).forEach(function (t) { pg.appendChild(el('span', 'jor-rc-lin', t)); }); par('Pagamento', pg); }
+    if (vv && vv.prazo_prometido) par('Prazo', vv.prazo_prometido);
+    var vt = el('div', 'jor-pronto-vt'); vt.appendChild(el('span', '', 'Venda fechada'));
+    vt.appendChild(btn('Corrigir no passo 1', 'jor-btn-link', function () { abrirVendaFechada(false); }));
+    box.appendChild(vt); box.appendChild(dl);
+    c.appendChild(box);
   }
 
   // ── Itens com vários arquivos num slot só (contas do excedente e outros anexos) ──
@@ -3695,7 +4501,7 @@
     var CK_NOVA = cfg.slot + '#novo';
     var raiz = el('div');
     if (cfg.titulo) raiz.appendChild(subTitulo(cfg.titulo));
-    var grade = el('div', 'jor-fotos'); raiz.appendChild(grade);
+    var grade = el('div', 'jor-fotos' + (cfg.uma ? ' uma' : '')); raiz.appendChild(grade);
     var rodape = el('div'); raiz.appendChild(rodape);
     var esperou = false;
     var dica = (cfg.item && itemFeito(et, cfg.item)) || !!d.slots[cfg.slot];
@@ -3708,8 +4514,8 @@
       lista = lista || [];
       if (!lista.length && cfg.cartaoVazio) {
         var nv0 = cfg.item && exigido(cfg.item) ? 'ob' : 'op';
-        var c0 = el('div', 'jor-foto'); var t0 = el('div', 'jor-foto-topo'); t0.appendChild(el('span', '', cfg.rotBase + ' 1')); t0.appendChild(etqFalta(nv0 === 'op' ? 'Opcional' : 'Falta', nv0)); c0.appendChild(t0);
-        marcaFalta(c0, nv0);
+        var c0 = el('div', 'jor-foto'); var t0 = el('div', 'jor-foto-topo'); t0.appendChild(el('span', '', cfg.rotBase + ' 1')); if (!cfg.neutro) t0.appendChild(etqFalta(nv0 === 'op' ? 'Opcional' : 'Falta', nv0)); c0.appendChild(t0);
+        if (!cfg.neutro) marcaFalta(c0, nv0);
         c0.appendChild(anexo(cfg.slot, cfg.rotBase + ' 1', false, { compacto: true, ck: CK_NOVA })); grade.appendChild(c0);
         return;
       }
@@ -3814,8 +4620,16 @@
     botao.disabled = true; O.msg = '';
     return api('/gerador/jornada-solar/obra/' + encodeURIComponent(O.card) + '/papel', 'POST', pedido, 30000).then(function (r) {
       botao.disabled = false;
-      if (r.status === 200 && r.json.ok !== false) { imprimir(r.json.conteudo, r.json.formato, r.json.titulo); carregarObra(); return { ok: true }; }
+      if (r.status === 200 && r.json.ok !== false) {
+        O.faltaGerar = null; O.papelMsg = null;
+        imprimir(r.json.conteudo, r.json.formato, r.json.titulo, (tipo === 'procuracao' ? 'Gerada' : 'Gerado') + ' agora. Esta é a cópia guardada.');
+        carregarObra(); return { ok: true };
+      }
       var m = msgDe(r, 'Não consegui gerar agora.');
+      // Contrato e procuração: a frase da api fica no bloco, com o caminho para o que falta (409 traz `falta`: venda e/ou cliente). O recibo segue no aviso.
+      // Só a recusa 409 com `falta` trava o Gerar (até a venda ou o cliente fechar). Queda de rede, 500, 403 e 413 só avisam, e o botão segue valendo.
+      var falta = r.status === 409 && r.json && Array.isArray(r.json.falta) ? r.json.falta : [];
+      if (tipo !== 'recibo' && falta.length > 0) { O.faltaGerar = { card: String(O.card), tipo: tipo, texto: m, falta: falta }; if (O.cadAb) delete O.cadAb[String(O.card)]; desenharObra(); setTimeout(function () { irPara('jor-s-papeis'); }, 0); return { ok: false, erro: m }; }
       toast(m); return { ok: false, erro: m };
     });
   }
@@ -3870,7 +4684,7 @@
     });
     return blocos.join('');
   }
-  function imprimir(conteudo, formato, titulo) {
+  function imprimir(conteudo, formato, titulo, sub) {
     var antigo = document.getElementById('jor-papel'); if (antigo) antigo.remove();
     var logo = location.origin + '/gerador/logo.png';
     var html;
@@ -3885,7 +4699,7 @@
         + textoParaHtml(conteudo) + '</body></html>';
     }
     var ov = el('div', 'ep-prev-bg'); ov.id = 'jor-papel'; ov.style.display = 'flex'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', titulo);
-    var bar = el('div', 'ep-prev-bar'); bar.appendChild(el('div', 'ep-prev-tit', titulo));
+    var bar = el('div', 'ep-prev-bar'); var tt = el('div', 'ep-prev-tit', titulo); if (sub) tt.appendChild(el('span', 'jor-prev-sub', sub)); bar.appendChild(tt);
     var ac = el('div', 'ep-prev-acoes');
     var fr = document.createElement('iframe'); fr.title = titulo; fr.setAttribute('sandbox', 'allow-same-origin allow-modals');
     fr.style.cssText = 'width:100%;height:297mm;border:0;background:#fff'; fr.srcdoc = html;
@@ -3904,7 +4718,7 @@
       toast(msgDe(r, aviso || 'Não consegui agora.')); return false;
     });
   }
-  // ── Passo 6: assinaturas (contrato e procuração assinados, outros anexos e o número da obra) ─────────────────────────
+  // ── O número da obra (passo 2) ─────────────────────────
   function blocoNumero(d) {
     var b4 = el('div');
     var ne = d.numero.estado;
@@ -3927,20 +4741,23 @@
     }
     return b4;
   }
-  // ── Passo 3: assinaturas (contrato e procuração assinados, outros anexos e o número da obra) ───────────────────────
+  // ── Passo 2 (id p3): contrato e assinaturas (o que foi gerado, os assinados, outros anexos e o número da obra) ───────────────────────
   function corpoP3(c) {
     var d = O.dados; var et = d.etapas[1];
+    // Chega pronto (04/12/2026): o que foi gerado ou anexado no passo 1, com Ver e imprimir e Enviar ao cliente, e a venda fechada para ler.
+    resumoParaAssinar(c, d);
+    var sa = subTitulo('Devolvidos assinados'); sa.id = 'jor-s-assinados'; sa.tabIndex = -1; c.appendChild(sa);
     var gs = el('div', 'jor-fotos');
     gs.appendChild(cartaoAnexo(d, et, 'contrato_assinado', 'Contrato assinado', 'contrato_assinado'));
     gs.appendChild(cartaoAnexo(d, et, 'procuracao', 'Procuração assinada', 'procuracao'));
     c.appendChild(gs);
-    c.appendChild(el('p', 'jor-nota', 'O contrato assinado fica arquivado aqui. Só a procuração segue para a homologação.'));
+    c.appendChild(el('p', 'jor-nota', 'O contrato assinado fica arquivado aqui. Só a procuração segue para a homologação.' + (temSlot(d, 'contrato_externo') ? ' O contrato feito fora, depois de assinado, também entra aqui.' : '')));
     if (d.numero && d.numero.estado !== 'tem') { c.appendChild(subTitulo('Número da obra', etq('Automático', 'auto'))); c.appendChild(blocoNumero(d)); }
     c.appendChild(subTitulo('Outros anexos', etq('Opcional')));
     c.appendChild(listaVarios(d, et, { slot: 'outros', rotBase: 'Anexo', add: 'Adicionar anexo', item: null, titulo: '', cartaoVazio: false }));
   }
 
-  // ── Passo 4: vistoria (o formulário de jornada-obra.js, com os chips; o passo já diz o título) ───────────────────
+  // ── Passo 3 (id p4): vistoria (o formulário de jornada-obra.js, com os chips; o passo já diz o título) ───────────────────
   function corpoP4(c) {
     var d = O.dados;
     var w = el('div'); w.id = 'jor-s-vistoria'; c.appendChild(w);
@@ -3948,7 +4765,7 @@
     window.Jornada.extras.vistoria(w, d);
   }
 
-  // ── Passo 5: homologação ──────────────────────────────────────────────────────────────────────────────────────
+  // ── Passo 4 (id p5): homologação ──────────────────────────────────────────────────────────────────────────────────────
   function corpoP5(c) {
     var d = O.dados; var et = d.etapas[2];
     // Com cartão no Trello a api manda `trello_homolog`; sem cartão ele é null (ou nem vem) e a tela pede os anexos à mão.

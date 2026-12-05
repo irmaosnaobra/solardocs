@@ -12,6 +12,8 @@ import { AJUSTES_PADRAO } from '../services/gerador/jornadaDinheiro';
 // para a assinatura ser provada como em produção.
 
 const h = vi.hoisted(() => ({
+  /** Força `podeVerValorDaObra` a negar (nenhum papel real chega aqui: vendedor, Giovanna e ADM sempre veem o valor). */
+  semValor: false,
   usuarios: {} as Record<string, string>,
   agendamentos: [] as Array<Record<string, any>>,
   propostas: [] as Array<Record<string, any>>,
@@ -129,6 +131,10 @@ vi.mock('../utils/supabase', () => ({
     },
   },
 }));
+vi.mock('../services/gerador/jornadaDinheiro', async (orig) => {
+  const real = await orig<typeof import('../services/gerador/jornadaDinheiro')>();
+  return { ...real, podeVerValorDaObra: (...a: Parameters<typeof real.podeVerValorDaObra>) => (h.semValor ? false : real.podeVerValorDaObra(...a)) };
+});
 vi.mock('../services/gerador/cadastroVendaBanco', async (orig) => ({
   ...(await orig<typeof import('../services/gerador/cadastroVendaBanco')>()),
   lerJsonBruto: async (c: string) => (h.priv.has(c) ? JSON.parse(h.priv.get(c) as string) : null),
@@ -198,7 +204,7 @@ vi.mock('../services/gerador/docsClienteBanco', async (orig) => ({
 
 import { mountVendaSolar } from '../routes/geradorVendaSolar';
 import { mountClientesDocs } from '../routes/geradorClientesDocs';
-import { mountJornadaSolar, concluirEtapa3PeloTrello } from '../routes/geradorJornadaSolar';
+import { mountJornadaSolar, concluirEtapa3PeloTrello, camposDoContratoDaObra } from '../routes/geradorJornadaSolar';
 import { homologarObra } from '../routes/geradorJornadaHomolog';
 import { alocarCodigoSolar } from '../services/gerador/vendaSolarCodigo';
 import { assinarJornada, normalizarJornada, reiniciarLogsDaJornada } from '../services/gerador/jornadaSolarBanco';
@@ -254,6 +260,13 @@ const estadoGravado = (id: number): EstadoJornada | null => {
   return l ? normalizarJornada(id, l.value) : null;
 };
 const concluida1 = (e: EstadoJornada): void => { e.etapas[1].concluida_em = AGORA; e.etapas[1].concluida_por = 'nilce'; e.etapas[2].aberta_em = AGORA; };
+/** A trava do servidor (04/12/2026): contrato e procuração só saem com a venda e o cliente CONFIRMADOS. Confirma o que o papel exige (nome, endereço, placas, inversor, valor, pagamento). */
+const confirmarVenda = async (auth: string = GIOVANNA, card = 304): Promise<void> => {
+  for (const chave of ['nome', 'endereco', 'placas', 'inversor', 'valor', 'pagamento']) {
+    const r = await post(`/jornada-solar/obra/${card}/confirmar`, { chave, confirmar: true, ...(chave === 'placas' || chave === 'inversor' ? { texto: '14 x Canadian 590 W' } : {}) }, auth);
+    expect(r.status, `confirmar ${chave}: ${JSON.stringify(r.body)}`).toBe(200);
+  }
+};
 const obraPlanilha = (o: Record<string, unknown>) => ({
   codigo: '#0066', cliente: 'Joana Lima', homologacao: '', consultor: 'Thiago', origem: '', valorVenda: 0, recebidoReal: 0, recebimento: '', liberadoTxt: '', depoimentoTxt: '',
   telefone: '', endereco: '', cidade: 'Araguari', uf: 'MG', entregaMaterial: '', previsaoMontagem: '', inicioInstalacao: '', fimInstalacao: '', qtdPlaca: '', modeloPlaca: '',
@@ -277,6 +290,7 @@ beforeEach(() => {
     { codigo: 'P1', cliente_nome: 'Cliente Inventado', cliente_cidade: 'Uberlândia', consultor_nome: 'Nilce', kwp: 8.25, created_at: '2026-10-25T10:00:00.000Z', tipo: 'solar', vendido: false, tel: '34999990001', tel2: null, qtd_placas: 14, inversor: 'Growatt 10K', qtd_inversor: 1, dados: { tab: { mod: 'Canadian CS7N', pot: 590 } } },
     { codigo: 'P2', cliente_nome: 'Cliente Inventado', cliente_cidade: 'Uberlândia', consultor_nome: 'Carla', kwp: 5, created_at: '2026-10-25T10:00:00.000Z', tipo: 'solar', vendido: false, tel: '34999990001', tel2: null, dados: {} },
   ];
+  h.semValor = false;
   h.linhas = new Map(); h.priv = new Map(); h.cad = {}; h.obrasPlanilha = []; h.planilhaCai = false; h.tique = 0; h.fetchs = 0; h.disparos = []; h.relatorios = []; h.relatorioFalha = null; h.fontes = {}; h.docs = {}; h.leitura.chamadas = []; h.lerTudo = { resultado: { acao: 'ok', preenchidos: ['rg_ie'], ignorados: 1 }, chamadas: [] };
   h.aloc.chamadas = []; h.aloc.resultado = { ok: true, acao: 'criou', codigo: '#0070' };
   process.env.VINCULO_SOLAR_SECRET = 'segredo-de-teste';
@@ -652,7 +666,7 @@ describe('papéis da SolarDoc', () => {
     h.priv.set('vendasolar/304.jornada.json', JSON.stringify({ v: 1, venda: { valor_centavos: 3890000, pagamento: [{ forma: 'pix', valor_centavos: 3890000, obs: '' }], desconto_centavos: null, prazo_prometido: 'x', nota: '', kit_confirmado: true, combinado_por: 'nilce', combinado_em: AGORA, editado: [] }, cancelamento: null, descancelamentos: [] }));
   };
   it('o contrato sai em html com AIOROS LTDA e o contratante, sem script, e o emitente é forçado mesmo com empresa.nome no corpo', async () => {
-    semear(304, concluida1); cadastroOk();
+    semear(304, concluida1); cadastroOk(); await confirmarVenda();
     const x = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato', empresa: { nome: 'Outra Empresa', cnpj: '00.000.000/0001-00', cidade: 'Uberlândia', engenheiro_nome: 'Eng Teste' } }, GIOVANNA);
     expect(x.status).toBe(200);
     expect(x.body.formato).toBe('html');
@@ -663,7 +677,7 @@ describe('papéis da SolarDoc', () => {
     expect(estadoGravado(304)!.etapas[2].papeis.contrato).toMatchObject({ por: 'giovanna' });
   });
   it('a procuração com homologacao_mesmo outra_pessoa sai com o tuc_nome; o recibo sai em texto com o pagamento; sem CPF dá 409 cadastro', async () => {
-    semear(304, concluida1); cadastroOk();
+    semear(304, concluida1); cadastroOk(); await confirmarVenda();
     h.cad.homologacao_mesmo = 'outra_pessoa'; h.cad.tuc_nome = 'Titular Diferente da Silva'; h.cad.tuc_cpf_cnpj = '11144477735';
     const p = await post('/jornada-solar/obra/304/papel', { tipo: 'procuracao', modelo: 1 }, GIOVANNA);
     expect(p.status).toBe(200);
@@ -677,6 +691,100 @@ describe('papéis da SolarDoc', () => {
     expect(sem.status).toBe(409);
     expect(sem.body).toMatchObject({ precisa: 'cadastro' });
     expect((await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, DIEGO)).status).toBe(403);
+  });
+  it('409 de venda não confirmada: quem não confirma (vendedor depois da etapa 1) é mandado à Giovanna ou ao ADM; quem confirma leva o texto de sempre; `falta` é igual', async () => {
+    semear(304, concluida1); cadastroOk();   // etapa 1 concluída e a venda NÃO confirmada
+    const vend = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' });   // Nilce gera, mas já não confirma
+    expect(vend.status).toBe(409);
+    expect(vend.body.falta).toContain('venda');
+    expect(vend.body.erro).toBe('A venda precisa ser confirmada de novo. Peça à Giovanna ou ao ADM.');
+    expect(vend.body.error).toBe(vend.body.erro);
+    const giov = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);   // Giovanna confirma: texto atual
+    expect(giov.status).toBe(409);
+    expect(giov.body.falta).toEqual(vend.body.falta);
+    expect(giov.body.erro).toMatch(/^Confirme os dados da venda/);
+  });
+  it('409 do vendedor com só o cliente faltando: a mensagem também manda pedir à Giovanna ou ao ADM; Giovanna recebe o pedido de confirmar o cliente', async () => {
+    semear(304, concluida1); cadastroOk();
+    for (const chave of ['placas', 'inversor', 'valor', 'pagamento']) {
+      expect((await post('/jornada-solar/obra/304/confirmar', { chave, confirmar: true, ...(chave === 'placas' || chave === 'inversor' ? { texto: '14 x Canadian 590 W' } : {}) }, GIOVANNA)).status).toBe(200);
+    }
+    const vend = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' });   // Nilce: só falta o cliente, e ela não confirma
+    expect(vend.status).toBe(409);
+    expect(vend.body.falta).toEqual(['cliente']);
+    expect(vend.body.erro).toBe('O nome e o endereço do cliente precisam ser confirmados. Peça à Giovanna ou ao ADM.');
+    expect(vend.body.error).toBe(vend.body.erro);
+    const giov = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);
+    expect(giov.status).toBe(409);
+    expect(giov.body.falta).toEqual(['cliente']);
+    expect(giov.body.erro).toBe('Confirme o nome e o endereço do cliente antes de gerar o papel.');
+  });
+  it('obra antiga sem estado da jornada (só deduzida): o ADM refaz o contrato (a trava de confirmação não vale sem estado), e o vendedor não ganha o poder de confirmar', async () => {
+    cadastroOk();
+    const { assinarLigacao } = await import('../services/gerador/vendaSolarHub');
+    const lig = { proposta: null, venda: '#0057', por: 'nilce', em: AGORA };
+    h.linhas.set('venda_solar:304', { updated_at: 'v', value: { ...lig, sig: assinarLigacao(304, lig) } });
+    h.obrasPlanilha = [obraPlanilha({ codigo: '#0057', consultor: 'Nilce' })];
+    expect(estadoGravado(304)).toBeNull();
+    const o = await obra(304, THIAGO);
+    expect(o.body.trilho).toBe('deduzida');
+    expect(o.body.pode).toMatchObject({ gerar_papeis: true, confirmar: false });
+    expect((await obra(304, NILCE)).body.pode.confirmar).toBe(false);
+    expect((await post('/jornada-solar/obra/304/confirmar', { chave: 'nome', confirmar: true }, NILCE)).status).toBe(403);
+    const x = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, THIAGO);
+    expect(x.status, JSON.stringify(x.body)).toBe(200);
+    expect(x.body.conteudo).toContain('Marcos Andrade');
+    // A primeira geração gravou o estado (etapa 1 concluída): dali em diante vale a trava, o ADM passa a poder confirmar e refaz o contrato; o vendedor segue sem poder.
+    const nova = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, THIAGO);
+    expect(nova.status).toBe(409);
+    expect(nova.body.falta).toEqual(['venda', 'cliente']);
+    expect((await obra(304, THIAGO)).body.pode.confirmar).toBe(true);
+    expect((await obra(304, NILCE)).body.pode.confirmar).toBe(false);
+    await confirmarVenda(THIAGO);
+    expect((await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, THIAGO)).status).toBe(200);
+  });
+  it('`pode.trava_confirmacao`: false só quando a linha da jornada NÃO existe (o ADM gera, sem 409); com estado vale true; linha existente com estado inválido continua travando (409)', async () => {
+    cadastroOk();
+    const { assinarLigacao } = await import('../services/gerador/vendaSolarHub');
+    const lig = { proposta: null, venda: '#0057', por: 'nilce', em: AGORA };
+    h.linhas.set('venda_solar:304', { updated_at: 'v', value: { ...lig, sig: assinarLigacao(304, lig) } });
+    h.obrasPlanilha = [obraPlanilha({ codigo: '#0057', consultor: 'Nilce' })];
+    // sem linha da jornada: a trava não vale e o ADM gera o contrato
+    expect(h.linhas.has('jornada_solar:304')).toBe(false);
+    expect((await obra(304, THIAGO)).body.pode.trava_confirmacao).toBe(false);
+    expect((await obra(304, NILCE)).body.pode.trava_confirmacao).toBe(false);
+    // linha existente com a assinatura inválida: estado nulo, mas a trava segue ligada
+    h.linhas.set('jornada_solar:304', { updated_at: 'j0', value: { qualquer: 'coisa', sig: 'assinatura-invalida' } });
+    const inv = await obra(304, THIAGO);
+    expect(inv.body.pode.trava_confirmacao).toBe(true);
+    const bloqueado = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, THIAGO);
+    expect(bloqueado.status, JSON.stringify(bloqueado.body)).toBe(409);
+    expect(bloqueado.body.falta).toEqual(['venda', 'cliente']);
+    // sem a linha de novo: o ADM gera
+    h.linhas.delete('jornada_solar:304');
+    const livre = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, THIAGO);
+    expect(livre.status, JSON.stringify(livre.body)).toBe(200);
+  });
+  it('`pode.trava_confirmacao` é true na obra com estado gravado', async () => {
+    semear(304);
+    expect((await obra(304, GIOVANNA)).body.pode.trava_confirmacao).toBe(true);
+    expect((await obra(304, NILCE)).body.pode.trava_confirmacao).toBe(true);
+  });
+  it('POST /papel só devolve o conteúdo a quem o GET abriria: sem direito de ver o valor, 403 igual ao do GET e nada é gerado nem guardado', async () => {
+    semear(304, concluida1); cadastroOk(); await confirmarVenda();
+    h.semValor = true;
+    const x = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);
+    const g = await get('/jornada-solar/obra/304/papel/contrato', GIOVANNA);
+    expect(x.status).toBe(403);
+    expect(x.status).toBe(g.status);
+    expect(x.body.erro).toBe(g.body.erro);
+    expect(x.body.conteudo).toBeUndefined();
+    expect(estadoGravado(304)!.etapas[2].papeis.contrato).toBeNull();
+    expect((await post('/jornada-solar/obra/304/papel', { tipo: 'procuracao', modelo: 1 }, GIOVANNA)).status).toBe(200);   // a procuração não leva dinheiro
+    h.semValor = false;
+    const ok = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);
+    expect(ok.status).toBe(200);
+    expect(ok.body.conteudo).toContain('Marcos Andrade');
   });
 });
 
@@ -720,7 +828,7 @@ describe('fases 1 a 3 (18/11/2026): permissões e o Trello automático', () => {
     concluida1(e); e.etapas[2].concluida_em = AGORA; e.etapas[2].concluida_por = 'giovanna'; e.etapas[3].aberta_em = AGORA;
   };
   it('gerar_papeis vale com a etapa 1 ABERTA (o vendedor gera o contrato antes de concluir) e continua recusando quem não pode, cancelada e conta fechada', async () => {
-    semear(304); cadastroBase();
+    semear(304); cadastroBase(); await confirmarVenda();
     const aberta = await obra(304);
     expect(aberta.body.pode.gerar_papeis).toBe(true);
     const x = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' });
@@ -899,11 +1007,11 @@ describe('fases 1 a 3 (18/11/2026): permissões e o Trello automático', () => {
     expect(r.body.etapas[0].nome).toBe('Venda');
     expect(r.body.etapas[0].itens.map((i: any) => i.chave)).not.toContain('contrato_assinado');
     expect(r.body.etapas[1].itens.slice(0, 2).map((i: any) => [i.bloco, i.chave])).toEqual([['anexos', 'contrato_assinado'], ['anexos', 'procuracao']]);
-    expect(r.body.kit_vendido).toEqual({ placas: '', inversor: '', kwp: null, faltando: ['placas', 'inversor'], manual: [] });   // sem proposta ligada
+    expect(r.body.kit_vendido).toEqual({ placas: '', inversor: '', kwp: null, faltando: ['placas', 'inversor'], manual: [], editado: [] });   // sem proposta ligada
     const { assinarLigacao } = await import('../services/gerador/vendaSolarHub');
     const lig = { proposta: 'P1', venda: null, por: 'nilce', em: AGORA };
     h.linhas.set('venda_solar:304', { updated_at: 'v', value: { ...lig, sig: assinarLigacao(304, lig) } });
-    expect((await obra(304, GIOVANNA)).body.kit_vendido).toEqual({ placas: '14 × Canadian CS7N 590 W', inversor: '1 × Growatt 10K', kwp: 8.26, faltando: [], manual: [] });
+    expect((await obra(304, GIOVANNA)).body.kit_vendido).toEqual({ placas: '14 × Canadian CS7N 590 W', inversor: '1 × Growatt 10K', kwp: 8.26, faltando: [], manual: [], editado: [] });
     expect(r.body.etapas[1].nome).toBe('Assinaturas e vistoria');
     expect(r.body.etapas[1].curto).toBe('Assinaturas');
     expect(r.body.etapas[2].itens.slice(0, 3).map((i: any) => i.chave)).toEqual(['datasheet_modulo', 'datasheet_inversor', 'kmz']);
@@ -1004,7 +1112,7 @@ describe('Fase 1 (versão final): confirmar, pedidos, financiamento, vistoria e 
     p1.dados = {};   // sem marca da placa e sem potência
     p1.inversor = null;   // sem inversor
     const sem = await obra(304);
-    expect(sem.body.kit_vendido).toEqual({ placas: '14', inversor: '1', kwp: null, faltando: ['placas', 'inversor'], manual: [] });
+    expect(sem.body.kit_vendido).toEqual({ placas: '14', inversor: '1', kwp: null, faltando: ['placas', 'inversor'], manual: [], editado: [] });
     // sem dado e sem texto: não dá para confirmar
     expect((await confirmar('placas')).status).toBe(409);
     expect((await confirmar('inversor')).status).toBe(409);
@@ -1929,5 +2037,658 @@ describe('a Giovanna age em todas as etapas de qualquer obra (04/12/2026)', () =
     expect(donosDaEtapa(2, 'nilce')).toEqual(['giovanna']);
     expect(donosDaEtapa(3, 'nilce')).toEqual(['thiago']);
     expect(donosDaEtapa(1, 'nilce')).toEqual(['nilce']);
+  });
+});
+
+describe('venda real (etapa 1): kit editado, confirmação, contrato e contrato feito fora da plataforma', () => {
+  const liga = async (): Promise<void> => {
+    const { assinarLigacao } = await import('../services/gerador/vendaSolarHub');
+    const lig = { proposta: 'P1', venda: null, por: 'nilce', em: AGORA };
+    h.linhas.set('venda_solar:304', { updated_at: 'v', value: { ...lig, sig: assinarLigacao(304, lig) } });
+  };
+  const VENDA = { valor_centavos: 3890000, pagamento: [{ forma: 'pix', valor_centavos: 3890000, obs: '' }], prazo_prometido: 'x' };
+  const KIT = { placas: { qtd: 10, modelo: 'Jinko Tiger', potencia_w: 550 }, inversor: { qtd: 2, modelo: 'SAJ 5K' } };
+  const gravada = () => JSON.parse(h.priv.get('vendasolar/304.jornada.json')!).venda;
+  const item = (corpo: any, etapa: number, chave: string) => corpo.etapas[etapa - 1].itens.find((i: any) => i.chave === chave);
+  const cadastro = () => { h.cad = { nome: 'Marcos Andrade', cpf_cnpj: '52998224725', endereco: 'Rua A, 10', bairro: 'Centro', cidade: 'Uberlândia', uf: 'MG', unidade_consumidora: '3012345678', endereco_ponto: 'Rua A, 10' }; };
+
+  it('(a) PUT com `kit` válido grava; o GET devolve venda.kit cru e kit_vendido com `editado`; a edição entra no histórico com quem e quando', async () => {
+    semear(304); await liga();
+    expect((await put('/jornada-solar/obra/304/venda', VENDA)).status).toBe(200);
+    expect(gravada().kit).toBeUndefined();   // sem `kit` no corpo e nada gravado: a chave nem existe
+    const ok = await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT });
+    expect(ok.status).toBe(200);
+    expect(ok.body.venda.kit).toEqual(KIT);
+    expect(gravada().kit).toEqual(KIT);
+    const g = await obra(304);
+    expect(g.body.venda.kit).toEqual(KIT);
+    expect(g.body.kit_vendido).toEqual({ placas: '10 × Jinko Tiger 550 W', inversor: '2 × SAJ 5K', kwp: 5.5, faltando: [], manual: [], editado: ['placas', 'inversor'] });
+    expect(gravada().editado.at(-1)).toEqual({ em: AGORA, por: 'nilce', campos: ['placas', 'inversor'] });
+    // só o inversor muda: só ele aparece no histórico
+    await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { inversor: { qtd: 3, modelo: 'SAJ 5K' } } });
+    expect(gravada().editado.at(-1).campos).toEqual(['inversor']);
+    expect(gravada().kit).toEqual({ placas: KIT.placas, inversor: { qtd: 3, modelo: 'SAJ 5K' } });
+  });
+  it('(a2) o kit não é dinheiro: quem não vê o valor da obra também recebe `venda.kit`, sem o valor', async () => {
+    semear(304); await liga();
+    await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT });
+    await fecharDinheiro();
+    const sem = await obra(304, DIEGO);
+    expect(sem.status).toBe(200);
+    expect(sem.body.venda.kit).toEqual(KIT);
+    expect(sem.body.venda.valor_centavos).toBeUndefined();
+  });
+  it('(b) kit inválido dá 400 e não grava nada: quantidade 0, modelo vazio, potência absurda, chave desconhecida, `kit` que não é objeto', async () => {
+    semear(304); await liga();
+    expect((await put('/jornada-solar/obra/304/venda', VENDA)).status).toBe(200);
+    const antes = h.priv.get('vendasolar/304.jornada.json');
+    const ruins: unknown[] = [
+      { placas: { qtd: 0, modelo: 'x' } }, { placas: { qtd: 10, modelo: '' } }, { placas: { qtd: 10, modelo: 'x', potencia_w: 5000 } },
+      { inversor: { qtd: 10000, modelo: 'x' } }, { inversor: { qtd: 1, modelo: 'x'.repeat(121) } }, { placas: { qtd: 1, modelo: 'x', cor: 'azul' } }, { telhado: 1 }, null, 'x', [],
+    ];
+    for (const kit of ruins) {
+      const r = await put('/jornada-solar/obra/304/venda', { ...VENDA, kit });
+      expect(r.status, JSON.stringify(kit)).toBe(400);
+    }
+    expect(h.priv.get('vendasolar/304.jornada.json')).toBe(antes);
+  });
+  it('(c) `placas: null` remove só o override das placas (volta a valer a proposta); `inversor: null` tira a chave `kit`', async () => {
+    semear(304); await liga();
+    await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT });
+    const a = await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: null } });
+    expect(a.status).toBe(200);
+    expect(gravada().kit).toEqual({ inversor: KIT.inversor });
+    expect((await obra(304)).body.kit_vendido).toMatchObject({ placas: '14 × Canadian CS7N 590 W', inversor: '2 × SAJ 5K', editado: ['inversor'] });
+    expect(gravada().editado.at(-1).campos).toEqual(['placas']);
+    await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { inversor: null } });
+    expect(Object.keys(gravada())).not.toContain('kit');
+    expect((await obra(304)).body.kit_vendido).toMatchObject({ placas: '14 × Canadian CS7N 590 W', inversor: '1 × Growatt 10K', editado: [] });
+  });
+  it('(d) PUT sem `kit` (o front antigo) preserva o override gravado', async () => {
+    semear(304); await liga();
+    await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT });
+    const r = await put('/jornada-solar/obra/304/venda', { ...VENDA, prazo_prometido: 'y' });
+    expect(r.status).toBe(200);
+    expect(gravada()).toMatchObject({ prazo_prometido: 'y', kit: KIT });
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, prazo_prometido: 'y', kit: {} })).status).toBe(200);   // `{}` também não mexe
+    expect(gravada().kit).toEqual(KIT);
+    expect(gravada().editado.at(-1).campos).toEqual(['prazo']);
+  });
+  it('(f) editar o kit invalida a confirmação de placas e inversor só do item editado; tirar a edição faz a confirmação antiga voltar', async () => {
+    semear(304); await liga();
+    await put('/jornada-solar/obra/304/venda', VENDA);
+    expect((await post('/jornada-solar/obra/304/confirmar', { chave: 'placas', confirmar: true })).status).toBe(200);
+    expect((await post('/jornada-solar/obra/304/confirmar', { chave: 'inversor', confirmar: true })).status).toBe(200);
+    let g = await obra(304);
+    expect(Object.keys(g.body.confirmados)).toEqual(expect.arrayContaining(['placas', 'inversor']));
+    expect(item(g.body, 1, 'placas').feito).toBe(true);
+    await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: KIT.placas } });
+    g = await obra(304);
+    expect(g.body.confirmados.placas).toBeUndefined();
+    expect(g.body.confirmados.inversor).toBeDefined();
+    expect(item(g.body, 1, 'placas').feito).toBe(false);
+    // tirar a edição antes de confirmar de novo: a confirmação antiga (do valor da proposta) volta a bater
+    await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: null } });
+    expect(item((await obra(304)).body, 1, 'placas').feito).toBe(true);
+    await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: KIT.placas } });
+    // confirmar o valor editado fecha o item; editar de novo abre outra vez
+    expect((await post('/jornada-solar/obra/304/confirmar', { chave: 'placas', confirmar: true })).status).toBe(200);
+    expect(item((await obra(304)).body, 1, 'placas').feito).toBe(true);
+    await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: { qtd: 11, modelo: 'Jinko Tiger', potencia_w: 550 } } });
+    expect(item((await obra(304)).body, 1, 'placas').feito).toBe(false);
+    await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: null } });
+    expect(item((await obra(304)).body, 1, 'placas').feito).toBe(false);   // a confirmação do valor editado substituiu a antiga: sem edição, o valor da proposta pede de novo
+  });
+  it('(g) o contrato sai com o kit EDITADO (campos e texto gerado); sem edição a saída é idêntica à de sempre', async () => {
+    const proposta = { qtd_placas: 14, inversor: 'Growatt 10K', qtd_inversor: 1, dados: { tab: { mod: 'Canadian CS7N', pot: 590 } } } as never;
+    const v = (k: string): string => (k === 'endereco_ponto' ? 'Rua A, 10' : '');
+    const base = { valor_centavos: 3890000, pagamento: [{ forma: 'pix' as const, valor_centavos: 3890000, obs: '' }], desconto_centavos: null, prazo_prometido: 'x', nota: '', kit_confirmado: false, combinado_por: 'nilce', combinado_em: AGORA, editado: [] };
+    const sem = camposDoContratoDaObra({ proposta }, v, base);
+    expect(sem).toMatchObject({ potencia_kwp: '8,26', quantidade_modulos: '14', marca_modulos: 'Canadian CS7N', quantidade_inversores: '1', marca_inversor: 'Growatt 10K', valor_total: '38.900,00' });
+    expect(camposDoContratoDaObra({ proposta }, v, null)).toMatchObject({ quantidade_modulos: '14', marca_modulos: 'Canadian CS7N' });
+    expect(camposDoContratoDaObra({ proposta }, v, { ...base, kit: undefined })).toEqual(sem);
+    const com = camposDoContratoDaObra({ proposta }, v, { ...base, kit: KIT });
+    expect(com).toMatchObject({ potencia_kwp: '5,5', quantidade_modulos: '10', marca_modulos: 'Jinko Tiger', quantidade_inversores: '2', marca_inversor: 'SAJ 5K' });
+    expect({ ...com, potencia_kwp: sem.potencia_kwp, quantidade_modulos: sem.quantidade_modulos, marca_modulos: sem.marca_modulos, quantidade_inversores: sem.quantidade_inversores, marca_inversor: sem.marca_inversor }).toEqual(sem);   // o resto não muda
+    // só o inversor editado: as placas e o kWp seguem os da proposta
+    expect(camposDoContratoDaObra({ proposta }, v, { ...base, kit: { inversor: KIT.inversor } })).toMatchObject({ potencia_kwp: '8,26', quantidade_modulos: '14', marca_modulos: 'Canadian CS7N', quantidade_inversores: '2', marca_inversor: 'SAJ 5K' });
+    // placas de outro modelo sem potência informada: o kWp fica em branco (nunca o da proposta)
+    expect(camposDoContratoDaObra({ proposta }, v, { ...base, kit: { placas: { qtd: 10, modelo: 'Outra Marca' } } }).potencia_kwp).toBe('');
+    // sem proposta, o kit editado basta
+    expect(camposDoContratoDaObra({ proposta: null }, v, { ...base, kit: KIT })).toMatchObject({ quantidade_modulos: '10', marca_modulos: 'Jinko Tiger', quantidade_inversores: '2', marca_inversor: 'SAJ 5K', potencia_kwp: '5,5' });
+    // e na rota: o texto do contrato leva o modelo editado, não o da proposta
+    semear(304, concluida1); await liga(); cadastro();
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT }, GIOVANNA)).status).toBe(200);   // com a etapa 1 concluída, quem edita a venda é a Giovanna
+    await confirmarVenda();
+    const c = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);
+    expect(c.status, JSON.stringify(c.body)).toBe(200);
+    expect(c.body.conteudo).toContain('Jinko Tiger');
+    expect(c.body.conteudo).toContain('SAJ 5K');
+    expect(c.body.conteudo).not.toContain('Canadian CS7N');
+    expect(c.body.conteudo).not.toContain('Growatt 10K');
+  });
+  it('(h) contrato_externo: aceita vários arquivos, fecha "Contrato gerado", não dá número, não é o contrato assinado e não bloqueia gerar o contrato', async () => {
+    semear(304, concluida1); cadastro();
+    expect((await put('/jornada-solar/obra/304/venda', VENDA, GIOVANNA)).status).toBe(200);
+    const reg = async (i: number) => post('/clientes/vendasolar/304/docs', { slot: 'contrato_externo', caminho: `vendasolar/304/${U(60 + i)}.pdf` }, GIOVANNA);
+    expect(item((await obra(304)).body, 1, 'papel_contrato').feito).toBe(false);
+    const a = await reg(1);
+    expect(a.status).toBe(200);
+    expect(a.body.numero).toBeUndefined();   // só o par assinado dá o número
+    const b = await reg(2);
+    expect(b.status).toBe(200);   // o 2º arquivo entra sem trocar o 1º (varios)
+    const arquivos = h.linhas.get('docs_cliente:vendasolar:304')!.value.arquivos as Array<{ slot: string }>;
+    expect(arquivos.filter((x) => x.slot === 'contrato_externo')).toHaveLength(2);
+    expect(h.aloc.chamadas).toHaveLength(0);
+    const g = await obra(304, GIOVANNA);
+    expect(item(g.body, 1, 'papel_contrato').feito).toBe(true);
+    expect(g.body.slots.contrato_externo).toBe(true);
+    expect(g.body.slots.contrato_assinado).toBe(false);
+    expect(item(g.body, 2, 'contrato_assinado').feito).toBe(false);   // o assinado da etapa 2 continua pedido
+    await confirmarVenda();
+    const papel = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);
+    expect(papel.status, JSON.stringify(papel.body)).toBe(200);   // anexar o externo não impede gerar o contrato
+    expect(estadoGravado(304)!.etapas[2].papeis.contrato).toMatchObject({ por: 'giovanna' });
+  });
+});
+
+describe('venda real: ajustes da revisão (potência, geração prometida, aviso de contrato gerado, permissão e dinheiro no slot)', () => {
+  const liga = async (): Promise<void> => {
+    const { assinarLigacao } = await import('../services/gerador/vendaSolarHub');
+    const lig = { proposta: 'P1', venda: null, por: 'nilce', em: AGORA };
+    h.linhas.set('venda_solar:304', { updated_at: 'v', value: { ...lig, sig: assinarLigacao(304, lig) } });
+  };
+  const VENDA = { valor_centavos: 3890000, pagamento: [{ forma: 'pix', valor_centavos: 3890000, obs: '' }], prazo_prometido: 'x' };
+  const KIT = { placas: { qtd: 10, modelo: 'Jinko Tiger', potencia_w: 550 }, inversor: { qtd: 2, modelo: 'SAJ 5K' } };
+  const gravada = () => JSON.parse(h.priv.get('vendasolar/304.jornada.json')!).venda;
+  const cadastro = () => { h.cad = { nome: 'Marcos Andrade', cpf_cnpj: '52998224725', endereco: 'Rua A, 10', bairro: 'Centro', cidade: 'Uberlândia', uf: 'MG', unidade_consumidora: '3012345678', endereco_ponto: 'Rua A, 10' }; };
+  const MSG = 'Informe a potência de cada placa, em watts.';
+
+  it('(2) placas de outro modelo (ou sem proposta) exigem a potência: 400 em português e nada gravado; o mesmo modelo da proposta, o inversor e `null` seguem livres', async () => {
+    semear(304);
+    // sem proposta ligada: não há modelo para valer, a potência é obrigatória
+    const semProposta = await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: { qtd: 10, modelo: 'Jinko Tiger' } } });
+    expect(semProposta.status).toBe(400);
+    expect(semProposta.body.error).toBe(MSG);
+    expect(h.priv.get('vendasolar/304.jornada.json')).toBeUndefined();
+    await liga();
+    const outro = await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: { qtd: 10, modelo: 'Outra Marca' } } });
+    expect(outro.status).toBe(400);
+    expect(outro.body.error).toBe(MSG);
+    expect(h.priv.get('vendasolar/304.jornada.json')).toBeUndefined();
+    // com a potência, passa
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: { qtd: 10, modelo: 'Outra Marca', potencia_w: 600 } } })).status).toBe(200);
+    // o mesmo modelo da proposta (Canadian CS7N, 590 W): a potência é opcional e vale a da proposta
+    const mesmo = await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: { qtd: 12, modelo: 'Canadian CS7N' } } });
+    expect(mesmo.status).toBe(200);
+    expect((await obra(304)).body.kit_vendido).toMatchObject({ placas: '12 × Canadian CS7N 590 W', kwp: 7.08 });
+    // só o inversor, ou remover as placas, não pedem potência
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { inversor: { qtd: 1, modelo: 'SAJ 5K' } } })).status).toBe(200);
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: null } })).status).toBe(200);
+  });
+
+  it('(3) a geração prometida do contrato vai em branco quando o kit editado muda o kWp; sem edição (ou só o inversor) a saída é a de sempre', async () => {
+    const proposta = { qtd_placas: 14, inversor: 'Growatt 10K', qtd_inversor: 1, dados: { tab: { mod: 'Canadian CS7N', pot: 590 }, mediaMensalGerada: 1180 } } as never;
+    const v = (k: string): string => (k === 'endereco_ponto' ? 'Rua A, 10' : '');
+    const base = { valor_centavos: 3890000, pagamento: [{ forma: 'pix' as const, valor_centavos: 3890000, obs: '' }], desconto_centavos: null, prazo_prometido: 'x', nota: '', kit_confirmado: false, combinado_por: 'nilce', combinado_em: AGORA, editado: [] };
+    const gen = (kit?: any) => camposDoContratoDaObra({ proposta }, v, { ...base, ...(kit ? { kit } : {}) }).geracao_media_kwh;
+    expect(gen()).toBe('1180');
+    expect(camposDoContratoDaObra({ proposta }, v, null).geracao_media_kwh).toBe('1180');
+    expect(gen({ inversor: { qtd: 2, modelo: 'SAJ 5K' } })).toBe('1180');                                    // o inversor não muda o kWp
+    expect(gen({ placas: { qtd: 14, modelo: 'Canadian CS7N' } })).toBe('1180');                              // mesmo modelo e quantidade: o mesmo kWp
+    expect(gen({ placas: { qtd: 14, modelo: 'Outra Marca', potencia_w: 590 } })).toBe('1180');               // outra marca com o mesmo kWp
+    expect(gen({ placas: { qtd: 10, modelo: 'Canadian CS7N' } })).toBe('');                                  // quantidade diferente
+    expect(gen({ placas: { qtd: 14, modelo: 'Canadian CS7N', potencia_w: 550 } })).toBe('');                 // potência diferente
+    expect(gen({ placas: { qtd: 10, modelo: 'Jinko Tiger', potencia_w: 550 }, inversor: { qtd: 2, modelo: 'SAJ 5K' } })).toBe('');
+    // sem proposta: não havia geração prometida, segue em branco
+    expect(camposDoContratoDaObra({ proposta: null }, v, { ...base, kit: KIT }).geracao_media_kwh).toBe('');
+    // na rota: o texto do contrato perde a linha de geração estimada quando o kWp muda
+    h.propostas.find((p) => p.codigo === 'P1')!.dados = { tab: { mod: 'Canadian CS7N', pot: 590 }, mediaMensalGerada: 1180 };
+    semear(304, concluida1); await liga(); cadastro();
+    expect((await put('/jornada-solar/obra/304/venda', VENDA, GIOVANNA)).status).toBe(200);
+    await confirmarVenda();
+    const antes = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);
+    expect(antes.status).toBe(200);
+    expect(antes.body.conteudo).toContain('1.180');
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT }, GIOVANNA)).status).toBe(200);
+    await confirmarVenda();
+    const depois = await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' }, GIOVANNA);
+    expect(depois.status).toBe(200);
+    expect(depois.body.conteudo).toContain('Jinko Tiger');
+    expect(depois.body.conteudo).not.toContain('1.180');
+    expect(depois.body.conteudo).not.toContain('Geração estimada');
+  });
+
+  it('(4) mudar o kit com o contrato já gerado devolve `aviso` (só quando o kit muda); sem contrato, ou com o mesmo kit, não avisa; nada é regerado sozinho', async () => {
+    semear(304); await liga(); cadastro();
+    expect((await put('/jornada-solar/obra/304/venda', VENDA)).status).toBe(200);
+    const semContrato = await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT });
+    expect(semContrato.status).toBe(200);
+    expect(semContrato.body.aviso).toBeUndefined();   // contrato ainda não gerado: nada a avisar
+    await confirmarVenda();
+    expect((await post('/jornada-solar/obra/304/papel', { tipo: 'contrato' })).status).toBe(200);
+    const gerado = estadoGravado(304)!.etapas[2].papeis.contrato;
+    expect(gerado).not.toBeNull();
+    const mesmo = await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT });
+    expect(mesmo.status).toBe(200);
+    expect(mesmo.body.aviso).toBeUndefined();         // o kit não mudou
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, prazo_prometido: 'y' })).body.aviso).toBeUndefined();   // outra edição qualquer não avisa
+    const muda = await put('/jornada-solar/obra/304/venda', { ...VENDA, prazo_prometido: 'y', kit: { inversor: { qtd: 3, modelo: 'SAJ 5K' } } });
+    expect(muda.status).toBe(200);
+    expect(muda.body.aviso).toMatch(/contrato já foi gerado/);
+    expect(muda.body.aviso).toMatch(/de novo/);
+    expect(estadoGravado(304)!.etapas[2].papeis.contrato).toEqual(gerado);   // não regerou
+    // contrato guardado só na obra (sem a data nos papéis da jornada): também avisa
+    semear(304);
+    expect(estadoGravado(304)!.etapas[2].papeis.contrato).toBeNull();
+    const soObra = await put('/jornada-solar/obra/304/venda', { ...VENDA, prazo_prometido: 'y', kit: { placas: null } });
+    expect(soObra.body.aviso).toMatch(/contrato já foi gerado/);
+  });
+
+  it('(5) quem não pode editar a venda e manda um `kit` diferente do gravado leva 403 e nada é gravado', async () => {
+    semear(304); await liga();
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT })).status).toBe(200);
+    const antes = h.priv.get('vendasolar/304.jornada.json');
+    // Diego: não é o vendedor, nem sócio, nem a Giovanna: nem edita nem confirma, em qualquer versão das regras
+    expect((await obra(304, DIEGO)).body.pode).toMatchObject({ editar_venda: false, confirmar: false });
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { ...KIT, inversor: { qtd: 5, modelo: 'SAJ 5K' } } }, DIEGO)).status).toBe(403);
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: null } }, DIEGO)).status).toBe(403);
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT }, DIEGO)).status).toBe(403);   // nem o kit igual: ele não confirma nada
+    expect(h.priv.get('vendasolar/304.jornada.json')).toBe(antes);
+    // Giovanna com a etapa 1 aberta: a permissão de editar a venda varia com a versão das regras (hoje só confirma; depois da fusão também edita).
+    // Aqui vale nas duas: quem NÃO edita nunca grava kit (403); quem edita grava (200).
+    const pode = (await obra(304, GIOVANNA)).body.pode;
+    const r = await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { inversor: { qtd: 7, modelo: 'SAJ 5K' } } }, GIOVANNA);
+    if (pode.editar_venda) { expect(r.status).toBe(200); expect(gravada().kit.inversor.qtd).toBe(7); }
+    else { expect(r.status).toBe(403); expect(h.priv.get('vendasolar/304.jornada.json')).toBe(antes); }
+  });
+
+  it('(6) contrato_externo é item com preço: quem não vê o valor da obra não lista, não envia nem registra; o contrato assinado segue livre', async () => {
+    semear(304);
+    anexos(304, ['contrato_assinado', 'contrato_externo']);
+    const chaves = (r: any): string[] => r.body.slots.map((i: any) => i.chave);
+    const arquivos = (r: any): string[] => r.body.arquivos.map((a: any) => a.slot);
+    await fecharDinheiro();
+    const diego = await get('/clientes/vendasolar/304/docs', DIEGO);
+    expect(diego.status).toBe(200);
+    expect(chaves(diego)).toContain('contrato_assinado');
+    expect(chaves(diego)).not.toContain('contrato_externo');
+    expect(arquivos(diego)).toEqual(['contrato_assinado']);   // o arquivo do contrato externo não aparece para quem não vê o valor
+    expect(JSON.stringify(diego.body)).not.toContain('contrato_externo');
+    for (const auth of [NILCE, GIOVANNA, THIAGO]) {
+      const r = await get('/clientes/vendasolar/304/docs', auth);
+      expect(chaves(r)).toContain('contrato_externo');
+      expect(arquivos(r).sort()).toEqual(['contrato_assinado', 'contrato_externo']);
+    }
+    expect((await post('/clientes/vendasolar/304/docs/upload-url', { slot: 'contrato_externo', mime: 'application/pdf', bytes: 10 }, DIEGO)).status).toBe(403);
+    expect((await post('/clientes/vendasolar/304/docs', { slot: 'contrato_externo', caminho: `vendasolar/304/${U(70)}.pdf` }, DIEGO)).status).toBe(403);
+    expect((await post('/clientes/vendasolar/304/docs/upload-url', { slot: 'contrato_assinado', mime: 'application/pdf', bytes: 10 }, DIEGO)).status).not.toBe(403);
+    expect((await post('/clientes/vendasolar/304/docs/upload-url', { slot: 'contrato_externo', mime: 'application/pdf', bytes: 10 }, NILCE)).status).not.toBe(403);
+  });
+});
+
+describe('GET da obra: kit_proposta (o kit da proposta ligada, em texto, antes de qualquer edição)', () => {
+  const liga = async (): Promise<void> => {
+    const { assinarLigacao } = await import('../services/gerador/vendaSolarHub');
+    const lig = { proposta: 'P1', venda: null, por: 'nilce', em: AGORA };
+    h.linhas.set('venda_solar:304', { updated_at: 'v', value: { ...lig, sig: assinarLigacao(304, lig) } });
+  };
+  const VENDA = { valor_centavos: 3890000, pagamento: [{ forma: 'pix', valor_centavos: 3890000, obs: '' }], prazo_prometido: 'x' };
+  const KIT = { placas: { qtd: 10, modelo: 'Jinko Tiger', potencia_w: 550 }, inversor: { qtd: 2, modelo: 'SAJ 5K' } };
+
+  it('sem proposta ligada o campo não existe', async () => {
+    semear(304);
+    const r = await obra(304);
+    expect(r.status).toBe(200);
+    expect('kit_proposta' in r.body).toBe(false);
+  });
+  it('com proposta: o texto de `kit_vendido`, e com kit editado continua mostrando o da proposta (o vendido muda, o da proposta não)', async () => {
+    semear(304); await liga();
+    const igual = { placas: '14 × Canadian CS7N 590 W', inversor: '1 × Growatt 10K' };
+    const a = await obra(304);
+    expect(a.body.kit_proposta).toEqual(igual);
+    expect(Object.keys(a.body.kit_proposta)).toEqual(['placas', 'inversor']);   // só os dois textos, sem dinheiro
+    expect(a.body.kit_vendido).toMatchObject(igual);
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT })).status).toBe(200);
+    const b = await obra(304);
+    expect(b.body.kit_vendido).toMatchObject({ placas: '10 × Jinko Tiger 550 W', inversor: '2 × SAJ 5K', editado: ['placas', 'inversor'] });
+    expect(b.body.kit_proposta).toEqual(igual);
+  });
+  it('a proposta sem o dado traz "" (ou só a quantidade), nunca o kit editado; quem não vê o valor da obra também recebe o campo', async () => {
+    semear(304); await liga();
+    const p = h.propostas.find((x) => x.codigo === 'P1')!;
+    Object.assign(p, { qtd_placas: null, inversor: null, qtd_inversor: null, dados: {} });
+    expect((await obra(304)).body.kit_proposta).toEqual({ placas: '', inversor: '' });
+    Object.assign(p, { qtd_placas: 14, qtd_inversor: 1 });
+    expect((await obra(304)).body.kit_proposta).toEqual({ placas: '14', inversor: '1' });
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT })).status).toBe(200);
+    expect((await obra(304)).body.kit_proposta).toEqual({ placas: '14', inversor: '1' });
+    await fecharDinheiro();
+    const diego = await obra(304, DIEGO);
+    expect(diego.status).toBe(200);
+    expect(diego.body.kit_proposta).toEqual({ placas: '14', inversor: '1' });
+    expect(diego.body.venda?.valor_centavos).toBeUndefined();
+  });
+});
+
+describe('papel guardado, desatualizado, trava do servidor e `campo` do erro (04/12/2026)', () => {
+  const liga = async (): Promise<void> => {
+    const { assinarLigacao } = await import('../services/gerador/vendaSolarHub');
+    const lig = { proposta: 'P1', venda: null, por: 'nilce', em: AGORA };
+    h.linhas.set('venda_solar:304', { updated_at: 'v', value: { ...lig, sig: assinarLigacao(304, lig) } });
+  };
+  const VENDA = { valor_centavos: 3890000, pagamento: [{ forma: 'pix', valor_centavos: 3890000, obs: '' }], prazo_prometido: 'x' };
+  const KIT = { placas: { qtd: 10, modelo: 'Jinko Tiger', potencia_w: 550 }, inversor: { qtd: 2, modelo: 'SAJ 5K' } };
+  const cadastro = () => { h.cad = { nome: 'Marcos Andrade', cpf_cnpj: '52998224725', endereco: 'Rua A, 10', bairro: 'Centro', cidade: 'Uberlândia', uf: 'MG', unidade_consumidora: '3012345678', endereco_ponto: 'Rua A, 10' }; };
+  const item = (corpo: any, chave: string) => corpo.etapas[0].itens.find((i: any) => i.chave === chave);
+  const PAPEL = '/jornada-solar/obra/304/papel';
+  const RECIBO = { tipo: 'recibo', recibo: { numero: '70/2026', pagamentos: [{ forma: 'pix', data: '2026-11-05', valor_centavos: 1167000 }] } };
+  /** Obra pronta para gerar: proposta ligada, cadastro, venda gravada e tudo confirmado. */
+  const preparar = async (): Promise<void> => {
+    semear(304); await liga(); cadastro();
+    expect((await put('/jornada-solar/obra/304/venda', VENDA)).status).toBe(200);
+    await confirmarVenda();
+  };
+  const fotografia = (): string => JSON.stringify({ p: [...h.priv.entries()], l: [...h.linhas.entries()] });
+
+  it('(A1) o papel gerado fica guardado e GET /papel/:tipo devolve o MESMO papel, sem gerar nem gravar nada', async () => {
+    await preparar();
+    const x = await post(PAPEL, { tipo: 'contrato' }, GIOVANNA);
+    expect(x.status, JSON.stringify(x.body)).toBe(200);
+    const guardado = JSON.parse(h.priv.get('vendasolar/304.papel-contrato.json')!);
+    expect(guardado).toMatchObject({ conteudo: x.body.conteudo, formato: 'html', titulo: x.body.titulo, gerado_em: x.body.gerado_em, por: 'giovanna' });
+    expect(guardado.base).toMatch(/^[0-9a-f]{32}$/);
+    const antes = fotografia();
+    const r = await get(`${PAPEL}/contrato`, GIOVANNA);
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ ok: true, tipo: 'contrato', conteudo: x.body.conteudo, formato: 'html', titulo: x.body.titulo, gerado_em: x.body.gerado_em, por: 'giovanna', desatualizado: false });
+    expect(fotografia()).toBe(antes);   // ler não grava nada
+    // a procuração e o recibo também ficam guardados; o recibo (sem base) nunca fica desatualizado
+    expect((await post(PAPEL, { tipo: 'procuracao', modelo: 1 }, GIOVANNA)).status).toBe(200);
+    expect((await post(PAPEL, RECIBO, GIOVANNA)).status).toBe(200);
+    expect(JSON.parse(h.priv.get('vendasolar/304.papel-recibo.json')!).base).toBeNull();
+    expect((await get(`${PAPEL}/recibo`, GIOVANNA)).body).toMatchObject({ formato: 'texto', desatualizado: false });
+    expect((await get(`${PAPEL}/procuracao`, GIOVANNA)).body.conteudo).toContain('Marcos Andrade');
+    // gerar de novo: a última gravação vale
+    const de2 = await post(PAPEL, { tipo: 'contrato' }, GIOVANNA);
+    expect((await get(`${PAPEL}/contrato`, GIOVANNA)).body.gerado_em).toBe(de2.body.gerado_em);
+  });
+
+  it('(A1) sem cópia guardada (obra antiga) é 404 com `erro`; tipo inválido é 400; contrato e recibo só para quem vê o valor, a procuração para quem vê a obra', async () => {
+    await preparar();
+    const nada = await get(`${PAPEL}/contrato`, GIOVANNA);
+    expect(nada.status).toBe(404);
+    expect(typeof nada.body.erro).toBe('string');
+    expect((await get(`${PAPEL}/outro`, GIOVANNA)).status).toBe(400);
+    expect((await post(PAPEL, { tipo: 'contrato' }, GIOVANNA)).status).toBe(200);
+    expect((await post(PAPEL, { tipo: 'procuracao', modelo: 1 }, GIOVANNA)).status).toBe(200);
+    expect((await post(PAPEL, RECIBO, GIOVANNA)).status).toBe(200);
+    await fecharDinheiro();
+    // o Diego vê a obra, mas não o valor
+    expect((await obra(304, DIEGO)).status).toBe(200);
+    const c = await get(`${PAPEL}/contrato`, DIEGO);
+    expect(c.status).toBe(403);
+    expect(c.body.erro).toMatch(/valor/);
+    expect(JSON.stringify(c.body)).not.toContain('Marcos Andrade');
+    expect((await get(`${PAPEL}/recibo`, DIEGO)).status).toBe(403);
+    expect((await get(`${PAPEL}/procuracao`, DIEGO)).status).toBe(200);
+    // quem vê o valor lê os três
+    for (const t of ['contrato', 'procuracao', 'recibo']) expect((await get(`${PAPEL}/${t}`, GIOVANNA)).status, t).toBe(200);
+  });
+
+  it('(A2) desatualizado: kit, valor e nome mudados marcam o papel (GET papel e GET obra); voltar ao mesmo valor desmarca; `papel_contrato` acompanha', async () => {
+    await preparar();
+    expect((await post(PAPEL, { tipo: 'contrato' }, GIOVANNA)).status).toBe(200);
+    expect((await post(PAPEL, { tipo: 'procuracao', modelo: 1 }, GIOVANNA)).status).toBe(200);
+    const lido = async () => {
+      const o = await obra(304, GIOVANNA);
+      return { o: o.body, c: (await get(`${PAPEL}/contrato`, GIOVANNA)).body.desatualizado, p: (await get(`${PAPEL}/procuracao`, GIOVANNA)).body.desatualizado };
+    };
+    let s = await lido();
+    expect(s.c).toBe(false); expect(s.p).toBe(false);
+    expect(s.o.papeis.contrato).toEqual({ gerado_em: expect.any(String), por: 'giovanna', desatualizado: false, guardado: true });
+    expect(s.o.papeis.recibo).toBeNull();
+    expect(item(s.o, 'papel_contrato').feito).toBe(true);
+    // kit: muda e volta ao kit da proposta (remover o item volta ao da proposta)
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT }, GIOVANNA)).status).toBe(200);
+    s = await lido();
+    expect(s.c).toBe(true); expect(s.o.papeis.contrato.desatualizado).toBe(true);
+    expect(s.p).toBe(false);   // a procuração não leva o kit
+    expect(item(s.o, 'papel_contrato').feito).toBe(false);
+    expect(item(s.o, 'papel_procuracao').feito).toBe(true);
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: null, inversor: null } }, GIOVANNA)).status).toBe(200);
+    s = await lido();
+    expect(s.c).toBe(false); expect(item(s.o, 'papel_contrato').feito).toBe(true);
+    // valor
+    const V2 = { ...VENDA, valor_centavos: 4000000, pagamento: [{ forma: 'pix', valor_centavos: 4000000, obs: '' }] };
+    expect((await put('/jornada-solar/obra/304/venda', V2, GIOVANNA)).status).toBe(200);
+    s = await lido();
+    expect(s.c).toBe(true); expect(item(s.o, 'papel_contrato').feito).toBe(false);
+    expect((await put('/jornada-solar/obra/304/venda', VENDA, GIOVANNA)).status).toBe(200);
+    expect((await lido()).c).toBe(false);
+    // nome do cliente: o contrato e a procuração mudam; texto só com espaço nas pontas não conta
+    h.cad.nome = 'Marcos Andrade Junior';
+    s = await lido();
+    expect(s.c).toBe(true); expect(s.p).toBe(true);
+    expect(item(s.o, 'papel_procuracao').feito).toBe(false);
+    h.cad.nome = '  Marcos Andrade ';
+    s = await lido();
+    expect(s.c).toBe(false); expect(s.p).toBe(false);
+    // papel desatualizado, mas com o contrato feito fora da plataforma ou o assinado anexado: o item fica feito
+    h.cad.nome = 'Outro Nome';
+    expect(item((await obra(304, GIOVANNA)).body, 'papel_contrato').feito).toBe(false);
+    anexos(304, ['contrato_externo']);
+    expect(item((await obra(304, GIOVANNA)).body, 'papel_contrato').feito).toBe(true);
+    anexos(304, ['contrato_assinado']);
+    expect(item((await obra(304, GIOVANNA)).body, 'papel_contrato').feito).toBe(true);
+    anexos(304, ['procuracao']);
+    expect(item((await obra(304, GIOVANNA)).body, 'papel_procuracao').feito).toBe(true);
+  });
+
+  it('(A2) papel antigo, sem `base`, nunca é desatualizado; dado que falta não derruba o GET', async () => {
+    await preparar();
+    expect((await post(PAPEL, { tipo: 'contrato' }, GIOVANNA)).status).toBe(200);
+    // volta ao formato antigo: sem base na jornada e sem base no arquivo guardado
+    semear(304, (e) => { e.etapas[2].papeis.contrato = { gerado_em: AGORA, por: 'nilce' }; });
+    const arq = JSON.parse(h.priv.get('vendasolar/304.papel-contrato.json')!);
+    delete arq.base;
+    h.priv.set('vendasolar/304.papel-contrato.json', JSON.stringify(arq));
+    h.cad.nome = 'Outro Nome Completamente';
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT }, GIOVANNA)).status).toBe(200);
+    const o = await obra(304, GIOVANNA);
+    expect(o.body.papeis.contrato).toEqual({ gerado_em: AGORA, por: 'nilce', desatualizado: false, guardado: false });
+    expect(item(o.body, 'papel_contrato').feito).toBe(true);
+    expect((await get(`${PAPEL}/contrato`, GIOVANNA)).body.desatualizado).toBe(false);
+    // sem cadastro nenhum e com o privado ausente: nada estoura
+    h.cad = {};
+    h.priv.delete('vendasolar/304.jornada.json');
+    expect((await obra(304, GIOVANNA)).status).toBe(200);
+    expect((await get(`${PAPEL}/contrato`, GIOVANNA)).status).toBe(200);
+  });
+
+  it('(A3) contrato e procuração só saem com a venda e o cliente confirmados: 409 com `falta`; o recibo não tem a trava; ler o guardado é livre', async () => {
+    semear(304); await liga(); cadastro();
+    expect((await put('/jornada-solar/obra/304/venda', VENDA)).status).toBe(200);
+    const antes = fotografia();
+    for (const corpo of [{ tipo: 'contrato' }, { tipo: 'procuracao', modelo: 1 }]) {
+      const r = await post(PAPEL, corpo, GIOVANNA);
+      expect(r.status).toBe(409);
+      expect(r.body.falta).toEqual(['venda', 'cliente']);
+      expect(r.body.erro).toMatch(/Confirme/);
+      expect(r.body.ok).toBe(false);
+    }
+    expect(fotografia()).toBe(antes);   // nada gravado: nem papel, nem data
+    // só o cliente confirmado: falta a venda; só a venda: falta o cliente
+    for (const chave of ['nome', 'endereco']) expect((await post('/jornada-solar/obra/304/confirmar', { chave, confirmar: true }, GIOVANNA)).status).toBe(200);
+    expect((await post(PAPEL, { tipo: 'contrato' }, GIOVANNA)).body.falta).toEqual(['venda']);
+    for (const chave of ['nome', 'endereco']) expect((await post('/jornada-solar/obra/304/confirmar', { chave, confirmar: false }, GIOVANNA)).status).toBe(200);
+    for (const chave of ['placas', 'inversor', 'valor', 'pagamento']) expect((await post('/jornada-solar/obra/304/confirmar', { chave, confirmar: true, ...(chave === 'placas' || chave === 'inversor' ? { texto: '14 x Canadian 590 W' } : {}) }, GIOVANNA)).status).toBe(200);
+    expect((await post(PAPEL, { tipo: 'procuracao', modelo: 1 }, GIOVANNA)).body.falta).toEqual(['cliente']);
+    // o recibo gera sem confirmar nada
+    expect((await post(PAPEL, RECIBO, GIOVANNA)).status).toBe(200);
+    // confirmou tudo (sem telefone nem e-mail): sai
+    for (const chave of ['nome', 'endereco']) expect((await post('/jornada-solar/obra/304/confirmar', { chave, confirmar: true }, GIOVANNA)).status).toBe(200);
+    expect((await post(PAPEL, { tipo: 'contrato' }, GIOVANNA)).status).toBe(200);
+    // a marca vale pelo valor: mudar o nome tira a confirmação e a trava volta, mesmo com papel guardado e contrato assinado anexado
+    h.cad.nome = 'Marcos Andrade Junior';
+    anexos(304, ['contrato_assinado', 'contrato_externo']);
+    const velha = await post(PAPEL, { tipo: 'contrato' }, GIOVANNA);
+    expect(velha.status).toBe(409);
+    expect(velha.body.falta).toEqual(['cliente']);
+    expect((await get(`${PAPEL}/contrato`, GIOVANNA)).status).toBe(200);   // ler segue livre
+  });
+
+  it('(A3) papel grande demais para o bucket é recusado (413) antes de gravar qualquer coisa', async () => {
+    semear(304); await liga(); cadastro();
+    h.cad.endereco = 'Rua Muito Longa '.repeat(16000);
+    expect((await put('/jornada-solar/obra/304/venda', VENDA)).status).toBe(200);
+    await confirmarVenda();
+    const antes = fotografia();
+    const r = await post(PAPEL, { tipo: 'contrato' }, GIOVANNA);
+    expect(r.status).toBe(413);
+    expect(r.body.erro).toMatch(/grande/);
+    expect(fotografia()).toBe(antes);
+  });
+
+  it('(A4) o 400 do PUT /venda diz qual campo do kit errou: potencia, qtd ou modelo; erro de formato vai sem campo', async () => {
+    semear(304); await liga();
+    const kit = (k: unknown) => put('/jornada-solar/obra/304/venda', { ...VENDA, kit: k });
+    const sem = await kit({ placas: { qtd: 10, modelo: 'Outra Marca' } });
+    expect(sem.status).toBe(400);
+    expect(sem.body).toMatchObject({ ok: false, campo: 'potencia', erro: 'Informe a potência de cada placa, em watts.', error: 'Informe a potência de cada placa, em watts.' });
+    expect((await kit({ placas: { qtd: 0, modelo: 'Jinko', potencia_w: 550 } })).body.campo).toBe('qtd');
+    expect((await kit({ inversor: { qtd: 10000, modelo: 'SAJ' } })).body.campo).toBe('qtd');
+    expect((await kit({ placas: { qtd: 10, modelo: '', potencia_w: 550 } })).body.campo).toBe('modelo');
+    expect((await kit({ inversor: { qtd: 1, modelo: '   ' } })).body.campo).toBe('modelo');
+    expect((await kit({ placas: { qtd: 10, modelo: 'Jinko', potencia_w: 5000 } })).body.campo).toBe('potencia');
+    for (const ruim of [{ placas: { qtd: 10, modelo: 'Jinko', potencia_w: 550, cor: 'x' } }, { outro: 1 }, 'texto', [], { placas: 'x' }]) {
+      const r = await kit(ruim);
+      expect(r.status).toBe(400);
+      expect(r.body.campo).toBeUndefined();
+      expect(typeof r.body.erro).toBe('string');
+    }
+    expect(h.priv.get('vendasolar/304.jornada.json')).toBeUndefined();
+  });
+});
+
+describe('papel: o que entra na impressão digital e quem vê o papel (`pode.ver_papel`, 04/12/2026)', () => {
+  const liga = async (): Promise<void> => {
+    const { assinarLigacao } = await import('../services/gerador/vendaSolarHub');
+    const lig = { proposta: 'P1', venda: null, por: 'nilce', em: AGORA };
+    h.linhas.set('venda_solar:304', { updated_at: 'v', value: { ...lig, sig: assinarLigacao(304, lig) } });
+  };
+  const VENDA = { valor_centavos: 3890000, pagamento: [{ forma: 'pix', valor_centavos: 3890000, obs: '' }], prazo_prometido: 'x' };
+  const KIT = { placas: { qtd: 10, modelo: 'Jinko Tiger', potencia_w: 550 }, inversor: { qtd: 2, modelo: 'SAJ 5K' } };
+  const cadastro = () => { h.cad = { nome: 'Marcos Andrade', cpf_cnpj: '52998224725', endereco: 'Rua A, 10', bairro: 'Centro', cidade: 'Uberlândia', uf: 'MG', cep: '38400000', unidade_consumidora: '3012345678', endereco_ponto: 'Rua A, 10' }; };
+  const PAPEL = '/jornada-solar/obra/304/papel';
+  const preparar = async (): Promise<void> => {
+    semear(304); await liga(); cadastro();
+    expect((await put('/jornada-solar/obra/304/venda', VENDA)).status).toBe(200);
+    await confirmarVenda();
+  };
+  const desat = async (tipo: string): Promise<boolean> => (await get(`${PAPEL}/${tipo}`, GIOVANNA)).body.desatualizado;
+  const obraDesat = async () => (await obra(304, GIOVANNA)).body.papeis;
+
+  it('(1) telefone e e-mail não são impressos por nenhum modelo: mudar só eles NÃO deixa o contrato nem a procuração (modelos 1, 2 e 3) desatualizados', async () => {
+    await preparar();
+    for (const modelo of [1, 2, 3]) {
+      expect((await post(PAPEL, { tipo: 'procuracao', modelo }, GIOVANNA)).status).toBe(200);
+      expect((await post(PAPEL, { tipo: 'contrato' }, GIOVANNA)).status).toBe(200);
+      h.cad.telefone = '34999990000'; h.cad.email = 'novo@exemplo.com';
+      h.cad.nacionalidade = 'brasileiro'; h.cad.rep_nome = 'Alguém'; h.cad.rep_cpf = '11144477735';
+      expect(await desat('procuracao'), `modelo ${modelo}`).toBe(false);
+      expect(await desat('contrato'), `modelo ${modelo}`).toBe(false);
+      const p = await obraDesat();
+      expect(p.procuracao.desatualizado).toBe(false);
+      expect(p.contrato.desatualizado).toBe(false);
+      delete h.cad.telefone; delete h.cad.email; delete h.cad.nacionalidade; delete h.cad.rep_nome; delete h.cad.rep_cpf;
+    }
+  });
+
+  it('(1) o que é impresso continua marcando: nome, endereço, valor, pagamento e kit (contrato); nome, endereço, CPF e UC (procuração)', async () => {
+    await preparar();
+    expect((await post(PAPEL, { tipo: 'procuracao', modelo: 1 }, GIOVANNA)).status).toBe(200);
+    expect((await post(PAPEL, { tipo: 'contrato' }, GIOVANNA)).status).toBe(200);
+    const muda = async (mut: () => void, desfaz: () => void, quais: { c: boolean; p: boolean }, rotulo: string) => {
+      mut();
+      expect(await desat('contrato'), `${rotulo} contrato`).toBe(quais.c);
+      expect(await desat('procuracao'), `${rotulo} procuração`).toBe(quais.p);
+      desfaz();
+      expect(await desat('contrato'), `${rotulo} volta contrato`).toBe(false);
+      expect(await desat('procuracao'), `${rotulo} volta procuração`).toBe(false);
+    };
+    for (const [campo, novo, quais] of [
+      ['nome', 'Marcos Andrade Junior', { c: true, p: true }],
+      ['endereco', 'Rua B, 20', { c: true, p: true }],
+      ['bairro', 'Fundinho', { c: true, p: true }],
+      ['cpf_cnpj', '11144477735', { c: true, p: true }],
+      ['cep', '38400999', { c: false, p: true }],         // o contrato não imprime o CEP
+      ['unidade_consumidora', '999', { c: false, p: true }], // a UC é da procuração
+      ['endereco_ponto', 'Rua C, 30', { c: true, p: false }], // o endereço da usina é do contrato
+    ] as const) {
+      const velho = h.cad[campo];
+      await muda(() => { h.cad[campo] = novo; }, () => { h.cad[campo] = velho; }, quais, campo);
+    }
+    // valor, pagamento e kit mudam só o contrato
+    const V2 = { ...VENDA, valor_centavos: 4000000, pagamento: [{ forma: 'pix', valor_centavos: 4000000, obs: '' }] };
+    expect((await put('/jornada-solar/obra/304/venda', V2, GIOVANNA)).status).toBe(200);
+    expect(await desat('contrato')).toBe(true); expect(await desat('procuracao')).toBe(false);
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, pagamento: [{ forma: 'boleto', valor_centavos: 3890000, obs: '' }] }, GIOVANNA)).status).toBe(200);
+    expect(await desat('contrato')).toBe(true);   // só a forma de pagamento mudou
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: KIT }, GIOVANNA)).status).toBe(200);
+    expect(await desat('contrato')).toBe(true);
+    expect(await desat('procuracao')).toBe(false);
+    expect((await put('/jornada-solar/obra/304/venda', { ...VENDA, kit: { placas: null, inversor: null } }, GIOVANNA)).status).toBe(200);
+    expect(await desat('contrato')).toBe(false);
+  });
+
+  it('(1) procuração modelo 3 não imprime CEP nem UC: mudar os dois não marca; os modelos 1 e 2 marcam', async () => {
+    await preparar();
+    expect((await post(PAPEL, { tipo: 'procuracao', modelo: 3 }, GIOVANNA)).status).toBe(200);
+    h.cad.cep = '38400999'; h.cad.unidade_consumidora = '999';
+    expect(await desat('procuracao')).toBe(false);
+    h.cad.nome = 'Outro Nome';
+    expect(await desat('procuracao')).toBe(true);
+    h.cad.nome = 'Marcos Andrade'; h.cad.cep = '38400000'; h.cad.unidade_consumidora = '3012345678';   // a confirmação do endereço leva o CEP: volta ao confirmado antes de gerar
+    for (const modelo of [1, 2]) {
+      expect((await post(PAPEL, { tipo: 'procuracao', modelo }, GIOVANNA)).status).toBe(200);
+      expect(await desat('procuracao'), `modelo ${modelo}`).toBe(false);
+      h.cad.cep = '38400111';
+      expect(await desat('procuracao'), `modelo ${modelo}`).toBe(true);
+      h.cad.cep = '38400000';
+    }
+  });
+
+  it('(2) `pode.ver_papel` segue a regra do GET /papel/:tipo: contrato e recibo só para quem vê o valor, procuração para quem vê a obra', async () => {
+    await preparar();
+    const ver = async (auth: string) => (await obra(304, auth)).body.pode.ver_papel;
+    // dinheiro aberto (padrão): todo mundo vê o valor
+    for (const a of [NILCE, GIOVANNA, THIAGO, DIEGO]) expect(await ver(a), a).toEqual({ contrato: true, procuracao: true, recibo: true });
+    await fecharDinheiro();
+    expect(await ver(DIEGO)).toEqual({ contrato: false, procuracao: true, recibo: false });
+    for (const a of [GIOVANNA, THIAGO, NILCE]) expect(await ver(a), a).toEqual({ contrato: true, procuracao: true, recibo: true });   // ADM, Giovanna e a vendedora
+    // a flag e o GET /papel dizem a mesma coisa, para cada pessoa e cada papel
+    for (const t of ['contrato', 'procuracao']) expect((await post(PAPEL, t === 'contrato' ? { tipo: t } : { tipo: t, modelo: 1 }, GIOVANNA)).status).toBe(200);
+    expect((await post(PAPEL, { tipo: 'recibo', recibo: { numero: '1/2026', pagamentos: [{ forma: 'pix', data: '2026-11-05', valor_centavos: 1167000 }] } }, GIOVANNA)).status).toBe(200);
+    for (const a of [NILCE, GIOVANNA, THIAGO, DIEGO]) {
+      const flags = await ver(a);
+      for (const t of ['contrato', 'procuracao', 'recibo'] as const) expect((await get(`${PAPEL}/${t}`, a)).status === 200, `${a} ${t}`).toBe(flags[t]);
+    }
+  });
+
+  it('(2) quem tem `pode.gerar_papeis` sempre tem `ver_papel.contrato` (com o dinheiro aberto ou fechado)', async () => {
+    await preparar();
+    for (const fechado of [false, true]) {
+      if (fechado) await fecharDinheiro();
+      for (const a of [NILCE, GIOVANNA, THIAGO, DIEGO]) {
+        const p = (await obra(304, a)).body.pode;
+        if (p.gerar_papeis) expect(p.ver_papel.contrato, `${a} fechado=${fechado}`).toBe(true);
+      }
+    }
+    // para o teste valer: três pessoas geram e o Diego não
+    expect((await obra(304, GIOVANNA)).body.pode.gerar_papeis).toBe(true);
+    expect((await obra(304, THIAGO)).body.pode.gerar_papeis).toBe(true);
+    expect((await obra(304, NILCE)).body.pode.gerar_papeis).toBe(true);
+    expect((await obra(304, DIEGO)).body.pode.gerar_papeis).toBe(false);
   });
 });

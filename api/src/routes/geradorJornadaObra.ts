@@ -10,6 +10,7 @@ import { comTrava } from '../services/gerador/cadastroVendaBanco';
 import { lerCadastroVisto, tipoDoCadastro } from '../services/gerador/cadastroVenda';
 import { lerProposta } from '../services/gerador/dossieVenda';
 import { equipamentoDaProposta } from '../services/gerador/trelloVendaSolar';
+import { kitEfetivo } from '../services/gerador/kitEditado';
 import { limparHtmlPapel } from '../services/gerador/htmlPapelSeguro';
 import { lerCardsSolarVendidos, lerTodasLigacoes } from '../services/gerador/vendaSolarHub';
 import {
@@ -147,9 +148,9 @@ export async function lerFase2(g: GuardaObra): Promise<Fase2> {
 export const vCad = (f: Fase2) => (k: string): string => String((f.cad.campos as Record<string, { valor?: string } | undefined>)[k]?.valor ?? '').trim();
 
 /** O contrato com as garantias: o gravado na geração ou, para o gerado antes de 06/11/2026, o recalculado pela proposta (`fonte: 'recalculado'`). */
-/** O equipamento da proposta ligada (módulos e inversor), ou null sem proposta. */
+/** O equipamento VENDIDO (módulos e inversor): o da proposta ligada com o kit editado da venda por cima; null sem proposta nem kit editado. */
 export const equipPropostaDe = (f: Fase2) =>
-  equipamentoDaProposta(f.proposta ? { qtd_placas: f.proposta.qtd_placas, inversor: f.proposta.inversor, qtd_inversor: f.proposta.qtd_inversor, dados: f.proposta.dados } : null);
+  kitEfetivo(equipamentoDaProposta(f.proposta ? { qtd_placas: f.proposta.qtd_placas, inversor: f.proposta.inversor, qtd_inversor: f.proposta.qtd_inversor, dados: f.proposta.dados } : null), f.vendaPrivada?.venda?.kit);
 
 export function contratoDe(f: Fase2) {
   if (f.privada.contrato) return f.privada.contrato;

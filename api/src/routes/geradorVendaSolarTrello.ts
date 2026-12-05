@@ -11,6 +11,8 @@ import { lerCadastroVisto, type Cadastro } from '../services/gerador/cadastroVen
 import { CATALOGO, SLOTS_FORA_DO_RELATORIO, itemDoCatalogo } from '../services/gerador/docsCliente';
 import type { CardVendido } from '../services/gerador/fichaEletroposto';
 import { TRELLO_BOARD_ID } from '../services/insightsService';
+import { lerPrivadoJornada } from '../services/gerador/jornadaSolarBanco';
+import { kitEfetivo } from '../services/gerador/kitEditado';
 import {
   credenciaisTrello, trelloQuadroPublico, anexarNoTrello, anexarLinkNoTrello, removerAnexoDoTrello, baixarArquivo, normalizarNome, lerProposta,
   LISTA_CARTAO_NOVO, MSG_QUADRO_PUBLICO,
@@ -125,7 +127,7 @@ const ORDEM_SLOTS = CATALOGO.vendasolar.map((i) => i.chave);
  * Nunca seguem para a homologação: o contrato assinado (fica arquivado) e o recibo. Os papéis GERADOS pelo sistema (contrato, procuração e recibo)
  * não são arquivos do catálogo (só a data de quando foram gerados); se algum dia virarem, ficam aqui. A procuração ASSINADA (`procuracao`) vai.
  */
-const SLOTS_QUE_NAO_SEGUEM: ReadonlySet<string> = new Set(['contrato_assinado', 'recibo', 'contrato', 'contrato_gerado', 'procuracao_gerada', 'recibo_gerado']);
+const SLOTS_QUE_NAO_SEGUEM: ReadonlySet<string> = new Set(['contrato_assinado', 'contrato_externo', 'recibo', 'contrato', 'contrato_gerado', 'procuracao_gerada', 'recibo_gerado']);
 
 /**
  * O item não sobe ao Trello: fora do relatório de engenharia, sem item no catálogo, `outros` (conteúdo desconhecido) ou o contrato
@@ -176,6 +178,8 @@ async function preparar(g: DonoDoCard, publico: boolean): Promise<Preparo> {
     lerLigacao(g.id), lerCadastroVisto(g.id, 'vendasolar'), lerDocs(ctx), dossieDaVendaSolar(ctx, 0, false),
   ]);
   const proposta = dv ? await lerProposta(dv.proposta) : null;
+  // O kit EDITADO da venda (a venda real) vale sobre a proposta: a engenharia homologa o que o contrato diz. Falha de leitura = só a proposta, como antes.
+  const kitDaVenda = (await lerPrivadoJornada(g.id).catch((): null => null))?.venda?.kit;
 
   const nome = String(g.card.cliente_nome ?? '');
   // Titular: o nome da homologação (contratante se `homologacao_mesmo` é `contratante`; senão `tuc_nome`; sem decisão, o nome da conta de luz quando difere do contratante); senão o contratante (`nome`).
@@ -188,7 +192,7 @@ async function preparar(g: DonoDoCard, publico: boolean): Promise<Preparo> {
   const descricao = descricaoDoCartao({
     telefone: temTelefone ? telefoneCard : slugValor(cad, 'telefone'),
     email: slugValor(cad, 'email'), ligacao, publico, rateio: rateioDoCadastro(cad),
-    equip: equipamentoDaProposta(proposta ? { qtd_placas: proposta.qtd_placas, inversor: proposta.inversor, qtd_inversor: proposta.qtd_inversor, dados: proposta.dados } : null),
+    equip: kitEfetivo(equipamentoDaProposta(proposta ? { qtd_placas: proposta.qtd_placas, inversor: proposta.inversor, qtd_inversor: proposta.qtd_inversor, dados: proposta.dados } : null), kitDaVenda),
   });
 
   // Arquivos: os do card e os do dossiê da proposta ligada (já nos itens da venda solar). Só entra o que o relatório de engenharia

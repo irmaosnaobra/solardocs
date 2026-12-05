@@ -35,7 +35,7 @@ import {
   CURTOS_ETAPA, DONOS_FIXOS, blocoVendaCompleto, FINANCIAMENTOS, FORMAS_PAGAMENTO, MOTIVOS_ESPERA, NOMES_ETAPA, TIPOS_PAPEL, ROTULO_ESPERA,
   comissoesDaVenda, confirmadosValidos, kitCompleto, TEXTO_KIT_MAX, TEXTO_KIT_MIN, ddmm, deduzirEtapa, ehChaveConfirmar, ehChavePedido, excedenteCpf, marcaDoValor, valorConfirmavel, vistoriaPct, confirmacaoValida, donosDaEtapa, estadoMaterializado, estadoTrelloAuto, etapaAtualDoEstado, iniciais, itensDaEtapa, marcaDoRateio,
   concluiPorDaEtapa, podeAgirNaEtapa, podeConcluir, prazoDaEtapa, rateioDoCadastro, situacao, somarDiasUteis, totalDoRateio, veObra,
-  type EntradaItens, type EstadoJornada, type FormaPagamento, type MotivoEspera, type PrivadoJornada, type Situacao, type TipoFinanciamento, type TipoPapel,
+  type EntradaItens, type EstadoJornada, type FormaPagamento, type MotivoEspera, type PapelGerado, type PrivadoJornada, type Situacao, type TipoFinanciamento, type TipoPapel,
 } from '../services/gerador/jornadaSolar';
 import {
   ErroJornada, ehRecusa, lerJornadaComVersao, lerPrivadoJornada, lerTodasJornadas, mudarJornada, mudarPrivadoJornada,
@@ -47,8 +47,10 @@ import { gerarRelatorioFinal } from './geradorJornadaRelatorioFinal';
 import { mountJornadaLerTudo } from './geradorJornadaLerTudo';
 import { podeLerTudo } from '../services/gerador/leituraGravacao';
 import { SEM_LEITURA, leituraDaObra } from '../services/gerador/leituraPendente';
-import { kitVendido, lerRelatorioFinal } from '../services/gerador/relatorioFinal';
+import { kitVendido, lerRelatorioFinal, textoDoKit } from '../services/gerador/relatorioFinal';
 import { equipamentoFinal } from '../services/gerador/equipamentoFinal';
+import { MSG_POTENCIA_PLACAS, aplicarPatchKit, campoInvalidoDoKit, faltaPotencia, kitEfetivo, kitIgual, lerPatchKit } from '../services/gerador/kitEditado';
+import { gravarPapel, hashDaEntrada, estaDesatualizado, lerPapel, papelGrande } from '../services/gerador/papelGuardado';
 import { lerAjustes, lerResumoDoDinheiro } from '../services/gerador/jornadaDinheiroBanco';
 import { podeVerValorDaObra } from '../services/gerador/jornadaDinheiro';
 import { CAMPOS_CONTRATO, bancoSemValor, etapaAtualCompleta, obraMaterializada, type CompraObra, type ContratoObra, type DocumentoCompra, type EstadoObra, type ItemCompra } from '../services/gerador/jornadaObra';
@@ -149,6 +151,8 @@ type ObraPrivadaVistoria = NonNullable<Awaited<ReturnType<typeof lerObraPrivada>
 type ObraPrivadaBanco = NonNullable<Awaited<ReturnType<typeof lerObraPrivada>>>['banco'];
 
 interface Leitura {
+  /** `versao` da linha da jornada: null = a linha NÃO existe no banco (obra antiga). Linha com estado inválido tem versão, então não é null. */
+  jornadaVersao: string | null;
   lig: Ligacao;
   estado: EstadoJornada | null;
   /** Fase 2: o estado das etapas 4 a 8 (`jornada_obra:<card>`). */
@@ -175,7 +179,7 @@ interface Leitura {
 }
 
 async function ler(g: Guarda, comProposta = true): Promise<Leitura> {
-  const [{ lig }, { estado }, privado, cad, docs, dv, { estado: obraEstado }, homolog] = await Promise.all([
+  const [{ lig }, { estado, versao: jornadaVersao }, privado, cad, docs, dv, { estado: obraEstado }, homolog] = await Promise.all([
     lerLigacao(g.id), lerJornadaComVersao(g.id), lerPrivadoJornada(g.id).catch((e) => { logErro('privado', e); return null; }),
     lerCadastroVisto(g.id, 'vendasolar'), lerDocs(g.ctx), dossieDaVendaSolar(g.ctx, 0, false).catch((e) => { logErro('dossiê', e); return null; }),
     lerObraComVersao(g.id), lerRegistroHomolog(g.id).catch((e) => { logErro('homologação do Trello', e); return null; }),
@@ -191,7 +195,7 @@ async function ler(g: Guarda, comProposta = true): Promise<Leitura> {
   const proposta = comProposta && lig.proposta ? await lerProposta(lig.proposta).catch((e) => { logErro('proposta', e); return null; }) : null;
   const equip = proposta ? equipamentoDaProposta({ qtd_placas: proposta.qtd_placas, inversor: proposta.inversor, qtd_inversor: proposta.qtd_inversor, dados: proposta.dados }) : null;
   const op = comProposta ? await lerObraPrivada(g.id).catch((e) => { logErro('obra privada', e); return null; }) : null;
-  return { lig, estado, obraEstado, privado, cad, slots, slotsDoCard, arquivos: docs.reg.arquivos, links: docs.reg.links ?? {}, origem, tem_cartao: !!lig.trello_card, homolog, proposta, equip, obra: op ? { vistoria: op.vistoria, banco: op.banco, versoes: op.versoes, itens: op.compra.itens, documentos: op.compra.documentos, compras: op.compra.compras, serie: op.entrega.monitoramento.serie } : null };
+  return { lig, estado, jornadaVersao, obraEstado, privado, cad, slots, slotsDoCard, arquivos: docs.reg.arquivos, links: docs.reg.links ?? {}, origem, tem_cartao: !!lig.trello_card, homolog, proposta, equip, obra: op ? { vistoria: op.vistoria, banco: op.banco, versoes: op.versoes, itens: op.compra.itens, documentos: op.compra.documentos, compras: op.compra.compras, serie: op.entrega.monitoramento.serie } : null };
 }
 
 /**
@@ -240,7 +244,7 @@ function vendaOrigem(v: PrivadoJornada['venda']): Record<'valor' | 'pagamento' |
 
 /** A venda sem o dinheiro: fica o que a tela usa de quem não vê valor (prazo, kit e quem combinou, quando). */
 function vendaSemDinheiro(v: PrivadoJornada['venda']): Record<string, unknown> | null {
-  return v ? { prazo_prometido: v.prazo_prometido, kit_confirmado: v.kit_confirmado, combinado_por: v.combinado_por, combinado_em: v.combinado_em } : null;
+  return v ? { prazo_prometido: v.prazo_prometido, kit_confirmado: v.kit_confirmado, combinado_por: v.combinado_por, combinado_em: v.combinado_em, ...(v.kit ? { kit: v.kit } : {}) } : null;
 }
 
 const vendedorDe = (card: CardVendido, estado: EstadoJornada | null): string => nomeSimples(card.vendedor_nome) || estado?.vendedor || '';
@@ -302,11 +306,18 @@ function podeDe(g: Guarda, l: Leitura, pos: Posicao) {
   };
 }
 
+/**
+ * A trava de confirmação do Gerar (contrato e procuração) vale para a obra? A ÚNICA regra: vale sempre, menos para a obra antiga cuja linha da jornada
+ * NÃO existe no banco (ninguém consegue confirmar nela: `pode.confirmar` exige o estado gravado). Linha que existe com estado nulo ou assinatura inválida
+ * continua com a trava. O GET manda isto em `pode.trava_confirmacao` e o POST /papel usa a mesma função.
+ */
+const travaConfirmacaoVale = (l: Leitura): boolean => l.jornadaVersao !== null;
+
 /** O `base()` da materialização para esta leitura (SPEC 3.6). */
 const baseDe = (g: Guarda, l: Leitura) => baseDaJornada(g.card, l.slots, l.lig);
 
 const entradaDe = (l: Leitura, estado: EstadoJornada | null): EntradaItens =>
-  ({ lig: l.lig, slots: l.slots, cad: l.cad, privado: l.privado, estado, equip: l.equip, obra: l.obra, homolog: l.homolog });
+  ({ lig: l.lig, slots: l.slots, cad: l.cad, privado: l.privado, estado, equip: l.equip, obra: l.obra, homolog: l.homolog, papelDesatualizado: desatualizadosDe(l, estado) });
 
 // ── Rota 1 · Vendido ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -688,7 +699,7 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
         ...(nEstado === 'confirmar' && g.adm ? { candidatos: [] } : {}) },
       cancelada: l.estado?.cancelada ? { ...l.estado.cancelada, motivo: l.privado?.cancelamento?.motivo ?? '' } : null,
       esperando: l.estado?.esperando ?? null,
-      pode: { ...pode, liberar },
+      pode: { ...pode, liberar, trava_confirmacao: travaConfirmacaoVale(l), ver_papel: { contrato: verPapel('contrato', veValor), procuracao: verPapel('procuracao', veValor), recibo: verPapel('recibo', veValor) } },
       sou_vendedor: ehVendedorDaObra,   // a tela só escreve "Sua comissão" para quem vendeu (quem apenas edita a venda não)
       liberacoes,
       leitura,
@@ -731,10 +742,12 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
       },
       protocolo: l.estado?.etapas[3].protocolo ?? null, engenheiro: l.estado?.etapas[3].engenheiro ?? null,
       excedente: l.estado?.etapas[1].excedente ?? null,
-      // O kit que foi VENDIDO (a proposta ligada), para a Fase 1 mostrar: texto das placas e do inversor e o kWp; null sem proposta.
-      kit_vendido: kitVendido(equip, kwpDados, l.estado?.etapas[1].kit_texto),
+      // O kit que foi VENDIDO (o kit editado da venda > a proposta ligada > o texto), para a Fase 1 mostrar: texto das placas e do inversor, o kWp e `editado` (o que veio da edição).
+      // O kit da PROPOSTA ligada, em texto, antes de qualquer edição (para a tela comparar com o vendido). Sem dinheiro; ausente sem proposta ligada.
+      ...(equip ? { kit_proposta: textoDoKit(equip) } : {}),
+      kit_vendido: kitVendido(equip, kwpDados, l.estado?.etapas[1].kit_texto, l.privado?.venda?.kit),
       // O equipamento FINAL (o Resumo): o que foi comprado quando há item comprado, senão a proposta (`origem` e `etiqueta` dizem qual). Sem valor de dinheiro.
-      equipamento_final: equipamentoFinal(l.obra?.itens ?? [], equip, l.obra?.documentos ?? [], l.obra?.serie ?? '', l.obra?.compras ?? []),
+      equipamento_final: equipamentoFinal(l.obra?.itens ?? [], kitEfetivo(equip, l.privado?.venda?.kit), l.obra?.documentos ?? [], l.obra?.serie ?? '', l.obra?.compras ?? []),
       // Etapa 1: o que está confirmado (só com a marca em dia), os pedidos ao cliente ticados, a resposta do financiamento, a % da vistoria e a
       // conferência de CPF do excedente (ok null = sem CPF dos dois lados; a regra de nome decide).
       // O que o formulário de vistoria e a proposta de banco da etapa 1 precisam (o mesmo `dados`, `versoes` e `pode.secoes` do GET .../fase2): os PUTs
@@ -753,9 +766,9 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
       relatorio_final: await lerRelatorioFinal(g.id).catch((e) => { logErro('relatório final', e); return null; }),
       // O cartão do Trello sai sozinho quando `pronto`: etapas 1 e 2 concluídas, bloco equipamento feito, com número e sem cancelar.
       trello_auto: estadoTrelloAuto(entradaDe(l, l.estado), !!l.lig.venda),
-      papeis: l.estado?.etapas[2].papeis ?? { contrato: null, procuracao: null, recibo: null },
+      papeis: papeisParaATela(l.estado?.etapas[2].papeis, desatualizadosDe(l, l.estado)),
       rateio_conferido: l.estado?.etapas[3].rateio ?? null,
-      slots: Object.fromEntries(['fachada', 'padrao', 'disjuntor', 'medidor', 'conta_luz', 'documento_titular', 'documento_titular_uc', 'contrato_assinado', 'procuracao',
+      slots: Object.fromEntries(['fachada', 'padrao', 'disjuntor', 'medidor', 'conta_luz', 'documento_titular', 'documento_titular_uc', 'contrato_assinado', 'contrato_externo', 'procuracao',
         'conta_luz_beneficiaria', 'datasheet_modulo', 'datasheet_inversor', 'kmz', 'art', 'art_comprovante', 'projeto_comprovante', 'protocolo', 'parecer_acesso'].map((s) => [s === 'documento_titular' ? 'documento' : s, l.slots.has(s)])),
       // Link do endereço no lugar do KMZ (01/12/2026): `slots.kmz` já vem true com ele.
       links: Object.fromEntries(Object.entries(l.links).map(([k, v]) => [k, { url: v.url, em: v.em }])),
@@ -853,6 +866,9 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
   const prazo = b.prazo_prometido === undefined || b.prazo_prometido === null ? '' : textoLimpo(b.prazo_prometido, MAX_PRAZO);
   const nota = b.nota === undefined || b.nota === null ? '' : textoLimpo(b.nota, MAX_NOTA, true);
   if (desconto === undefined || prazo === null || nota === null || (b.kit_confirmado !== undefined && typeof b.kit_confirmado !== 'boolean')) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
+  // O kit editado (a venda real): ausente = não mexe no que está gravado; `placas: null` ou `inversor: null` remove só aquele item.
+  const patchKit = b.kit === undefined ? undefined : lerPatchKit(b.kit);
+  if (patchKit === null) { const msg = 'Confira o kit: quantidade de 1 a 9999, modelo de 1 a 120 letras e potência de 1 a 2000 W.'; const campo = campoInvalidoDoKit(b.kit); res.status(400).json({ ok: false, error: msg, erro: msg, ...(campo ? { campo } : {}) }); return; }
   try {
     const l = await ler(g, false);
     const pode = podeDe(g, l, posicaoDe(l));
@@ -872,10 +888,20 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
     if (!pode.editar_venda) {
       // Quem corrige o kit mas não edita a venda também aperta "Confirmar a venda": se o corpo vem IGUAL ao gravado (nada de dinheiro, prazo, nota nem kit mudou), é um 200 sem gravar.
       const igual = !!venda0 && venda0.valor_centavos === valor && pagamentoIgual(venda0.pagamento, pagamento) && venda0.desconto_centavos === desconto
-        && venda0.prazo_prometido === prazo && venda0.nota === nota && venda0.kit_confirmado === kitPedido;
+        && venda0.prazo_prometido === prazo && venda0.nota === nota && venda0.kit_confirmado === kitPedido
+        && kitIgual(venda0.kit, aplicarPatchKit(venda0.kit, patchKit));
       if (igual && pode.confirmar) { res.json({ ok: true, venda: venda0 }); return; }
       res.status(403).json({ ok: false, error: 'Você não pode editar o valor desta venda agora.' }); return;
     }
+    // Placas editadas de outro modelo (ou sem proposta com modelo) exigem a potência: sem ela o kWp do contrato ficaria em branco.
+    if (patchKit?.placas) {
+      const prop = l.lig.proposta ? await lerProposta(l.lig.proposta).catch((): null => null) : null;
+      const equipProp = prop ? equipamentoDaProposta({ qtd_placas: prop.qtd_placas, inversor: prop.inversor, qtd_inversor: prop.qtd_inversor, dados: prop.dados }) : null;
+      if (faltaPotencia(patchKit.placas, equipProp)) { res.status(400).json({ ok: false, error: MSG_POTENCIA_PLACAS, erro: MSG_POTENCIA_PLACAS, campo: 'potencia' }); return; }
+    }
+    // Kit mudou com o contrato já gerado: o contrato guardado ficou com o kit de antes. Só avisa (não regera nada sozinho).
+    const kitMudou = !kitIgual(venda0?.kit, aplicarPatchKit(venda0?.kit, patchKit));
+    const contratoGerado = kitMudou && (!!l.estado?.etapas[2].papeis.contrato || !!(await lerObraPrivada(g.id).catch((): null => null))?.contrato);
     const agora = new Date().toISOString();
     const completoAntes = blocoVendaCompleto(l.lig, l.privado);
     const novo = await mudarPrivadoJornada(g.id, g.nome, (p) => {
@@ -884,6 +910,8 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
         valor_centavos: valor, pagamento, desconto_centavos: desconto, prazo_prometido: prazo, nota, kit_confirmado: kitPedido,
         combinado_por: ant?.combinado_por || g.nome, combinado_em: ant?.combinado_em || agora, editado: ant?.editado ?? [],
       };
+      const kitNovo = aplicarPatchKit(ant?.kit, patchKit);
+      if (kitNovo) venda.kit = kitNovo;
       if (ant) {
         const campos: string[] = [];
         // Quem salva a venda aceita o que a leitura por IA gravou: `venda` é montada sem a marca `ia` (os dados passam a valer como da pessoa).
@@ -893,6 +921,9 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
         if (ant.prazo_prometido !== prazo) campos.push('prazo');
         if (ant.nota !== nota) campos.push('nota');
         if (ant.kit_confirmado !== kitPedido) campos.push('kit');
+        // O kit editado entra por item (como valor e pagamento): 'placas' e 'inversor' (o 'kit' acima é a confirmação antiga).
+        if (JSON.stringify(ant.kit?.placas ?? null) !== JSON.stringify(kitNovo?.placas ?? null)) campos.push('placas');
+        if (JSON.stringify(ant.kit?.inversor ?? null) !== JSON.stringify(kitNovo?.inversor ?? null)) campos.push('inversor');
         if (campos.length) venda.editado = [...venda.editado, { em: agora, por: g.nome, campos }].slice(-30);
       }
       return { ...p, venda };
@@ -908,6 +939,7 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
     await marcarVendaCompleta(g.id, g.nome, completoAntes);
     // Kit confirmado pode ter completado o bloco equipamento da etapa 3: o cartão do Trello sai sozinho (segundo plano, idempotente).
     if (kitPedido) dispararTrelloAutomatico(g.card, { nome: g.nome, socio: g.socio });
+    if (contratoGerado) aviso = [aviso, 'O contrato já foi gerado antes desta mudança no kit. Gere o contrato de novo.'].filter(Boolean).join(' ');
     res.json({ ok: true, venda: novo.venda, ...(aviso ? { aviso } : {}) });
   } catch (err) {
     falhou(res, 'venda', err);
@@ -1358,7 +1390,11 @@ export function camposDoContratoDaObra(
   l: { proposta: Leitura['proposta'] }, v: (k: string) => string, venda: PrivadoJornada['venda'],
 ): Record<string, string | number> {
   const prop = l.proposta;
-  const equip = prop ? equipamentoDaProposta({ qtd_placas: prop.qtd_placas, inversor: prop.inversor, qtd_inversor: prop.qtd_inversor, dados: prop.dados }) : null;
+  // O kit VENDIDO: o kit editado da venda (a venda real) por cima da proposta ligada, item a item. Sem edição, é a proposta, como sempre foi.
+  const daProposta = prop ? equipamentoDaProposta({ qtd_placas: prop.qtd_placas, inversor: prop.inversor, qtd_inversor: prop.qtd_inversor, dados: prop.dados }) : null;
+  const equip = kitEfetivo(daProposta, venda?.kit);
+  // A geração prometida (`mediaMensalGerada`) é a do sistema da PROPOSTA: com placas editadas que mudam o kWp (quantidade ou potência), vai em branco em vez de prometer a do sistema anterior.
+  const kwpMudou = !!venda?.kit?.placas && (equip?.qtdPlacas !== daProposta?.qtdPlacas || equip?.potPlaca !== daProposta?.potPlaca);
   const dados = (prop?.dados ?? {}) as Record<string, unknown>;
   const kwp = equip?.qtdPlacas && equip.potPlaca ? equip.qtdPlacas * equip.potPlaca / 1000 : null;
   const gen = Number(dados.mediaMensalGerada);
@@ -1371,7 +1407,7 @@ export function camposDoContratoDaObra(
     prazo_projeto_dias: '5', prazo_aprovacao_dias: '40', prazo_instalacao_dias: String(dados.prazoInstalacao ?? '10'),
     garantia_modulos_anos: String(dados.garPaineis ?? '25'), garantia_inversor_anos: String(dados.garInv ?? '10'),
     garantia_instalacao_anos: String(dados.garInstalacao ?? '1'), garantia_instalacao_unidade: 'anos',
-    geracao_media_kwh: Number.isFinite(gen) && gen > 0 ? String(Math.round(gen)) : '',
+    geracao_media_kwh: !kwpMudou && Number.isFinite(gen) && gen > 0 ? String(Math.round(gen)) : '',
     foro_cidade: 'Uberlândia', endereco_instalacao: v('endereco_ponto'), versao_garantia: 2, garantia_resposta_dias: '2',
   };
 }
@@ -1393,6 +1429,57 @@ export function contratoDaObra(
     marca_inversor: t(campos.marca_inversor),
   } as Record<(typeof CAMPOS_CONTRATO)[number], string>;
   return { gerado_em: agora, por, fonte, ...c };
+}
+
+/** Os dados do cadastro que entram nos papéis: o contratante e o outorgante da procuração (outra pessoa, quando o cadastro diz). */
+function dadosDoPapel(l: Leitura) {
+  const v = (k: string): string => String((l.cad.campos as Record<string, { valor?: string } | undefined>)[k]?.valor ?? '').trim();
+  const outra = v('homologacao_mesmo') === 'outra_pessoa';
+  const cliente = {
+    nome: v('nome'), cpf_cnpj: v('cpf_cnpj'), tipo: tipoDoCadastro(l.cad), endereco: v('endereco'), bairro: v('bairro'), cidade: v('cidade'), uf: v('uf'), cep: v('cep'),
+    nacionalidade: v('nacionalidade'), representante_nome: v('rep_nome'), representante_cpf: v('rep_cpf'), email: v('email'), telefone: v('telefone'),
+  };
+  const outorgante = outra
+    ? { ...cliente, nome: v('tuc_nome'), cpf_cnpj: v('tuc_cpf_cnpj'), endereco: v('tuc_endereco'), bairro: v('tuc_bairro'), cidade: v('tuc_cidade'), uf: v('tuc_uf'), cep: v('tuc_cep'), nacionalidade: v('tuc_nacionalidade') }
+    : cliente;
+  return { v, cliente, outorgante };
+}
+
+/**
+ * Os DADOS que o modelo recebe E IMPRIME (o que muda o texto do papel). Telefone, e-mail, nacionalidade e representante não entram: nenhum modelo imprime.
+ * A empresa emitente vem do pedido, não da venda. Contrato (modelo 2): contratante (nome, CPF/CNPJ, PF ou PJ, endereço, bairro, cidade, UF) e os campos do contrato.
+ * Procuração: modelos 1 e 2 imprimem o outorgante com CEP e a UC; o 3 não imprime nem CEP nem UC (marca `m` separa as duas famílias).
+ * Recibo: null (nasce de pagamentos digitados na hora, não há com o que comparar).
+ */
+function entradaDoPapel(l: Leitura, tipo: TipoPapel, modelo: 1 | 2 | 3 = 1): Record<string, unknown> | null {
+  const { v, cliente, outorgante } = dadosDoPapel(l);
+  const fim = (c: typeof cliente) => ({ nome: c.nome, cpf_cnpj: c.cpf_cnpj, endereco: c.endereco, bairro: c.bairro, cidade: c.cidade, uf: c.uf });
+  if (tipo === 'contrato') return { cliente: { ...fim(cliente), tipo: cliente.tipo }, campos: camposDoContratoDaObra(l, v, l.privado?.venda ?? null) };
+  if (tipo === 'procuracao') {
+    const concessionaria = v('concessionaria') || 'CEMIG';
+    return modelo === 3 ? { m: '3', outorgante: fim(outorgante), concessionaria } : { m: '12', outorgante: { ...fim(outorgante), cep: outorgante.cep }, uc: v('unidade_consumidora'), concessionaria };
+  }
+  return null;
+}
+
+/** O papel gerado já não bate com os dados de agora? Sem `base` (papel antigo) ou sem dado para comparar (leitura que falhou), não. A procuração só está desatualizada se NENHUM modelo bate com a base. Não grava nada. */
+function papelDesatualizado(l: Leitura, tipo: TipoPapel, base: string | null | undefined): boolean {
+  if (!base || tipo === 'recibo' || !l.privado || (l.lig.proposta && !l.proposta)) return false;
+  try { return ([1, 3] as const).slice(0, tipo === 'procuracao' ? 2 : 1).every((m) => estaDesatualizado(base, entradaDoPapel(l, tipo, m))); } catch { return false; }
+}
+
+function desatualizadosDe(l: Leitura, estado: EstadoJornada | null): { contrato: boolean; procuracao: boolean } {
+  const pp = estado?.etapas[2].papeis;
+  return { contrato: papelDesatualizado(l, 'contrato', pp?.contrato?.base), procuracao: papelDesatualizado(l, 'procuracao', pp?.procuracao?.base) };
+}
+
+/** Os papéis como a tela lê: o que já saía (`gerado_em`, `por`) mais `desatualizado` e `guardado` (a cópia existe para reabrir). Nunca sai a `base`. */
+function papeisParaATela(pp: Record<TipoPapel, PapelGerado | null> | undefined, desat: { contrato: boolean; procuracao: boolean }) {
+  const um = (t: TipoPapel) => {
+    const p = pp?.[t];
+    return p ? { gerado_em: p.gerado_em, por: p.por, desatualizado: t === 'recibo' ? false : desat[t], guardado: p.guardado === true } : null;
+  };
+  return { contrato: um('contrato'), procuracao: um('procuracao'), recibo: um('recibo') };
 }
 
 async function rotaPapel(req: Request, res: Response): Promise<void> {
@@ -1435,16 +1522,14 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
     if (l.estado?.cancelada) { res.status(409).json({ ok: false, error: 'Venda cancelada.' }); return; }
     // Conta fechada: o contrato guardado (e o Termo que sai dele) não é regravado. Só o Thiago reabre.
     if (l.obraEstado?.fechada) { res.status(409).json({ ok: false, error: 'A conta desta obra está fechada. Só o Thiago reabre.' }); return; }
-    if (!podeDe(g, l, pos).gerar_papeis) { res.status(403).json({ ok: false, error: 'Você não pode gerar os papéis desta venda agora.' }); return; }
-    const v = (k: string): string => String((l.cad.campos as Record<string, { valor?: string } | undefined>)[k]?.valor ?? '').trim();
-    const outra = v('homologacao_mesmo') === 'outra_pessoa';
-    const cliente = {
-      nome: v('nome'), cpf_cnpj: v('cpf_cnpj'), tipo: tipoDoCadastro(l.cad), endereco: v('endereco'), bairro: v('bairro'), cidade: v('cidade'), uf: v('uf'), cep: v('cep'),
-      nacionalidade: v('nacionalidade'), representante_nome: v('rep_nome'), representante_cpf: v('rep_cpf'), email: v('email'), telefone: v('telefone'),
-    };
-    const outorgante = outra
-      ? { ...cliente, nome: v('tuc_nome'), cpf_cnpj: v('tuc_cpf_cnpj'), endereco: v('tuc_endereco'), bairro: v('tuc_bairro'), cidade: v('tuc_cidade'), uf: v('tuc_uf'), cep: v('tuc_cep'), nacionalidade: v('tuc_nacionalidade') }
-      : cliente;
+    const poderes = podeDe(g, l, pos);
+    if (!poderes.gerar_papeis) { res.status(403).json({ ok: false, error: 'Você não pode gerar os papéis desta venda agora.' }); return; }
+    // A mesma regra do GET /papel/:tipo: o conteúdo do contrato e do recibo leva o valor, então só volta a quem pode abri-lo (antes de gerar ou gravar qualquer coisa).
+    if (!verPapel(tipo as TipoPapel, tipo === 'procuracao' || await veValorDaObra(g, l.estado))) {
+      const msg = 'Só quem vê o valor da venda abre este papel.';
+      res.status(403).json({ ok: false, erro: msg, error: msg }); return;
+    }
+    const { v, cliente, outorgante } = dadosDoPapel(l);
     const venda = l.privado?.venda ?? null;
     const faltam: string[] = [];
     if (tipo === 'contrato') {
@@ -1461,13 +1546,32 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
       if (!cliente.cpf_cnpj) faltam.push('CPF ou CNPJ do contratante');
     }
     if (faltam.length) { res.status(409).json({ ok: false, precisa: 'cadastro', faltam, error: `Falta no cadastro: ${faltam.join(', ')}.` }); return; }
+    // Trava do servidor: contrato e procuração só saem com a venda (placas, inversor, valor, pagamento) e o cliente (nome, endereço) CONFIRMADOS.
+    // Telefone e e-mail não entram. O recibo não tem essa trava. Vale para gerar sempre; só LER o papel guardado é livre.
+    // Obra antiga cuja linha da jornada NÃO existe no banco: ninguém pode confirmar (`pode.confirmar` exige o estado gravado; gravar um agora, sem a planilha, poderia voltar a obra de etapa),
+    // então a trava não existe para ela. Linha que existe (mesmo com estado inválido) mantém a trava. A regra é `travaConfirmacaoVale`, a mesma de `pode.trava_confirmacao`.
+    if (tipo !== 'recibo' && travaConfirmacaoVale(l)) {
+      const itens = itensDaEtapa(1, entradaDe(l, l.estado));
+      const ok = (c: string): boolean => !!itens.find((i) => i.chave === c)?.feito;
+      const falta: Array<'venda' | 'cliente'> = [];
+      if (!['placas', 'inversor', 'valor', 'pagamento'].every(ok)) falta.push('venda');
+      if (!['nome', 'endereco'].every(ok)) falta.push('cliente');
+      if (falta.length) {
+        const msg = `Confirme ${falta.map((f) => (f === 'venda' ? 'os dados da venda (placas, inversor, valor e pagamento)' : 'o nome e o endereço do cliente')).join(' e ')} antes de gerar o papel.`;
+        // Quem gera mas não confirma (o vendedor depois da etapa 1) não resolve sozinho, falte a venda ou o cliente: o texto manda procurar quem confirma (`pode.confirmar`: Giovanna e ADM).
+        const msgFinal = !poderes.confirmar
+          ? (falta.includes('venda') ? 'A venda precisa ser confirmada de novo. Peça à Giovanna ou ao ADM.' : 'O nome e o endereço do cliente precisam ser confirmados. Peça à Giovanna ou ao ADM.')
+          : msg;
+        res.status(409).json({ ok: false, erro: msgFinal, error: msgFinal, falta }); return;
+      }
+    }
 
     // O emitente é SEMPRE a AIOROS LTDA: o corpo do pedido só traz engenheiro, técnicos, endereço, telefone, Pix e conta.
     const emitente: Parameters<typeof generateFromTemplate>[1] = {
       ...empresa, nome: 'AIOROS LTDA', cnpj: '63.636.043/0001-88', nome_fantasia: 'AIOROS GROUP LTDA', cidade: empresa.cidade || 'Uberlândia', uf: empresa.uf || 'MG',
     };
     const prop = l.proposta;
-    const equip = prop ? equipamentoDaProposta({ qtd_placas: prop.qtd_placas, inversor: prop.inversor, qtd_inversor: prop.qtd_inversor, dados: prop.dados }) : null;
+    const equip = kitEfetivo(prop ? equipamentoDaProposta({ qtd_placas: prop.qtd_placas, inversor: prop.inversor, qtd_inversor: prop.qtd_inversor, dados: prop.dados }) : null, venda?.kit);   // o kWp do recibo é o do kit vendido
     const dados = (prop?.dados ?? {}) as Record<string, unknown>;
     const ano = new Date().getFullYear();
     let texto: string;
@@ -1489,6 +1593,10 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
         endereco_instalacao: v('endereco_ponto'), foro_cidade: 'Uberlândia', pagamentos, chave_pix: empresa.pix ?? '', conta: empresa.conta ?? '',
       }, 1);
     }
+    const html = texto.startsWith('[[HTML]]');
+    const conteudo = html ? limparHtmlPapel(texto.slice('[[HTML]]'.length)) : texto;
+    // Grande demais para guardar (o bucket recusa acima de ~256 KB): recusa ANTES de gravar qualquer coisa.
+    if (papelGrande(conteudo)) { const msg = 'O papel ficou grande demais para guardar. Reduza os textos do cadastro e tente de novo.'; res.status(413).json({ ok: false, erro: msg, error: msg }); return; }
     // D21: o contrato gerado guarda as garantias, o kit e o emitente usados (o Termo de garantia e a trava do Book leem daqui).
     let avisoContrato: string | undefined;
     if (tipo === 'contrato') {
@@ -1498,14 +1606,21 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
         if (ehRecusa(rr)) avisoContrato = 'Gerei o contrato, mas não guardei as garantias dele.';
       } catch (err) { logErro('guardar o contrato', err); avisoContrato = 'Gerei o contrato, mas não guardei as garantias dele.'; }
     }
-    const html = texto.startsWith('[[HTML]]');
-    const conteudo = html ? limparHtmlPapel(texto.slice('[[HTML]]'.length)) : texto;
     const agora = new Date().toISOString();
     let aviso: string | undefined = avisoContrato;
+    const titulo = `${({ contrato: 'Contrato', procuracao: 'Procuração', recibo: 'Recibo' } as Record<TipoPapel, string>)[tipo as TipoPapel]} · ${cliente.nome}`;
+    // A cópia do papel (a tela reabre o MESMO papel) e a impressão digital dos dados (para saber se ficou desatualizado). Recibo não tem base.
+    let base: string | null = null;
+    try { const ent = entradaDoPapel(l, tipo as TipoPapel, modelo as 1 | 2 | 3); base = ent ? hashDaEntrada(ent) : null; } catch (err) { logErro('impressão do papel', err); }
+    let guardado = false;
+    try {
+      await gravarPapel(g.id, tipo as TipoPapel, g.nome, { conteudo, formato: html ? 'html' : 'texto', titulo, gerado_em: agora, por: g.nome, base });
+      guardado = true;
+    } catch (err) { logErro('guardar o papel', err); aviso = aviso ?? 'Gerei o papel, mas não guardei uma cópia para reabrir.'; }
     try {
       const r = await mudarJornada(g.id, baseDe(g, l), (e) => {
         if (e.cancelada) return { recusa: 'Venda cancelada.', http: 409 } as Recusa;
-        const papeis = { ...e.etapas[2].papeis, [tipo as TipoPapel]: { gerado_em: agora, por: g.nome } };
+        const papeis = { ...e.etapas[2].papeis, [tipo as TipoPapel]: { gerado_em: agora, por: g.nome, ...(base ? { base } : {}), ...(guardado ? { guardado: true as const } : {}) } };
         return {
           ...e, etapas: { ...e.etapas, 2: { ...e.etapas[2], papeis } },
           historico: [...e.historico, { em: agora, por: g.nome, acao: `papel_${tipo}` as 'papel_contrato', etapa: 2 }].slice(-50),
@@ -1513,13 +1628,47 @@ async function rotaPapel(req: Request, res: Response): Promise<void> {
       });
       if (ehRecusa(r)) aviso = 'Gerei o papel, mas a obra mudou e não anotei a data.';
     } catch (err) { logErro('anotar o papel', err); aviso = 'Gerei o papel, mas não consegui anotar a data.'; }
-    const titulos: Record<TipoPapel, string> = { contrato: 'Contrato', procuracao: 'Procuração', recibo: 'Recibo' };
     res.json({
-      ok: true, tipo, formato: html ? 'html' : 'texto', conteudo, titulo: `${titulos[tipo as TipoPapel]} · ${cliente.nome}`, gerado_em: agora,
+      ok: true, tipo, formato: html ? 'html' : 'texto', conteudo, titulo, gerado_em: agora,
       ...(aviso ? { aviso } : {}),
     });
   } catch (err) {
     falhou(res, 'papel', err);
+  }
+}
+
+/** Quem vê o valor da obra (a regra única `podeVerValorDaObra`). Falha ao ler os Ajustes fecha o dinheiro. */
+async function veValorDaObra(g: Guarda, estado: EstadoJornada | null): Promise<boolean> {
+  const vend = vendedorDe(g.card, estado);
+  const ajustes = await lerAjustes().then((a) => a.ajustes, (e) => { logErro('ajustes', e); return { dinheiro_aberto: false }; });
+  return podeVerValorDaObra(g, ajustes, !!vend && g.nome === vend);
+}
+
+/** A regra de abrir o papel guardado, uma só para o GET /papel/:tipo e para `pode.ver_papel`: contrato e recibo têm dinheiro (só quem vê o valor); a procuração segue a posse da obra. */
+const verPapel = (tipo: TipoPapel, veValor: boolean): boolean => tipo === 'procuracao' || veValor;
+
+/**
+ * Abre o papel JÁ gerado e guardado (contrato, procuração ou recibo). Só lê: não gera nem grava nada. 404 quando não há cópia (obra antiga).
+ * Contrato e recibo têm dinheiro: só quem vê o valor da obra (`podeVerValorDaObra`, a mesma regra do `contrato_externo`). A procuração segue a posse da obra.
+ */
+async function rotaPapelGuardado(req: Request, res: Response): Promise<void> {
+  const g = await guardaObra(req, res);
+  if (!g) return;
+  const tipo = String(req.params.tipo);
+  if (!TIPOS_PAPEL.includes(tipo as TipoPapel)) { res.status(400).json({ ok: false, error: MSG_PEDIDO, erro: MSG_PEDIDO }); return; }
+  try {
+    const [papel, l] = await Promise.all([lerPapel(g.id, tipo as TipoPapel), ler(g)]);
+    if (!verPapel(tipo as TipoPapel, tipo === 'procuracao' || await veValorDaObra(g, l.estado))) {
+      const msg = 'Só quem vê o valor da venda abre este papel.';
+      res.status(403).json({ ok: false, erro: msg, error: msg }); return;
+    }
+    if (!papel) { const msg = 'Este papel não foi guardado. Gere de novo.'; res.status(404).json({ ok: false, erro: msg, error: msg }); return; }
+    res.json({
+      ok: true, tipo, conteudo: papel.conteudo, formato: papel.formato, titulo: papel.titulo, gerado_em: papel.gerado_em, por: papel.por,
+      desatualizado: papelDesatualizado(l, tipo as TipoPapel, papel.base),
+    });
+  } catch (err) {
+    falhou(res, 'papel guardado', err, true);
   }
 }
 
@@ -1566,6 +1715,7 @@ export function mountJornadaSolar(router: Router): void {
   router.post('/jornada-solar/obra/:card/cancelar', ...base, (req, res) => rotaCancelar(req, res, false));
   router.post('/jornada-solar/obra/:card/descancelar', ...base, (req, res) => rotaCancelar(req, res, true));
   router.post('/jornada-solar/obra/:card/papel', ...base, rotaPapel);
+  router.get('/jornada-solar/obra/:card/papel/:tipo', ...base, rotaPapelGuardado);
   router.post('/jornada-solar/obra/:card/numero', ...base, rotaNumero);
   mountJornadaLerTudo(router);
 }
