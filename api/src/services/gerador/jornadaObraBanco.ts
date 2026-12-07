@@ -17,6 +17,7 @@ import { nomeSimples } from './solarObras';
 import { lerJsonBruto, gravarJsonBruto, comTrava } from './cadastroVendaBanco';
 import { MOTIVOS_ESPERA, type MotivoEspera } from './jornadaSolar';
 import { ErroJornada, ehRecusa, type Recusa } from './jornadaSolarBanco';
+import { curarObraGravada } from './compraLeitura';
 import {
   ACOES_HISTORICO_OBRA, CAMPOS_CONTRATO, CHAVES_CHECKLIST, EQUIPES_LISTA, ETAPAS_OBRA, IDS_EQUIPE, ORIGENS_ITEM, SECOES_OBRA, TIPOS_ITEM, UNIDADES_ITEM,
   vazioEtapaObra,
@@ -449,7 +450,7 @@ export function normalizarObraPrivada(value: unknown): ObraPrivada {
   for (const r of lista(o.reaberturas)) { const ro = obj(r); const em = ro ? dataIso(ro.em) : null; const m = ro ? txt(ro.motivo, 300) : ''; if (ro && em && m.length >= 3) reab.push({ em, por: nome(ro.por), motivo: m }); }
   const forc: ObraPrivada['forcadas'] = [];
   for (const r of lista(o.forcadas)) { const ro = obj(r); const em = ro ? dataIso(ro.em) : null; const et = ro ? inteiro(ro.etapa, 4, 7) : null; if (ro && em && et) forc.push({ em, por: nome(ro.por), etapa: et, motivo: txt(ro.motivo, 300), ...(Array.isArray(ro.pendentes) ? { pendentes: ro.pendentes.map((q) => txt(q, 100)).filter(Boolean).slice(0, 12) } : {}), ...(ro.aceite === true ? { aceite: true as const } : {}) }); }
-  return {
+  const bruta: ObraPrivada = {
     v: 1,
     versoes,
     contrato: contratoNormal(o.contrato),
@@ -457,6 +458,7 @@ export function normalizarObraPrivada(value: unknown): ObraPrivada {
     banco: bancoNormal(o.banco),
     previsto: previstoNormal(o.previsto),
     regra_comissao: regraNormal(o.regra_comissao),
+    // (a cura da linha-kit gravada como placa roda no fim, com a obra inteira à vista: ela troca o id da linha-kit nas cargas da Logística)
     compra: {
       itens: lista(cp.itens).map(itemNormal).filter((x): x is ItemCompra => !!x).slice(0, 80), compras: lista(cp.compras).map(compraNormal).filter((x): x is CompraObra => !!x).slice(0, 20),
       documentos: tetoDosDocumentos(lista(cp.documentos).map(documentoNormal).filter((x): x is DocumentoCompra => !!x)),
@@ -484,6 +486,7 @@ export function normalizarObraPrivada(value: unknown): ObraPrivada {
     reaberturas: reab.slice(-10),
     forcadas: forc.slice(-10),
   };
+  return curarObraGravada(bruta);
 }
 
 /** O JSON privado da obra, ou null quando o objeto não existe. Qualquer outra falha lança. */

@@ -1308,7 +1308,7 @@ describe('o Book', () => {
     // Divergência entre o comprado e o contrato é só AVISO: o Book sai.
     semearPrivada(SOLAR, (p) => { p.contrato!.marca_inversor = 'Growatt'; });
     expect((await get(`/jornada-solar/obra/${SOLAR}/book`, DIEGO)).status).toBe(200);
-    expect((await get(F2(SOLAR), DIEGO)).body.book).toEqual({ pode: true, trava: [], avisos: ['Comprado diferente da proposta: a marca do inversor é SAJ e o contrato diz Growatt.'] });
+    expect((await get(F2(SOLAR), DIEGO)).body.book).toEqual({ pode: true, trava: [], avisos: ['Vale o comprado, não o contrato: a marca do inversor é SAJ e o contrato diz Growatt.'] });
     // Falta de dado trava.
     semearPrivada(SOLAR, (p) => { p.contrato!.marca_inversor = 'SAJ'; p.entrega.monitoramento.serie = ''; });
     const t = await get(`/jornada-solar/obra/${SOLAR}/book`, DIEGO);

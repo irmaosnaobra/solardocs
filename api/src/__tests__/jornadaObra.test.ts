@@ -318,14 +318,14 @@ describe('o Termo de garantia e a trava do Book', () => {
   it('a trava: as 4 da SPEC J07, cada uma sozinha, e nenhuma com os dados da #0065', () => {
     const livre = (c = contrato(), its = itens(), assinado = true) => travaDoBook(campos(c, its), c, its, assinado);
     expect(livre()).toEqual([]);
-    // Divergência entre o comprado e o contrato NÃO trava mais: vira aviso "Comprado diferente da proposta".
+    // Divergência entre o comprado e o contrato NÃO trava mais: vira aviso "Vale o comprado, não o contrato".
     const av = (c: ReturnType<typeof contrato>) => avisosDoBook(c, itens());
     expect(livre({ ...contrato(), marca_modulos: 'Canadian' })).toEqual([]);
-    expect(av({ ...contrato(), marca_modulos: 'Canadian' })).toEqual(['Comprado diferente da proposta: a marca das placas é JA Solar e o contrato diz Canadian.']);
+    expect(av({ ...contrato(), marca_modulos: 'Canadian' })).toEqual(['Vale o comprado, não o contrato: a marca das placas é JA Solar e o contrato diz Canadian.']);
     expect(livre({ ...contrato(), kwp: '8,8' })).toEqual([]);
     expect(av({ ...contrato(), kwp: '8,8' })[0]).toContain('a potência é');
     expect(av({ ...contrato(), quantidade_modulos: '14' })[0]).toContain('placas e o contrato diz 14');
-    expect(av({ ...contrato(), garantia_inversor_anos: '5' })).toEqual(['Comprado diferente da proposta: a garantia do inversor é de 10 anos e o contrato diz 5 anos.']);
+    expect(av({ ...contrato(), garantia_inversor_anos: '5' })).toEqual(['Vale o comprado, não o contrato: a garantia do inversor é de 10 anos e o contrato diz 5 anos.']);
     expect(av({ ...contrato(), garantia_modulos_anos: '30' })).toHaveLength(1);
     expect(av(contrato())).toEqual([]);
     // Instalação: a MESMA regra do contrato (vazio, zero, negativo ou inválido vale 1 ano), então não trava; sem WhatsApp da empresa, trava.

@@ -26,7 +26,7 @@ export interface EquipamentoFinal {
   etiqueta: string;
   modulos: EquipLinha[]; inversores: EquipLinha[]; estruturas: EquipLinha[]; material: EquipLinha[];
   qtd_modulos: number | null; qtd_inversores: number | null; potencia_modulo_w: number | null; kwp: number | null;
-  /** "Comprado diferente da proposta": o que mudou (vazio = igual ou sem como comparar). */
+  /** O que mudou entre o comprado e a proposta (avisado como "Vale o comprado, não o contrato") (vazio = igual ou sem como comparar). */
   diferencas: string[];
 }
 

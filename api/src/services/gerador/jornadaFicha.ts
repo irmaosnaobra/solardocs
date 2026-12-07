@@ -13,6 +13,7 @@ import { POR_QUE_NAO_E_GENTE, type EstadoJornada, type FormaPagamento, type Priv
 import type { ObraPrivada } from './jornadaObra';
 import { equipamentoDaProposta, ROTULO_LIGACAO } from './trelloVendaSolar';
 import { diaDeBrasilia } from '../agenda/viradaDoDia';
+import { marcaParecida } from './compraTexto';
 
 export type FonteFicha =
   | 'obra' | 'cadastro' | 'ia' | 'banco' | 'vistoria' | 'compra' | 'contrato' | 'proposta' | 'dossie' | 'card' | 'fotos' | 'planilha' | 'combinado';
@@ -35,13 +36,13 @@ const semValor = (v: unknown): boolean =>
 const mesmo = (a: ValorFicha, b: ValorFicha): boolean => (typeof a === 'number' && typeof b === 'number' ? a === b : comparavel(a) === comparavel(b));
 
 /** A primeira fonte com valor vence. `alt` é a primeira fonte de baixo que diz OUTRA coisa (a pessoa já vê as duas: o filtro veio antes). */
-export function escolher(cands: readonly Candidato[]): CampoFicha | null {
+export function escolher(cands: readonly Candidato[], igual: (a: ValorFicha, b: ValorFicha) => boolean = mesmo): CampoFicha | null {
   const cheios: Array<[FonteFicha, ValorFicha]> = [];
   for (const [f, v] of cands) if (!semValor(v)) cheios.push([f, typeof v === 'string' ? v.trim() : (v as number)]);
   if (!cheios.length) return null;
   const [fonte, valor] = cheios[0];
   const out: CampoFicha = { valor, fonte, rotulo: ROTULO_FONTE[fonte] };
-  const outra = cheios.slice(1).find(([, v]) => !mesmo(v, valor));
+  const outra = cheios.slice(1).find(([, v]) => !igual(v, valor));
   if (outra) out.alt = { valor: outra[1], fonte: outra[0], rotulo: ROTULO_FONTE[outra[0]] };
   return out;
 }
@@ -134,7 +135,9 @@ const FOTOS_DA_VISTORIA = ['fachada', 'padrao', 'disjuntor', 'medidor'];
 
 export function camposDaFicha(e: EntradaFicha): CamposFicha {
   const out: CamposFicha = {};
-  const poe = (k: string, cands: readonly Candidato[]): void => { const c = escolher(cands); if (c) out[k] = c; };
+  const poe = (k: string, cands: readonly Candidato[], igual?: (a: ValorFicha, b: ValorFicha) => boolean): void => { const c = escolher(cands, igual); if (c) out[k] = c; };
+  // Marca/modelo de placa e inversor: o mesmo comparador tolerante do aviso do Book ("Solax" x "SOLAX 1,875K" não é divergência).
+  const marcaIgual = (a: ValorFicha, b: ValorFicha): boolean => mesmo(a, b) || marcaParecida(String(a), String(b));
   const v = e.privado?.venda ?? null;
   const pv = e.propostaVenda && e.propostaVenda.vendido ? e.propostaVenda : null;
   const pl = (k: string): string => e.planilha?.campos.find((c) => c.chave === k)?.valor ?? '';
@@ -168,12 +171,12 @@ export function camposDaFicha(e: EntradaFicha): CamposFicha {
     ['compra', soma(mods)], ['contrato', ct ? num(ct.quantidade_modulos.replace(/\D/g, '')) : null], ['proposta', equip?.qtdPlacas ?? null],
     ['dossie', num(dos.qtd_placa)], ['planilha', num(pl('placas').split(' ')[0])],
   ]);
-  poe('sistema.modulo_modelo', [['compra', marcaModelo(mods[0])], ['contrato', ct?.marca_modulos ?? ''], ['proposta', equip?.modeloPlaca ?? ''], ['dossie', dos.marca_placa ?? '']]);
+  poe('sistema.modulo_modelo', [['compra', marcaModelo(mods[0])], ['contrato', ct?.marca_modulos ?? ''], ['proposta', equip?.modeloPlaca ?? ''], ['dossie', dos.marca_placa ?? '']], marcaIgual);
   poe('sistema.modulo_w', [['compra', mods[0]?.potencia_w ?? null], ['proposta', equip?.potPlaca ?? null]]);
   poe('sistema.inversores_qtd', [
     ['compra', soma(invs)], ['contrato', ct ? num(ct.quantidade_inversores.replace(/\D/g, '')) : null], ['proposta', equip?.qtdInversor ?? null], ['dossie', num(dos.qtd_inversor)],
   ]);
-  poe('sistema.inversor_modelo', [['compra', marcaModelo(invs[0])], ['contrato', ct?.marca_inversor ?? ''], ['proposta', equip?.inversor ?? ''], ['dossie', dos.marca_inversor ?? '']]);
+  poe('sistema.inversor_modelo', [['compra', marcaModelo(invs[0])], ['contrato', ct?.marca_inversor ?? ''], ['proposta', equip?.inversor ?? ''], ['dossie', dos.marca_inversor ?? '']], marcaIgual);
   const ger = num(dados.mediaMensalGerada);
   poe('sistema.geracao_kwh', [['banco', ob?.banco?.ger ?? ''], ['proposta', ger ? String(Math.round(ger)) : '']]);
   poe('sistema.telhado', [['vistoria', ob?.vistoria?.telhado.tipo ?? ''], ['proposta', typeof dados.telhado === 'string' ? dados.telhado : '']]);
