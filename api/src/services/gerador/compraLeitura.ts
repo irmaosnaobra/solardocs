@@ -7,12 +7,15 @@
 //     vai para `valor_centavos`. Se os itens que o documento casa já estão numa compra (o pedido que chega com a nota), a nota PENDURA nessa compra: não nasce outra;
 //     o item já comprado em outra compra (a 2ª nota do mesmo modelo) não é somado nem preenchido: a linha da nota entra à parte, com a sua quantidade;
 //   - ORÇAMENTO só preenche fornecedor e o valor "orçado" (`orcado_centavos`): não marca comprado, não cria compra;
+//   - a linha do KIT inteiro ("GERADOR FOTOVOLTAICO 3,10 kWp") sem par na obra, quando há um ORÇAMENTO do mesmo fornecedor com itens sem compra (total igual ao da nota, ou o único), CONFIRMA esse
+//     orçamento: os itens dele entram nesta compra (`absorverLinhaKit`) e a linha não vira item. Sem orçamento do fornecedor, entra como item 'outro' (não é placa);
 //   - o mesmo arquivo (sha256) nunca é aplicado duas vezes.
 // Sem banco e sem relógio (o `agora` e o gerador de id entram por parâmetro).
 // ─────────────────────────────────────────────────────────────────────────────
 import { UNIDADES_ITEM, itensIniciais, type CompraObra, type DocumentoCompra, type ItemCompra, type ObraPrivada } from './jornadaObra';
 import { ehKit } from './compraKit';
-import { itemParecidoCom, marcaDaDescricao, potenciaDaDescricao, tipoDaDescricao } from './compraTexto';
+import { absorverLinhaKit } from './compraLinhaKit';
+import { ehLinhaKit, itemParecidoCom, marcaDaDescricao, potenciaDaDescricao, tipoDaDescricao } from './compraTexto';
 
 export type TipoDocumento = DocumentoCompra['tipo'];
 export interface ItemLido {
@@ -184,6 +187,7 @@ export function aplicarDocumentoNaCompra(p0: ObraPrivada, doc: DocLido, arq: Arq
   }
   const itens: ItemCompra[] = p.compra.itens.map((i) => ({ ...i }));
   const usados = new Set<string>();
+  const linhasKit: ItemLido[] = [];
   const resumo: ResumoMescla = { documento_id: docId, tipo: doc.tipo, compra_id: compraId, atualizados: 0, novos: 0, marcados_comprados: 0, descartados: 0 };
   for (const l of doc.itens.slice(0, 60)) {
     if (!l.descricao.trim()) continue;
@@ -196,6 +200,8 @@ export function aplicarDocumentoNaCompra(p0: ObraPrivada, doc: DocLido, arq: Arq
       itens[alvo] = r.item;
       if (r.mudou) resumo.atualizados++;
       if (r.marcou) resumo.marcados_comprados++;
+    } else if (compra && compraId && ehLinhaKit(l.descricao)) {
+      linhasKit.push(l);   // decidida depois do laço: confirma o orçamento do fornecedor ou entra como item
     } else if (itens.length >= MAX_ITENS) {
       resumo.descartados++;
     } else {
@@ -204,6 +210,27 @@ export function aplicarDocumentoNaCompra(p0: ObraPrivada, doc: DocLido, arq: Arq
       itens.push(novo);
       resumo.novos++;
       if (novo.comprado) resumo.marcados_comprados++;
+    }
+  }
+  if (linhasKit.length && compraId) {
+    // Nota-kit confirma o orçamento do mesmo fornecedor: o total do documento (menos as outras linhas dele) reparte-se entre os itens orçados.
+    const valorKit = linhasKit.reduce((s, l) => s + (valorDaLinha(l) ?? 0), 0);
+    const outras = doc.itens.slice(0, 60).filter((l) => l.descricao.trim() && !linhasKit.includes(l)).reduce((s, l) => s + (valorDaLinha(l) ?? 0), 0);
+    const ab = absorverLinhaKit(itens, p.compra.documentos, {
+      fornecedor: doc.fornecedor, compraId, documentoId: docId, data: doc.data, totalCentavos: doc.total_centavos, outrasCentavos: outras, valorLinhaKitCentavos: valorKit > 0 ? valorKit : null,
+    });
+    if (ab.absorvidos > 0) {
+      itens.splice(0, itens.length, ...ab.itens);
+      resumo.atualizados += ab.absorvidos;
+      resumo.marcados_comprados += ab.absorvidos;
+    } else {
+      for (const l of linhasKit) {
+        if (itens.length >= MAX_ITENS) { resumo.descartados++; continue; }
+        const novo = itemNovo(l, doc, arq, docId, compraId, ctx);
+        itens.push(novo);
+        resumo.novos++;
+        if (novo.comprado) resumo.marcados_comprados++;
+      }
     }
   }
   const documento: DocumentoCompra = {

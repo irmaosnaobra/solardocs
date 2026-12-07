@@ -15,6 +15,7 @@ import { diaDeBrasilia } from '../agenda/viradaDoDia';
 import { centavosDeReais, dataReal, somaDias, VALOR_MAX_CENTAVOS } from './financeiroCliente';
 import { FIN_IA_MODELOS, FIN_IA_TEMPO_MS, modeloInexistente, type ClienteLeitura } from './financeiroLeitura';
 import { chaveNfeValida } from './jornadaObra';
+import { repartirCentavos } from './repartirCentavos';
 
 const LOG = 'gerador-nota';
 const MAX_ITENS = 60;
@@ -77,6 +78,24 @@ const IMAGENS: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 const sa = (v: string | null): string => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 const curto = (v: string | null, max: number): string => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
+/**
+ * O valor das linhas fecha no TOTAL do documento, SÓ PARA BAIXO. A IA lê a linha pelo valor bruto, mas o total traz o desconto: quando todas as linhas têm valor e o total é menor que a
+ * soma, mas não menos que 85% dela (desconto de até 15%), a diferença é repartida entre as linhas na proporção, fechando no centavo. Total MAIOR que a soma não reconcilia: o schema da
+ * leitura não traz frete, outras despesas nem acréscimo que expliquem, e total maior costuma ser leitura parcial (faltam linhas). Sem total, sem valor em alguma linha, soma igual ou fora
+ * dessa faixa: as linhas ficam como a IA leu.
+ */
+export function reconciliarComTotal(itens: NotaLida['itens'], total: number | null): NotaLida['itens'] {
+  if (total === null || total <= 0 || !itens.length) return itens;
+  const valores = itens.map((i) => (i.valor_total_centavos !== null && i.valor_total_centavos > 0 ? i.valor_total_centavos
+    : i.valor_unitario_centavos && i.quantidade ? Math.round(i.valor_unitario_centavos * i.quantidade) : 0));
+  if (valores.some((v) => v <= 0)) return itens;
+  const soma = valores.reduce((s, v) => s + v, 0);
+  if (soma === total) return itens;
+  if (total > soma || total < soma * 0.85) return itens;
+  const novos = repartirCentavos(total, valores);
+  return itens.map((i, k) => ({ ...i, valor_total_centavos: novos[k] }));
+}
+
 /** A segunda conferência: deixa a leitura nos limites do lançamento. */
 export function limparNota(b: NotaBruta, hojeBr: string): { eh_documento: boolean; nota: NotaLida } {
   const c = sa(b.confianca);
@@ -95,14 +114,15 @@ export function limparNota(b: NotaBruta, hojeBr: string): { eh_documento: boolea
     const q = typeof i.quantidade === 'number' && Number.isFinite(i.quantidade) && i.quantidade > 0 && i.quantidade < 1_000_000 ? i.quantidade : 0;
     itens.push({ descricao, quantidade: q, unidade: curto(i.unidade, 10), valor_unitario_centavos: centavos(i.valor_unitario), valor_total_centavos: centavos(i.valor_total) });
   }
+  const totalLido = total !== null && total > 0 && total <= VALOR_MAX_CENTAVOS ? total : null;
   return {
     eh_documento: true,
     nota: {
       tipo, emitente: curto(b.emitente, 80), cnpj: String(b.cnpj_emitente ?? '').replace(/\D/g, '').slice(0, 14), numero: curto(b.numero, 40),
       data: dataReal(b.data) && b.data <= somaDias(hojeBr, 1) ? b.data : null,
       chave: chaveNfeValida(digitos) ? digitos : null,
-      valor_total_centavos: total !== null && total > 0 && total <= VALOR_MAX_CENTAVOS ? total : null,
-      itens, confianca,
+      valor_total_centavos: totalLido,
+      itens: reconciliarComTotal(itens, totalLido), confianca,
     },
   };
 }

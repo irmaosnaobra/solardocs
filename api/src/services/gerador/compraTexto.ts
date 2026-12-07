@@ -14,10 +14,27 @@ const RE_MODULO = /\b(m[o]dulo(s)?|painel|paineis|placa(s)? (solar|fotovoltaica)
 const RE_ESTRUTURA = /\b(trilho(s)?|mini ?trilho|gancho(s)?|suporte(s)?|estrutura(s)?|perfil|perfis|grampo(s)?|emenda(s)?|presilha(s)?|fixador(es)?|fibrometal|fibromadeira)\b/;
 const RE_ELETRICO = /\b(cabo(s)?|conector(es)?|mc4|dps|disjuntor(es)?|eletroduto(s)?|caixa(s)?|abracadeira(s)?|terminal|terminais|fusivel|quadro|string ?box|aterramento|haste(s)?|condulete|fita|parafuso(s)?)\b/;
 
-/** O tipo do item pela descrição. Inversor vence módulo ("inversor para módulo"); cabo e conector nunca são kit. */
+/**
+ * A linha que é o SISTEMA INTEIRO (não uma peça): tem "N kWp" ("GERADOR FOTOVOLTAICO 3,10 kWp - FIBROCIMENTO", "KIT FOTOVOLTAICO 5,5 KWP") ou é "gerador" fotovoltaico/solar
+ * ("GERADOR SOLAR"). E NUNCA quando a descrição traz nome de peça: elétrico, estrutura, telha, fixação, string box, aterramento, parafuso, fusível, quadro, proteção,
+ * monitoramento, cabo, conector, módulo/placa/painel, inversor, micro ou bateria. ("FIBROCIMENTO" é o telhado, não é peça.) Essa linha não é placa, inversor nem estrutura:
+ * o tipo dela é 'outro'.
+ */
+const RE_PECA = /\b(modulo(s)?|painel|paineis|placa(s)?|inversor(es)?|inverter|micro|bateria(s)?|telha(s)?|fixacao|protecao|monitoramento|monitor|string)\b/;
+export function ehLinhaKit(descricao: string): boolean {
+  const t = semAcento(descricao);
+  // "N kWp" só indica sistema inteiro com 1 kWp ou mais ("JINKO TIGER NEO 0,58 kWp" é a potência de UMA placa).
+  const kwp = Number((/(\d+(?:[.,]\d+)?)\s*kwp\b/.exec(t)?.[1] ?? '').replace(',', '.'));
+  const sistema = (Number.isFinite(kwp) && kwp >= 1) || (/\bgerador(es)?\b/.test(t) && /fotovoltaic|solar/.test(t));
+  if (!sistema) return false;
+  return !(RE_ELETRICO.test(t) || RE_ESTRUTURA.test(t) || RE_PECA.test(t));
+}
+
+/** O tipo do item pela descrição. Inversor vence módulo ("inversor para módulo"); cabo e conector nunca são kit; a linha do kit inteiro é 'outro' (não conta placa). */
 export function tipoDaDescricao(descricao: string): ItemCompra['tipo'] {
   const t = semAcento(descricao);
   if (/\b(cabo|conector|mc4|dps|disjuntor|eletroduto)/.test(t) && !RE_INVERSOR.test(t)) return 'eletrico';
+  if (ehLinhaKit(descricao)) return 'outro';
   if (RE_INVERSOR.test(t)) return 'inversor';
   if (RE_MODULO.test(t)) return 'modulo';
   if (RE_ESTRUTURA.test(t)) return 'estrutura';
@@ -63,3 +80,23 @@ export function parecidos(a: string, b: string): boolean {
 export function itemParecidoCom(i: Pick<ItemCompra, 'descricao' | 'modelo' | 'marca'>, descricao: string): boolean {
   return [i.descricao, i.modelo, `${i.marca} ${i.modelo}`].some((x) => !!x.trim() && parecidos(x, descricao));
 }
+
+
+/**
+ * A marca de dois lugares é a mesma? Um comparador só para o aviso do Book e a ficha. Sem acento, só letras e dígitos, sem espaço: é a mesma marca se uma começa com a
+ * outra (a menor com 2 letras ou mais) ou se a primeira palavra das duas é igual. "Solax" x "SOLAX 1,875K", "SAJ" x "SAJ R5-3K" e "Canadian" x "Canadian Solar" são iguais;
+ * "SAJ" x "Growatt" e "Risen 550W" x "Jinko 550W" não (a potência igual NÃO faz a marca igual).
+ */
+export function marcaParecida(a: string, b: string): boolean {
+  const palavras = (t: string): string[] => semAcento(t).split(/[^a-z0-9]+/).filter(Boolean);
+  const pa = palavras(a); const pb = palavras(b);
+  if (!pa.length || !pb.length) return false;
+  const x = pa.join(''); const y = pb.join('');
+  const [curta, longa] = x.length <= y.length ? [x, y] : [y, x];
+  if ((curta.match(/[a-z]/g) ?? []).length >= 2 && longa.startsWith(curta)) return true;
+  return pa[0] === pb[0];
+}
+
+/** Dois valores de marca/modelo da ficha (texto ou número) são o mesmo? O texto igual sem acento nem pontuação, ou a marca parecida (`marcaParecida`). */
+export const marcaIgual = (a: string | number, b: string | number): boolean =>
+  semAcento(String(a)).replace(/[^a-z0-9]/g, '') === semAcento(String(b)).replace(/[^a-z0-9]/g, '') || marcaParecida(String(a), String(b));

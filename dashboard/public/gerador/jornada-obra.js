@@ -695,14 +695,16 @@
     if (fechada && podeEq) { var nf = el('p', 'jor-nota', 'Conta fechada: o equipamento de cada item continua editável. Valor, compra e pagamento só o Thiago reabre.'); nf.setAttribute('role', 'note'); esq.appendChild(nf); }
     esq.appendChild(blocoArquivos(f2, c, pode));
     var eq = dados(f2).equipamento_final || {};
-    var avisos = (f2.book && Array.isArray(f2.book.avisos) && f2.book.avisos.length) ? f2.book.avisos : (Array.isArray(eq.diferencas) && eq.diferencas.length ? ['Comprado diferente da proposta: ' + eq.diferencas.join('; ') + '.'] : []);
+    var avisos = (f2.book && Array.isArray(f2.book.avisos) && f2.book.avisos.length) ? f2.book.avisos : (Array.isArray(eq.diferencas) && eq.diferencas.length ? ['Vale o comprado, não o contrato: ' + eq.diferencas.join('; ') + '.'] : []);
     var kk = [], mm = [];
     itens.forEach(function (i, k) { (ehKit(i) ? kk : mm).push(k); });
     // Kit
     var kit = c.kit;
     var etK = kit ? (kit.completo ? h.etq('Comprado ' + kit.comprados + ' de ' + kit.total, 'ok') : h.etqFalta(kit.faltam && kit.faltam.length ? 'Falta comprar ' + juntarE(kit.faltam) : (kit.sem_documento && kit.sem_documento.length ? 'Falta orçamento, pedido ou NF em: ' + kit.sem_documento.join(', ') : 'Falta comprar'), 'ob')) : null;
     var bK = bloco('Kit', etK);
-    avisos.forEach(function (a) { var p = el('p', 'jor-aviso', a); p.setAttribute('role', 'note'); bK.appendChild(p); });
+    // Divergência entre o comprado e o contrato é INFORMAÇÃO (o equipamento final é o comprado), não alerta: texto neutro, sem o âmbar do aviso.
+    avisos.forEach(function (a) { var p = el('p', 'jor-nota', a); p.setAttribute('role', 'note'); bK.appendChild(p); });
+    if (avisos.length) { var pf = el('p', 'jor-nota', 'O termo de garantia, a planilha e o relatório final já saem com o equipamento comprado.'); pf.setAttribute('role', 'note'); bK.appendChild(pf); }
     if (!kk.length) bK.appendChild(el('p', 'jor-nota', 'Nenhum item do kit ainda. Anexe a nota ou o pedido acima, ou use + Item.'));
     else { var lk = el('ul', 'jor-ob-its'); kk.forEach(function (k) { lk.appendChild(linhaItem(itens, k, c, f2, pode, 'ob', podeEq)); }); bK.appendChild(lk); }
     esq.appendChild(bK);

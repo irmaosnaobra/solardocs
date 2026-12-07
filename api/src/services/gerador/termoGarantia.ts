@@ -11,10 +11,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { garantiaInstalacaoExtenso, numExtenso } from '../templateService';
 import type { ContratoObra, ItemCompra } from './jornadaObra';
+import { marcaParecida } from './compraTexto';
 
 const esc = (v: unknown): string =>
   String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const comparavel = (s: unknown): string => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const dataBR = (ymd: string): string => (/^\d{4}-\d{2}-\d{2}/.test(ymd) ? `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}` : ymd);
 const numPt = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
 const anosTxt = (v: number | null | undefined): string => {
@@ -200,7 +200,7 @@ ${secao2}
 
 /**
  * O que MUDOU entre o que foi comprado e o contrato (a proposta): marca, quantidade e potência das placas, marca do inversor, garantia do inversor e
- * garantia de desempenho das placas. Desde 19/11/2026 isto é só AVISO ("Comprado diferente da proposta: ..."): o equipamento final é o comprado e a
+ * garantia de desempenho das placas. Desde 19/11/2026 isto é só AVISO ("Vale o comprado, não o contrato: ..."): o equipamento final é o comprado e a
  * divergência não trava o Book. Sem o que comparar (sem contrato ou sem item), devolve lista vazia.
  */
 export function avisosDoBook(contrato: ContratoObra | null, itens: readonly ItemCompra[]): string[] {
@@ -210,7 +210,7 @@ export function avisosDoBook(contrato: ContratoObra | null, itens: readonly Item
   const invs = itens.filter((i) => i.tipo === 'inversor');
   if (mods.length) {
     const marca = mods[0].marca;
-    if (marca && contrato.marca_modulos && comparavel(marca) !== comparavel(contrato.marca_modulos)) {
+    if (marca && contrato.marca_modulos && !marcaParecida(marca, contrato.marca_modulos)) {
       f.push(`a marca das placas é ${marca} e o contrato diz ${contrato.marca_modulos}`);
     }
     const qtd = mods.reduce((s, i) => s + (i.quantidade ?? 0), 0);
@@ -220,7 +220,7 @@ export function avisosDoBook(contrato: ContratoObra | null, itens: readonly Item
     const kwp = mods.reduce((s, i) => s + (i.quantidade ?? 0) * (i.potencia_w ?? 0), 0) / 1000;
     if (Number.isFinite(kwpC) && kwpC > 0 && kwp > 0 && Math.abs(kwp - kwpC) > 0.01) f.push(`a potência é ${numPt(kwp)} kWp e o contrato diz ${numPt(kwpC)} kWp`);
   }
-  if (invs.length && invs[0].marca && contrato.marca_inversor && comparavel(invs[0].marca) !== comparavel(contrato.marca_inversor)) {
+  if (invs.length && invs[0].marca && contrato.marca_inversor && !marcaParecida(invs[0].marca, contrato.marca_inversor)) {
     f.push(`a marca do inversor é ${invs[0].marca} e o contrato diz ${contrato.marca_inversor}`);
   }
   const gInvC = parseInt(contrato.garantia_inversor_anos.replace(/\D/g, ''), 10);
@@ -231,7 +231,7 @@ export function avisosDoBook(contrato: ContratoObra | null, itens: readonly Item
   if (mods.length && mods[0].garantia_desempenho_anos !== null && gModC && mods[0].garantia_desempenho_anos !== gModC) {
     f.push(`a garantia de desempenho das placas é de ${mods[0].garantia_desempenho_anos} anos e o contrato diz ${gModC} anos`);
   }
-  return f.map((t) => `Comprado diferente da proposta: ${t}.`);
+  return f.map((t) => `Vale o comprado, não o contrato: ${t}.`);
 }
 
 /**
