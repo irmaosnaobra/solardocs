@@ -1862,5 +1862,5 @@ describe('o Anexador no topo: pergunta, caixa e compra (05/12/2026)', () => {
 });
 
 describe('o cache do service worker sobe junto', () => {
-  it('sw.js está na v495', () => { expect(SW).toContain("gerador-propostas-v495"); });
+  it('sw.js está na v496', () => { expect(SW).toContain("gerador-propostas-v496"); });
 });
