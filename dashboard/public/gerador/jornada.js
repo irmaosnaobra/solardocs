@@ -3154,7 +3154,8 @@
   // é lida pelo servidor mas não é esperada aqui: ela não preenche a ficha do contratante.
   var SLOTS_LIDOS = { documento_titular: 'a CNH', conta_luz: 'a conta de luz', comprovante_endereco_comprador: 'o comprovante', contrato_assinado: 'o contrato', procuracao: 'a procuração', orcamento: 'o orçamento' };
   // O que cada leitura pode preencher (chaves de dados_cliente; '#' = parte da venda). Só espera quando um deles está vazio.
-  var PESSOA_LIDA = ['nome', 'cpf', 'rg', 'estado_civil', 'profissao', 'endereco'];
+  // Estado civil e profissão saíram da ficha (06/12/2026, pedido do dono): o contrato e a procuração não usam, então a tela não espera por eles.
+  var PESSOA_LIDA = ['nome', 'cpf', 'rg', 'endereco'];
   var CAMPOS_LIDOS = {
     documento_titular: ['nome', 'cpf', 'rg', 'nascimento'],
     conta_luz: ['endereco', 'endereco_ponto', 'unidade_consumidora', 'concessionaria', 'titular_conta', 'uc_classe', 'consumo_medio_kwh'],
@@ -3466,7 +3467,7 @@
       valida: function (v) { var n = Number(v.consumo_medio_kwh.replace(/\./g, '').replace(',', '.')); return isFinite(n) && n > 0 ? '' : 'Consumo médio em kWh, maior que zero.'; } },
   };
   /** O Resumo: o cliente (identidade e contato) e a conta de luz (a unidade geradora). `largo` ocupa a linha toda. */
-  function fichaCliente() { return [[cfgCliente('nome'), 1], [CPF_CFG], [EXTRAS_CFG.rg], [EXTRAS_CFG.nascimento], [EXTRAS_CFG.estado_civil], [EXTRAS_CFG.profissao], [cfgCliente('telefone')], [cfgCliente('email'), 1], [cfgCliente('endereco'), 1]]; }
+  function fichaCliente() { return [[cfgCliente('nome'), 1], [CPF_CFG], [EXTRAS_CFG.rg], [EXTRAS_CFG.nascimento], [cfgCliente('telefone')], [cfgCliente('email'), 1], [cfgCliente('endereco'), 1]]; }
   function fichaConta() { return [[EXTRAS_CFG.uc], [EXTRAS_CFG.concessionaria], [EXTRAS_CFG.titular, 1], [EXTRAS_CFG.classe], [EXTRAS_CFG.consumo], [cfgCliente('endereco_usina'), 1]]; }
   var VAZIO_TXT = 'Falta';
   // De qual documento a IA leu (dados_cliente.origem_doc e venda_origem.*.doc): o item vira o rótulo curto.
@@ -5752,7 +5753,7 @@
     b.id = 'jor-s-papeis'; b.tabIndex = -1;
     if (contratoEspera(d)) { linhaContratoEspera(b, d); c.appendChild(b); return; }
     var ll = linhaLendo(d); if (ll) b.appendChild(ll);
-    // O cadastro do quadro (RG, estado civil, profissão...) vem recolhido (05/12/2026): o contrato só usa o nome e o endereço, e o resumo diz isso.
+    // O cadastro do quadro (RG, nascimento...) vem recolhido (05/12/2026): o contrato só usa o nome e o endereço, e o resumo diz isso.
     dadosClienteContrato(b, d);
     var motivo = motivoGerar(d); var mid = 'jor-mot-gerar';
     var portas = el('div', 'jor-portas');
