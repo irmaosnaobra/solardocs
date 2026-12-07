@@ -17,7 +17,7 @@ import { nomeSimples } from './solarObras';
 import { lerJsonBruto, gravarJsonBruto, comTrava } from './cadastroVendaBanco';
 import { MOTIVOS_ESPERA, type MotivoEspera } from './jornadaSolar';
 import { ErroJornada, ehRecusa, type Recusa } from './jornadaSolarBanco';
-import { curarObraGravada } from './compraLeitura';
+import { curarObraGravada } from './compraLinhaKit';
 import {
   ACOES_HISTORICO_OBRA, CAMPOS_CONTRATO, CHAVES_CHECKLIST, EQUIPES_LISTA, ETAPAS_OBRA, IDS_EQUIPE, ORIGENS_ITEM, SECOES_OBRA, TIPOS_ITEM, UNIDADES_ITEM,
   vazioEtapaObra,

@@ -13,7 +13,7 @@ import { POR_QUE_NAO_E_GENTE, type EstadoJornada, type FormaPagamento, type Priv
 import type { ObraPrivada } from './jornadaObra';
 import { equipamentoDaProposta, ROTULO_LIGACAO } from './trelloVendaSolar';
 import { diaDeBrasilia } from '../agenda/viradaDoDia';
-import { marcaParecida } from './compraTexto';
+import { marcaIgual } from './compraTexto';
 
 export type FonteFicha =
   | 'obra' | 'cadastro' | 'ia' | 'banco' | 'vistoria' | 'compra' | 'contrato' | 'proposta' | 'dossie' | 'card' | 'fotos' | 'planilha' | 'combinado';
@@ -29,7 +29,6 @@ export type ValorFicha = string | number;
 export interface CampoFicha { valor: ValorFicha; fonte: FonteFicha; rotulo: string; alt?: { valor: ValorFicha; fonte: FonteFicha; rotulo: string } }
 export type CamposFicha = Record<string, CampoFicha>;
 type Candidato = readonly [FonteFicha, ValorFicha | null | undefined];
-
 const comparavel = (s: unknown): string => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const semValor = (v: unknown): boolean =>
   v === null || v === undefined || (typeof v === 'string' ? !v.trim() : typeof v === 'number' ? !(Number.isFinite(v) && v > 0) : true);
@@ -136,8 +135,6 @@ const FOTOS_DA_VISTORIA = ['fachada', 'padrao', 'disjuntor', 'medidor'];
 export function camposDaFicha(e: EntradaFicha): CamposFicha {
   const out: CamposFicha = {};
   const poe = (k: string, cands: readonly Candidato[], igual?: (a: ValorFicha, b: ValorFicha) => boolean): void => { const c = escolher(cands, igual); if (c) out[k] = c; };
-  // Marca/modelo de placa e inversor: o mesmo comparador tolerante do aviso do Book ("Solax" x "SOLAX 1,875K" não é divergência).
-  const marcaIgual = (a: ValorFicha, b: ValorFicha): boolean => mesmo(a, b) || marcaParecida(String(a), String(b));
   const v = e.privado?.venda ?? null;
   const pv = e.propostaVenda && e.propostaVenda.vendido ? e.propostaVenda : null;
   const pl = (k: string): string => e.planilha?.campos.find((c) => c.chave === k)?.valor ?? '';

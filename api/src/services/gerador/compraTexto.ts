@@ -96,3 +96,7 @@ export function marcaParecida(a: string, b: string): boolean {
   if ((curta.match(/[a-z]/g) ?? []).length >= 2 && longa.startsWith(curta)) return true;
   return pa[0] === pb[0];
 }
+
+/** Dois valores de marca/modelo da ficha (texto ou número) são o mesmo? O texto igual sem acento nem pontuação, ou a marca parecida (`marcaParecida`). */
+export const marcaIgual = (a: string | number, b: string | number): boolean =>
+  semAcento(String(a)).replace(/[^a-z0-9]/g, '') === semAcento(String(b)).replace(/[^a-z0-9]/g, '') || marcaParecida(String(a), String(b));
