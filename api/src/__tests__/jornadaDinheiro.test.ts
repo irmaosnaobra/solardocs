@@ -452,8 +452,13 @@ describe('a retirada dos sócios só para quem pode ver (recorte do livro)', () 
   });
   it('quando o sócio vende, a parte dele como vendedor (custo) fica e a de sócio (retirada) sai', () => {
     const l = livroDaObra(entrada65([lanc('entrada', 'entrada', 2, '2026-09-18', 3_890_000)], { vendedor: 'diego', regra: AJUSTES_PADRAO.comissoes.diego }));
-    expect(l.comissoes.linhas.map((x) => [x.nome, x.papel])).toEqual([['diego', 'venda'], ['diego', 'socio'], ['thiago', 'socio']]);
-    expect(recortarLivro(l, false).comissoes.linhas.map((x) => [x.nome, x.papel])).toEqual([['diego', 'venda']]);
+    // Uma linha por PESSOA (08/12/2026): o Diego, que vende e é sócio, tem UMA linha de 7% com as duas partes; o Thiago, uma de 2%.
+    expect(l.comissoes.linhas.map((x) => [x.nome, x.papel, x.pb])).toEqual([['diego', 'venda', 700], ['thiago', 'socio', 200]]);
+    expect(l.comissoes.linhas[0].partes.map((x) => [x.papel, x.pb])).toEqual([['venda', 500], ['socio', 200]]);
+    // Quem não vê a retirada recebe só a parte de venda (5%), sem rastro dos 2% de sócio na linha mista, e a linha só de sócio some.
+    const v = recortarLivro(l, false).comissoes.linhas;
+    expect(v.map((x) => [x.nome, x.papel, x.pb, x.valor_centavos])).toEqual([['diego', 'venda', 500, 194_500]]);
+    expect(JSON.stringify(v)).not.toMatch(/socio|sócio|7%|700/);
   });
 });
 

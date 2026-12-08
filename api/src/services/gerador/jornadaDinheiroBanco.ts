@@ -7,6 +7,7 @@
 import { supabase } from '../../utils/supabase';
 import { ErroJornada } from './jornadaSolarBanco';
 import { FIN_PREFIX, chaveLancamento, prefixoDoCard } from './financeiroCliente';
+import type { LinhaDoSha } from './jornadaComissaoPessoa';
 import {
   AJUSTES_PADRAO, ajustesAssinados, assinarAjustes, lancamentoObraAssinado, normalizarAjustes, temDinheiroVivo,
   type AjustesSolar, type LancamentoObra,
@@ -66,6 +67,19 @@ export async function atualizarLancamentoObra(l: LancamentoObra, versaoLida: str
   return Array.isArray(data) && data.length > 0;
 }
 
+/**
+ * Várias linhas de uma vez (o pagamento de uma PESSOA: venda + sócio com o mesmo comprovante). UM INSERT com a lista: o Postgres grava tudo ou nada.
+ * true = gravou todas; false = alguma chave já existia (23505) e NENHUMA foi gravada.
+ */
+export async function inserirLancamentosObra(ls: readonly LancamentoObra[]): Promise<boolean> {
+  if (ls.length === 1) return inserirLancamentoObra(ls[0]);
+  const agora = new Date().toISOString();
+  const { error } = await supabase.from('system_state').insert(ls.map((l) => ({ key: chaveLancamento(l.card_id, l.id), value: l, updated_at: agora })));
+  if (!error) return true;
+  if (codigoDe(error) === '23505') return false;
+  throw new ErroJornada(codigoDe(error));
+}
+
 /** INSERT. true = gravou; false = a chave já existia (23505): outra requisição chegou primeiro com o mesmo id. */
 export async function inserirLancamentoObra(l: LancamentoObra): Promise<boolean> {
   const { error } = await supabase.from('system_state').insert({ key: chaveLancamento(l.card_id, l.id), value: l, updated_at: new Date().toISOString() });
@@ -76,13 +90,16 @@ export async function inserirLancamentoObra(l: LancamentoObra): Promise<boolean>
 
 // ── A busca global (qualquer card do `fin:`, solar ou eletroposto) ─────────────────────────────────────────────────────
 
-interface LinhaLeve { key: string; sha: string | null; idt: string | null; id: string | null; card: string | null; apagado: string | null; est: string | null }
+interface LinhaLeve {
+  key: string; sha: string | null; idt: string | null; id: string | null; card: string | null; apagado: string | null; est: string | null;
+  valor: string | null; cat: string | null; nome: string | null;
+}
 
 async function varrerFin(): Promise<LinhaLeve[]> {
   const todas: LinhaLeve[] = [];
   for (let de = 0; de < 200_000; de += PAGINA) {
     const { data, error } = await supabase.from('system_state')
-      .select('key, sha:value->arquivo->>sha256, idt:value->>id_transacao, id:value->>id, card:value->>card_id, apagado:value->>apagado, est:value->obra->>estorno_de')
+      .select('key, sha:value->arquivo->>sha256, idt:value->>id_transacao, id:value->>id, card:value->>card_id, apagado:value->>apagado, est:value->obra->>estorno_de, valor:value->>valor_centavos, cat:value->>categoria, nome:value->obra->comissao->>nome')
       .like('key', `${FIN_PREFIX}%`).order('key', { ascending: true }).range(de, de + PAGINA - 1);
     if (error) throw new ErroJornada(codigoDe(error));
     const lote = (data ?? []) as unknown as LinhaLeve[];
@@ -99,7 +116,7 @@ export interface AchadoGlobal { card: number; id: string }
  * card a estorna. A original estornada fica de fora (quem lançou errado relança o mesmo comprovante); a linha de estorno com arquivo (devolução) conta.
  * Não filtra por assinatura: o card de eletroposto não tem.
  */
-export async function buscarNoFinanceiro(sha: string, idt: string): Promise<{ comprovante: AchadoGlobal | null; transacoes: AchadoGlobal[] }> {
+export async function buscarNoFinanceiro(sha: string, idt: string): Promise<{ comprovante: AchadoGlobal | null; transacoes: AchadoGlobal[]; doSha: LinhaDoSha[] }> {
   const linhas = await varrerFin();
   const estornadas = new Set<string>();
   for (const l of linhas) if (l.est) estornadas.add(`${l.card}:${l.est}`);
@@ -111,14 +128,17 @@ export async function buscarNoFinanceiro(sha: string, idt: string): Promise<{ co
   };
   let comprovante: AchadoGlobal | null = null;
   const transacoes: AchadoGlobal[] = [];
+  // Todas as linhas vivas com o mesmo sha, com o que a regra do "mesmo comprovante da mesma pessoa" precisa (valor, categoria, pessoa, se é estorno).
+  const doSha: LinhaDoSha[] = [];
   for (const l of linhas) {
     if (!viva(l)) continue;
     const a = achado(l);
     if (!a) continue;
     if (!comprovante && sha && l.sha === sha) comprovante = a;
+    if (sha && l.sha === sha) doSha.push({ card: a.card, id: a.id, valor: Number(l.valor) || 0, categoria: String(l.cat ?? ''), nome: String(l.nome ?? ''), estorno: !!l.est });
     if (idt && l.idt && l.idt.trim() === idt) transacoes.push(a);
   }
-  return { comprovante, transacoes };
+  return { comprovante, transacoes, doSha };
 }
 
 export const buscarComprovanteVivo = async (sha: string): Promise<AchadoGlobal | null> => (await buscarNoFinanceiro(sha, '')).comprovante;

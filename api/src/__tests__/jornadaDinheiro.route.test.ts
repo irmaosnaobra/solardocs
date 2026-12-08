@@ -110,9 +110,11 @@ vi.mock('../utils/supabase', () => ({
           };
           return chain;
         },
-        insert: async (l: { key: string; value: unknown; updated_at?: string }) => {
-          if (h.linhas.has(l.key)) return { error: { code: '23505' } };
-          h.linhas.set(l.key, { value: jsonb(l.value), updated_at: stamp() });
+        // Aceita UMA linha ou uma LISTA (um INSERT só, como no Postgres: se alguma chave já existe, NENHUMA é gravada).
+        insert: async (l: { key: string; value: unknown; updated_at?: string } | Array<{ key: string; value: unknown; updated_at?: string }>) => {
+          const lote = Array.isArray(l) ? l : [l];
+          if (lote.some((x) => h.linhas.has(x.key)) || new Set(lote.map((x) => x.key)).size !== lote.length) return { error: { code: '23505' } };
+          for (const x of lote) h.linhas.set(x.key, { value: jsonb(x.value), updated_at: stamp() });
           return { error: null };
         },
         update: (v: { value: unknown }) => {
@@ -1511,5 +1513,241 @@ describe('Anexador: desfazer o envio ao caixa não tira a prova do lançamento (
     const de = await post('/clientes/vendasolar/601/docs/desfazer-encaminhado', { id }, GIOVANNA);
     expect(de.status).toBe(409);
     expect(de.body.error).toBe('ja_lancado');
+  });
+});
+
+// ── A comissão POR PESSOA (08/12/2026): um comprovante só para a venda (5%) e o sócio (2%) de quem é as duas coisas ────────────────────
+describe('comissão por pessoa: um comprovante para as duas partes', () => {
+  const OBRA = 1814;                 // venda de R$ 12.497,00 do Thiago (sócio)
+  const VENDA_1814 = 1_249_700;
+  const VENDA_PARTE = 62_485;        // 5%
+  const SOCIO_PARTE = 24_994;        // 2%
+  const PIX_TOTAL = 87_479;          // o Pix real, 7%
+  const ids = (card = OBRA): string[] => fins(card);
+  const linhasDe = (card = OBRA) => gravado(card);
+
+  beforeEach(() => {
+    h.agendamentos.push(cardBase(OBRA, { vendedor_nome: 'Thiago' }));
+    semear(OBRA, 4, 'Thiago'); venda(OBRA, VENDA_1814);
+  });
+
+  const darEntrada = async () => {
+    iaLe(VENDA_1814);
+    const { path: pe } = await subir('entrada da 1814', { card: OBRA, auth: GIOVANNA });
+    const e = await post(dinheiro(OBRA, '/lancamento'), corpoEntrada(pe, { valor_centavos: VENDA_1814 }), GIOVANNA);
+    expect(e.status).toBe(200);
+  };
+  /** Sobe o comprovante (a IA lê `lido`); o mesmo texto dá o mesmo sha256. */
+  const comprovante = async (texto: string, lido: number, pessoa?: string) => {
+    iaLe(lido);
+    const res = await post(dinheiro(OBRA, '/comprovante'), { base64: PDF(texto).toString('base64'), media_type: 'application/pdf', nome: 'COMISSAO.pdf', ler: true, doc: 'comprovante', tipo: 'saida', ...(pessoa ? { pessoa } : {}) }, GIOVANNA);
+    return { res, path: res.body?.arquivo?.path as string };
+  };
+  const pagarPessoa = (nome: string, path: string, extra: Record<string, unknown> = {}) =>
+    post(dinheiro(OBRA, '/comissao'), { id: novoId('com'), nome, data: '2026-12-08', forma: 'pix', arquivo_path: path, ...extra }, GIOVANNA);
+
+  it('Thiago do zero com um comprovante de 874,79: 2 lançamentos (624,85 comissao_venda + 249,94 retirada_socio), mesmo sha, nada divergente', async () => {
+    await darEntrada();
+    const { path } = await comprovante('pix do thiago', PIX_TOTAL);
+    const r = await pagarPessoa('thiago', path);
+    expect(r.status).toBe(200);
+    const novos = linhasDe().filter((l) => l.categoria === 'comissao_venda' || l.categoria === 'retirada_socio').sort((a, b) => a.valor_centavos - b.valor_centavos);
+    expect(novos.map((l) => [l.categoria, l.valor_centavos, l.descricao])).toEqual([
+      ['retirada_socio', SOCIO_PARTE, 'Thiago, sócio 2%'], ['comissao_venda', VENDA_PARTE, 'Comissão de venda, Thiago (5%)'],
+    ]);
+    expect(new Set(novos.map((l) => l.arquivo.sha256)).size).toBe(1);
+    expect(new Set(novos.map((l) => l.arquivo.path)).size).toBe(1);
+    expect(novos.every((l) => l.obra.comissao.nome === 'thiago')).toBe(true);
+    expect(novos.every((l) => typeof l.sig === 'string' && l.sig.length === 64)).toBe(true);
+    const t = r.body.livro.comissoes.linhas.find((l: any) => l.nome === 'thiago');
+    expect(t).toMatchObject({ pb: 700, valor_centavos: PIX_TOTAL, pago_centavos: PIX_TOTAL, diferenca_centavos: 0, falta_centavos: 0, rotulo: 'Thiago 7% (venda 5% + sócio 2%)' });
+    expect(r.body.livro.linhas.filter((l: any) => l.categoria !== 'entrada').map((l: any) => l.conferencia)).toEqual(['bateu', 'bateu']);
+    expect(r.body.livro.fechamento.faltam.join('|')).not.toMatch(/conferido/);
+    expect(r.body.livro.a_pagar.map((p: any) => p.texto)).toEqual(['Comissão de Diego (sócio 2%): R$ 249,94']);
+    // A regra ficou congelada no primeiro pagamento, como sempre.
+    expect(h.priv.has(`vendasolar/${OBRA}.obra.json`)).toBe(true);
+  });
+
+  it('caso 1814: já existe 624,85 com o comprovante de 874,79; pagar o restante com o mesmo PDF cria só 249,94 retirada_socio, e nada fica divergente', async () => {
+    await darEntrada();
+    const { path: p1 } = await comprovante('COMISSAO CHARLEY', PIX_TOTAL);
+    const antigo = await pagarPessoa('thiago', p1, { papel: 'venda' });                  // o formato de antes: só a parte de venda
+    expect(antigo.status).toBe(200);
+    expect(linhasDe().find((l) => l.categoria === 'comissao_venda')!.obra.conferencia).toBe('divergente');   // gravada assim (a IA leu 874,79)
+    // Antes de pagar o resto, o upload do MESMO PDF avisa "repetido", a menos que se diga de quem é a comissão (e ainda haja folga).
+    const semPessoa = await comprovante('COMISSAO CHARLEY', PIX_TOTAL);
+    expect(semPessoa.res.body.repetido).toBeDefined();
+    const { res: up, path: p2 } = await comprovante('COMISSAO CHARLEY', PIX_TOTAL, 'thiago');
+    expect(up.body.repetido).toBeUndefined();
+    const r = await pagarPessoa('thiago', p2);
+    expect(r.status).toBe(200);
+    const nov = linhasDe().filter((l) => l.categoria === 'retirada_socio');
+    expect(nov).toHaveLength(1);
+    expect(nov[0]).toMatchObject({ valor_centavos: SOCIO_PARTE, descricao: 'Thiago, sócio 2%' });
+    const doThiago = linhasDe().filter((l) => l.obra.comissao?.nome === 'thiago');
+    expect(doThiago.reduce((s, l) => s + l.valor_centavos, 0)).toBe(PIX_TOTAL);
+    expect(r.body.livro.linhas.filter((l: any) => l.comissao?.nome === 'thiago').map((l: any) => [l.conferencia, l.divergencia])).toEqual([['bateu', null], ['bateu', null]]);
+    expect(r.body.livro.fechamento.faltam.join('|')).not.toMatch(/conferido/);
+    // Depois de pago por inteiro, o mesmo PDF já não tem folga: o upload volta a avisar "repetido" e pagar de novo é 409.
+    const { res: up3 } = await comprovante('COMISSAO CHARLEY', PIX_TOTAL, 'thiago');
+    expect(up3.body.repetido).toBeDefined();
+    const de = await pagarPessoa('thiago', p2);
+    expect(de.status).toBe(409);
+    expect(de.body.error).toBe('ja_paga');
+  });
+
+  it('com o ID do Pix lido: a outra parte do mesmo Pix não vira "possível duplicado"; o mesmo Pix para outra pessoa continua pedindo confirmação', async () => {
+    await darEntrada();
+    const IDT = 'E' + '0'.repeat(10) + 'abcdefghij' + '1234567890' + '1';
+    const lerPix = (lido: number) => iaLe(lido, { id_transacao: IDT });
+    lerPix(PIX_TOTAL);
+    const up1 = await post(dinheiro(OBRA, '/comprovante'), { base64: PDF('pix com id').toString('base64'), media_type: 'application/pdf', nome: 'p.pdf', ler: true, doc: 'comprovante', tipo: 'saida' }, GIOVANNA);
+    expect((await pagarPessoa('thiago', up1.body.arquivo.path, { papel: 'venda' })).status).toBe(200);
+    lerPix(PIX_TOTAL);
+    const up2 = await post(dinheiro(OBRA, '/comprovante'), { base64: PDF('pix com id').toString('base64'), media_type: 'application/pdf', nome: 'p.pdf', ler: true, doc: 'comprovante', tipo: 'saida', pessoa: 'thiago' }, GIOVANNA);
+    const ok = await pagarPessoa('thiago', up2.body.arquivo.path);
+    expect(ok.status).toBe(200);
+    expect(linhasDe().filter((l) => l.id_transacao === IDT)).toHaveLength(2);
+    // O mesmo ID de Pix em outro PDF, de outra pessoa: segue pedindo confirmação.
+    lerPix(SOCIO_PARTE);
+    const up3 = await post(dinheiro(OBRA, '/comprovante'), { base64: PDF('outro pdf mesmo pix').toString('base64'), media_type: 'application/pdf', nome: 'q.pdf', ler: true, doc: 'comprovante', tipo: 'saida' }, GIOVANNA);
+    const dup = await pagarPessoa('diego', up3.body.arquivo.path);
+    expect(dup.status).toBe(409);
+    expect(dup.body.error).toBe('possivel_duplicado');
+  });
+
+  it('o mesmo PDF para OUTRA pessoa é 409 comprovante_repetido; o gasto comum com o mesmo PDF continua 409', async () => {
+    await darEntrada();
+    const { path: p1 } = await comprovante('pix compartilhado', PIX_TOTAL);
+    expect((await pagarPessoa('thiago', p1, { papel: 'venda' })).status).toBe(200);
+    const { path: p2 } = await comprovante('pix compartilhado', PIX_TOTAL, 'diego');
+    const d = await pagarPessoa('diego', p2);
+    expect(d.status).toBe(409);
+    expect(d.body.error).toBe('comprovante_repetido');
+    iaLe(PIX_TOTAL);
+    const g = await post(dinheiro(OBRA, '/lancamento'), corpoGasto(p2, { valor_centavos: PIX_TOTAL }), GIOVANNA);
+    expect(g.status).toBe(409);
+    expect(g.body.error).toBe('comprovante_repetido');
+    expect(linhasDe().filter((l) => l.obra.comissao?.nome === 'diego')).toEqual([]);
+  });
+
+  it('o mesmo PDF passando do valor lido é 409, e nada é gravado; comprovante que não cobre as duas partes não grava nenhuma', async () => {
+    await darEntrada();
+    const { path: p1 } = await comprovante('pix menor', 80_000);
+    expect((await pagarPessoa('thiago', p1, { papel: 'venda' })).status).toBe(200);        // 624,85 de 800,00
+    const { path: p2 } = await comprovante('pix menor', 80_000, 'thiago');
+    const r = await pagarPessoa('thiago', p2, { papel: 'socio' });                           // + 249,94 = 874,79 > 800,01
+    expect(r.status).toBe(409);
+    expect(r.body.error).toBe('comprovante_repetido');
+    expect(linhasDe().filter((l) => l.categoria === 'retirada_socio')).toEqual([]);
+  });
+
+  it('as duas partes de uma vez com um comprovante de 500,00: nenhuma entra (tudo ou nada)', async () => {
+    await darEntrada();
+    const antes = ids().length;
+    const { path } = await comprovante('pix de 500', 50_000);
+    const t = await pagarPessoa('thiago', path);
+    expect(t.status).toBe(409);
+    expect(t.body.error).toBe('comprovante_nao_cobre');
+    expect(t.body.mensagem).toContain('R$ 500,00');
+    expect(ids().length).toBe(antes);
+    expect(linhasDe().filter((l) => l.obra.comissao)).toEqual([]);
+  });
+
+  it('um Pix por parte: o PDF de 624,85 na pessoa Thiago paga só a venda; depois o de 249,94 paga só o sócio; o de 500,00 é 409', async () => {
+    await darEntrada();
+    const { path: pv } = await comprovante('pix so da venda', VENDA_PARTE);
+    const a = await pagarPessoa('thiago', pv);                                   // sem `papel`: o servidor vê que o valor lido é o de uma parte só
+    expect(a.status).toBe(200);
+    expect(linhasDe().filter((l) => l.obra.comissao).map((l) => [l.categoria, l.valor_centavos])).toEqual([['comissao_venda', VENDA_PARTE]]);
+    expect(a.body.livro.linhas.find((l: any) => l.categoria === 'comissao_venda').conferencia).toBe('bateu');
+    const { path: ps } = await comprovante('pix so do socio', SOCIO_PARTE);
+    const b = await pagarPessoa('thiago', ps);
+    expect(b.status).toBe(200);
+    expect(linhasDe().filter((l) => l.obra.comissao).map((l) => [l.categoria, l.valor_centavos]).sort()).toEqual([['comissao_venda', VENDA_PARTE], ['retirada_socio', SOCIO_PARTE]]);
+    expect(b.body.livro.comissoes.linhas.find((l: any) => l.nome === 'thiago')).toMatchObject({ pago_centavos: PIX_TOTAL, falta_centavos: 0 });
+    expect(new Set(linhasDe().filter((l) => l.obra.comissao).map((l) => l.arquivo.sha256)).size).toBe(2);
+  });
+
+  it('um comprovante de 500,00 (nem a soma, nem uma parte) é 409 comprovante_nao_cobre, e o pedido com `papel` segue pelo caminho antigo', async () => {
+    await darEntrada();
+    const { path } = await comprovante('pix de quinhentos', 50_000);
+    const r = await pagarPessoa('thiago', path);
+    expect(r.status).toBe(409);
+    expect(r.body.error).toBe('comprovante_nao_cobre');
+    expect(linhasDe().filter((l) => l.obra.comissao)).toEqual([]);
+    const { path: p2 } = await comprovante('pix da venda por papel', VENDA_PARTE);
+    expect((await pagarPessoa('thiago', p2, { papel: 'venda' })).status).toBe(200);
+  });
+
+  it('valor lido que não é de nenhuma parte nem da soma: continua 409, sem escolher uma parte à força', async () => {
+    await darEntrada();
+    const { path } = await comprovante('pix ambiguo', 12_345);
+    expect((await pagarPessoa('thiago', path)).status).toBe(409);
+    expect(linhasDe().filter((l) => l.obra.comissao)).toEqual([]);
+  });
+
+  it('um comprovante que a IA não leu não serve às duas partes de uma vez (tudo ou nada)', async () => {
+    await darEntrada();
+    h.ia = () => ({ ok: false });
+    const { path } = await subir('ilegivel', { card: OBRA, auth: GIOVANNA });
+    const antes = ids().length;
+    const r = await pagarPessoa('thiago', path);
+    expect(r.status).toBe(409);
+    expect(r.body.error).toBe('comprovante_nao_cobre');
+    expect(ids().length).toBe(antes);
+  });
+
+  it('estornar libera o comprovante como hoje: depois do estorno, o mesmo PDF paga de novo', async () => {
+    await darEntrada();
+    const { path: p1 } = await comprovante('pix do estorno', PIX_TOTAL);
+    const a = await pagarPessoa('thiago', p1);
+    expect(a.status).toBe(200);
+    for (const l of linhasDe().filter((x) => x.obra.comissao?.nome === 'thiago')) {
+      expect((await post(dinheiro(OBRA, '/estorno'), { id_original: l.id, motivo: 'Valor errado' }, GIOVANNA)).status).toBe(200);
+    }
+    const { path: p2 } = await comprovante('pix do estorno', PIX_TOTAL, 'thiago');
+    const b = await pagarPessoa('thiago', p2);
+    expect(b.status).toBe(200);
+    expect(b.body.livro.comissoes.linhas.find((l: any) => l.nome === 'thiago')).toMatchObject({ pago_centavos: PIX_TOTAL, falta_centavos: 0 });
+  });
+
+  it('toque duplo não grava de novo, e o INSERT em lote é atômico (uma chave repetida e nenhuma linha gravada)', async () => {
+    await darEntrada();
+    const { path } = await comprovante('pix duplo', PIX_TOTAL);
+    const corpo = { id: novoId('dup'), nome: 'thiago', data: '2026-12-08', forma: 'pix', arquivo_path: path };
+    expect((await post(dinheiro(OBRA, '/comissao'), corpo, GIOVANNA)).status).toBe(200);
+    const depois = ids().length;
+    const de = await post(dinheiro(OBRA, '/comissao'), corpo, GIOVANNA);
+    expect(de.status).toBe(409);                    // já paga: nada novo
+    expect(ids().length).toBe(depois);
+    const { inserirLancamentosObra } = await import('../services/gerador/jornadaDinheiroBanco');
+    const existente = linhasDe().find((x) => x.categoria === 'comissao_venda')!;
+    const novo = { ...existente, id: 'lan-atomico-novo' };
+    expect(await inserirLancamentosObra([novo, { ...existente }] as any)).toBe(false);
+    expect(h.linhas.has(`fin:${OBRA}:lan-atomico-novo`)).toBe(false);
+  });
+
+  it('a pessoa sem acesso à retirada (o Diego, sócio mas não ADM) vê a linha do Thiago só como venda 5%, sem os 2%; a Giovanna vê a linha inteira', async () => {
+    await darEntrada();
+    const { path } = await comprovante('pix visibilidade', PIX_TOTAL);
+    expect((await pagarPessoa('thiago', path)).status).toBe(200);
+    const gd = await get(dinheiro(OBRA), DIEGO);
+    expect(gd.status).toBe(200);
+    const ld = gd.body.livro.comissoes.linhas;
+    expect(ld.map((x: any) => [x.nome, x.pb, x.valor_centavos])).toEqual([['thiago', 500, VENDA_PARTE]]);
+    expect(gd.text).not.toMatch(/retirada_socio|24994|249,94|87479|874,79|sócio/);
+    const ga = await get(dinheiro(OBRA), GIOVANNA);
+    expect(ga.body.livro.comissoes.linhas.map((x: any) => [x.nome, x.pb, x.valor_centavos])).toEqual([['thiago', 700, PIX_TOTAL], ['diego', 200, SOCIO_PARTE]]);
+  });
+
+  it('só a Giovanna e o ADM pagam; papel inválido é 400; linha que não existe é 400; sem entrada é 409', async () => {
+    const { path } = await comprovante('pix permissao', PIX_TOTAL);
+    expect((await pagarPessoa('thiago', path)).status).toBe(409);                            // sem entrada
+    await darEntrada();
+    expect((await post(dinheiro(OBRA, '/comissao'), { id: novoId('com'), nome: 'thiago', data: '2026-12-08', forma: 'pix', arquivo_path: path }, DIEGO)).status).toBe(403);
+    expect((await pagarPessoa('thiago', path, { papel: 'padrinho' })).status).toBe(400);
+    expect((await pagarPessoa('carla', path)).status).toBe(400);
+    expect(linhasDe().filter((l) => l.obra.comissao)).toEqual([]);
   });
 });
