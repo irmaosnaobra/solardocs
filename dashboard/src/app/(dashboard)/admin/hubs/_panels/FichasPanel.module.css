@@ -1,0 +1,247 @@
+/* ───────────────────────────────────────────────────────────────────────────
+   Fichas na Mão no hub Produtos do /admin. Base: admin.module.css e os tokens
+   --color-* do tema claro. A cor própria é a tinta azul do site do Fichas na Mão
+   (barras e faturamento); compra usa o verde do site, escurecido para AA. Âmbar e
+   vermelho são os de estado do admin.
+   ─────────────────────────────────────────────────────────────────────────── */
+.raiz {
+  --fi: #1E3A5F;          /* tinta: barras e faturamento (11,6:1 no branco) */
+  --fi-suave: #E8EEF5;
+  --fi-meio: #8FA6C2;
+  --verde: #2C7350;       /* compra (5,9:1 no branco) */
+  --verde-suave: #E5F3EA;
+  --ambar: #8A5310;
+  --ambar-suave: #FBF1E2;
+  --ambar-borda: #EED3AB;
+  --ruim: #A53B29;
+  --ruim-suave: #F8E4E0;
+  font-variant-numeric: tabular-nums;
+}
+.raiz button { touch-action: manipulation; }
+.raiz :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 6px; }
+.mudo { color: var(--color-text-muted); }
+.leitor { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.soCelular { display: none; }
+
+/* ── Portugal: uma linha acima das sub-abas ── */
+.pais { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 10px; font-size: 13px; color: var(--color-text-muted); }
+.paisNome { display: inline-flex; align-items: center; gap: 8px; }
+.paisSep { color: var(--color-text-dim); }
+.bandeira { width: 21px; height: 14px; border-radius: 2px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08); flex-shrink: 0; }
+.relogios { display: inline-flex; gap: 14px; }
+.relogios b { color: var(--color-text); font-weight: 700; }
+
+/* ── topo ─────────────────────────────── */
+.topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 4px; }
+.periodos { display: flex; flex-wrap: wrap; gap: 4px; }
+.periodos button, .atualizar { min-height: 38px; }
+.atualizar { margin-left: auto; }
+.linhaTempo { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; min-height: 18px; font-size: 13px; color: var(--color-text-muted); }
+
+.aviso { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; padding: 12px 16px; border-radius: 12px; background: var(--ambar-suave); border: 1px solid var(--ambar-borda); color: #7A4A0E; font-size: 13.5px; }
+.aviso strong { font-size: 14px; }
+.avisoRuim { background: var(--ruim-suave); border-color: #EBC2B9; color: #8E3122; }
+.carregando { color: var(--color-text-muted); font-size: 14px; }
+.velho { opacity: 0.55; transition: opacity 0.2s ease; }
+
+/* ── números ──────────────────────────── */
+.numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.numero { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.numeroRotulo { font-size: 12px; font-weight: 700; color: var(--color-text-muted); }
+.numeroValor { font-size: 26px; font-weight: 800; line-height: 1.15; margin-top: 4px; color: var(--color-text); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.numeroSub { font-size: 12px; color: var(--color-text-dim); margin-top: 2px; }
+.tom_compra .numeroValor { color: var(--verde); }
+.tom_marca .numeroValor { color: var(--fi); }
+.tom_atencao { background: var(--ambar-suave); border-color: var(--ambar-borda); }
+.tom_atencao .numeroValor, .tom_atencao .numeroSub { color: var(--ambar); }
+.tom_ruim .numeroValor { color: var(--ruim); }
+.subLinha { display: block; }
+.subForte { color: var(--color-text-muted); font-weight: 700; }
+.destaque { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--fi-suave); color: var(--fi); font-size: 13.5px; }
+.destaque b { font-weight: 800; }
+/* O (?) do título: o desenho fica em 15 px, o alvo invisível passa de 32 px. */
+.raiz button[aria-label='Ajuda']::after { top: -12px; bottom: -6px; left: -8px; right: -12px; }
+
+/* ── bloco ────────────────────────────── */
+.bloco { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; padding: 18px 20px; margin-top: 14px; min-width: 0; }
+.blocoTopo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.blocoTitulo { margin: 0; font-size: 16px; font-weight: 800; color: var(--color-text); display: inline-flex; align-items: center; }
+.nota { margin: 10px 0 0; font-size: 13px; color: var(--color-text-muted); }
+.resumoLinha { font-size: 13px; color: var(--color-text-muted); }
+.vazio { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--color-text-muted); }
+.vazio strong { color: var(--color-text); font-size: 15px; }
+.duas { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 14px; margin-top: 14px; }
+.duas > .bloco { margin-top: 0; }
+.lista { list-style: none; margin: 0; padding: 0; }
+
+/* trilho e barra */
+.trilho { height: 6px; border-radius: 999px; background: var(--color-surface-2); overflow: hidden; margin-top: 6px; }
+.trilho span { display: block; height: 100%; border-radius: inherit; background: var(--fi-meio); }
+.trilho .barra_compra { background: var(--verde); }
+.trilho .barra_saida { background: #D9A35F; }
+
+/* ── vendas por etapa ─────────────────── */
+.etapaLinha { display: grid; grid-template-columns: minmax(0, 1.6fr) 56px minmax(0, 1.2fr) 124px; align-items: baseline; column-gap: 14px; }
+.etapaCab, .passoCab { padding-bottom: 6px; border-bottom: 1px solid var(--color-border); font-size: 11px; font-weight: 700; color: var(--color-text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.etapaCab span:nth-child(2), .etapaCab span:nth-child(4) { text-align: right; }
+.lista > .etapaLinha { padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.lista > .etapaLinha:last-child { border-bottom: none; }
+.etapaNome { display: flex; flex-direction: column; min-width: 0; }
+.etapaNome b { font-size: 14px; color: var(--color-text); }
+.etapaNome small { font-size: 12px; color: var(--color-text-muted); }
+.etapaN { text-align: right; font-size: 18px; font-weight: 800; color: var(--color-text); }
+.etapaTaxa { font-size: 13px; font-weight: 700; color: var(--color-text); }
+.etapaTaxa .trilho { margin-top: 4px; }
+.etapaValor { display: flex; flex-direction: column; align-items: flex-end; font-size: 14px; font-weight: 700; color: var(--color-text); white-space: nowrap; }
+.etapaValor small { font-size: 12px; font-weight: 400; color: var(--color-text-muted); }
+.apagada .etapaN, .apagada .etapaTaxa, .apagada .etapaValor { color: var(--color-text-dim); }
+
+/* ── listas com barra (pagamento, aparelho, plano) ── */
+.pagamentos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.pagLinha { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.pagNome { font-weight: 700; color: var(--color-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pagNum { font-weight: 700; color: var(--color-text); white-space: nowrap; }
+.pagSub { font-size: 12px; color: var(--ambar); margin-top: 4px; }
+.pagamentos .pagSub { color: var(--color-text-muted); }
+.pagamentos .pagSubAtencao { color: var(--ambar); }
+
+/* ── gráfico ──────────────────────────── */
+.figura { margin: 4px 0 0; }
+.legenda { font-size: 12px; color: var(--color-text-dim); margin-top: 6px; }
+.dica { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.08); }
+
+/* ── links ────────────────────────────── */
+.links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.link { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-text); text-decoration: none; transition: background-color 0.15s ease, border-color 0.15s ease; }
+.link:hover { background: var(--fi-suave); border-color: var(--fi-meio); }
+.link > span:first-child { display: flex; flex-direction: column; min-width: 0; }
+.link b { font-size: 14px; }
+.link small { font-size: 12px; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link svg { flex-shrink: 0; color: var(--fi); }
+
+/* ── passos do funil ──────────────────── */
+.passo { display: grid; grid-template-columns: minmax(0, 1.5fr) 72px 110px minmax(0, 1.3fr); align-items: baseline; column-gap: 14px; }
+.passoCab span:nth-child(n+2) { text-align: right; }
+.passoCab span:last-child { text-align: left; }
+.lista > .passo { padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.lista > .passo:last-child { border-bottom: none; }
+.passoNome { font-size: 14px; color: var(--color-text); min-width: 0; }
+.passoN { text-align: right; font-size: 18px; font-weight: 800; color: var(--color-text); }
+.passoTaxa { text-align: right; font-size: 13px; font-weight: 700; color: var(--fi); }
+.passoTotal { font-size: 13px; color: var(--color-text-muted); }
+.passoTotal .trilho { margin-top: 4px; }
+.passoSaida .passoNome { padding-left: 16px; color: var(--ambar); }
+.passoSaida .passoN, .passoSaida .passoTaxa { color: var(--ambar); font-weight: 700; }
+.passoSaida .passoN { font-size: 15px; }
+.passoCompra .passoNome { font-weight: 800; }
+.passoCompra .passoN, .passoCompra .passoTaxa { color: var(--verde); }
+
+/* ── pós-compra e extras ──────────────── */
+.pos { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.pos:last-child { border-bottom: none; }
+.posNums { display: inline-flex; align-items: baseline; gap: 14px; font-size: 13px; color: var(--color-text-muted); }
+.posNums b { font-size: 16px; color: var(--color-text); }
+.posNums .verde b, .verde { color: var(--verde); }
+.posTaxa { font-weight: 800; color: var(--fi); min-width: 44px; text-align: right; }
+.pares { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.paresBaixo { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.par { display: flex; flex-direction: column; min-width: 0; }
+.par b { font-size: 22px; font-weight: 800; color: var(--color-text); line-height: 1.2; }
+.par span { font-size: 12.5px; color: var(--color-text-muted); }
+
+/* ── tabelas ──────────────────────────── */
+.filtros { margin-bottom: 12px; }
+.contagem { font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
+.rolagem { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 10px; }
+.tabela { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tabela th { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--color-border); background: var(--color-surface-2); white-space: nowrap; font-size: 11px; font-weight: 800; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.tabela td, .tabela tbody th { padding: 9px 12px; border-bottom: 1px solid var(--color-border); color: var(--color-text); vertical-align: middle; }
+.tabela tbody th { background: none; text-transform: none; letter-spacing: 0; font-size: 13.5px; font-weight: 700; }
+.tabela tbody tr:last-child td, .tabela tbody tr:last-child th { border-bottom: none; }
+.tabela tbody tr:hover td, .tabela tbody tr:hover th { background: var(--color-surface-2); }
+.tabela .direita { text-align: right; }
+.tabela .verde { color: var(--verde); font-weight: 700; }
+.vendas { min-width: 860px; }
+.vendas th, .vendas td { padding-left: 9px; padding-right: 9px; }
+.vendas thead th.quebra { white-space: normal; line-height: 1.25; }
+.nowrap { white-space: nowrap; }
+.forte { font-weight: 700; }
+.chave { white-space: nowrap; }
+.produto { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.etapaSelo { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--fi-suave); color: var(--fi); }
+.riscada .valor { text-decoration: line-through; color: var(--color-text-dim); }
+.fora .valor { color: var(--color-text-muted); font-weight: 400; }
+.vazioCelula { text-align: center; color: var(--color-text-dim) !important; padding: 24px !important; }
+.mais { display: block; width: 100%; margin-top: 10px; min-height: 44px; }
+
+/* selos de status */
+.selo { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.selo_bom { background: var(--verde-suave); color: var(--verde); }
+.selo_atencao { background: var(--ambar-suave); color: var(--ambar); }
+.selo_ruim { background: var(--ruim-suave); color: var(--ruim); }
+.selo_neutro { background: var(--color-surface-2); color: var(--color-text-muted); }
+
+/* ── responsivo ───────────────────────── */
+@media (max-width: 1000px) {
+  .duas { grid-template-columns: minmax(0, 1fr); }
+  .links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .soCelular { display: inline; }
+  .numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .numero { padding: 12px 14px; }
+  .numeroValor { font-size: 22px; }
+  .bloco { padding: 16px 14px; }
+  .atualizar { margin-left: 0; }
+  /* Mais específico que a bandeja do admin (32 a 38 px): toque de 44 px de verdade. */
+  .raiz .periodos > button[type], .raiz .atualizar[type] { min-height: 44px; }
+  .numeroLargo { grid-column: 1 / -1; }
+  /* com o faturamento sozinho na 1a linha, o 8o cartão sobraria sozinho: ocupa a linha */
+  .numeros > .numero:nth-child(8):last-child { grid-column: 1 / -1; }
+  .links { grid-template-columns: minmax(0, 1fr); }
+
+  /* etapa: nome e vendas em cima, taxa com barra e valor embaixo */
+  .etapaCab, .passoCab { display: none; }
+  .etapaLinha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'nome n' 'taxa valor'; row-gap: 6px; }
+  .etapaNome { grid-area: nome; } .etapaN { grid-area: n; }
+  .etapaTaxa { grid-area: taxa; } .etapaValor { grid-area: valor; align-self: end; }
+
+  /* passo: nome e pessoas, depois as duas taxas com a barra */
+  .passo { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'nome n' 'total taxa'; row-gap: 4px; }
+  .passoNome { grid-area: nome; } .passoN { grid-area: n; }
+  .passoTaxa { grid-area: taxa; align-self: start; font-size: 12.5px; }
+  .passoTotal { grid-area: total; }
+  .passoTaxa small, .passoTotal small { font-weight: 400; color: var(--color-text-muted); }
+  .passoSaida .passoNome { padding-left: 10px; }
+
+  /* tabelas viram cartões: rótulo em cima de cada valor */
+  .rolagem { overflow: visible; }
+  .cartoes, .vendas { min-width: 0; }
+  .cartoes thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cartoes tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 14px; border-bottom: 1px solid var(--color-border); }
+  .cartoes tbody tr:last-child { border-bottom: none; }
+  .cartoes td, .cartoes tbody th, .cartoes tbody tr:last-child td { display: block; padding: 0; border: none; max-width: none; text-align: left; }
+  .cartoes tbody tr:hover td, .cartoes tbody tr:hover th { background: none; }
+  .cartoes .direita { text-align: left; }
+  .cartoes [data-rotulo]::before { content: attr(data-rotulo); display: block; font-size: 11px; font-weight: 700; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
+  .cartoes th[data-rotulo] { grid-column: 1 / -1; font-size: 15px; }
+  .cartoes th[data-rotulo]::before { display: none; }
+  .cartoes td[colspan] { grid-column: 1 / -1; padding: 16px 0 !important; }
+
+  .vendas tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'quando euro' 'produto produto' 'etapa status' 'pagamento reais' 'pais criativo'; }
+  .vendas td[data-rotulo='Quando (Brasília)'] { grid-area: quando; font-size: 12.5px; color: var(--color-text-muted); align-self: center; }
+  .vendas td[data-rotulo='Pago (€)'] { grid-area: euro; text-align: right; font-size: 16px; }
+  .vendas td[data-rotulo='Quando (Brasília)']::before, .vendas td[data-rotulo='Pago (€)']::before, .vendas td[data-rotulo='Produto']::before { display: none; }
+  .vendas td[data-rotulo='Produto'] { grid-area: produto; font-weight: 700; white-space: normal; }
+  .vendas td[data-rotulo='Etapa'] { grid-area: etapa; } .vendas td[data-rotulo='Status'] { grid-area: status; }
+  .vendas td[data-rotulo='Pagamento'] { grid-area: pagamento; } .vendas td[data-rotulo='R$ líquido'] { grid-area: reais; }
+  .vendas td[data-rotulo='País'] { grid-area: pais; } .vendas td[data-rotulo='Criativo'] { grid-area: criativo; }
+  .raiz .filtros { flex-wrap: wrap; }
+  .pos { flex-direction: column; align-items: stretch; }
+  .posNums { justify-content: space-between; }
+  .pares { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .par b { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .velho, .link { transition: none; }
+}

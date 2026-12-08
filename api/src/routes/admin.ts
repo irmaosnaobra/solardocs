@@ -25,7 +25,7 @@ import * as qf from '../services/io/quizFunil';
 import { buscarConjuntosMeta } from '../services/io/metaConjuntos';
 import { lerTudo, lerFunilQuizSolar } from '../services/io/painelQuizSolar';
 import { lerFunilQuizSolardoc } from '../services/solardoc/painelQuizSolardoc';
-import adminDominaiaRouter from './adminDominaia';
+import adminFichasRouter from './adminFichas';
 import { sondarRecuperacaoQuiz } from '../services/solardoc/recuperacaoCarla';
 import { vagasDoFrioLinha } from '../services/agents/whatsapp/lineThrottle';
 import { novoAnthropic } from "../utils/anthropicClient";
@@ -1073,8 +1073,8 @@ router.get('/solardoc/quiz-funil', async (req: Request, res: Response): Promise<
   }
 });
 
-// A Domina IA (24/11/2026): resumo, funil do quiz, sessões e jornada, tudo em routes/adminDominaia.ts.
-router.use('/dominaia', adminDominaiaRouter);
+// O Fichas na Mão (08/12/2026): resumo, funil e vendas da Hotmart, tudo em routes/adminFichas.ts (só leitura).
+router.use('/fichas', adminFichasRouter);
 
 // A SONDA do robô da Carla do quiz (24/10/2026, B2): cada lead candidato com o motivo (elegível, ou por que não), o estado do robô, a
 // largada, a janela e as vagas do frio do dia. SÓ LÊ: não chama o phone-exists, não toma vez, claim nem posse e nunca envia. O telefone
