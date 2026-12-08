@@ -11,6 +11,7 @@ import { cookieMeta, separarNome } from '../utils/metaCapi';
 import { sendActivationWhatsApp } from '../services/agents/whatsapp/whatsappAgentService';
 import { upsertSale, sendPurchaseForSale, classificarOrigem } from '../services/salesLedger';
 import { avisarVendaAoDono, avisarRenovacaoAoDono, historicoDoCliente } from '../services/vendaAviso';
+import { emSegundoPlano } from '../utils/waitUntil';
 import { sendUtmifyOrder } from '../services/utmifyOrders';
 import { concederCursoPorAssinatura } from '../services/kitIntegradorService';
 import { pixCheckoutUrl, PIX_MES_VALOR, pixPublicoAtivo } from '../utils/pixInfo';
@@ -1303,8 +1304,12 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
           comDesconto: descontou,
         });
 
-        await avisarVendaAoDono(saleId, {
+        // Em segundo plano na Vercel: o aviso leva de 12 a 20 s (resumo + 3 s entre números) e a Stripe não pode esperar por ele.
+        // Sem contexto da Vercel (local, testes), aguarda como sempre. A trava (aviso_dono_em) é tomada dentro da promessa, antes do envio.
+        const avisoDaVenda = avisarVendaAoDono(saleId, {
           produto, valor,
+          // O aviso curto mostra o que o cartão COBROU (session.amount_total), não o preço de tabela.
+          cobrado: totalPago,
           cobrouAgora,
           historico,
           email: email ?? null,
@@ -1323,6 +1328,7 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
           origemQuiz: meta.origem === ORIGEM_QUIZ_SOLARDOC,
           planoAtivo: session.payment_status === 'paid' || session.payment_status === 'no_payment_required',
         }).catch((err) => console.error('[venda] aviso do dono falhou (venda intacta):', err));
+        if (!emSegundoPlano(avisoDaVenda, 'venda-aviso')) await avisoDaVenda;
 
         if (saleId) await sendPurchaseForSale(saleId);
 
@@ -1668,14 +1674,24 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
             produto = (rows ?? [])[0]?.produto || produto;
           }
 
-          await avisarRenovacaoAoDono(invoice.id as string, {
+          // Em segundo plano na Vercel (ver o aviso de venda nova acima); sem contexto, aguarda. A trava por fatura é tomada dentro.
+          // Primeira cobrança depois do teste grátis também chega como 'subscription_cycle', mas é a ENTRADA do cliente:
+          // se não há outra fatura paga (amount_paid > 0) desta assinatura, o aviso sai como nova, sem "Nº mês". A consulta à
+          // Stripe roda DENTRO do aviso, depois da trava (reentrega barrada não consulta) e fora do caminho da resposta.
+          // Se a Stripe não responder, vale renovação (o comportamento de antes).
+          const avisoDaRenovacao = avisarRenovacaoAoDono(invoice.id as string, {
             produto,
             valor: (invoice.amount_paid ?? 0) / 100,
             email: emailR,
             nome: (customer?.name as string | undefined) || null,
             phone: String(customer?.phone || '').replace(/\D/g, '') || null,
             clienteDesde: desde,
+            apurarPrimeiraFaturaPaga: async () => {
+              const pagas = await stripe.invoices.list({ subscription: invoice.subscription as string, status: 'paid', limit: 10 });
+              return !pagas.data.some((i) => i.id !== invoice.id && (i.amount_paid ?? 0) > 0);
+            },
           });
+          if (!emSegundoPlano(avisoDaRenovacao, 'venda-aviso')) await avisoDaRenovacao;
         } catch (err) {
           console.error('[renovacao] aviso do dono falhou (cobrança intacta):', err);
         }

@@ -975,7 +975,23 @@ export async function contarPixAutomatico(
 
 }
 
-let _billingCache: { at: number; data: BillingPayload } | null = null;
+// O que o aviso curto de venda também precisa do mesmo varrimento da Stripe (09/12/2026): o que entrou HOJE no cartão
+// (novas = fatura de criação, renovações = fatura de ciclo) e quem tem cartão vivo (para não contar de novo quem também
+// tem Pix). Fica FORA do payload de propósito: a resposta de GET /admin/billing não muda.
+export type BillingCompleto = {
+  payload: BillingPayload;
+  hojeCartao: { novas: number; renovacoes: number; valor: number };
+  cartaoUserIds: Set<string>;
+  cartaoEmails: Set<string>;
+};
+
+let _billingCache: { at: number; data: BillingCompleto } | null = null;
+// Cálculo em andamento: chamadas simultâneas (painel + aviso de venda) reaproveitam a MESMA varredura da Stripe em vez de
+// cada uma disparar a sua. Limpa ao terminar, com sucesso ou erro (um erro não fica preso para a próxima chamada).
+// `inicio` = o instante em que a varredura começou: a chamada forçada precisa saber se ela é anterior à venda que acabou de entrar.
+let _billingEmVoo: { promessa: Promise<BillingCompleto>; inicio: number } | null = null;
+// Varredura forçada que está esperando a anterior terminar para começar: forçadas que chegam nesse intervalo dividem esta.
+let _billingForcadaPendente: Promise<BillingCompleto> | null = null;
 const BILLING_TTL_MS = 60_000;
 
 // Fim do mês corrente em SP (1º dia do mês seguinte 00:00 SP, como instante).
@@ -988,11 +1004,53 @@ function spStartOfNextMonth(): Date {
 
 export async function getBilling(req: Request, res: Response): Promise<void> {
   try {
-    if (_billingCache && Date.now() - _billingCache.at < BILLING_TTL_MS) {
-      res.json(_billingCache.data);
-      return;
-    }
+    res.json((await obterBilling()).payload);
+  } catch (err) {
+    console.error('getBilling error:', err);
+    res.status(500).json({ error: 'Erro ao calcular recebimento' });
+  }
+}
 
+function iniciarVarredura(): Promise<BillingCompleto> {
+  const calculo = (async () => {
+    const data = await calcularBilling();
+    _billingCache = { at: Date.now(), data };
+    return data;
+  })();
+  const registro = { promessa: calculo, inicio: Date.now() };
+  _billingEmVoo = registro;
+  const limpar = () => { if (_billingEmVoo === registro) _billingEmVoo = null; };
+  calculo.then(limpar, limpar);
+  return calculo;
+}
+
+/**
+ * O cálculo do /admin/billing com o mesmo cache de 60 s; também é lido pelo resumo do aviso de venda.
+ * Sem `forcar`: cache de 60 s, e chamadas simultâneas dividem a varredura em andamento.
+ * Com `forcar` (o aviso precisa enxergar a venda que acabou de entrar): ignora o cache e só aceita uma varredura que tenha
+ * começado NÃO antes da chamada. Se a que está em voo começou antes, espera ela terminar (erro dela não importa) e abre uma
+ * nova, que também fica compartilhada: forçadas simultâneas dividem uma só, e nunca há duas varreduras da Stripe ao mesmo tempo.
+ */
+export async function obterBilling(opcoes: { forcar?: boolean } = {}): Promise<BillingCompleto> {
+  const chamadaEm = Date.now();
+  if (!opcoes.forcar) {
+    if (_billingCache && chamadaEm - _billingCache.at < BILLING_TTL_MS) return _billingCache.data;
+    return _billingEmVoo ? _billingEmVoo.promessa : iniciarVarredura();
+  }
+  if (_billingForcadaPendente) return _billingForcadaPendente;
+  if (!_billingEmVoo) return iniciarVarredura();
+  if (_billingEmVoo.inicio >= chamadaEm) return _billingEmVoo.promessa;   // começou junto com esta chamada (ou depois): serve
+  const anterior = _billingEmVoo.promessa;
+  const pendente = (async () => {
+    try { await anterior; } catch { /* o erro da varredura antiga não é desta chamada */ }
+    _billingForcadaPendente = null;
+    return iniciarVarredura();
+  })();
+  _billingForcadaPendente = pendente;
+  return pendente;
+}
+
+async function calcularBilling(): Promise<BillingCompleto> {
     // Registra o price anual ANTES de qualquer varredura: SOLARDOC_PRICE_IDS é
     // o filtro que decide se uma fatura é nossa. Sem isto, R$ 564 de assinatura
     // anual não entrariam em "recebido" — a fatura pareceria de outro produto.
@@ -1019,6 +1077,7 @@ export async function getBilling(req: Request, res: Response): Promise<void> {
     };
     type InvoiceLite = {
       created: number;
+      billing_reason?: string | null;
       status_transitions?: { paid_at?: number | null };
       lines?: { data?: LineLite[] };
     };
@@ -1039,6 +1098,11 @@ export async function getBilling(req: Request, res: Response): Promise<void> {
     // ── 1) RECEBIDO: faturas pagas (all-time), paginadas. ──────────────────
     let recebidoTotalCents = 0;
     let recebidoMesCents = 0;
+    // Hoje (dia de Brasília): criação de assinatura = nova; ciclo = renovação. Qualquer fatura paga hoje entra no valor.
+    const inicioHojeUnix = Math.floor(spStartOfToday().getTime() / 1000);
+    let hojeCents = 0;
+    let hojeNovas = 0;
+    let hojeRenovacoes = 0;
     let cursor: string | undefined;
     for (let page = 0; page < 40; page++) { // teto defensivo (40×100 = 4000 faturas)
       const invoices = await stripe.invoices.list({
@@ -1052,6 +1116,11 @@ export async function getBilling(req: Request, res: Response): Promise<void> {
         recebidoTotalCents += cents;
         const paidAt = inv.status_transitions?.paid_at ?? inv.created;
         if (paidAt >= inicioMesUnix && paidAt < fimMesUnix) recebidoMesCents += cents;
+        if (paidAt >= inicioHojeUnix) {
+          hojeCents += cents;
+          if (inv.billing_reason === 'subscription_create') hojeNovas++;
+          else if (inv.billing_reason === 'subscription_cycle') hojeRenovacoes++;
+        }
       }
       if (!invoices.has_more) break;
       cursor = invoices.data[invoices.data.length - 1]?.id;
@@ -1242,12 +1311,12 @@ export async function getBilling(req: Request, res: Response): Promise<void> {
       atualizado_em:        new Date().toISOString(),
     };
 
-    _billingCache = { at: Date.now(), data: payload };
-    res.json(payload);
-  } catch (err) {
-    console.error('getBilling error:', err);
-    res.status(500).json({ error: 'Erro ao calcular recebimento' });
-  }
+    return {
+      payload,
+      hojeCartao: { novas: hojeNovas, renovacoes: hojeRenovacoes, valor: toReais(hojeCents) },
+      cartaoUserIds,
+      cartaoEmails,
+    };
 }
 
 // Receita atribuída por campanha (forward-only). Agrupa usuários PAGANTES

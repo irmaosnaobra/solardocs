@@ -10,6 +10,9 @@
 // Aqui: uma mensagem por venda, na hora, com o que decide o próximo passo —
 // quem comprou, quanto, se o dinheiro entrou agora e de qual anúncio veio.
 //
+// FORMATO (09/12/2026): o texto virou o padrão curto de `avisoVendaCurto.ts`, sem nome, e-mail, WhatsApp, UTM nem origem do
+// cliente, para o dono e o Diego (VENDA_AVISO_PHONES). Este arquivo só decide QUANDO avisar e carrega as travas.
+//
 // LINHA: sai pela 'solardoc' (B2B). É de propósito não usar a IO: em 06/08 ela
 // estava caída pela terceira vez, e o aviso de venda não pode morar na linha
 // que mais cai. Se o desvio ZAPI_SOLARDOC_VIA_IO estiver ligado, o zapiClient
@@ -23,14 +26,14 @@ import { sendWhatsApp } from './agents/zapiClient';
 import { sendOpsAlert } from '../utils/mailer';
 import { supabase } from '../utils/supabase';
 import { logger } from '../utils/logger';
-import { avisarDiegoDaVenda } from './avisoVendaDiego';
-import { decisaoMeta, ehVendaDeTeste, JANELA_DUPLICADA_MS, OrigemVenda, TEXTO_MOTIVO, TEXTO_ORIGEM } from './salesLedger';
-
-const DONO_PHONE = (process.env.VENDA_AVISO_PHONE || '34991360223').trim();
+import { enviarAvisoVendaCurto, brl, TELEFONE_DO_DONO } from './avisoVendaCurto';
+import type { OrigemVenda } from './salesLedger';
 
 export type VendaAviso = {
   produto: string;              // 'VIP' | 'VIP PROMO' | 'PRO'
   valor: number;                // preço mensal real em R$ (27/49/67)
+  /** O que o cartão COBROU nesta venda (session.amount_total, já com cupom e adicional). Ausente = o preço de `valor`. */
+  cobrado?: number | null;
   cobrouAgora: boolean;         // cartão passou AGORA (sem trial) ou só capturou
   email: string | null;
   nome: string | null;
@@ -71,124 +74,6 @@ export type HistoricoCliente = {
   comprasAnteriores: number;
   assinaturaAtiva: boolean;        // a anterior continua cobrando?
 };
-
-const brl = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
-
-// Devolve '' em data impossível de ler: textoAvisoVenda roda DEPOIS de a trava
-// `aviso_dono_em` ser tomada, então um throw aqui apagaria o aviso pra sempre —
-// sem WhatsApp e sem o e-mail de resgate.
-const dataBR = (iso: string) => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo',
-  }).format(d);
-};
-
-// O Thiago pediu o número de MESES. Abaixo de 30 dias, mês vira "0 meses" e
-// mente — então esse trecho fala em dias, que é o que a pessoa quer saber.
-export function tempoDeCasa(iso: string | null): string {
-  if (!iso) return '';
-  const dias = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (!Number.isFinite(dias) || dias < 0) return '';
-  if (dias === 0) return 'hoje';
-  if (dias === 1) return 'ontem';
-  if (dias < 30) return `há ${dias} dias`;
-  const meses = Math.floor(dias / 30.44);
-  return meses === 1 ? 'há 1 mês' : `há ${meses} meses`;
-}
-
-// UM EMOJI POR TIPO, e ele abre a mensagem.
-//
-// A prévia da notificação do WhatsApp mostra só a PRIMEIRA LINHA — se o sinal
-// morasse no meio do texto, o Thiago teria que abrir a conversa pra saber se a
-// venda foi aquisição ou recompra. Por isso o emoji manda no cabeçalho, e se
-// repete na linha *Cliente* pra quem já está lendo por dentro.
-const EMOJI: Record<HistoricoCliente['tipo'], string> = {
-  novo:       '💰',
-  recorrente: '🔄',
-};
-
-// Formato do Thiago: emoji DENTRO do negrito e colado na palavra, o tipo
-// abrindo a linha. Curto de propósito — a prévia da notificação corta o resto.
-const TITULO: Record<HistoricoCliente['tipo'], string> = {
-  novo:       '*💰VENDA SolarDoc*',
-  recorrente: '*🔄RECORRENTE SolarDoc*',
-};
-
-export function tituloAvisoVenda(h: HistoricoCliente | null | undefined): string {
-  // Sem histórico apurado o título não inventa tipo — cai no de venda comum.
-  return h ? TITULO[h.tipo] : '*💰VENDA SolarDoc*';
-}
-
-function linhaCliente(h: HistoricoCliente | null | undefined): string[] {
-  if (h === undefined) return [];
-  if (h === null) return ['❔ *Cliente:* _não deu pra conferir o histórico_'];
-  if (h.tipo === 'novo') return [`${EMOJI.novo} *Cliente:* NOVO — primeira compra`];
-
-  const tempo = tempoDeCasa(h.primeiraCompra);
-  const dia = h.primeiraCompra ? dataBR(h.primeiraCompra) : '';
-  const nEsima = `${h.comprasAnteriores + 1}ª compra neste e-mail`;
-  const desde = dia ? `desde ${dia}${tempo ? ` (${tempo})` : ''}` : 'já comprou antes';
-  // Uma linha só. A assinatura antiga viva vira um trecho dela — não um tipo
-  // novo: é o sinal de cobrança dobrada, e some junto se sair daqui.
-  const anterior = h.assinaturaAtiva ? ' · a ANTERIOR ainda está ativa' : '';
-  return [`${EMOJI.recorrente} *Cliente:* RECORRENTE — ${desde} · ${nEsima}${anterior}`];
-}
-
-// ── DE ONDE CHEGOU + FOI PRO META? ──────────────────────────────────────────
-// As duas linhas que o Thiago pediu em 14/08: quem fechou a venda e se ela vai
-// (ou não) aparecer no gerenciador. Desde 29/10/2026 TODA venda vai ao Meta
-// (follow-up e recompra também); só ficam de fora o teste e a cobrança repetida
-// do mesmo e-mail em menos de 24 h. Quem decide se o anúncio leva o crédito é a
-// janela de atribuição do Meta, então o aviso não promete "contabilizada no
-// anúncio": diz só que foi enviada.
-//
-// A decisão vem da MESMA função do gate (decisaoMeta, com o mesmo ehVendaDeTeste)
-// — se cada lado calculasse a sua, o aviso diria "enviada" numa venda que o
-// ledger pulou. O aviso sai ANTES do envio, então a duplicada é conferida pela
-// compra anterior do histórico (ultimaCompra); sem histórico, ele não afirma.
-function linhasOrigem(v: VendaAviso): string[] {
-  const utmsCru = [v.utmSource, v.utmCampaign, v.utmContent].filter(Boolean).join(' · ');
-  if (!v.origem) {
-    return [`*Origem:* ${utmsCru || '_sem UTM (direto, orgânico ou order bump)_'}`];
-  }
-
-  const de = [TEXTO_ORIGEM[v.origem], v.origemDetalhe, v.utmContent]
-    .filter(Boolean).join(' · ');
-
-  const teste = ehVendaDeTeste({ utm_source: v.utmSource, utm_medium: v.utmMedium, utm_campaign: v.utmCampaign });
-  const anterior = v.historico?.ultimaCompra ? new Date(v.historico.ultimaCompra).getTime() : NaN;
-  const tVenda = v.vendaEm ? new Date(v.vendaEm).getTime() : Date.now();
-  const duplicada = Number.isFinite(anterior) && Number.isFinite(tVenda)
-    && anterior < tVenda && tVenda - anterior < JANELA_DUPLICADA_MS;
-  const { envia, motivo } = decisaoMeta({ teste, duplicada });
-  const meta = !envia
-    ? `*Meta:* NÃO enviada — ${TEXTO_MOTIVO[motivo!]}`
-    : v.historico
-      ? '*Meta:* enviada (o Meta decide se o anúncio leva o crédito)'
-      : '*Meta:* _enviada, mas não deu pra conferir se é cobrança repetida_';
-
-  return [`*De onde chegou:* ${de}`, meta];
-}
-
-export function textoAvisoVenda(v: VendaAviso): string {
-  return [
-    tituloAvisoVenda(v.historico),
-    '',
-    `*Plano:* ${v.produto} · ${brl(v.valor)}/mês`,
-    // A distinção que o Thiago perguntou em 06/08: cobrança imediata virou o
-    // padrão do plano único, mas o downsell de R$49 ainda pode nascer em trial.
-    v.cobrouAgora
-      ? '*Dinheiro:* entrou agora (cartão cobrado)'
-      : '*Dinheiro:* ainda NÃO entrou — começou em teste grátis',
-    ...linhaCliente(v.historico),
-    `*Nome:* ${v.nome || '_não informado_'}`,
-    `*E-mail:* ${v.email || '_não informado_'}`,
-    ...(v.phone ? [`*WhatsApp:* wa.me/${v.phone}`] : []),
-    ...linhasOrigem(v),
-  ].join('\n');
-}
 
 // Status da Stripe que significam "esta assinatura ainda cobra". Mesmo conjunto
 // do stripeSyncService (past_due dentro: dunning ainda vai tentar o cartão).
@@ -288,7 +173,7 @@ export async function historicoDoCliente(args: {
 }
 
 /**
- * Avisa o dono de uma venda nova. Idempotente por linha do ledger.
+ * Avisa o dono (e o Diego) de uma venda nova. Idempotente por linha do ledger.
  *
  * A TRAVA é tomada ANTES do envio de propósito: o webhook da Stripe reentrega
  * por até 3 dias, e uma venda avisada duas vezes ensina o dono a ignorar o
@@ -313,33 +198,52 @@ export async function avisarVendaAoDono(
     if (!claim) return 'duplicado';
   }
 
-  // O aviso INDIVIDUAL ao Thiago nunca é dispensado (decisão do dono, 24/10/2026): o do grupo de vendas é UM A MAIS e
-  // sai depois, isolado (nunca atrasa nem derruba o do Thiago).
-  const texto = textoAvisoVenda(v);
-  const resultado = await avisarThiagoDaVenda(v, texto);
-  // Desde 08/11/2026 o Diego recebe o mesmo aviso, depois do do Thiago e isolado (nunca lança).
-  await avisarDiegoDaVenda(texto, 'venda');
+  // O aviso ao dono e ao Diego nunca é dispensado (decisão do dono, 24/10/2026); o do grupo de vendas é UM A MAIS e sai
+  // depois, isolado (nunca atrasa nem derruba o aviso curto).
+  //
+  // Problemas que pedem ação ficam no fim, com ⚠️. Sem e-mail no texto (vai pro Diego também): quem precisa saber QUEM
+  // é recebe a mensagem só do dono logo depois (`avisarSoODono`).
+  const alertas: string[] = [];
+  if (v.historico?.tipo === 'recorrente' && v.historico.assinaturaAtiva) {
+    alertas.push('A assinatura ANTERIOR ainda está ativa: cobrança dobrada, confira na Stripe');
+  }
+  if (!v.cobrouAgora) alertas.push('Em teste grátis: ainda não cobrou');
+
+  const r = await enviarAvisoVendaCurto({
+    tipo: 'nova',
+    plano: v.produto,
+    valor: v.cobrouAgora ? (v.cobrado && v.cobrado > 0 ? v.cobrado : v.valor) : v.valor,
+    meio: 'cartao',
+    alertas,
+  });
+  let resultado: 'enviado' | 'email' = 'enviado';
+  if (!r.primeiroEnviou) {
+    logger.error('venda-aviso', 'WhatsApp da venda não chegou no dono — caindo pro e-mail');
+    resultado = 'email';
+    await sendOpsAlert(
+      `💰 Venda nova (${v.produto} · ${brl(v.valor)}) — o WhatsApp não passou`,
+      `<p>Uma venda entrou e o aviso pelo WhatsApp <strong>falhou</strong> (linha fora, cooldown ou token). ` +
+      `Segue o conteúdo:</p><pre style="white-space:pre-wrap;font-family:inherit">${r.texto.replace(/\*/g, '')}</pre>` +
+      `<p style="color:#64748b;font-size:13px;">Se este e-mail virou rotina, a linha B2B está caída — é ela que leva os avisos de venda.</p>`,
+    ).catch((e) => logger.error('venda-aviso', 'e-mail de fallback também falhou', e));
+  }
+  if (v.historico?.tipo === 'recorrente' && v.historico.assinaturaAtiva) {
+    await avisarSoODono(`⚠️ *Cobrança dobrada?* ${v.email || 'e-mail não informado'} comprou de novo (${v.produto}) e a assinatura anterior ainda está ativa. Confira na Stripe.`);
+  }
   await avisarGrupoDaVenda(saleId, v);
   return resultado;
 }
 
-/** O aviso de sempre ao Thiago (WhatsApp, e e-mail se a linha cair). */
-async function avisarThiagoDaVenda(v: VendaAviso, texto: string): Promise<'enviado' | 'email'> {
+/**
+ * Alerta que carrega dado do cliente: vai SEMPRE e só para o número do dono (constante `TELEFONE_DO_DONO`), nunca para o Diego.
+ * Não depende de `VENDA_AVISO_PHONES`: uma env que troque a ordem ou tire o dono da lista não pode mandar e-mail de cliente
+ * para outra pessoa. Nunca lança.
+ */
+async function avisarSoODono(texto: string): Promise<void> {
   try {
-    await sendWhatsApp(DONO_PHONE, texto, 'solardoc');
-    return 'enviado';
+    await sendWhatsApp(TELEFONE_DO_DONO, texto, 'solardoc');
   } catch (err) {
-    logger.error('venda-aviso', 'WhatsApp da venda não passou — caindo pro e-mail', err);
-    await sendOpsAlert(
-      // O e-mail de resgate carrega o MESMO sinal do WhatsApp: quando a linha
-      // cai, é ele que vira o aviso — e a distinção não pode cair junto.
-      `${v.historico ? `${EMOJI[v.historico.tipo]} ` : '💰 '}Venda nova ` +
-      `(${v.produto} · ${brl(v.valor)}) — o WhatsApp não passou`,
-      `<p>Uma venda entrou e o aviso pelo WhatsApp <strong>falhou</strong> (linha fora, cooldown ou token). ` +
-      `Segue o conteúdo:</p><pre style="white-space:pre-wrap;font-family:inherit">${texto.replace(/\*/g, '')}</pre>` +
-      `<p style="color:#64748b;font-size:13px;">Se este e-mail virou rotina, a linha B2B está caída — é ela que leva os avisos de venda.</p>`,
-    ).catch((e) => logger.error('venda-aviso', 'e-mail de fallback também falhou', e));
-    return 'email';
+    logger.error('venda-aviso', 'alerta só do dono não passou', err);
   }
 }
 
@@ -383,6 +287,16 @@ export type RenovacaoAviso = {
   nome: string | null;
   phone: string | null;
   clienteDesde: string | null;   // ISO da primeira compra deste e-mail
+  /**
+   * Esta é a PRIMEIRA fatura paga (amount_paid > 0) da assinatura: o cliente veio de um teste grátis e a Stripe a marca como
+   * 'subscription_cycle'. Sai como assinatura NOVA, sem "Nº mês". Quem chama apura na Stripe; ausente = renovação.
+   */
+  primeiraFaturaPaga?: boolean;
+  /**
+   * Apura `primeiraFaturaPaga` DEPOIS da trava da fatura (reentrega barrada pela trava não gasta a consulta à Stripe).
+   * Se lançar, vale renovação. Só é chamada quando `primeiraFaturaPaga` não veio.
+   */
+  apurarPrimeiraFaturaPaga?: () => Promise<boolean>;
 };
 
 // "3º mês" a partir da primeira compra do e-mail. Renovação é sempre >= 2º.
@@ -391,25 +305,6 @@ function mesDaAssinatura(desde: string | null): number | null {
   const dias = Math.floor((Date.now() - new Date(desde).getTime()) / 86_400_000);
   if (!Number.isFinite(dias) || dias < 0) return null;
   return Math.max(2, Math.floor(dias / 30.44) + 1);
-}
-
-export function textoAvisoRenovacao(v: RenovacaoAviso): string {
-  const mes = mesDaAssinatura(v.clienteDesde);
-  const dia = v.clienteDesde ? dataBR(v.clienteDesde) : '';
-  const tempo = tempoDeCasa(v.clienteDesde);
-  const casa = [mes ? `${mes}º mês` : '', tempo, dia ? `desde ${dia}` : '']
-    .filter(Boolean).join(' · ');
-
-  return [
-    TITULO.recorrente,
-    '',
-    `*Plano:* ${v.produto} · ${brl(v.valor)}/mês`,
-    '*Dinheiro:* entrou agora (renovação cobrada)',
-    `🔄 *Cliente:* ${casa || '_tempo de casa não apurado_'}`,
-    `*Nome:* ${v.nome || '_não informado_'}`,
-    `*E-mail:* ${v.email || '_não informado_'}`,
-    ...(v.phone ? [`*WhatsApp:* wa.me/${v.phone}`] : []),
-  ].join('\n');
 }
 
 /**
@@ -440,24 +335,25 @@ export async function avisarRenovacaoAoDono(
     return 'duplicado';
   }
 
-  const texto = textoAvisoRenovacao(v);
-  // Desde 08/11/2026 o Diego recebe o mesmo aviso. Sai DEPOIS do do Thiago (e do e-mail de resgate, se ele falhar) e isolado.
-  const resultado = await avisarThiagoDaRenovacao(v, texto);
-  await avisarDiegoDaVenda(texto, 'renovação');
-  return resultado;
-}
-
-async function avisarThiagoDaRenovacao(v: RenovacaoAviso, texto: string): Promise<'enviado' | 'email'> {
-  try {
-    await sendWhatsApp(DONO_PHONE, texto, 'solardoc');
-    return 'enviado';
-  } catch (err) {
-    logger.error('venda-aviso', 'WhatsApp da renovação não passou — caindo pro e-mail', err);
-    await sendOpsAlert(
-      `🔄 Renovação (${v.produto} · ${brl(v.valor)}) — o WhatsApp não passou`,
-      `<p>Uma renovação foi cobrada e o aviso pelo WhatsApp <strong>falhou</strong>. Segue o conteúdo:</p>` +
-      `<pre style="white-space:pre-wrap;font-family:inherit">${texto.replace(/\*/g, '')}</pre>`,
-    ).catch((e) => logger.error('venda-aviso', 'e-mail de fallback da renovação também falhou', e));
-    return 'email';
+  let nova = v.primeiraFaturaPaga === true;
+  if (v.primeiraFaturaPaga === undefined && v.apurarPrimeiraFaturaPaga) {
+    try { nova = (await v.apurarPrimeiraFaturaPaga()) === true; } catch (err) {
+      logger.error('venda-aviso', 'não deu para saber se é a primeira fatura paga (segue como renovação)', err);
+    }
   }
+  const r = await enviarAvisoVendaCurto({
+    tipo: nova ? 'nova' : 'renovacao',
+    plano: v.produto,
+    valor: v.valor,
+    meio: 'cartao',
+    mes: nova ? null : mesDaAssinatura(v.clienteDesde),
+  });
+  if (r.primeiroEnviou) return 'enviado';
+  logger.error('venda-aviso', 'WhatsApp da renovação não chegou no dono — caindo pro e-mail');
+  await sendOpsAlert(
+    `🔄 Renovação (${v.produto} · ${brl(v.valor)}) — o WhatsApp não passou`,
+    `<p>Uma renovação foi cobrada e o aviso pelo WhatsApp <strong>falhou</strong>. Segue o conteúdo:</p>` +
+    `<pre style="white-space:pre-wrap;font-family:inherit">${r.texto.replace(/\*/g, '')}</pre>`,
+  ).catch((e) => logger.error('venda-aviso', 'e-mail de fallback da renovação também falhou', e));
+  return 'email';
 }

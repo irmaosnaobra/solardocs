@@ -20,6 +20,8 @@ import {
   chavePixAvulso, chavePixAvulsoQr, chavePixAvulsoPag, chavePixSemDono,
 } from './pixAutoChaves';
 import { PIX_MES_VALOR } from '../../utils/pixInfo';
+import type { AvisoVendaCurto } from '../avisoVendaCurto';
+import { emSegundoPlano } from '../../utils/waitUntil';
 
 const THIAGO_PHONE = '34991360223';
 
@@ -61,16 +63,26 @@ export interface AsaasWebhookBody {
 
 const COLS = 'id, user_id, email, modo, authorization_id, subscription_id, contract_id, plano, valor, primeiro_mes, cupom, status, qr_payload, ultimo_pagamento_em, ultimo_pagamento_id, proximo_vencimento';
 
-/** Venda e renovação do Pix: o aviso ao Thiago de sempre e, desde 08/11/2026, o mesmo ao Diego, depois e isolado (nunca lança). */
-async function avisarVendaDoPix(texto: string): Promise<void> {
-  await avisarThiago(texto);
-  // O import fica DENTRO do try: falha ao carregar o módulo do Diego nunca afeta o aviso ao Thiago, que já saiu.
-  try {
-    const { avisarDiegoDaVenda } = await import('../avisoVendaDiego');
-    await avisarDiegoDaVenda(texto, 'pix');
-  } catch (err) {
-    logger.error('asaas-webhook', 'aviso ao Diego falhou (o do Thiago já saiu)', err);
-  }
+/**
+ * Venda e renovação do Pix: desde 09/12/2026 o aviso é o padrão curto (dono e Diego, com o resumo financeiro), montado em
+ * `avisoVendaCurto.ts`. Nunca lança: o cliente já pagou e já tem acesso. Se o aviso trouxe problema que pede ação
+ * (`alertas`), o detalhe COM o e-mail do cliente vai depois, só para o Thiago: o aviso curto não leva dado de cliente.
+ */
+async function avisarVendaDoPix(aviso: AvisoVendaCurto, cliente: string): Promise<void> {
+  const envio = (async () => {
+    try {
+      const { enviarAvisoVendaCurto } = await import('../avisoVendaCurto');
+      await enviarAvisoVendaCurto(aviso);
+    } catch (err) {
+      logger.error('asaas-webhook', 'aviso curto da venda no Pix falhou', err);
+    }
+    if (aviso.alertas?.length) {
+      await avisarThiago(`⚠️ *Pix, ${cliente}*\n${aviso.alertas.join('\n')}`);
+    }
+  })();
+  // Em segundo plano na Vercel: o aviso leva de 12 a 20 s e o Asaas não pode esperar por ele (a trava do event_id já foi tomada
+  // antes de chegar aqui). Sem contexto da Vercel (local, testes), aguarda como sempre. `envio` nunca rejeita.
+  if (!emSegundoPlano(envio, 'asaas-webhook')) await envio;
 }
 
 async function avisarThiago(texto: string): Promise<void> {
@@ -556,22 +568,20 @@ async function creditarPagamento(
     }
   }
 
-  await avisarVendaDoPix([
-    primeiroPagamento ? '🟢 *Nova assinatura no Pix recorrente*' : '💰 *Renovação no Pix recorrente*',
-    '',
-    `Cliente: ${linha.email}`,
-    `Plano: ${info.nome} · R$ ${linha.valor}`,
-    `Trilho: ${linha.modo === 'automatico' ? 'Pix Automático (debita sozinho)' : 'assinatura Pix (QR todo mês)'}`,
-    `Acesso até: ${vencComFolga.toLocaleDateString('pt-BR')}`,
-    primeiroPagamento && !naoCancelar ? `Cartão na Stripe: ${canceladas} assinatura(s) cancelada(s)` : '',
-    cartaoAtivoSemDono
-      ? (viaRotaPublica
-        ? '⚠️ Pix pela página pública com e-mail que tem cartão ativo na Stripe; conferir à mão (não cancelei).'
-        : '⚠️ E-mail já tinha cartão ativo na Stripe; conferir à mão (não cancelei: o contrato não tinha conta).')
-      : '',
-    tokenContaNova ? 'Conta criada agora pelo pagamento (sem senha).' : '',
-    emailDeAcessoFalhou ? '⚠️ O e-mail com o link de senha NÃO saiu. Reenvia o acesso na mão.' : '',
-  ].filter(Boolean).join('\n'));
+  await avisarVendaDoPix({
+    tipo: primeiroPagamento ? 'nova' : 'renovacao',
+    plano: info.nome,
+    valor: valorPago,
+    meio: 'pix',
+    alertas: [
+      cartaoAtivoSemDono
+        ? (viaRotaPublica
+          ? 'Pix pela página pública com e-mail que tem cartão ativo na Stripe; conferir à mão (não cancelei).'
+          : 'E-mail já tinha cartão ativo na Stripe; conferir à mão (não cancelei: o contrato não tinha conta).')
+        : '',
+      emailDeAcessoFalhou ? 'O e-mail com o link de senha NÃO saiu. Reenvia o acesso na mão.' : '',
+    ].filter(Boolean),
+  }, linha.email);
 
   // Grupo de vendas do SolarDoc (plano B1): UM A MAIS que o aviso acima (que nunca é dispensado), só na ADESÃO.
   // Renovação segue só com o Thiago. Isolado: nunca derruba nem atrasa o aviso ao Thiago.
@@ -990,18 +1000,16 @@ async function creditarAvulsoCorpo(
 
   await marcarAvulso(id, reg, { status: 'pago', pago_em: new Date().toISOString(), payment_id: pagamentoId, valor_pago: valorPago });
 
-  await avisarVendaDoPix([
-    '🟢 *Nova assinatura no Pix (código)*',
-    '',
-    `Cliente: ${email}`,
-    `Plano: ${info.nome} · R$ ${valorPago}`,
-    'Trilho: Pix por código (avulso, 1 mês, sem débito automático)',
-    `Origem: ${origemQuiz ? 'quiz' : 'LP'}`,
-    `Acesso até: ${venc.toLocaleDateString('pt-BR')}`,
-    (billing_status === 'active' || billing_status === 'trialing') ? '⚠️ E-mail com cartão ativo na Stripe; conferir à mão (não cancelei).' : '',
-    tokenContaNova ? (contaSemSenha ? 'Conta existente sem senha: link de senha enviado por e-mail.' : 'Conta criada agora pelo pagamento (sem senha).') : '',
-    emailDeAcessoFalhou ? '⚠️ O e-mail com o link de senha NÃO saiu. Reenvia o acesso na mão.' : '',
-  ].filter(Boolean).join('\n'));
+  await avisarVendaDoPix({
+    tipo: 'nova',
+    plano: info.nome,
+    valor: valorPago,
+    meio: 'pix',
+    alertas: [
+      (billing_status === 'active' || billing_status === 'trialing') ? 'E-mail com cartão ativo na Stripe; conferir à mão (não cancelei).' : '',
+      emailDeAcessoFalhou ? 'O e-mail com o link de senha NÃO saiu. Reenvia o acesso na mão.' : '',
+    ].filter(Boolean),
+  }, email);
 
   try {
     const { avisarCompra, idDeVenda } = await import('../solardoc/avisoGrupoSolardoc');

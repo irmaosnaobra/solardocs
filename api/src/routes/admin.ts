@@ -15,6 +15,7 @@ import { supabase } from '../utils/supabase';
 import { logger } from '../utils/logger';
 import { supabaseGerador } from '../utils/supabaseGerador';
 import { temChaveDeBootstrap } from '../utils/bootstrapKey';
+import { emSegundoPlano } from '../utils/waitUntil';
 import { etiquetaDeLead, ETIQUETAS_ORDEM } from '../services/agenda/origemEtiqueta';
 import {
   NOTA1_MATERIAL_DESDE, NOTA1_MATERIAL_ATE, NOTA1_TIPOS, inicioDaJanela, linhasDoFunil, somaColuna,
@@ -154,6 +155,44 @@ router.get('/ponto-certo-pulso', async (req: Request, res: Response): Promise<vo
     });
   } catch (err) {
     res.status(500).json({ error: String((err as Error)?.message || err) });
+  }
+});
+
+// Prova do aviso curto de venda (09/12/2026). Mesma porta do /zapi-admin/io/send-text: `?key=` igual à chave de bootstrap,
+// definida ANTES dos middlewares de login. Manda UMA mensagem de exemplo (cabeçalho com 🧪 *TESTE*, VIP R$ 67,00 no cartão e o
+// resumo financeiro REAL) e SÓ para o primeiro número da lista (o dono). A RESPOSTA não leva valor nenhum: só `ok`, os 4
+// últimos dígitos do destino e `em_segundo_plano` (o resumo financeiro chega só na mensagem do WhatsApp).
+// `?fundo=1`: o envio vai por `emSegundoPlano` (waitUntil) e a rota responde na hora; serve para provar, na Vercel, que o
+// waitUntil funciona. Sem `fundo`, aguarda o envio como antes. Limite de 5 testes por hora (em memória, por instância).
+const TESTES_POR_HORA = 5;
+const testesDoAvisoVenda: number[] = [];
+router.post('/aviso-venda/teste', async (req: Request, res: Response): Promise<void> => {
+  if (!temChaveDeBootstrap(req)) { res.status(403).json({ error: 'forbidden' }); return; }
+  const agora = Date.now();
+  while (testesDoAvisoVenda.length && agora - testesDoAvisoVenda[0] >= 3_600_000) testesDoAvisoVenda.shift();
+  if (testesDoAvisoVenda.length >= TESTES_POR_HORA) {
+    res.status(429).json({ ok: false, error: `limite de ${TESTES_POR_HORA} testes por hora` });
+    return;
+  }
+  testesDoAvisoVenda.push(agora);
+  try {
+    const { enviarAvisoVendaCurto, telefonesDoAviso } = await import('../services/avisoVendaCurto');
+    const envio = enviarAvisoVendaCurto(
+      { tipo: 'nova', plano: 'VIP', valor: 67, meio: 'cartao', prefixo: '🧪 *TESTE* · ' },
+      { soPrimeiro: true },
+    );
+    if (req.query.fundo === '1') {
+      const emFundo = emSegundoPlano(envio, 'aviso-venda-teste');
+      if (emFundo) {
+        res.json({ ok: true, enviado_para_final: (telefonesDoAviso()[0] ?? '').slice(-4) || null, em_segundo_plano: true });
+        return;
+      }
+      // Sem contexto da Vercel (local): não há quem segure a função viva, então aguarda como o modo normal.
+    }
+    const r = await envio;
+    res.json({ ok: r.enviados > 0, enviado_para_final: r.destinos[0] ?? null, em_segundo_plano: false });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: String((err as Error)?.message || err) });
   }
 });
 

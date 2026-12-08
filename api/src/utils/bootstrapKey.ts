@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'crypto';
 import { Request } from 'express';
 
 // Chave de bootstrap: a porta de serviço do servidor, para o que precisa rodar
@@ -18,9 +19,19 @@ const LEGADA = 'ZAPI_IO_2026_BOOTSTRAP';
 
 export const BOOTSTRAP_KEY = LEGADA;
 
+// Comparação em tempo constante: confere o tamanho antes (timingSafeEqual lança se forem diferentes).
+function iguais(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
 export function temChaveDeBootstrap(req: Request): boolean {
   const enviada = String(req.query.key || req.get('x-bootstrap-key') || '');
   if (!enviada) return false;
   const doAmbiente = (process.env.BOOTSTRAP_KEY || '').trim();
-  return enviada === LEGADA || (!!doAmbiente && enviada === doAmbiente);
+  // Avalia as duas (sem curto-circuito entre elas) para não vazar qual das chaves casou pelo tempo de resposta.
+  const daLegada = iguais(enviada, LEGADA);
+  const daAmbiente = !!doAmbiente && iguais(enviada, doAmbiente);
+  return daLegada || daAmbiente;
 }

@@ -37,6 +37,7 @@ const H = vi.hoisted(() => {
     db, inserir, caminho,
     emails: [] as any[],
     whats: [] as string[],
+    diego: [] as string[],
     vendas: [] as any[],
     purchases: [] as string[],
     quiz: [] as any[],
@@ -129,12 +130,11 @@ vi.mock('../services/agents/whatsapp/pixComprovanteService', () => ({
     return { ...u, criadaAgora: true };
   }),
 }));
-// O aviso ao Diego (08/11/2026) tem teste próprio em avisosDeVendaDiego.test.ts; aqui ele é espiado.
-const avisoDiego = vi.hoisted(() => vi.fn(async (_t: string, _o: string) => 'enviado' as const));
-vi.mock('../services/avisoVendaDiego', () => ({ avisarDiegoDaVenda: avisoDiego }));
+// O aviso de venda é o padrão curto (09/12/2026, avisoVendaCurto.ts): vai para o dono e para o Diego, e os dois números são
+// separados aqui (H.whats = o que o Thiago recebeu; H.diego = o que o Diego recebeu).
 vi.mock('../services/dunningService', () => ({ cancelStripeSubsForEmail: vi.fn(async () => 0) }));
 vi.mock('../services/agents/zapiClient', () => ({
-  sendWhatsApp: vi.fn(async (_p: string, texto: string) => { H.whats.push(texto); }),
+  sendWhatsApp: vi.fn(async (p: string, texto: string) => { (p.endsWith('991360172') ? H.diego : H.whats).push(texto); }),
   // As boas-vindas do cliente (Giovanna) saem por sendHuman, separadas do aviso ao Thiago (sendWhatsApp).
   sendHuman: vi.fn(async (tel: string, partes: string[], instancia: string, opts: any) => {
     if (H.envioFalha.v) throw new Error('z-api fora');
@@ -264,14 +264,13 @@ beforeEach(() => {
   db.system_state = [];
   db.sales = [{ id: 'sale-1' }];
   db.users = [{ id: 'u1', email: 'cliente@teste.com', nome: 'Cliente', whatsapp: '34999990000', plano_expira_em: null, billing_status: 'free' }];
-  H.emails.length = 0; H.whats.length = 0; H.vendas.length = 0; H.purchases.length = 0; H.quiz.length = 0;
+  H.emails.length = 0; H.whats.length = 0; H.diego.length = 0; H.vendas.length = 0; H.purchases.length = 0; H.quiz.length = 0;
   H.liberacoes.length = 0; H.chamadasAsaas.length = 0; H.bases.length = 0; H.falhaClaimAdesao.v = false;
   H.boas.length = 0; H.sessao.length = 0; H.envioFalha.v = false;
   H.e2e.valor = E2E_ID; H.e2e.falha = false; H.autFalha.v = false;
   vi.mocked(dispararPurchasePixQuiz).mockClear();
   vi.mocked(sendPurchaseForSale).mockClear();
   vi.mocked(avisarCompra).mockClear();
-  avisoDiego.mockClear();
   vi.mocked(cancelStripeSubsForEmail).mockClear();
   vi.mocked(getOrCreatePixUser).mockClear();
 });
@@ -384,20 +383,23 @@ describe('Pix Automático com cobrança imediata: o pagamento acha o contrato pe
     expect(errado).toMatchObject({ status: 'pendente', ultimo_pagamento_id: '' });
   });
 
-  it('(5b) um aviso só ao Thiago por adesão; se o e-mail falhar, o MESMO aviso diz isso (nenhum envio extra)', async () => {
+  it('(5b) um aviso curto por adesão (dono e Diego); se o e-mail falhar, a linha ⚠️ fecha o aviso e o detalhe com o e-mail vai só pro Thiago', async () => {
     db.users = [];
     qrSalvo();
     const { sendPixAutomaticoAcessoEmail } = await import('../utils/mailer');
     vi.mocked(sendPixAutomaticoAcessoEmail).mockRejectedValueOnce(new Error('resend fora'));
     await processarWebhookAsaas(recebido('ev-1'));
-    expect(H.whats).toHaveLength(1);
-    expect(H.whats[0]).toContain('Nova assinatura');
-    expect(H.whats[0]).toContain('Conta criada agora');
-    expect(H.whats[0]).toContain('NÃO saiu');
-    expect(H.whats[0]).not.toContain('TOKEN-SECRETO-123');
-    // o Diego recebe o mesmo aviso, uma vez
-    expect(avisoDiego).toHaveBeenCalledTimes(1);
-    expect(avisoDiego).toHaveBeenCalledWith(H.whats[0], 'pix');
+    expect(H.whats).toHaveLength(2);
+    expect(H.whats[0]).toContain('Nova assinatura!');
+    expect(H.whats[0]).toContain('📱 Pix');
+    expect(H.whats[0].trim().split('\n').pop()).toBe('⚠️ O e-mail com o link de senha NÃO saiu. Reenvia o acesso na mão.');
+    expect(H.whats[0]).not.toContain('cliente@teste.com');   // o aviso curto não leva dado de cliente
+    expect(H.whats.join('\n')).not.toContain('TOKEN-SECRETO-123');
+    // o detalhe com o e-mail vai só pro Thiago
+    expect(H.whats[1]).toContain('cliente@teste.com');
+    expect(H.whats[1]).toContain('NÃO saiu');
+    // o Diego recebe o mesmo aviso curto, uma vez, e nada com e-mail
+    expect(H.diego).toEqual([H.whats[0]]);
   });
 
   it('(5c) e-mail ok: um aviso só, sem a linha de falha; E2E já usado não manda WhatsApp nenhum', async () => {
@@ -405,8 +407,9 @@ describe('Pix Automático com cobrança imediata: o pagamento acha o contrato pe
     qrSalvo();
     await processarWebhookAsaas(recebido('ev-1'));
     expect(H.whats).toHaveLength(1);
-    expect(H.whats[0]).toContain('Conta criada agora');
+    expect(H.whats[0]).toContain('Nova assinatura!');
     expect(H.whats[0]).not.toContain('NÃO saiu');
+    expect(H.whats[0]).not.toContain('⚠️');
 
     H.whats.length = 0;
     db.asaas_pix_assinaturas = [contrato()];
@@ -659,9 +662,11 @@ describe('renovação nunca vira adesão; efeitos de adesão só onde cabe', () 
     await processarWebhookAsaas(recebido('ev-1'));
     expect(H.liberacoes).toEqual(['u1']);
     expect(cancelStripeSubsForEmail).not.toHaveBeenCalled();
-    expect(H.whats).toHaveLength(1);
+    expect(H.whats).toHaveLength(2);                       // o aviso curto (com a linha ⚠️) + o detalhe com o e-mail, só pro Thiago
     expect(H.whats[0]).toContain('conferir à mão');
     expect(H.whats[0]).not.toContain('Cartão na Stripe');
+    expect(H.whats[0]).not.toContain('cliente@teste.com');
+    expect(H.whats[1]).toContain('cliente@teste.com');
   });
 
   it('(10b) contrato COM user_id continua cancelando o cartão (comportamento de sempre)', async () => {
@@ -680,9 +685,10 @@ describe('renovação nunca vira adesão; efeitos de adesão só onde cabe', () 
     await processarWebhookAsaas(recebido('ev-1'));
     expect(H.liberacoes).toEqual(['u1']);
     expect(cancelStripeSubsForEmail).not.toHaveBeenCalled();
-    expect(H.whats).toHaveLength(1);
+    expect(H.whats).toHaveLength(2);
     expect(H.whats[0]).toContain('Pix pela página pública com e-mail que tem cartão ativo na Stripe; conferir à mão');
     expect(H.whats[0]).not.toContain('Cartão na Stripe:');
+    expect(H.whats[1]).toContain('cliente@teste.com');
   });
 
   it('(10d) rota LOGADA (sem rota na atribuição) com cartão: cancela como sempre', async () => {
@@ -847,9 +853,9 @@ describe('Pix avulso do funil: webhook', () => {
     expect(r2.tratado).toBe(true);
     expect(H.liberacoes).toEqual(['u1']);
     expect(H.vendas).toHaveLength(1);
-    expect(H.whats.filter((w) => w.includes('Nova assinatura no Pix (código)'))).toHaveLength(1);
-    expect(avisoDiego).toHaveBeenCalledTimes(1);   // CONFIRMED + RECEIVED do mesmo pagamento: um aviso ao Diego só
-    expect(H.whats[0]).toContain('cliente@teste.com');
+    expect(H.whats.filter((w) => w.includes('Nova assinatura!'))).toHaveLength(1);
+    expect(H.diego).toHaveLength(1);   // CONFIRMED + RECEIVED do mesmo pagamento: um aviso ao Diego só
+    expect(H.whats[0]).not.toContain('cliente@teste.com');
     expect(estado()).toMatchObject({ status: 'pago', payment_id: 'pay_av' });
     expect(estado().pago_em).toBeTruthy();
     expect(avisarCompra).toHaveBeenCalledTimes(1);
@@ -940,8 +946,8 @@ describe('Pix avulso do funil: webhook', () => {
     expect(H.emails).toHaveLength(1);
     expect(H.emails[0]).toMatchObject({ to: 'novo@teste.com', avulso: true });
     expect(H.emails[0].acessoUrl).toMatch(/\/auth\?mode=redefinir&token=TOKEN-SECRETO-123$/);
-    expect(H.whats[0]).toContain('Conta criada agora');
-    const resto = JSON.stringify([db.system_state, db.asaas_webhook_events, H.vendas, H.whats]);
+    expect(H.whats[0]).toContain('Nova assinatura!');
+    const resto = JSON.stringify([db.system_state, db.asaas_webhook_events, H.vendas, H.whats, H.diego]);
     expect(resto).not.toContain('TOKEN-SECRETO-123');
   });
 
@@ -1006,8 +1012,8 @@ describe('Pix avulso do funil: webhook', () => {
     const token = db.users[0].reset_token;
     expect(token).toMatch(/^[0-9a-f]{64}$/);
     expect(H.emails[0].acessoUrl.endsWith(`/auth?mode=redefinir&token=${token}`)).toBe(true);
-    expect(H.whats[0]).toContain('Conta existente sem senha');
-    expect(JSON.stringify([db.system_state, db.asaas_webhook_events, H.vendas, H.whats])).not.toContain(token);
+    expect(H.whats[0]).toContain('Nova assinatura!');   // o aviso curto não conta se a conta é nova ou existente
+    expect(JSON.stringify([db.system_state, db.asaas_webhook_events, H.vendas, H.whats, H.diego])).not.toContain(token);
   });
 
   it('[5] conta com senha: nenhum e-mail de senha', async () => {
