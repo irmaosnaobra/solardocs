@@ -118,12 +118,21 @@ export interface ItemCompra {
   documento_id: string;
   /** O número de série do equipamento (o do inversor é o que o termo de garantia e o Book usam quando a Entrega não o tem). */
   serie: string;
+  /** O documento (`compra.documentos`) que deu a identidade do item (descricao, modelo, marca, potência): o documento anexado manda no equipamento (07/12/2026). Ausente = identidade da proposta ou digitada. */
+  identidade_de?: string;
 }
-export const TIPOS_DOCUMENTO_COMPRA = ['orcamento', 'pedido', 'nota_fiscal'] as const;
+/** `comprovante` (08/12/2026): o comprovante de pagamento anexado na Compra. Não tem linhas, não marca comprado e não conta como documento do item. */
+export const TIPOS_DOCUMENTO_COMPRA = ['orcamento', 'pedido', 'nota_fiscal', 'comprovante'] as const;
 /** Um arquivo lido na Compra (orçamento, pedido ou nota). Nada de texto livre além do nome do arquivo e do fornecedor. */
 export interface DocumentoCompra {
   id: string; tipo: typeof TIPOS_DOCUMENTO_COMPRA[number]; nome: string; sha256: string; path: string; fornecedor: string; numero: string;
   data: string | null; total_centavos: number | null; itens: number; origem: 'xml' | 'ia'; compra_id: string | null; em: string; por: string;
+  /** A identidade dos itens ligados a este documento já foi reaplicada (`compraIdentidade.reaplicarIdentidade`); todo documento lido depois de 07/12/2026 já nasce com ela. */
+  identidade_v2?: true;
+  /** 'baixa' quando a leitura disse que o documento estava pouco legível: a tela mostra "Leitura duvidosa: confira os itens". */
+  confianca?: 'baixa';
+  /** Quantas linhas do documento não couberam na leitura (teto de 60 por leitura e de 80 itens na obra). */
+  descartados?: number;
 }
 export interface CompraObra {
   id: string; fornecedor: string; cidade: string; data: string | null; forma: string;

@@ -42,6 +42,7 @@ import { lerLeituraDoArquivo } from '../services/gerador/financeiroArquivos';
 import crypto from 'crypto';
 import { renderizarBookPdf } from './geradorJornadaBookPdf';
 import { assinarVarios } from '../services/gerador/docsClienteBanco';
+import { curarIdentidadeDaCompra } from '../services/gerador/compraIdentidadeIo';
 import { gravarArquivoBruto, gravarJsonBruto, lerJsonBruto } from '../services/gerador/cadastroVendaBanco';
 import {
   TETO_BOOK_BYTES, caminhoBookJson, caminhoBookPdf, urlAssinadaDoBook, type MetaBook,
@@ -387,7 +388,7 @@ function aplicarSecao(secao: SecaoObra, p: ObraPrivada, dadosBrutos: Record<stri
         // O tique "Comprado" é da pessoa (ou da leitura); campo ausente mantém o que já estava. De onde veio o item e o documento ligado são do servidor.
         comprado: typeof o.comprado === 'boolean' ? o.comprado : (ex?.comprado ?? false),
         orcado_centavos: 'orcado_centavos' in o ? o.orcado_centavos : (ex?.orcado_centavos ?? null),
-        lido_de: ex?.lido_de ?? '', documento_id: ex?.documento_id ?? '', serie: 'serie' in o ? o.serie : (ex?.serie ?? ''),
+        lido_de: ex?.lido_de ?? '', documento_id: ex?.documento_id ?? '', identidade_de: ex?.identidade_de ?? '', serie: 'serie' in o ? o.serie : (ex?.serie ?? ''),
       };
     });
     const novo = normalizarObraPrivada({ ...p, compra: { itens, compras, documentos: p.compra.documentos } });
@@ -504,7 +505,10 @@ export function mountJornadaObra(router: Router): void {
   router.get('/jornada-solar/obra/:card/fase2', ...base, async (req: Request, res: Response) => {
     const g = await guardaDaObra(req, res);
     if (!g) return;
-    try { res.json(await corpoFase2(g)); } catch (err) { falhouJornada(res, 'fase2', err, true); }
+    try {
+      await curarIdentidadeDaCompra(g.id, g.nome);   // o documento anexado manda no equipamento: reaplica UMA vez a obra gravada antes da regra (nunca lança)
+      res.json(await corpoFase2(g));
+    } catch (err) { falhouJornada(res, 'fase2', err, true); }
   });
 
   // ── Rota 2 · Grava uma seção ──────────────────────────────────────────────────────────────────────────────────────────

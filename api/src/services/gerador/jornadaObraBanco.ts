@@ -315,6 +315,7 @@ function itemNormal(v: unknown): ItemCompra | null {
     // Item gravado antes do tique "Comprado": o que já estava ligado a uma compra conta como comprado (o que já passou continua passado).
     comprado: typeof o.comprado === 'boolean' ? o.comprado : !!idCurto(o.compra_id),
     orcado_centavos: centavos(o.orcado_centavos), lido_de: txt(o.lido_de, 120), documento_id: idCurto(o.documento_id), serie: txt(o.serie, 60),
+    ...(idCurto(o.identidade_de) ? { identidade_de: idCurto(o.identidade_de) } : {}),
   };
 }
 
@@ -329,14 +330,17 @@ function documentoNormal(v: unknown): DocumentoCompra | null {
     id, tipo, nome: txt(o.nome, 120), sha256: sha, path: typeof o.path === 'string' ? o.path.slice(0, 300) : '', fornecedor: txt(o.fornecedor, 80),
     numero: txt(o.numero, 40), data: ymd(o.data), total_centavos: centavos(o.total_centavos), itens: inteiro(o.itens, 0, 200) ?? (typeof o.itens === 'number' && o.itens > 200 ? 200 : 0),   // documento lido com mais de 200 itens fica em 200, nunca em 0 (0 = anexo sem leitura)
     origem: o.origem === 'xml' ? 'xml' : 'ia', compra_id: idCurto(o.compra_id) || null, em, por: nome(o.por),
+    ...(o.identidade_v2 === true ? { identidade_v2: true as const } : {}),
+    ...(o.confianca === 'baixa' ? { confianca: 'baixa' as const } : {}),
+    ...(typeof o.descartados === 'number' && o.descartados > 0 ? { descartados: Math.min(1000, Math.floor(o.descartados)) } : {}),
   };
 }
 
-/** Os 40 últimos documentos LIDOS mais os 40 últimos anexos sem leitura (itens 0): o mesmo teto de `compraLeitura.ts`, na ordem em que estavam. */
+/** Os 40 últimos documentos LIDOS, os 40 últimos anexos sem leitura (itens 0) e os 40 últimos comprovantes de pagamento: o mesmo teto de `compraLeitura.ts`, na ordem em que estavam. */
 function tetoDosDocumentos(docs: DocumentoCompra[]): DocumentoCompra[] {
-  const lidos = new Set(docs.filter((d) => d.itens !== 0).slice(-40));
-  const anexos = new Set(docs.filter((d) => d.itens === 0).slice(-40));
-  return docs.filter((d) => lidos.has(d) || anexos.has(d));
+  const grupo = (d: DocumentoCompra): number => (d.tipo === 'comprovante' ? 2 : d.itens === 0 ? 1 : 0);
+  const fica = new Set([0, 1, 2].flatMap((g) => docs.filter((d) => grupo(d) === g).slice(-40)));
+  return docs.filter((d) => fica.has(d));
 }
 
 function compraNormal(v: unknown): CompraObra | null {

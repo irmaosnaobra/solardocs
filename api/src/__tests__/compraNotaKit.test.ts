@@ -200,8 +200,9 @@ describe('6) um comparador de marca só, sem número', () => {
     for (const [a, b] of [['Risen 550W', 'Jinko 550W'], ['SAJ', 'Growatt'], ['', 'SAJ']]) expect(marcaParecida(a, b), `${a} x ${b}`).toBe(false);
   });
   it('no aviso do Book: Solax x SOLAX 1,875K sem aviso; SAJ x Growatt com o prefixo novo', () => {
-    expect(avisosDoBook(contrato(), [item({ tipo: 'inversor', marca: 'Solax' })])).toEqual([]);
-    expect(avisosDoBook(contrato({ marca_inversor: 'Growatt' }), [item({ tipo: 'inversor', marca: 'SAJ' })]))
+    // O contrato diz 2 inversores (quantidade_inversores): com 2 no item não há aviso de quantidade, que passou a existir em 07/12/2026.
+    expect(avisosDoBook(contrato(), [item({ tipo: 'inversor', marca: 'Solax', quantidade: 2 })])).toEqual([]);
+    expect(avisosDoBook(contrato({ marca_inversor: 'Growatt' }), [item({ tipo: 'inversor', marca: 'SAJ', quantidade: 2 })]))
       .toEqual(['Vale o comprado, não o contrato: a marca do inversor é SAJ e o contrato diz Growatt.']);
   });
 });

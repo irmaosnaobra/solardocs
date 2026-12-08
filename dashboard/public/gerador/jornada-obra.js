@@ -472,7 +472,8 @@
   // As etapas 4, 5 e 6 da api abrem a seguinte sozinhas (sem Concluir). A aba 8 junta a 7 e a 8 da api e tem o botão final.
   // Nenhum botão de "Ler": anexou, o servidor lê e preenche só o que está vazio. Dinheiro mora no caixa do Resumo; aqui só o que falta pagar.
   var ORIGEM_TXT = { proposta: 'Da proposta', lista: 'Lista pronta', manual: 'Digitado', nota: 'Da nota', arquivo: 'Lido de um arquivo' };
-  var TIPO_DOC = { orcamento: 'Orçamento', pedido: 'Pedido', nota_fiscal: 'Nota' };
+  var TIPO_DOC = { orcamento: 'Orçamento', pedido: 'Pedido', nota_fiscal: 'Nota', comprovante: 'Comprovante' };
+  var MSG_PDF_GRANDE = 'PDF passa de 3 MB: mande o XML da nota ou fotos/prints das páginas.';
   var ACEITA_COMPRA = 'image/*,application/pdf,.pdf,.xml,text/xml,application/xml';
   var ICO = {
     subir: 'M12 15V4M7.5 8.5L12 4l4.5 4.5M4 15v4a1 1 0 001 1h14a1 1 0 001-1v-4',
@@ -569,8 +570,10 @@
       if (lc.novos) p.push(pl(lc.novos, 'item novo', 'itens novos'));
       if (lc.atualizados) p.push(pl(lc.atualizados, 'item completado', 'itens completados'));
       if (lc.marcados_comprados) p.push(lc.marcados_comprados === 1 ? '1 marcado como comprado' : lc.marcados_comprados + ' marcados como comprados');
-      return (TIPO_DOC[lc.tipo] || 'Arquivo') + (lc.fornecedor ? ' da ' + lc.fornecedor : '') + ': ' + (p.length ? juntarE(p) : 'nada novo para preencher') + '.';
+      return (TIPO_DOC[lc.tipo] || 'Arquivo') + (lc.fornecedor ? ' da ' + lc.fornecedor : '') + ': ' + (p.length ? juntarE(p) : 'nada novo para preencher') + '.'
+        + (lc.avisos && lc.avisos.length ? ' ' + lc.avisos.join(' ') : '');   // "Leitura duvidosa: confira os itens." e "N linhas não couberam; confira no documento."
     }
+    if (lc.resultado === 'comprovante') return lc.mensagem || 'Comprovante anexado.';
     if (lc.resultado === 'repetido') return 'Já tinha esse arquivo.';
     if (lc.resultado === 'nao_e_documento') return 'Não parece orçamento, pedido nem nota.';
     return lc.mensagem || 'Não consegui ler agora. Tente de novo.';
@@ -586,33 +589,36 @@
     if (!it) return;
     F.rodando = true; it.est = 'lendo'; pintarFila();
     var card = F.card;
-    D().prepararArquivo(it.file).then(function (a) {
+    var ehPdf = /pdf/i.test(String(it.file.type || '')) || /\.pdf$/i.test(String(it.file.name || ''));
+    // O servidor recusa acima de 3 MB: o PDF grande é barrado aqui, antes de subir, com o que mandar no lugar.
+    (ehPdf && it.file.size > 3 * 1024 * 1024 ? Promise.reject(new Error('pdf_grande')) : D().prepararArquivo(it.file)).then(function (a) {
       return H().api(base() + '/compra/arquivo', 'POST', { base64: a.base64, media_type: a.media_type, nome: a.nome }, 150000);
     }).then(function (r) {
       var j = r && r.json;
       if (r.status === 200 && j && j.ok !== false && j.leitura_compra) {
         var lc = j.leitura_compra; it.est = lc.resultado; it.msg = msgLeitura(lc); it.doc = lc.documento_id || '';
-        if (lc.resultado === 'lido' || lc.resultado === 'repetido' || lc.resultado === 'nao_e_documento' || lc.resultado === 'sem_itens') it.file = null;
+        if (lc.resultado === 'lido' || lc.resultado === 'comprovante' || lc.resultado === 'repetido' || lc.resultado === 'nao_e_documento' || lc.resultado === 'sem_itens') it.file = null;
         if (Array.isArray(j.etapas) && card === String(O().card)) { var novo = {}; Object.keys(j).forEach(function (k) { if (k !== 'leitura_compra') novo[k] = j[k]; }); O().fase2 = novo; }
       } else if (r.status === 409 && j && j.error === 'nota_repetida') { it.est = 'repetido'; it.msg = msgSrv(r, 'Esta nota já foi lançada.'); it.file = null; }
       else { it.est = 'erro'; it.msg = msgSrv(r, 'Não consegui enviar este arquivo. Tente de novo.'); }
     }).catch(function (e) {
+      if (e && e.message === 'pdf_grande') { it.est = 'erro'; it.msg = MSG_PDF_GRANDE; it.file = null; return; }
       it.est = 'erro'; it.msg = (e && (e.message === 'grande' || e.message === 'heic' || e.message === 'vazio') && D().msgArquivo) ? D().msgArquivo(e) : 'Não consegui enviar este arquivo. Tente de novo.';
       if (e && e.message === 'grande') it.file = null;
     }).then(function () {
       F.rodando = false;
       if (card !== String(O().card)) return;
       var mais = F.itens.some(function (x) { return x.est === 'fila'; });
-      if (mais) { if (it.est === 'lido') H().desenhar(); else pintarFila(); rodarFila(); }
-      else if (F.itens.some(function (x) { return x.est === 'lido'; })) H().recarregar(); else pintarFila();
+      if (mais) { if (it.est === 'lido' || it.est === 'comprovante') H().desenhar(); else pintarFila(); rodarFila(); }
+      else if (F.itens.some(function (x) { return x.est === 'lido' || x.est === 'comprovante'; })) H().recarregar(); else pintarFila();
     });
   }
-  var EST_ARQ = { fila: ['Na fila', ''], lendo: ['Lendo…', 'vez'], lido: ['Lido', 'ok'], repetido: ['Já lido', ''], nao_e_documento: ['Não lido', 'fp'], sem_itens: ['Sem itens', 'fp'], cota: ['Tente depois', 'fp'], falhou: ['Anexado, não lido', 'fp'], erro: ['Não enviou', 'fo'] };
+  var EST_ARQ = { fila: ['Na fila', ''], lendo: ['Lendo…', 'vez'], lido: ['Lido', 'ok'], comprovante: ['Comprovante', 'ok'], repetido: ['Já lido', ''], nao_e_documento: ['Não lido', 'fp'], sem_itens: ['Sem itens', 'fp'], cota: ['Tente depois', 'fp'], falhou: ['Anexado, não lido', 'fp'], erro: ['Não enviou', 'fo'] };
   function pintarFila() {
     var F = filaDoCard(); var no = F.no; if (!no) return;
     no.replaceChildren();
     // O lido aparece na lista dos documentos (com a frase do que fez); aqui fica o que ainda não virou documento.
-    F.itens.filter(function (x) { return x.est !== 'lido'; }).forEach(function (x) { no.appendChild(linhaArquivo(x.nome, x.msg, x.est, x)); });
+    F.itens.filter(function (x) { return x.est !== 'lido' && x.est !== 'comprovante'; }).forEach(function (x) { no.appendChild(linhaArquivo(x.nome, x.msg, x.est, x)); });
     no.hidden = !no.firstChild;
   }
   function linhaArquivo(nome, msg, est, x) {
@@ -675,13 +681,15 @@
         ul.appendChild(li);
       });
       c.documentos.slice().reverse().forEach(function (dc) {
-        var agora = F.itens.filter(function (x) { return x.est === 'lido' && x.doc && x.doc === dc.id; })[0];
+        var agora = F.itens.filter(function (x) { return (x.est === 'lido' || x.est === 'comprovante') && x.doc && x.doc === dc.id; })[0];
         var li = el('li', 'jor-ob-arq' + (agora ? ' novo' : ''));
         var ic = el('span', 'jor-ob-arq-ic ok'); ic.appendChild(ico('doc', 18)); li.appendChild(ic);
         var tx = el('div', 'jor-ob-arq-tx');
-        tx.appendChild(el('b', '', dc.itens === 0 ? ['Documento anexado (não lido)', dc.nome].filter(Boolean).join(' · ') : [TIPO_DOC[dc.tipo] || 'Arquivo', dc.fornecedor, dc.numero ? 'nº ' + dc.numero : ''].filter(Boolean).join(' · ')));
-        var sub = [dc.data ? h.ddmm(dc.data) : '', dc.itens ? h.plural(dc.itens, 'item', 'itens') : '', typeof dc.total_centavos === 'number' && dc.total_centavos > 0 ? h.rs(dc.total_centavos) : '', dc.itens === 0 ? '' : dc.nome].filter(Boolean).join(' · ');
+        tx.appendChild(el('b', '', dc.itens === 0 && dc.tipo !== 'comprovante' ? ['Documento anexado (não lido)', dc.nome].filter(Boolean).join(' · ') : [TIPO_DOC[dc.tipo] || 'Arquivo', dc.fornecedor, dc.numero ? 'nº ' + dc.numero : ''].filter(Boolean).join(' · ')));
+        var sub = [dc.data ? h.ddmm(dc.data) : '', dc.itens ? h.plural(dc.itens, 'item', 'itens') : '', typeof dc.total_centavos === 'number' && dc.total_centavos > 0 ? h.rs(dc.total_centavos) : '', dc.itens === 0 && dc.tipo !== 'comprovante' ? '' : dc.nome].filter(Boolean).join(' · ');
         if (sub) tx.appendChild(el('span', 'jor-ob-arq-m', sub));
+        if (dc.confianca === 'baixa') tx.appendChild(el('span', 'jor-ob-arq-m er', 'Leitura duvidosa: confira os itens.'));
+        if (dc.descartados > 0) tx.appendChild(el('span', 'jor-ob-arq-m er', dc.descartados + (dc.descartados === 1 ? ' linha não coube' : ' linhas não couberam') + '; confira no documento.'));
         if (agora) tx.appendChild(el('span', 'jor-ob-arq-m ok', agora.msg));
         li.appendChild(tx); ul.appendChild(li);
       });

@@ -2,10 +2,11 @@ import { Router, Request, Response } from 'express';
 import { exigeConsultor } from './geradorDossie';
 import { semCache } from './geradorClientesDocs';
 import { aiLimiter } from '../middleware/rateLimiter';
-import { corpoDe, falhouJornada, guardaDaObra, MSG_PEDIDO, type GuardaObra } from './geradorJornadaGuarda';
+import { corpoDe, falhouJornada, guardaDaObra, logErroJornada, MSG_PEDIDO, type GuardaObra } from './geradorJornadaGuarda';
 import { ondeEsta } from './geradorJornadaDinheiro';
 import { corpoFase2, equipPropostaDe, fraseNotaRepetida, lerFase2, podeSecao, prepararEscrita, type Fase2 } from './geradorJornadaObra';
 import { sincronizarPortoes } from '../services/gerador/obraSincronia';
+import { tratarComprovanteDaCompra, type DesfechoComprovante } from './geradorJornadaCompraComprovante';
 import { comTrava } from '../services/gerador/cadastroVendaBanco';
 import { lerEGravarArquivoDaCompra } from '../services/gerador/compraLeituraIo';
 
@@ -56,12 +57,20 @@ export async function processarArquivoDaCompra(g: GuardaObra, f: Fase2, e: { bas
   if (s.resultado === 'lido' || ('anexado' in s && s.anexado)) {
     await comTrava(`fin_conta:${g.id}`, g.nome, async () => { const f2 = await lerFase2(g); await sincronizarPortoes(g, f2, f2.privada, f.privada); });
   }
+  // Nada falha calado (08/12/2026): leitura pouco legível e linhas que não couberam viram aviso na resposta (a tela mostra) e ficam no documento.
+  const avisos = s.resultado === 'lido' ? [
+    ...(s.confianca === 'baixa' ? ['Leitura duvidosa: confira os itens.'] : []),
+    ...(s.resumo.descartados > 0 ? [`${s.resumo.descartados} ${s.resumo.descartados === 1 ? 'linha não coube' : 'linhas não couberam'}; confira no documento.`] : []),
+  ] : [];
   const leitura = s.resultado === 'lido'
     ? {
       resultado: 'lido' as const, leitura: s.leitura, tipo: s.resumo.tipo, fornecedor: s.fornecedor, numero: s.numero, data: s.data,
       novos: s.resumo.novos, atualizados: s.resumo.atualizados, marcados_comprados: s.resumo.marcados_comprados, compra_id: s.resumo.compra_id, documento_id: s.resumo.documento_id,
+      confianca: s.confianca ?? null, descartados: s.resumo.descartados, avisos,
     }
-    : { resultado: s.resultado, mensagem: s.mensagem };
+    : s.resultado === 'comprovante'
+      ? { resultado: 'comprovante' as const, ...(await tratarComprovanteDaCompra(g, s.arquivo, s.sugestao).catch((err): DesfechoComprovante => { logErroJornada('comprovante da compra', err); return { desfecho: 'escolher', lancamento_id: null, compra_id: null, mensagem: 'Não consegui tratar o comprovante agora. Anexe de novo; se preferir, lance direto no Caixa da obra.' }; })) }
+      : { resultado: s.resultado, mensagem: s.mensagem };
   return { http: 200, json: await corpoFase2(g, { leitura_compra: leitura }), resultado: s.resultado, anexado: 'anexado' in s && s.anexado === true };
 }
 

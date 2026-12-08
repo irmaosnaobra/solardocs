@@ -168,7 +168,7 @@ export async function etapaMaxima(g: GuardaObra, js: EstadoJornada | null, jo: E
 const ARQUIVO_FIN = /^fin\/\d+\/\d{6}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/;
 const PIX = /^E[0-9A-Za-z]{31}$/;
 
-type Saida = { http: number; json: Record<string, unknown> };
+export type Saida = { http: number; json: Record<string, unknown> };
 const erro = (http: number, error: string, mensagem?: string, extra: Record<string, unknown> = {}): Saida =>
   ({ http, json: { ok: false, error, ...(mensagem ? { mensagem } : {}), ...extra } });
 
@@ -257,7 +257,7 @@ const centavosDoCorpo = (v: unknown, padrao: number): number =>
 
 // ── A gravação de UM lançamento (lançamento, comissão e estorno com devolução) ─────────────────────────────────────
 
-interface PedidoGravacao {
+export interface PedidoGravacao {
   g: GuardaObra;
   d: DadosDinheiro;
   corpo: Record<string, unknown>;
@@ -272,7 +272,7 @@ interface PedidoGravacao {
   /** O valor que o comprovante TEM que mostrar (estorno de devolução: o da original). */
 }
 
-async function gravarLancamento(p: PedidoGravacao): Promise<Saida> {
+export async function gravarLancamento(p: PedidoGravacao): Promise<Saida> {
   const { g, d, corpo, base } = p;
   const agoraIso = new Date().toISOString();
   let reg: RegistroLido | null = null;
@@ -487,6 +487,57 @@ export async function subirELerComprovante(g: GuardaObra, e: EntradaComprovante)
 }
 
 // ── As rotas ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Anexa um comprovante (já subido e lido) numa saída lançada sem ele: o corpo da rota `dinheiro/anexar`, tirado dali para a Compra (08/12/2026) prender o comprovante que anexou à saída
+ * que já existe, pelo MESMO caminho (as mesmas travas, o sha256 e o ID do Pix recusando o repetido). Não muda saldo, devido nem a pagar: só prende o arquivo e marca a conferência.
+ */
+export async function anexarComprovanteNaSaida(g: GuardaObra, id: string, arquivoPath: string, corpo: Record<string, unknown>): Promise<Saida> {
+  return comTrava(`fin_conta:${g.id}`, g.nome, async (): Promise<Saida> => {
+    const d = await lerDinheiro(g);
+    if (d.cancelada) return erro(409, 'cancelada', MSG_CANCELADA);
+    if (d.fechada) return erro(409, 'conta_fechada', MSG_FECHADA);
+    const { l, versao } = await lerLancamentoObraComVersao(g.id, id);
+    const linha = d.livro.linhas.find((x) => x.id === id);
+    if (!l || versao === null || !linha) return erro(404, 'nao_encontrado');
+    if (l.obra.estorno_de || linha.estornada || l.tipo !== 'saida') return erro(409, 'nada_a_anexar', 'Este lançamento não aceita comprovante depois.');
+    if (l.arquivo) return erro(409, 'ja_tem_comprovante', 'Este lançamento já tem comprovante.');
+    if (!podeEstornar(g, linha)) return erro(403, 'sem_permissao', 'Você não pode anexar o comprovante deste lançamento.');
+    if (!d.veDinheiro && (ehSensivel(linha) || linha.criado_por !== g.nome)) return erro(403, 'sem_acesso');
+    const r = await carregarRegistro(g, arquivoPath);
+    if (!r.ok) return r.saida;
+    const reg = r.reg;
+    if (reg.doc === 'nota') return erro(400, 'e_nota', 'Isto é uma nota fiscal. Para pagar, anexe o comprovante do pagamento.');
+    const av = avaliarLeitura(reg, l.valor_centavos, l.valor_centavos, g, corpo);
+    return await comTrava(`fin_sha:${reg.sha256.slice(0, 32)}`, g.nome, async (): Promise<Saida> => {
+      const achados = await buscarNoFinanceiro(reg.sha256, av.idt);
+      if (achados.comprovante) {
+        const onde = await ondeEsta(g, achados.comprovante);
+        return erro(409, 'comprovante_repetido', fraseOnde(onde, 'comprovante'), { onde });
+      }
+      if (corpo.confirmar_duplicado !== true && av.idt) {
+        const dups: Array<Record<string, unknown>> = [];
+        for (const x of d.lancamentos) {
+          if (x.id !== l.id && !x.obra.estorno_de && x.id_transacao.trim() === av.idt && !d.livro.linhas.find((y) => y.id === x.id)?.estornada) {
+            dups.push({ id: x.id, tipo: x.tipo, valor_centavos: x.valor_centavos, data: x.data, categoria: x.categoria, motivo: 'mesma_transacao', onde: 'esta obra' });
+          }
+        }
+        for (const a of achados.transacoes) if (a.card !== g.id) dups.push({ motivo: 'mesma_transacao', onde: await ondeEsta(g, a) });
+        if (dups.length) return { http: 409, json: { ok: false, error: 'possivel_duplicado', duplicados: dups } };
+      }
+      const novo = lancamentoObraParaGravar(g.id, {
+        ...l,
+        arquivo: { path: reg.path, nome: reg.nome, tipo: reg.tipo, tamanho: reg.tamanho, sha256: reg.sha256 },
+        id_transacao: av.idt || (reg.sugestao?.id_transacao ?? ''), lido_pela_ia: av.lido, origem: av.lido ? 'ia' : l.origem,
+        alteracoes: [...l.alteracoes, { em: new Date().toISOString(), por: g.nome, de: 'sem_comprovante', para: 'anexado' }],
+        obra: { ...l.obra, conferencia: av.conferencia, nota_ia: av.nota_ia, divergencia: av.divergencia ?? undefined },
+      });
+      if (!novo) return erro(503, 'sem_segredo', 'Não consegui gravar agora. Tente de novo.');
+      if (!(await atualizarLancamentoObra(novo, versao))) return erro(409, 'mudou', 'Outra pessoa mexeu agora. Tente de novo.');
+      return { http: 200, json: { ok: true } };
+    });
+  });
+}
 
 export function mountJornadaDinheiro(router: Router): void {
   const base = [exigeConsultor, semCache];
@@ -711,50 +762,7 @@ export function mountJornadaDinheiro(router: Router): void {
     if (!b || typeof b.id !== 'string' || !ID_LANCAMENTO.test(b.id) || typeof b.arquivo_path !== 'string' || !b.arquivo_path) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
     const id = b.id;
     try {
-      const saida = await comTrava(`fin_conta:${g.id}`, g.nome, async (): Promise<Saida> => {
-        const d = await lerDinheiro(g);
-        if (d.cancelada) return erro(409, 'cancelada', MSG_CANCELADA);
-        if (d.fechada) return erro(409, 'conta_fechada', MSG_FECHADA);
-        const { l, versao } = await lerLancamentoObraComVersao(g.id, id);
-        const linha = d.livro.linhas.find((x) => x.id === id);
-        if (!l || versao === null || !linha) return erro(404, 'nao_encontrado');
-        if (l.obra.estorno_de || linha.estornada || l.tipo !== 'saida') return erro(409, 'nada_a_anexar', 'Este lançamento não aceita comprovante depois.');
-        if (l.arquivo) return erro(409, 'ja_tem_comprovante', 'Este lançamento já tem comprovante.');
-        if (!podeEstornar(g, linha)) return erro(403, 'sem_permissao', 'Você não pode anexar o comprovante deste lançamento.');
-        if (!d.veDinheiro && (ehSensivel(linha) || linha.criado_por !== g.nome)) return erro(403, 'sem_acesso');
-        const r = await carregarRegistro(g, b.arquivo_path);
-        if (!r.ok) return r.saida;
-        const reg = r.reg;
-        if (reg.doc === 'nota') return erro(400, 'e_nota', 'Isto é uma nota fiscal. Para pagar, anexe o comprovante do pagamento.');
-        const av = avaliarLeitura(reg, l.valor_centavos, l.valor_centavos, g, b);
-        return await comTrava(`fin_sha:${reg.sha256.slice(0, 32)}`, g.nome, async (): Promise<Saida> => {
-          const achados = await buscarNoFinanceiro(reg.sha256, av.idt);
-          if (achados.comprovante) {
-            const onde = await ondeEsta(g, achados.comprovante);
-            return erro(409, 'comprovante_repetido', fraseOnde(onde, 'comprovante'), { onde });
-          }
-          if (b.confirmar_duplicado !== true && av.idt) {
-            const dups: Array<Record<string, unknown>> = [];
-            for (const x of d.lancamentos) {
-              if (x.id !== l.id && !x.obra.estorno_de && x.id_transacao.trim() === av.idt && !d.livro.linhas.find((y) => y.id === x.id)?.estornada) {
-                dups.push({ id: x.id, tipo: x.tipo, valor_centavos: x.valor_centavos, data: x.data, categoria: x.categoria, motivo: 'mesma_transacao', onde: 'esta obra' });
-              }
-            }
-            for (const a of achados.transacoes) if (a.card !== g.id) dups.push({ motivo: 'mesma_transacao', onde: await ondeEsta(g, a) });
-            if (dups.length) return { http: 409, json: { ok: false, error: 'possivel_duplicado', duplicados: dups } };
-          }
-          const novo = lancamentoObraParaGravar(g.id, {
-            ...l,
-            arquivo: { path: reg.path, nome: reg.nome, tipo: reg.tipo, tamanho: reg.tamanho, sha256: reg.sha256 },
-            id_transacao: av.idt || (reg.sugestao?.id_transacao ?? ''), lido_pela_ia: av.lido, origem: av.lido ? 'ia' : l.origem,
-            alteracoes: [...l.alteracoes, { em: new Date().toISOString(), por: g.nome, de: 'sem_comprovante', para: 'anexado' }],
-            obra: { ...l.obra, conferencia: av.conferencia, nota_ia: av.nota_ia, divergencia: av.divergencia ?? undefined },
-          });
-          if (!novo) return erro(503, 'sem_segredo', 'Não consegui gravar agora. Tente de novo.');
-          if (!(await atualizarLancamentoObra(novo, versao))) return erro(409, 'mudou', 'Outra pessoa mexeu agora. Tente de novo.');
-          return { http: 200, json: { ok: true } };
-        });
-      });
+      const saida = await anexarComprovanteNaSaida(g, id, b.arquivo_path, b);
       if (saida.http !== 200) { enviar(res, saida); return; }
       enviar(res, await respostaDaGravacao(g, id));
     } catch (err) { if (!res.headersSent) falhouJornada(res, 'anexar', err); }

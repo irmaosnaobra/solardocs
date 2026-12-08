@@ -6,8 +6,9 @@ import type { ItemCompra } from './jornadaObra';
 
 const semAcento = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+// Fibrometal e FibroMadeira são TIPO de estrutura (telhado), não marca: ficam só no `RE_ESTRUTURA`. Ronma (placa) e Pratyc (kit de estrutura) entraram em 07/12/2026.
 export const MARCAS = ['tsun', 'jinko', 'canadian', 'ja solar', 'trina', 'longi', 'risen', 'dmegc', 'tcl', 'byd', 'hanersun', 'osda', 'astronergy', 'saj', 'deye',
-  'growatt', 'fronius', 'sungrow', 'solis', 'weg', 'huawei', 'goodwe', 'hoymiles', 'apsystems', 'sma', 'abb', 'intelbras', 'sofar', 'solax', 'fibrometal', 'fibromadeira'] as const;
+  'growatt', 'fronius', 'sungrow', 'solis', 'weg', 'huawei', 'goodwe', 'hoymiles', 'apsystems', 'sma', 'abb', 'intelbras', 'sofar', 'solax', 'ronma', 'pratyc'] as const;
 
 const RE_INVERSOR = /\b(micro ?inversor(es)?|inversor(es)?|inverter)\b/;
 const RE_MODULO = /\b(m[o]dulo(s)?|painel|paineis|placa(s)? (solar|fotovoltaica)|fotovoltaic[oa]s?|modulo(s)? fv)\b/;
@@ -48,9 +49,57 @@ export function marcaDaDescricao(descricao: string): string {
   return m ? m.replace(/\b\w/g, (c) => c.toUpperCase()) : '';
 }
 
+// ── A identidade que a IA leu na linha (08/12/2026) ──────────────────────────────────────────────────────────────────────────────────────
+// A IA devolve por linha o tipo, a marca, o modelo e a potência (tirados da linha e das colunas Marca, Fabricante, Modelo, Código do documento). O campo da IA vale PRIMEIRO; a lista de
+// marcas e as regex acima são só a RESERVA (campo ausente, null ou .ia.json antigo). Marca fora da lista ("Zeversolar") entra por aqui.
+export interface IdentidadeLida { tipo?: string | null; marca?: string | null; modelo?: string | null; potencia_w?: number | null; potencia_kw?: number | null }
+export type LinhaTexto = { descricao: string } & IdentidadeLida;
+
+/** O tipo que a IA disse, no vocabulário do item: `kit` = a linha é o sistema inteiro. Texto que não diz nada ('outro', vazio, desconhecido) devolve null: vale a regex. */
+export function tipoDaIa(t: string | null | undefined): { tipo: ItemCompra['tipo'] | null; kit: boolean } {
+  const x = semAcento(String(t ?? '')).trim();
+  if (x === 'kit') return { tipo: 'outro', kit: true };
+  if (x === 'modulo' || x === 'placa' || x === 'painel') return { tipo: 'modulo', kit: false };
+  if (x === 'inversor' || x === 'microinversor') return { tipo: 'inversor', kit: false };
+  if (x === 'estrutura') return { tipo: 'estrutura', kit: false };
+  if (x === 'cabo' || x === 'protecao' || x === 'eletrico') return { tipo: 'eletrico', kit: false };
+  if (x === 'servico' || x === 'frete') return { tipo: 'outro', kit: false };
+  return { tipo: null, kit: false };
+}
+/** O tipo da linha: o da IA primeiro, a regex da descrição como reserva. */
+export const tipoDaLinha = (l: LinhaTexto): ItemCompra['tipo'] => tipoDaIa(l.tipo).tipo ?? tipoDaDescricao(l.descricao);
+/** A linha é o sistema inteiro? A IA diz `kit` e vale; a IA dizendo outro tipo definido (módulo, inversor...) desfaz a regex; sem tipo útil da IA, vale `ehLinhaKit`. */
+export function ehKitDaLinha(l: LinhaTexto): boolean {
+  const ia = tipoDaIa(l.tipo);
+  if (ia.kit) return true;
+  if (ia.tipo && ia.tipo !== 'outro') return false;
+  return ehLinhaKit(l.descricao);
+}
+/** "ZEVERSOLAR" vira "Zeversolar"; sigla de até 4 letras (SAJ, WEG, BYD) fica em maiúsculas. */
+export function marcaBonita(m: string): string {
+  const t = m.replace(/\s+/g, ' ').trim();
+  if (t !== t.toUpperCase() || t.length <= 4) return t;
+  return t.toLowerCase().replace(/(^|[\s-])(\w)/g, (_, a, b) => a + b.toUpperCase());
+}
+/** A marca da linha: a da IA, ou a da lista. */
+export function marcaDaLinha(l: LinhaTexto): string {
+  const ia = String(l.marca ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  return ia ? marcaBonita(ia) : marcaDaDescricao(l.descricao);
+}
+/** O modelo que a IA leu ('' = sem). */
+export const modeloDaLinha = (l: LinhaTexto): string => String(l.modelo ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+/** A potência da linha: a da IA (placa em W, inversor em kW) e, no que faltar, a da regex da descrição. */
+export function potenciaDaLinha(l: LinhaTexto): { w: number | null; kw: number | null } {
+  const r = potenciaDaDescricao(l.descricao);
+  const w = typeof l.potencia_w === 'number' && l.potencia_w > 0 ? l.potencia_w : r.w;
+  const kw = typeof l.potencia_kw === 'number' && l.potencia_kw > 0 ? l.potencia_kw : r.kw;
+  return { w, kw };
+}
+
 /** A potência em watts de um módulo ("600W", "615 Wp") ou em kW de um inversor ("6kW", "7,3K"). */
 export function potenciaDaDescricao(descricao: string): { w: number | null; kw: number | null } {
-  const t = semAcento(descricao).replace(',', '.');
+  // Vírgula decimal só entre dois dígitos ("2,25 kW", "1,875K"); a regex de kW/K é para inversor (o chamador só usa `kw` no tipo inversor), então "(430)" e "(235)" nunca viram potência.
+  const t = semAcento(descricao).replace(/(\d),(\d)/g, '$1.$2');
   const w = /(\d{3,4})\s*w(p)?\b/.exec(t);
   const kw = /(\d{1,2}(?:\.\d+)?)\s*kw\b/.exec(t) ?? /(\d{1,2}(?:\.\d+)?)\s*k\b/.exec(t);
   return { w: w ? Number(w[1]) : null, kw: kw ? Number(kw[1]) : null };
@@ -74,6 +123,31 @@ export function parecidos(a: string, b: string): boolean {
   if (!comum.length) return false;
   if (comum.some((x) => /\d/.test(x) && x.length >= 3)) return true;
   return comum.length / Math.min(pa.length, pb.length) >= 0.5;
+}
+
+const GENERICAS_MARCA = new Set(['modulo', 'modulos', 'painel', 'placa', 'placas', 'inversor', 'inversores', 'microinversor', 'micro', 'kit', 'gerador', 'estrutura', 'fotovoltaico', 'fotovoltaica']);
+/**
+ * A marca de um texto de contrato ou documento: a da lista (`marcaDaDescricao`) ou, sem ela, a primeira palavra quando é só letras (3 ou mais) e não é palavra genérica
+ * ("Era 620W" -> "Era"; "CS7N 590 W" e "620W Bifacial" -> ''). Um texto só de modelo não ganha marca inventada.
+ */
+export function marcaDoTexto(texto: string): string {
+  const conhecida = marcaDaDescricao(texto);
+  if (conhecida) return conhecida;
+  const p = semAcento(texto).trim().split(/[^a-z0-9]+/)[0] ?? '';
+  return /^[a-z]{3,}$/.test(p) && !GENERICAS_MARCA.has(p) ? p.replace(/^\w/, (c) => c.toUpperCase()) : '';
+}
+
+/**
+ * `parecidos` mais exigente, para comparar o COMPRADO com o CONTRATO: se os dois só dividem o número da potência ("620w") e as marcas são diferentes (Ronma x Era),
+ * não é o mesmo modelo. A casa de linha com item (`itemParecidoCom`) continua com `parecidos`, que casa Ronma 620W com "Era 620W" para o documento corrigir a identidade.
+ */
+export function parecidosModelo(a: string, b: string): boolean {
+  if (!parecidos(a, b)) return false;
+  const pb = pedacos(b);
+  const comum = pedacos(a).filter((x) => pb.includes(x));
+  if (!comum.every((x) => /^\d+(w|kw|k)$/.test(x))) return true;
+  const ma = marcaDoTexto(a); const mb = marcaDoTexto(b);
+  return !(ma && mb && !marcaParecida(ma, mb));
 }
 
 /** Um item da Compra é do mesmo produto que a descrição lida? Compara a descrição, o modelo e a marca com modelo do item. */

@@ -43,9 +43,9 @@ export function itensQueContam(itens: readonly ItemCompra[], docs: readonly Docu
 export function temDocumento(i: Pick<ItemCompra, 'documento_id' | 'compra_id'>, compras: readonly CompraObra[] = [], docs: readonly DocumentoCompra[] = []): boolean {
   if (i.documento_id) return true;
   // O arquivo anexado cuja leitura falhou (`itens: 0`) vale como documento da obra toda.
-  if (docs.some((d) => d.itens === 0)) return true;
+  if (docs.some((d) => d.itens === 0 && d.tipo !== 'comprovante')) return true;
   if (!i.compra_id) return false;
-  return !!compras.find((c) => c.id === i.compra_id)?.nota || docs.some((d) => d.compra_id === i.compra_id);
+  return !!compras.find((c) => c.id === i.compra_id)?.nota || docs.some((d) => d.compra_id === i.compra_id && d.tipo !== 'comprovante');
 }
 /**
  * O rótulo do documento do item para o Resumo, a ficha e o relatório: "NF 1234" (a NF vale primeiro), "pedido" ou "orçamento"; '' sem nenhum documento
@@ -55,12 +55,12 @@ export function documentoDoItem(i: Pick<ItemCompra, 'documento_id' | 'compra_id'
   const compra = i.compra_id ? compras.find((c) => c.id === i.compra_id) : undefined;
   const nf = (n: string): string => (n ? `NF ${n}` : 'NF');
   if (compra?.nota) return nf(compra.nota.numero);
-  const ligados = [...(i.documento_id ? docs.filter((d) => d.id === i.documento_id) : []), ...(i.compra_id ? docs.filter((d) => d.compra_id === i.compra_id) : [])];
+  const ligados = [...(i.documento_id ? docs.filter((d) => d.id === i.documento_id) : []), ...(i.compra_id ? docs.filter((d) => d.compra_id === i.compra_id && d.tipo !== 'comprovante') : [])];
   const nota = ligados.find((d) => d.tipo === 'nota_fiscal');
   if (nota) return nf(nota.numero);
   if (ligados.some((d) => d.tipo === 'pedido')) return 'pedido';
   if (ligados.some((d) => d.tipo === 'orcamento' && d.itens > 0)) return 'orçamento';
-  if (ligados.length || docs.some((d) => d.itens === 0)) return 'documento anexado';
+  if (ligados.length || docs.some((d) => d.itens === 0 && d.tipo !== 'comprovante')) return 'documento anexado';
   return '';
 }
 export const MSG_SEM_DOCUMENTO = 'Falta orçamento, pedido ou NF em';

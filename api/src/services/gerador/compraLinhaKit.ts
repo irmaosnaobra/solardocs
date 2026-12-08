@@ -12,7 +12,7 @@ const cnpjDe = (t: string): string => { const m = RE_CNPJ.exec(t); return m ? m[
 /** As palavras que não distinguem uma empresa da outra (forma jurídica, ramo, artigos). */
 const GENERICAS = new Set(['ltda', 'me', 'epp', 'eireli', 'sa', 'cia', 'comercio', 'importacao', 'exportacao', 'distribuicao', 'distribuidora', 'industria', 'equipamentos',
   'solar', 'energia', 'energias', 'eletrica', 'materiais', 'de', 'da', 'do', 'das', 'dos', 'e']);
-const distintivas = (t: string): string[] =>
+export const distintivas = (t: string): string[] =>
   semAcentoTxt(t).replace(new RegExp(RE_CNPJ.source, 'g'), ' ').replace(/\bs[./]a\b/g, ' sa ').split(/[^a-z0-9]+/).filter((w) => !!w && !GENERICAS.has(w));
 /**
  * O mesmo fornecedor. Os dois com CNPJ: decide só pelo CNPJ. Senão, pelas palavras DISTINTIVAS do nome (sem acento, pontuação nem palavras genéricas): casa se os conjuntos
@@ -93,7 +93,7 @@ export function curarLinhaKitGravada(c: ObraPrivada['compra']): { compra: ObraPr
   for (const id of ids) {
     const kit = itens.find((i) => i.id === id)!;
     const compraId = kit.compra_id as string;
-    const ds = c.documentos.filter((d) => d.compra_id === compraId && d.tipo !== 'orcamento' && (d.total_centavos ?? 0) > 0);
+    const ds = c.documentos.filter((d) => d.compra_id === compraId && d.tipo !== 'orcamento' && d.tipo !== 'comprovante' && (d.total_centavos ?? 0) > 0);
     const d = [...ds].reverse().find((x) => x.tipo === 'nota_fiscal') ?? ds[ds.length - 1];
     const r = absorverLinhaKit(itens, c.documentos, {
       fornecedor: c.compras.find((x) => x.id === compraId)?.fornecedor || kit.fornecedor || d?.fornecedor || '', compraId, documentoId: d?.id ?? kit.documento_id, data: kit.data,
