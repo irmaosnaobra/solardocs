@@ -1,0 +1,93 @@
+// Tipos das 3 respostas de /admin/fichas/* (hub Produtos, Fichas na Mão), 08/12/2026. Só leitura.
+// Espelho de api/src/services/fichas/fichasTipos.ts: mudou lá, mude aqui.
+// Rotas: GET /admin/fichas/resumo?period=, GET /admin/fichas/funil?period=, GET /admin/fichas/vendas?period=&limite=
+// period: hoje | ontem | 7dias | 30dias | maximo (padrão 7dias; valor inválido vira 7dias; nunca antes de 2026-12-07).
+// Dinheiro: eur é euro com IVA (o que o cliente pagou), eurSemIva é sem IVA, brl é o líquido do produtor em reais.
+
+export type PeriodoFichas = 'hoje' | 'ontem' | '7dias' | '30dias' | 'maximo';
+export type EtapaFichas = 'Produto Front' | 'OB 1' | 'OB 2' | 'US 1' | 'US Revisões' | 'DS' | 'OF';
+/** aprovado = pago e não devolvido; aguardando = Multibanco com referência emitida; cancelado = cancelado, expirado ou atrasado;
+ *  reembolsado = reembolso ou chargeback; reembolso_pedido = o cliente pediu reembolso (PROTEST) e ainda não foi devolvido. */
+export type StatusItemFichas = 'aprovado' | 'aguardando' | 'cancelado' | 'reembolsado' | 'reembolso_pedido';
+
+export interface CabecalhoFichas {
+  periodo: PeriodoFichas;
+  /** AAAA-MM-DD (America/Sao_Paulo), inclusive. Nunca antes de 2026-12-07. */
+  desde: string;
+  ate: string;
+  atualizadoEm: string;
+  /** true se a leitura bateu no teto de linhas e os números podem estar incompletos. */
+  truncado: boolean;
+}
+
+export interface ResumoFichas extends CabecalhoFichas {
+  /** Visitas à página de venda (visitantes únicos por carregamento da página, só a página `front`). */
+  visitas: number;
+  /** Visitas que clicaram em algum botão de checkout. */
+  cliquesCheckout: number;
+  /** Abriram o checkout do Produto Front e não pagaram (PURCHASE_OUT_OF_SHOPPING_CART). */
+  abandonosCheckout: number;
+  /** Vendas do Produto Front aprovadas e não devolvidas (uma por transação). */
+  pedidos: number;
+  /** Todos os itens aprovados e não devolvidos (front, bumps, upsells, downsell). */
+  itensAprovados: number;
+  /** Itens do funil com referência de Multibanco emitida e ainda não paga. */
+  aguardandoPagamento: number;
+  canceladosExpirados: number;
+  /** Itens aprovados que foram reembolsados ou viraram chargeback. */
+  reembolsos: number;
+  /** Itens com pedido de reembolso (PROTEST) ainda não devolvido; ficam fora do faturamento. */
+  pedidosReembolso: number;
+  /** Só itens aprovados e não devolvidos. eur = o que o cliente pagou (com IVA); eurSemIva = sem IVA; brl = líquido do produtor, já convertido pela Hotmart. */
+  faturamento: { eur: number; eurSemIva: number; brl: number };
+  /** faturamento.eur dividido por `pedidos` (inclui bumps e upsells do pedido). */
+  ticketMedioEur: number;
+  /** pedidos / visitas, de 0 a 1. */
+  conversao: number;
+  /** Na ordem do funil: Produto Front, OB 1, OB 2, US 1, US Revisões, DS, OF. Sempre as 7 linhas. */
+  porEtapa: { rotulo: EtapaFichas; aprovadas: number; eur: number; brl: number }[];
+  /** Um item por dia do período (dia de São Paulo), com zeros. */
+  porDia: { dia: string; visitas: number; cliquesCheckout: number; pedidos: number; eur: number }[];
+  /** Pedidos do Produto Front por forma de pagamento (Cartão, MB WAY, Multibanco...). */
+  porPagamento: { pagamento: string; aprovadas: number; aguardando: number }[];
+}
+
+export interface FunilFichas extends CabecalhoFichas {
+  /** visita, rolou_50, rolou_90, viu_planos, clique_checkout (visitantes únicos), abandono_checkout e compra_front (Hotmart). */
+  passos: { chave: string; rotulo: string; n: number }[];
+  /** Por origem (sck do link do anúncio). '(sem origem)' agrupa o que veio sem sck. */
+  porCriativo: { sck: string; visitas: number; cliquesCheckout: number; pedidos: number; eur: number }[];
+  porDispositivo: { dispositivo: string; visitas: number; cliquesCheckout: number }[];
+  /** Cliques no checkout por plano (basico, premium, premium_1190). */
+  porPlano: { plano: string; cliques: number }[];
+  /** Funil pós-compra: viram a página (site) e compraram (Hotmart, itens aprovados e não devolvidos da etapa). */
+  posCompra: { chave: string; rotulo: string; etapa: EtapaFichas; viram: number; compraram: number; conversao: number }[];
+  /** O pop-up de saída e o aviso de cookies (visitantes únicos). */
+  popup: { abriram: number; simReserva: number; nao: number };
+  cookies: { aceitaram: number; recusaram: number };
+}
+
+export interface VendaFichas {
+  /** ISO UTC: aprovação (ou o primeiro aviso, se ainda não foi paga). */
+  quando: string;
+  rotulo: EtapaFichas;
+  produto: string;
+  /** Último evento da Hotmart recebido para o item (ex.: PURCHASE_APPROVED, PURCHASE_REFUNDED). */
+  evento: string;
+  status: StatusItemFichas;
+  pagamento: string;
+  /** Com IVA, em euros. Null se a moeda não for EUR. */
+  eur: number | null;
+  /** Líquido do produtor, em reais. Null se a Hotmart não mandou a conversão. */
+  brl: number | null;
+  pais: string | null;
+  transacao: string | null;
+  sck: string | null;
+}
+
+export interface VendasFichas extends CabecalhoFichas {
+  limite: number;
+  /** Quantos itens o período tem no total (a lista traz só os `limite` mais recentes). */
+  total: number;
+  itens: VendaFichas[];
+}
