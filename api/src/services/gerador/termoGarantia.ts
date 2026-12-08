@@ -11,12 +11,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { garantiaInstalacaoExtenso, numExtenso } from '../templateService';
 import type { ContratoObra, ItemCompra } from './jornadaObra';
-import { marcaParecida } from './compraTexto';
+import { marcaDaDescricao, marcaParecida, potenciaDaDescricao } from './compraTexto';
 
 const esc = (v: unknown): string =>
   String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const dataBR = (ymd: string): string => (/^\d{4}-\d{2}-\d{2}/.test(ymd) ? `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}` : ymd);
 const numPt = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
+const numKw = (n: number): string => String(Math.round(n * 1000) / 1000).replace('.', ',');
 const anosTxt = (v: number | null | undefined): string => {
   const n = typeof v === 'number' && Number.isFinite(v) ? v : 0;
   return `${n} (${numExtenso(n)}) ${n === 1 ? 'ano' : 'anos'}`;
@@ -209,9 +210,11 @@ export function avisosDoBook(contrato: ContratoObra | null, itens: readonly Item
   const mods = itens.filter((i) => i.tipo === 'modulo');
   const invs = itens.filter((i) => i.tipo === 'inversor');
   if (mods.length) {
-    const marca = mods[0].marca;
+    const marca = mods[0].marca || marcaDaDescricao(`${mods[0].modelo} ${mods[0].descricao}`);
     if (marca && contrato.marca_modulos && !marcaParecida(marca, contrato.marca_modulos)) {
-      f.push(`a marca das placas é ${marca} e o contrato diz ${contrato.marca_modulos}`);
+      // Contrato que só traz o modelo ("Era 620W"): o aviso mostra a marca dele, a primeira palavra.
+      const marcaC = /\d/.test(contrato.marca_modulos) ? contrato.marca_modulos.trim().split(/\s+/)[0] : contrato.marca_modulos;
+      f.push(`a marca das placas é ${marca} e o contrato diz ${marcaC}`);
     }
     const qtd = mods.reduce((s, i) => s + (i.quantidade ?? 0), 0);
     const qtdC = parseInt(contrato.quantidade_modulos.replace(/\D/g, ''), 10);
@@ -223,6 +226,15 @@ export function avisosDoBook(contrato: ContratoObra | null, itens: readonly Item
   if (invs.length && invs[0].marca && contrato.marca_inversor && !marcaParecida(invs[0].marca, contrato.marca_inversor)) {
     f.push(`a marca do inversor é ${invs[0].marca} e o contrato diz ${contrato.marca_inversor}`);
   }
+  if (invs.length && invs[0].marca && contrato.marca_inversor && marcaParecida(invs[0].marca, contrato.marca_inversor)) {
+    // A mesma marca com outra potência por unidade ("SOLAX 1,875K" no contrato, microinversor de 2,25 kW comprado).
+    const potC = potenciaDaDescricao(contrato.marca_inversor).kw;
+    const potI = invs[0].potencia_kw;
+    if (potC && potI && Math.abs(potC - potI) > 0.01) f.push(`a potência de cada inversor é ${numKw(potI)} kW e o contrato diz ${numKw(potC)} kW`);
+  }
+  const qtdInvC = parseInt((contrato.quantidade_inversores ?? '').replace(/\D/g, ''), 10);
+  const qtdInv = invs.reduce((s, i) => s + (i.quantidade ?? 0), 0);
+  if (qtdInvC && qtdInv && qtdInv !== qtdInvC) f.push(`são ${qtdInv} inversores e o contrato diz ${qtdInvC}`);
   const gInvC = parseInt(contrato.garantia_inversor_anos.replace(/\D/g, ''), 10);
   for (const i of invs) {
     if (i.garantia_anos !== null && gInvC && i.garantia_anos !== gInvC) { f.push(`a garantia do inversor é de ${i.garantia_anos} anos e o contrato diz ${gInvC} anos`); break; }

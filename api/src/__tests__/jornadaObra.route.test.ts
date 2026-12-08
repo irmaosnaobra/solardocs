@@ -21,6 +21,8 @@ const h = vi.hoisted(() => ({
   iaChamadas: 0,
   ia: null as null | ((e: { bytes: Buffer; media_type: string }) => unknown),
   nota: null as null | (() => unknown),
+  /** A identidade das linhas do XML (IA de texto), simulada: null = a IA falhou. */
+  ident: null as null | ((l: unknown[]) => unknown),
   filas: new Map<string, Promise<void>>(),
   etapaPlanilha: undefined as string | undefined,
   cad: {} as Record<string, string>,
@@ -223,6 +225,7 @@ vi.mock('../services/gerador/notaLeitura', async (orig) => ({
     h.iaChamadas++;
     return h.nota ? h.nota() : { ok: false, motivo: 'falhou' };
   }),
+  identificarLinhas: vi.fn(async (l: unknown[]) => (h.ident ? h.ident(l) : null)),
 }));
 
 // B6: a segunda conferência (dentro da trava) pode ver a obra fechada; B9: conta quantas vezes a leitura da Compra decodificou base64.
@@ -398,7 +401,7 @@ beforeEach(() => {
     'tk-nilce': 'nilce@irmaosnaobra.app', 'tk-thiago': 'thiago@irmaosnaobra.app', 'tk-giovanna': 'giovanna@irmaosnaobra.app', 'tk-diego': 'diego@irmaosnaobra.app',
   };
   h.agendamentos = [cardBase(SOLAR), cardBase(ALHEIA, { vendedor_nome: 'Carla' }), cardBase(SEM_ESTADO)];
-  h.linhas = new Map(); h.priv = new Map(); h.bucket = new Map(); h.tique = 0; h.iaChamadas = 0; h.ia = null; h.nota = null;
+  h.linhas = new Map(); h.priv = new Map(); h.bucket = new Map(); h.tique = 0; h.iaChamadas = 0; h.ia = null; h.nota = null; h.ident = null;
   h.filas = new Map(); h.etapaPlanilha = undefined; h.cad = {}; h.recusaTipo = false; h.falhaReserva = false;
   h.fechaNaTrava = false; h.abertaChamadas = 0; h.decodificou = 0;
   process.env.VINCULO_SOLAR_SECRET = 'segredo-de-teste';
@@ -2492,5 +2495,350 @@ describe('a Giovanna age em todas as etapas da obra (04/12/2026)', () => {
     for (const [auth, finalizar] of [[THIAGO, true], [GIOVANNA, false], [NILCE, false], [DIEGO, false]] as const) {
       expect((await get(F2(SOLAR), auth)).body.pode.finalizar, `finalizar de ${auth}`).toBe(finalizar);
     }
+  });
+});
+
+describe('a Compra lê e entende todo tipo de documento (08/12/2026)', () => {
+  const URL = (id = SOLAR) => `/jornada-solar/obra/${id}/compra/arquivo`;
+  const envia = (texto: string, auth = THIAGO, id = SOLAR) => post(URL(id), { base64: PDF(texto).toString('base64'), media_type: 'application/pdf', nome: `${texto}.pdf` }, auth);
+  const IDT = 'E1234567890123456789012345678901';
+  const fins = (): string[] => [...h.linhas.keys()].filter((k) => k.startsWith(`fin:${SOLAR}:`));
+  const lancs = () => fins().map((k) => h.linhas.get(k)!.value as any);
+  const preparar = (compras: Array<{ id: string; fornecedor: string }> = [{ id: 'c-1', fornecedor: 'Shaktisun Energia Solar' }]): void => {
+    semearJo(SOLAR);
+    semearPrivada(SOLAR, (p) => {
+      p.compra.compras = compras.map((c) => ({ ...c, cidade: '', data: '2026-11-03', forma: '', nota_chega: 'anexada' as const, nota: null }));
+      const base = { origem: 'manual' as const, comprado: true, orcado_centavos: null, lido_de: '', documento_id: '', serie: '', unidade: 'un' as const, marca: '', modelo: '', potencia_kw: null, garantia_fabricacao_anos: null,
+        garantia_desempenho_anos: null, garantia_anos: null, fornecedor: '', valor_centavos: null, data: null, etapa: 4 as const, criado_por: 'thiago', criado_em: AGORA };
+      p.compra.itens = [{ ...base, id: 'i-m', tipo: 'modulo', descricao: 'Módulo X', quantidade: 5, potencia_w: 620, compra_id: compras[0]?.id ?? null }];
+    });
+  };
+  /** Uma saída da obra já lançada (Caixa), com ou sem comprovante, com o ID do Pix e/ou a compra, a contraparte e quem lançou. */
+  const saida = (o: { valor: number; data: string; idt?: string; arquivo?: boolean; compra_id?: string | null; contra?: string; autor?: string; card?: number; categoria?: string }): string => {
+    const id = novoId('sai');
+    const card = o.card ?? SOLAR;
+    const m = montarLancamentoObra({
+      id, tipo: 'saida', categoria: o.categoria ?? 'material', etapa: 4, valor_centavos: o.valor, data: o.data, forma: 'pix', conferencia: o.arquivo ? 'bateu' : 'sem_comprovante', compra_id: o.compra_id ?? null,
+      contraparte: o.contra ?? '', id_transacao: o.idt ?? '', arquivo: o.arquivo ? { path: `fin/${card}/202611/${U(++seq)}.pdf`, nome: 'c.pdf', tipo: 'application/pdf', tamanho: 10, sha256: (String(seq).padStart(4, '0') + 'cd').repeat(16).slice(0, 64) } : null,
+    }, { cardId: card, autor: o.autor ?? 'giovanna', agoraIso: AGORA, hojeBr: '2026-11-05' });
+    if (!m.ok) throw new Error(m.erro);
+    h.linhas.set(`fin:${card}:${id}`, { updated_at: 'f', value: jsonb(lancamentoObraParaGravar(card, m.lancamento)!) });
+    return id;
+  };
+  const SHAK = 'Shaktisun Energia Solar LTDA';
+  const fechaODinheiro = (): void => {
+    const a = normalizarAjustes({ ...AJUSTES_PADRAO, dinheiro_aberto: false, editado_em: AGORA, editado_por: 'thiago' })!;
+    h.linhas.set('jornada_solar_ajustes', { updated_at: 'a0', value: jsonb({ ...a, sig: assinarAjustes(a) }) });
+  };
+  const comprovante = (o: { valor?: number | null; data?: string | null; idt?: string | null; recebedor?: string | null; confianca?: string } = {}): void => {
+    h.nota = () => ({ ok: true, eh_documento: false, nota: {} });
+    h.ia = () => ({ ok: true, eh_comprovante: true, sugestao: {
+      valor_centavos: o.valor === undefined ? 631_275 : o.valor, data: o.data === undefined ? '2026-11-04' : o.data, pagador: null, recebedor: o.recebedor === undefined ? 'SHAKTISUN ENERGIA SOLAR LTDA' : o.recebedor,
+      forma: 'pix', id_transacao: o.idt === undefined ? IDT : o.idt, descricao: null, confianca: o.confianca ?? 'alta', recebedor_documento: '***0190',
+    } });
+  };
+  const docs = () => privadaGravada(SOLAR)!.compra.documentos;
+  const zerar = (): void => { h.linhas = new Map(); h.priv = new Map(); };
+
+  it('(c) o recebedor bate com UMA compra: cria UMA saída ligada a ela, e o mesmo comprovante de novo não duplica nem gasta IA', async () => {
+    preparar(); comprovante();
+    const r = await envia('pix um');
+    expect(r.status).toBe(200);
+    expect(r.body.leitura_compra).toMatchObject({ resultado: 'comprovante', desfecho: 'criado', compra_id: 'c-1' });
+    expect(r.body.leitura_compra.mensagem).toContain('R$ 6.312,75');
+    expect(lancs()).toHaveLength(1);
+    expect(lancs()[0]).toMatchObject({ tipo: 'saida', valor_centavos: 631_275, obra: { compra_id: 'c-1' } });
+    expect(lancs()[0].arquivo.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(docs().map((d) => [d.tipo, d.itens, d.compra_id])).toEqual([['comprovante', 0, 'c-1']]);
+    expect(privadaGravada(SOLAR)!.compra.itens).toHaveLength(1);   // nada de item novo nem de comprado
+    const chamadas = h.iaChamadas;
+    const deNovo = await envia('pix um');
+    expect(deNovo.body.leitura_compra.resultado).toBe('repetido');
+    expect(h.iaChamadas).toBe(chamadas);
+    expect(lancs()).toHaveLength(1);
+    expect(docs()).toHaveLength(1);
+  });
+
+  it('(c) o comprovante não destrava o portão da Compra (não é orçamento, pedido nem nota)', async () => {
+    semearJo(SOLAR);
+    semearPrivada(SOLAR, (p) => {
+      p.compra.compras = [{ id: 'c-1', fornecedor: 'Shaktisun', cidade: '', data: null, forma: '', nota_chega: 'anexada', nota: null }];
+      const base = { origem: 'manual' as const, comprado: true, orcado_centavos: null, lido_de: '', documento_id: '', serie: '', unidade: 'un' as const, marca: '', modelo: '', potencia_kw: null, garantia_fabricacao_anos: null,
+        garantia_desempenho_anos: null, garantia_anos: null, fornecedor: '', valor_centavos: null, data: null, etapa: 4 as const, criado_por: 'thiago', criado_em: AGORA, compra_id: 'c-1' };
+      p.compra.itens = [{ ...base, id: 'i-m', tipo: 'modulo', descricao: 'Módulo X', quantidade: 5, potencia_w: 620 }, { ...base, id: 'i-i', tipo: 'inversor', descricao: 'Inversor Y', quantidade: 1, potencia_w: null }];
+    });
+    comprovante({ recebedor: 'Shaktisun' });
+    const r = await envia('pix portao');
+    expect(r.body.leitura_compra.resultado).toBe('comprovante');
+    expect(r.body.dados.compra.kit).toMatchObject({ completo: false });
+    expect(joGravado(SOLAR).etapas['4'].concluida_em).toBeNull();
+  });
+
+  it('(a) o ID do Pix já está lançado: não cria nada, anexa o comprovante à saída e liga a compra', async () => {
+    preparar(); comprovante();
+    const id = saida({ valor: 631_275, data: '2026-11-04', idt: IDT });
+    const r = await envia('pix a');
+    expect(r.body.leitura_compra).toMatchObject({ resultado: 'comprovante', desfecho: 'ja_lancado', lancamento_id: id, compra_id: 'c-1' });
+    expect(lancs()).toHaveLength(1);
+    expect(lancs()[0].arquivo?.path).toMatch(/^fin\//);
+    expect(lancs()[0].obra.compra_id).toBe('c-1');
+    expect(docs().map((d) => d.tipo)).toEqual(['comprovante']);
+  });
+
+  it('(a) a saída do mesmo ID já tem comprovante: nada é criado nem trocado; só a compra é ligada', async () => {
+    preparar(); comprovante();
+    const id = saida({ valor: 631_275, data: '2026-11-04', idt: IDT, arquivo: true });
+    const antes = JSON.stringify(h.linhas.get(`fin:${SOLAR}:${id}`)!.value.arquivo);
+    const r = await envia('pix a2');
+    expect(r.body.leitura_compra).toMatchObject({ desfecho: 'ja_lancado', lancamento_id: id });
+    expect(lancs()).toHaveLength(1);
+    expect(JSON.stringify(lancs()[0].arquivo)).toBe(antes);
+    expect(lancs()[0].obra.compra_id).toBe('c-1');
+  });
+
+  it('(b) mesmo valor (±1 centavo), data a até 5 dias, mesmo recebedor, uma só: vincula e anexa sem criar; com duas não adivinha; a 6 dias não serve', async () => {
+    preparar(); comprovante({ idt: null });
+    const id = saida({ valor: 631_274, data: '2026-11-01', contra: SHAK });
+    const r = await envia('pix b');
+    expect(r.body.leitura_compra).toMatchObject({ resultado: 'comprovante', desfecho: 'vinculado', lancamento_id: id });
+    expect(lancs()).toHaveLength(1);
+    expect(lancs()[0].arquivo?.path).toMatch(/^fin\//);
+    expect(lancs()[0].obra.compra_id).toBe('c-1');
+    zerar(); preparar(); comprovante({ idt: null });
+    saida({ valor: 631_275, data: '2026-11-03', contra: SHAK }); saida({ valor: 631_275, data: '2026-11-05', contra: SHAK });
+    const d = await envia('pix b dois');
+    expect(d.body.leitura_compra.desfecho).toBe('escolher');
+    expect(lancs()).toHaveLength(2);
+    expect(lancs().every((l) => !l.arquivo)).toBe(true);
+    zerar(); preparar(); comprovante({ idt: null });
+    saida({ valor: 631_275, data: '2026-10-28', contra: SHAK });
+    const longe = await envia('pix b longe');
+    expect(longe.body.leitura_compra.desfecho).toBe('criado');
+    expect(lancs()).toHaveLength(2);
+  });
+
+  it('(b) dois Pix iguais de R$ 2.000 ao mesmo fornecedor em dias diferentes, cada um com o seu ID: o 2º comprovante não é engolido pelo 1º', async () => {
+    preparar(); comprovante({ valor: 200_000, data: '2026-11-04', idt: 'E22222222222222222222222222222222' });
+    const primeiro = saida({ valor: 200_000, data: '2026-11-01', contra: SHAK, arquivo: true, idt: 'E11111111111111111111111111111111' });
+    const antes = JSON.stringify(h.linhas.get(`fin:${SOLAR}:${primeiro}`)!.value);
+    const r = await envia('pix dois mil');
+    expect(r.body.leitura_compra).toMatchObject({ desfecho: 'criado', compra_id: 'c-1' });
+    expect(lancs()).toHaveLength(2);
+    expect(JSON.stringify(h.linhas.get(`fin:${SOLAR}:${primeiro}`)!.value)).toBe(antes);   // a 1ª ficou intacta
+  });
+
+  it('saída que já tem comprovante mas SEM ID de Pix (boleto, TED, print) e bate em valor, data e fornecedor é dúvida: vai para (d), não cria', async () => {
+    preparar(); comprovante({ idt: null });
+    const antiga = saida({ valor: 631_275, data: '2026-11-02', contra: SHAK, arquivo: true });
+    const antes = JSON.stringify(h.linhas.get(`fin:${SOLAR}:${antiga}`)!.value);
+    const r = await envia('pix sem id com arquivo');
+    expect(r.body.leitura_compra.desfecho).toBe('escolher');
+    expect(lancs()).toHaveLength(1);
+    expect(JSON.stringify(h.linhas.get(`fin:${SOLAR}:${antiga}`)!.value)).toBe(antes);
+    expect(docs().map((d) => d.tipo)).toEqual(['comprovante']);
+  });
+
+  it('contraparte digitada que divide palavra distintiva com o recebedor mas não bate ("Aldo" x "ALDO COMPONENTES ELETRONICOS LTDA") é dúvida: não cria', async () => {
+    preparar([{ id: 'c-1', fornecedor: 'Aldo Componentes Eletronicos Ltda' }]);
+    comprovante({ valor: 631_275, data: '2026-11-04', idt: null, recebedor: 'ALDO COMPONENTES ELETRONICOS LTDA' });
+    const aldo = saida({ valor: 631_275, data: '2026-11-03', contra: 'Aldo', autor: 'giovanna' });
+    const antes = JSON.stringify(h.linhas.get(`fin:${SOLAR}:${aldo}`)!.value);
+    const r = await envia('pix aldo');
+    expect(r.body.leitura_compra.desfecho).toBe('escolher');
+    expect(lancs()).toHaveLength(1);
+    expect(JSON.stringify(h.linhas.get(`fin:${SOLAR}:${aldo}`)!.value)).toBe(antes);
+  });
+
+  it('(b) a saída parecida tem OUTRO ID de transação: é outro pagamento, nada é trocado', async () => {
+    preparar(); comprovante({ idt: IDT });
+    const outro = saida({ valor: 631_275, data: '2026-11-02', contra: SHAK, idt: 'E99999999999999999999999999999999' });
+    const antes = JSON.stringify(h.linhas.get(`fin:${SOLAR}:${outro}`)!.value);
+    const r = await envia('pix outro id');
+    expect(r.body.leitura_compra.desfecho).toBe('criado');
+    expect(lancs()).toHaveLength(2);
+    expect(JSON.stringify(h.linhas.get(`fin:${SOLAR}:${outro}`)!.value)).toBe(antes);
+    // no mesmo dia, o aviso de "mesmo valor e dia" do Caixa não é forçado: vai para (d) e a pessoa decide
+    zerar(); preparar(); comprovante({ idt: IDT });
+    saida({ valor: 631_275, data: '2026-11-04', contra: SHAK, idt: 'E99999999999999999999999999999999' });
+    expect((await envia('pix outro id mesmo dia')).body.leitura_compra.desfecho).toBe('escolher');
+    expect(lancs()).toHaveLength(1);
+  });
+
+  it('(b) a saída parecida é de OUTRO recebedor (mão de obra do mesmo valor na mesma semana): não é engolida; a de contraparte em branco é dúvida', async () => {
+    preparar(); comprovante({ idt: null });
+    const mao = saida({ valor: 631_275, data: '2026-11-03', contra: 'João Pedreiro' });
+    const antes = JSON.stringify(h.linhas.get(`fin:${SOLAR}:${mao}`)!.value);
+    const r = await envia('pix mao de obra');
+    expect(r.body.leitura_compra.desfecho).toBe('criado');
+    expect(lancs()).toHaveLength(2);
+    expect(JSON.stringify(h.linhas.get(`fin:${SOLAR}:${mao}`)!.value)).toBe(antes);
+    zerar(); preparar(); comprovante({ idt: null });
+    saida({ valor: 631_275, data: '2026-11-03' });   // sem contraparte: não dá para saber de quem é
+    const br = await envia('pix sem contraparte');
+    expect(br.body.leitura_compra.desfecho).toBe('escolher');
+    expect(lancs()).toHaveLength(1);
+    expect(lancs()[0].arquivo).toBeNull();
+  });
+
+  it('(b) leitura de confiança baixa nunca vincula nem cria: vai para (d), a saída fica como estava', async () => {
+    preparar(); comprovante({ idt: null, confianca: 'baixa' });
+    saida({ valor: 631_275, data: '2026-11-03', contra: SHAK });
+    const r = await envia('pix b baixa');
+    expect(r.body.leitura_compra.desfecho).toBe('escolher');
+    expect(lancs()).toHaveLength(1);
+    expect(lancs()[0].arquivo).toBeNull();
+    expect(lancs()[0].obra.compra_id ?? null).toBeNull();
+  });
+
+  it('a saída parecida que a pessoa NÃO vê (lançada pela Giovanna, Diego sem o dinheiro aberto) bloqueia: nada é criado e nada dela aparece', async () => {
+    preparar(); fechaODinheiro();
+    comprovante({ valor: 1_000_000, data: '2026-11-06', idt: null });
+    saida({ valor: 1_000_000, data: '2026-11-05', contra: SHAK, autor: 'giovanna' });
+    const r = await envia('pix escondido', DIEGO);
+    expect(r.status).toBe(200);
+    expect(r.body.leitura_compra).toMatchObject({ resultado: 'comprovante', desfecho: 'escolher', lancamento_id: null, compra_id: null });
+    expect(JSON.stringify(r.body.leitura_compra)).not.toMatch(/giovanna|2026-11-05/i);
+    expect(lancs()).toHaveLength(1);
+    expect(lancs()[0].arquivo).toBeNull();
+    expect(docs().map((d) => d.tipo)).toEqual(['comprovante']);
+    // sem saída escondida, o mesmo Diego cria a dele
+    zerar(); preparar(); fechaODinheiro(); comprovante({ valor: 1_000_000, data: '2026-11-06', idt: null });
+    expect((await envia('pix diego livre', DIEGO)).body.leitura_compra.desfecho).toBe('criado');
+  });
+
+  it('o Caixa recusa o anexo (o ID do Pix está em outra obra): não força, não cria e vai para (d)', async () => {
+    preparar(); comprovante({ idt: IDT });
+    const id = saida({ valor: 631_275, data: '2026-11-04', contra: SHAK, idt: IDT });
+    saida({ valor: 50_000, data: '2026-10-01', idt: IDT, card: 777 });   // o mesmo ID de Pix em outra obra
+    const r = await envia('pix outra obra');
+    expect(r.body.leitura_compra.desfecho).toBe('escolher');
+    expect(lancs()).toHaveLength(1);
+    expect(h.linhas.get(`fin:${SOLAR}:${id}`)!.value.arquivo).toBeNull();
+    expect(docs().map((d) => d.tipo)).toEqual(['comprovante']);
+  });
+
+  it('o ID do Pix está numa comissão da obra (que a Compra não toca): vai para (d), sem anexar', async () => {
+    preparar(); comprovante({ idt: IDT });
+    const com = saida({ valor: 20_000, data: '2026-11-04', idt: IDT, categoria: 'comissao_venda' });
+    const r = await envia('pix comissao');
+    expect(r.body.leitura_compra.desfecho).toBe('escolher');
+    expect(lancs()).toHaveLength(1);
+    expect(h.linhas.get(`fin:${SOLAR}:${com}`)!.value.arquivo).toBeNull();
+  });
+
+  it('(c) a saída criada nasce "a confirmar" no Caixa (a IA leu, ninguém conferiu), nunca "bateu"', async () => {
+    preparar(); comprovante();
+    await envia('pix confirmar');
+    expect(lancs()[0].obra.conferencia).toBe('baixa_confianca');
+  });
+
+  it('(d) nenhum ou mais de um fornecedor bate, ou a leitura é duvidosa: não cria, guarda como "Comprovante" e manda lançar no Caixa com este arquivo', async () => {
+    preparar([{ id: 'c-1', fornecedor: 'Outra Loja' }]); comprovante();
+    const r = await envia('pix d');
+    expect(r.body.leitura_compra).toMatchObject({ resultado: 'comprovante', desfecho: 'escolher', lancamento_id: null, compra_id: null });
+    expect(r.body.leitura_compra.mensagem).toBe('Comprovante de R$ 6.312,75 para SHAKTISUN ENERGIA SOLAR LTDA guardado. Lance no Caixa da obra usando este arquivo.');
+    expect(lancs()).toHaveLength(0);
+    expect(docs().map((d) => d.tipo)).toEqual(['comprovante']);
+    expect(r.body.dados.compra.documentos.map((d: any) => d.tipo)).toEqual(['comprovante']);
+    zerar(); preparar([{ id: 'c-1', fornecedor: 'Shaktisun' }, { id: 'c-2', fornecedor: 'Shaktisun Energia' }]); comprovante();
+    expect((await envia('pix d dois')).body.leitura_compra.desfecho).toBe('escolher');
+    expect(lancs()).toHaveLength(0);
+    zerar(); preparar(); comprovante({ confianca: 'baixa' });
+    expect((await envia('pix d tres')).body.leitura_compra.desfecho).toBe('escolher');
+    expect(lancs()).toHaveLength(0);
+    zerar(); preparar(); comprovante({ valor: null });
+    const sv = await envia('pix d quatro');
+    expect(sv.body.leitura_compra.desfecho).toBe('escolher');
+    expect(sv.body.leitura_compra.mensagem).toBe('Comprovante para SHAKTISUN ENERGIA SOLAR LTDA guardado. Lance no Caixa da obra usando este arquivo.');
+  });
+
+  it('a leitura do comprovante entra na MESMA cota da Compra; falhando, devolve a reserva', async () => {
+    preparar(); comprovante();
+    const chaves = (): string[] => {
+      const cru = h.priv.get(`vendasolar/${SOLAR}.leitura-compra.json`);
+      return cru ? (JSON.parse(cru).lidos ?? []).map((x: any) => x.sha as string) : [];
+    };
+    await envia('pix cota');
+    const depois = chaves();
+    expect(depois.filter((c) => c.endsWith(':comprovante'))).toHaveLength(1);
+    expect(depois.length).toBeGreaterThanOrEqual(2);   // a leitura de nota (que disse "não é nota") + a do comprovante
+    zerar(); preparar();
+    h.nota = () => ({ ok: true, eh_documento: false, nota: {} });
+    h.ia = () => ({ ok: false, motivo: 'erro' });
+    const f = await envia('pix cota falha');
+    expect(f.body.leitura_compra.resultado).toBe('nao_e_documento');
+    expect(chaves().filter((c) => c.endsWith(':comprovante'))).toHaveLength(0);
+  });
+
+  it('os comprovantes têm teto próprio e não expulsam orçamento, pedido nem nota da lista', async () => {
+    preparar();
+    semearPrivada(SOLAR, (p) => {
+      const d = (k: number, tipo: 'orcamento' | 'comprovante') => ({ id: `d-${tipo}-${k}`, tipo, nome: `${tipo}${k}.pdf`, sha256: (String(k).padStart(4, '0') + (tipo === 'orcamento' ? 'aa' : 'bb')).repeat(16).slice(0, 64), path: `p/${tipo}${k}.pdf`, fornecedor: '', numero: '',
+        data: null, total_centavos: null, itens: tipo === 'orcamento' ? 2 : 0, origem: 'ia' as const, compra_id: null, em: AGORA, por: 'thiago' });
+      p.compra.documentos = [...Array.from({ length: 40 }, (_, k) => d(k, 'orcamento')), ...Array.from({ length: 40 }, (_, k) => d(k, 'comprovante'))];
+    });
+    comprovante({ recebedor: 'Ninguém Conhecido' });
+    await envia('pix teto');
+    const tipos = docs().map((x) => x.tipo);
+    expect(tipos.filter((t) => t === 'orcamento')).toHaveLength(40);
+    expect(tipos.filter((t) => t === 'comprovante')).toHaveLength(40);
+  });
+
+  it('o que não é comprovante nem documento continua "não é documento"', async () => {
+    preparar();
+    h.nota = () => ({ ok: true, eh_documento: false, nota: {} });
+    h.ia = () => ({ ok: true, eh_comprovante: false, sugestao: {} });
+    expect((await envia('gato')).body.leitura_compra.resultado).toBe('nao_e_documento');
+    expect(docs()).toHaveLength(0);
+  });
+
+  it('nada falha calado: leitura duvidosa e linhas que não couberam viram aviso na resposta e ficam no documento', async () => {
+    preparar();
+    const muitas = Array.from({ length: 62 }, (_, k) => ({ descricao: `Parafuso ${k}`, quantidade: 1, unidade: 'un', valor_unitario_centavos: 100, valor_total_centavos: 100 }));
+    h.nota = () => ({ ok: true, eh_documento: true, nota: { tipo: 'orcamento', emitente: 'Loja', cnpj: '', numero: '9', data: '2026-11-04', chave: null, valor_total_centavos: null, confianca: 'baixa', itens: muitas.slice(0, 60), itens_cortados: 2 } });
+    const r = await envia('orcamento grande');
+    expect(r.body.leitura_compra).toMatchObject({ resultado: 'lido', confianca: 'baixa', descartados: 2 });
+    expect(r.body.leitura_compra.avisos).toEqual(['Leitura duvidosa: confira os itens.', '2 linhas não couberam; confira no documento.']);
+    expect(docs()[0]).toMatchObject({ confianca: 'baixa', descartados: 2 });
+    expect(r.body.dados.compra.documentos[0]).toMatchObject({ confianca: 'baixa', descartados: 2 });
+    h.nota = () => ({ ok: true, eh_documento: true, nota: { tipo: 'orcamento', emitente: 'Loja', cnpj: '', numero: '10', data: '2026-11-04', chave: null, valor_total_centavos: null, confianca: 'alta', itens: muitas.slice(0, 2) } });
+    const ok = await envia('orcamento bom');
+    expect(ok.body.leitura_compra.avisos).toEqual([]);
+    expect(docs()[1].confianca).toBeUndefined();
+  });
+
+  it('PDF acima de 3 MB: o servidor diz o que mandar no lugar', async () => {
+    preparar();
+    const grande = Buffer.concat([PDF('grande'), Buffer.alloc(3 * 1024 * 1024 + 10, 0x20)]);
+    const r = await post(URL(), { base64: grande.toString('base64'), media_type: 'application/pdf', nome: 'grande.pdf' }, THIAGO);
+    expect(r.status).toBe(400);
+    expect(r.body).toMatchObject({ error: 'arquivo_grande', mensagem: 'PDF passa de 3 MB: mande o XML da nota ou fotos/prints das páginas.' });
+    expect(h.bucket.size).toBe(0);
+  });
+
+  describe('XML da NF-e com a identidade da IA de texto', () => {
+    const XML = fs.readFileSync(path.join(__dirname, 'fixtures', 'nfe-exemplo-55.xml'));
+    const enviaXml = () => post(URL(), { base64: XML.toString('base64'), media_type: 'application/xml', nome: 'nfe.xml' }, THIAGO);
+    it('marca, modelo e potência vêm da IA; valores e quantidades continuam os do XML', async () => {
+      preparar();
+      h.ident = (l) => (l as unknown[]).map((_, k) => (k === 0 ? { tipo: 'modulo', marca: 'ZEVERSOLAR', modelo: 'ZV550', potencia_w: 550 } : k === 1 ? { tipo: 'inversor', marca: 'Zever', modelo: 'EVER5000', potencia_kw: 5 } : {}));
+      const r = await enviaXml();
+      expect(r.body.leitura_compra).toMatchObject({ resultado: 'lido', leitura: 'xml', confianca: 'alta', descartados: 0 });
+      const itens = privadaGravada(SOLAR)!.compra.itens;
+      const mod = itens.find((i) => i.tipo === 'modulo' && i.id !== 'i-m')!;
+      expect(mod).toMatchObject({ marca: 'Zeversolar', modelo: 'ZV550', potencia_w: 550 });
+      expect(itens.find((i) => i.tipo === 'inversor')).toMatchObject({ marca: 'Zever', potencia_kw: 5 });
+      expect(itens.filter((i) => i.id !== 'i-m').reduce((s, i) => s + (i.valor_centavos ?? 0), 0)).toBe(1_139_600);
+    });
+    it('IA falhando: a leitura segue com a reserva (lista e regex), sem quebrar', async () => {
+      preparar();
+      h.ident = null;
+      const r = await enviaXml();
+      expect(r.status).toBe(200);
+      expect(r.body.leitura_compra).toMatchObject({ resultado: 'lido', leitura: 'xml' });
+      const itens = privadaGravada(SOLAR)!.compra.itens;
+      expect(itens.find((i) => i.tipo === 'inversor')).toMatchObject({ potencia_kw: 5 });   // "Inversor on-grid 5 kW": pela regex
+      expect(itens.filter((i) => i.id !== 'i-m').reduce((s, i) => s + (i.valor_centavos ?? 0), 0)).toBe(1_139_600);
+    });
   });
 });

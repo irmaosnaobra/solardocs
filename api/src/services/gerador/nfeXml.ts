@@ -16,6 +16,8 @@ export type MotivoXml = 'grande' | 'malformado' | 'proibido' | 'nao_e_nfe' | 'mo
 export interface ItemXml {
   descricao: string; quantidade: number; unidade: string; valor_unitario_centavos: number | null;
   valor_produto_centavos: number | null; valor_total_centavos: number; ncm: string; ajuste?: true;
+  /** `cProd` (código do produto no fornecedor) e `infAdProd` (informação adicional do item): texto para a IA tirar marca e modelo. Vazio = a nota não trouxe. */
+  codigo?: string; info_adicional?: string;
 }
 export interface NotaXml {
   tipo: 'nota_fiscal'; emitente: string; cnpj: string; numero: string; data: string; chave: string; valor_total_centavos: number;
@@ -262,6 +264,8 @@ function notaDaArvore(raiz: No, hojeBr: string): NotaXml {
       valor_produto_centavos: vProd,
       valor_total_centavos: custo,
       ncm: /^(\d{2}|\d{8})$/.test(ncm) ? ncm : '',
+      ...(tx(p, 'cProd') ? { codigo: curto(tx(p, 'cProd'), 60) } : {}),
+      ...(tx(d, 'infAdProd') ? { info_adicional: curto(tx(d, 'infAdProd'), 300) } : {}),
     };
   });
   const itens = todos.slice(0, MAX_ITENS);

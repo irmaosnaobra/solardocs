@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { CompraObra, DocumentoCompra, ItemCompra } from './jornadaObra';
 import { documentoDoItem, orcadoApenas } from './compraKit';
-import { parecidos, potenciaDaDescricao } from './compraTexto';
+import { marcaDaDescricao, marcaDoTexto, marcaParecida, parecidosModelo, potenciaDaDescricao } from './compraTexto';
 
 /** O que a proposta ligada traz do equipamento (o mesmo formato de `equipamentoDaProposta`). */
 export interface EquipDaProposta { qtdPlacas: number | null; modeloPlaca: string; potPlaca: number | null; qtdInversor: number | null; inversor: string }
@@ -57,6 +57,8 @@ function linhasDaProposta(e: EquipDaProposta | null): { modulos: EquipLinha[]; i
   return { modulos, inversores };
 }
 
+const numKw = (n: number): string => String(Math.round(n * 1000) / 1000).replace('.', ',');
+
 /** O que mudou entre o comprado e a proposta (só compara categoria comprada com proposta que traz o dado). */
 function diferencas(modulos: readonly EquipLinha[], inversores: readonly EquipLinha[], e: EquipDaProposta | null): string[] {
   if (!e) return [];
@@ -67,13 +69,29 @@ function diferencas(modulos: readonly EquipLinha[], inversores: readonly EquipLi
     const pot = modulos[0].potencia_w;
     if (e.potPlaca && pot && pot !== e.potPlaca) out.push(`potência das placas: ${pot} W no lugar de ${e.potPlaca} W`);
     const m = modulos[0];
-    if (e.modeloPlaca && !parecidos(e.modeloPlaca, `${m.marca} ${m.modelo} ${m.descricao}`)) out.push(`placa: ${(m.marca ? `${m.marca} ` : '') + (m.modelo || m.descricao)} no lugar de ${e.modeloPlaca}`);
+    const marcaM = m.marca || marcaDaDescricao(`${m.modelo} ${m.descricao}`);
+    const marcaC = marcaDoTexto(e.modeloPlaca);
+    if (e.modeloPlaca && marcaM && marcaC && !marcaParecida(marcaM, marcaC)) {
+      out.push(`placas ${marcaM}${m.potencia_w ? ` ${m.potencia_w}W` : ''} (contrato: ${e.modeloPlaca})`);
+    } else if (e.modeloPlaca && !parecidosModelo(e.modeloPlaca, `${m.marca} ${m.modelo} ${m.descricao}`)) {
+      out.push(`placa: ${(m.marca ? `${m.marca} ` : '') + (m.modelo || m.descricao)} no lugar de ${e.modeloPlaca}`);
+    }
   }
   if (inversores.length && inversores.every((i) => i.origem === 'compra')) {
     const qtd = soma(inversores);
     if (e.qtdInversor && qtd && qtd !== e.qtdInversor) out.push(`inversores: ${qtd} no lugar de ${e.qtdInversor}`);
     const i = inversores[0];
-    if (e.inversor && !parecidos(e.inversor, `${i.marca} ${i.modelo} ${i.descricao}`)) out.push(`inversor: ${(i.marca ? `${i.marca} ` : '') + (i.modelo || i.descricao)} no lugar de ${e.inversor}`);
+    if (e.inversor && !parecidosModelo(e.inversor, `${i.marca} ${i.modelo} ${i.descricao}`)) {
+      out.push(`inversor: ${(i.marca ? `${i.marca} ` : '') + (i.modelo || i.descricao)} no lugar de ${e.inversor}`);
+    } else {
+      // Mesma marca, outra potência por unidade (2,25 kW comprado no lugar de 1,875 kW do contrato).
+      const potC = potenciaDaDescricao(e.inversor).kw;
+      const potI = i.potencia_kw;
+      if (potC && potI && Math.abs(potC - potI) > 0.01) {
+        const marcaI = i.marca || marcaDaDescricao(`${i.modelo} ${i.descricao}`);
+        out.push(`${/micro/i.test(i.descricao) ? 'microinversor' : 'inversor'}${marcaI ? ` ${marcaI}` : ''} ${numKw(potI)} kW (contrato: ${numKw(potC)} kW)`);
+      }
+    }
   }
   return out;
 }
