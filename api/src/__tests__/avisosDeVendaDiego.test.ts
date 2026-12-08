@@ -1,21 +1,20 @@
-import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Avisos de venda e renovação da SolarDoc: Thiago de sempre e, desde 08/11/2026, o Diego também.
-// Aqui roda o auxiliar de verdade (avisoVendaDiego) e o `avisarVendaAoDono`/`avisarRenovacaoAoDono` reais; só a
-// leitura da tabela `consultores`, o WhatsApp e o banco são falsos.
+// Aqui rodam o `avisarVendaAoDono`/`avisarRenovacaoAoDono` reais com o aviso curto de 09/12/2026 (avisoVendaCurto.ts): o dono
+// e o Diego vêm da lista padrão (VENDA_AVISO_PHONES). O WhatsApp e o banco são falsos. (O auxiliar antigo que lia a tabela
+// `consultores`, avisoVendaDiego.ts, saiu: ninguém mais o chamava.)
 // Regra do dono: se não der para falar com o Diego, o aviso ao Thiago NUNCA deixa de sair.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const h = vi.hoisted(() => {
-  process.env.VENDA_AVISO_PHONE = '34900000001';   // lido na importação de vendaAviso
   return {
   envios: [] as Array<{ tel: string; texto: string; linha: string }>,
-  tabela: { modo: 'ok' as 'ok' | 'falha' | 'sem_diego' },
   envioAoDiegoFalha: false,
   state: new Set<string>(),
-  TEL_DIEGO: '34900000002',
-  TEL_THIAGO: '34900000001',
+  TEL_DIEGO: '5534991360172',     // o padrão do aviso curto (e o que a fake de `consultores` devolve)
+  TEL_THIAGO: '5534991360223',
   };
 });
 
@@ -26,13 +25,6 @@ vi.mock('../services/agents/zapiClient', () => ({
     if (h.envioAoDiegoFalha && tel === h.TEL_DIEGO) throw new Error('z-api fora');
     h.envios.push({ tel, texto, linha });
   }),
-}));
-vi.mock('../services/agentes5040/fichaEnvio', () => ({
-  carregarTelefonesConsultores: vi.fn(async () => {
-    if (h.tabela.modo === 'falha') return { ok: false, codigo: 'PGRST000' };
-    return { ok: true, mapa: new Map(h.tabela.modo === 'sem_diego' ? [] : [['diego', h.TEL_DIEGO]]) };
-  }),
-  telefoneDoConsultor: (mapa: Map<string, string>, nome: string) => mapa.get(nome.toLowerCase()) ?? null,
 }));
 vi.mock('../utils/supabase', () => ({
   supabase: {
@@ -54,7 +46,6 @@ vi.mock('../utils/supabase', () => ({
   },
 }));
 
-import { avisarDiegoDaVenda } from '../services/avisoVendaDiego';
 import { avisarVendaAoDono, avisarRenovacaoAoDono } from '../services/vendaAviso';
 import { logger } from '../utils/logger';
 
@@ -63,34 +54,9 @@ const venda = () => ({
 });
 const renov = () => ({ produto: 'VIP', valor: 67, email: 'novo@integrador.com', nome: 'Fulano', phone: '34999990000' } as never);
 
-afterAll(() => { delete process.env.VENDA_AVISO_PHONE; });
-
 beforeEach(() => {
-  h.envios.length = 0; h.tabela.modo = 'ok'; h.envioAoDiegoFalha = false; h.state.clear();
+  h.envios.length = 0; h.envioAoDiegoFalha = false; h.state.clear();
   vi.mocked(logger.warn).mockClear(); vi.mocked(logger.error).mockClear();
-});
-
-describe('avisarDiegoDaVenda', () => {
-  it('manda o texto ao telefone do Diego pela linha da SolarDoc', async () => {
-    expect(await avisarDiegoDaVenda('oi', 'venda')).toBe('enviado');
-    expect(h.envios).toEqual([{ tel: h.TEL_DIEGO, texto: 'oi', linha: 'solardoc' }]);
-  });
-  it('falha ao ler a tabela: não manda, registra no log e não lança', async () => {
-    h.tabela.modo = 'falha';
-    expect(await avisarDiegoDaVenda('oi', 'venda')).toBe('sem_telefone');
-    expect(h.envios).toHaveLength(0);
-    expect(logger.warn).toHaveBeenCalled();
-  });
-  it('Diego fora da tabela: não manda e registra', async () => {
-    h.tabela.modo = 'sem_diego';
-    expect(await avisarDiegoDaVenda('oi', 'venda')).toBe('sem_telefone');
-    expect(logger.warn).toHaveBeenCalled();
-  });
-  it('envio ao Diego falha: não lança', async () => {
-    h.envioAoDiegoFalha = true;
-    expect(await avisarDiegoDaVenda('oi', 'venda')).toBe('falhou');
-    expect(logger.error).toHaveBeenCalled();
-  });
 });
 
 describe('venda e renovação: Thiago e Diego', () => {
@@ -104,14 +70,6 @@ describe('venda e renovação: Thiago e Diego', () => {
     expect(await avisarRenovacaoAoDono('in_1', renov())).toBe('enviado');
     expect(await avisarRenovacaoAoDono('in_1', renov())).toBe('duplicado');
     expect(h.envios.map(e => e.tel)).toEqual([h.TEL_THIAGO, h.TEL_DIEGO]);
-  });
-
-  it('falha ao ler o telefone do Diego: o Thiago recebe a venda e a renovação do mesmo jeito', async () => {
-    h.tabela.modo = 'falha';
-    expect(await avisarVendaAoDono('venda-1', venda())).toBe('enviado');
-    expect(await avisarRenovacaoAoDono('in_2', renov())).toBe('enviado');
-    expect(h.envios.map(e => e.tel)).toEqual([h.TEL_THIAGO, h.TEL_THIAGO]);
-    expect(logger.warn).toHaveBeenCalled();
   });
 
   it('envio ao Diego estoura: o resultado do Thiago não muda', async () => {

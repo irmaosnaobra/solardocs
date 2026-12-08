@@ -23,7 +23,6 @@ vi.mock('../services/asaas/asaasPlugcashLink', () => ({
 }));
 vi.mock('../services/salesLedger', () => ({ upsertSale: vi.fn(async () => 'sale-1'), sendPurchaseForSale: vi.fn(async () => true) }));
 vi.mock('../services/utmifyOrders', () => ({ sendUtmifyOrder: vi.fn(async () => {}) }));
-vi.mock('../services/avisoVendaDiego', () => ({ avisarDiegoDaVenda: vi.fn(async () => {}) }));
 vi.mock('../services/solardoc/avisoGrupoSolardoc', () => ({ avisarCompra: vi.fn(async () => {}), idDeVenda: vi.fn(() => 'v1') }));
 
 import { db, limpar, semear } from './helpers/dbFalso';

@@ -29,7 +29,8 @@ const venda = (over: Partial<VendaAviso> = {}): VendaAviso => ({
   historico: { tipo: 'novo', primeiraCompra: null, comprasAnteriores: 0, assinaturaAtiva: false },
   sessionId: 'cs_test_123', lpSession: 'lp-1', origemQuiz: true, planoAtivo: true, ...over,
 });
-const thiago = () => h.sendWhatsApp.mock.calls.filter((c) => c[0] === '34991360223');
+// O aviso curto (09/12/2026) vai para o dono e o Diego; aqui só se conta o do dono, e só o curto (não o detalhe ⚠️ com e-mail).
+const thiago = () => h.sendWhatsApp.mock.calls.filter((c) => c[0] === '5534991360223' && String(c[1]).startsWith('☀️'));
 
 beforeEach(() => {
   h.claimOk = true;
@@ -63,7 +64,7 @@ describe('aviso de venda da Stripe: grupo é um aviso a mais', () => {
   it('recompra (historico recorrente): só o Thiago, que carrega o alerta de cobrança dupla', async () => {
     await avisarVendaAoDono('venda-1', venda({ historico: { tipo: 'recorrente', primeiraCompra: '2026-05-22T00:00:00Z', comprasAnteriores: 1, assinaturaAtiva: true } }));
     expect(thiago()).toHaveLength(1);
-    expect(String(thiago()[0]![1])).toContain('RECORRENTE');
+    expect(String(thiago()[0]![1])).toContain('ANTERIOR ainda está ativa');
     expect(h.avisarCompra).not.toHaveBeenCalled();
   });
   it('cartão em teste grátis (cobrouAgora falso) vai para o grupo como assinatura em teste', async () => {

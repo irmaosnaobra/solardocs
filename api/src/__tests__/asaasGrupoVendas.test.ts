@@ -61,8 +61,9 @@ const contrato = (over: Row = {}): Row => ({
 const evento = (id: string, over: Row = {}): any => ({
   id, event: 'PAYMENT_CONFIRMED', payment: { id: 'pay-1', value: 67, externalReference: CONTRATO, dueDate: '2026-09-14' }, ...over,
 });
-const thiago = () => zap.sendWhatsApp.mock.calls.filter((c) => c[0] === '34991360223');
-const avisoAdesao = () => thiago().some((c) => String(c[1]).includes('Nova assinatura no Pix recorrente'));
+// O aviso curto (09/12/2026) vai para o dono e para o Diego, com o prefixo 55.
+const thiago = () => zap.sendWhatsApp.mock.calls.filter((c) => c[0] === '5534991360223');
+const avisoAdesao = () => thiago().some((c) => String(c[1]).includes('Nova assinatura!') && String(c[1]).includes('📱 Pix'));
 
 beforeEach(() => {
   db.asaas_pix_assinaturas = [contrato()];
@@ -97,7 +98,7 @@ describe('Pix recorrente: grupo de vendas é um aviso a mais', () => {
   it('renovação: só o Thiago (o grupo não é chamado)', async () => {
     db.asaas_pix_assinaturas = [contrato({ status: 'ativo', ultimo_pagamento_id: 'pay-anterior' })];
     await processarWebhookAsaas(evento('ev-3', { payment: { id: 'pay-2', value: 67, externalReference: CONTRATO, dueDate: '2026-10-14' } }));
-    expect(thiago().some((c) => String(c[1]).includes('Renovação no Pix recorrente'))).toBe(true);
+    expect(thiago().some((c) => String(c[1]).includes('Renovação 🔁') && String(c[1]).includes('📱 Pix'))).toBe(true);
     expect(grupo.avisarCompra).not.toHaveBeenCalled();
   });
   it('sem contract_id usa a autorização; a chave do claim nunca leva "null" nem "undefined"', async () => {
