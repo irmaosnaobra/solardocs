@@ -351,7 +351,9 @@
     function aoAnexar(file) {
       est.erro = ''; est.aviso = ''; est.travado = false; est.dup = null; est.enviando = true; est.arq = null; est.sug = null; est.ler = ''; refresh();
       prepararArquivo(file).then(function (a) {
-        return h.api('/gerador/jornada-solar/obra/' + encodeURIComponent(O().card) + '/dinheiro/comprovante', 'POST', { base64: a.base64, media_type: a.media_type, nome: a.nome, ler: true, doc: 'comprovante', tipo: 'saida' }, 90000);
+        var corpoUp = { base64: a.base64, media_type: a.media_type, nome: a.nome, ler: true, doc: 'comprovante', tipo: 'saida' };
+        if (l.comissao && l.comissao.nome) corpoUp.pessoa = l.comissao.nome;   // comissão da mesma pessoa: o mesmo comprovante pode servir às duas partes
+        return h.api('/gerador/jornada-solar/obra/' + encodeURIComponent(O().card) + '/dinheiro/comprovante', 'POST', corpoUp, 90000);
       }).then(function (r) {
         est.enviando = false;
         if (r.status === 200 && r.json.ok !== false && r.json.arquivo) {
@@ -555,12 +557,20 @@
         refs.extra.appendChild(ul);
         refs.extra.appendChild(h.btn('Salvar assim mesmo', '', function () { est.confirmarDup = true; enviar(); }));
       }
+      if (est.porParte && est.porParte.length > 1) {
+        // O comprovante não cobre as duas partes (um Pix por parte): paga uma parte de cada vez, pelo pedido de uma parte só.
+        est.porParte.forEach(function (q) {
+          refs.extra.appendChild(h.btn('Pagar só ' + (q.papel === 'venda' ? 'a venda ' : 'o sócio ') + pct(q.pb / 100) + ' — ' + h.rs(q.valor), '', function () { est.papelUnico = q.papel; enviar(); }));
+        });
+      }
     }
 
     function aoAnexar(file) {
-      est.erro = ''; est.aviso = ''; est.travado = false; est.escolha = null; est.dup = null; est.enviando = true; est.arq = null; est.sug = null; est.ler = ''; refresh();
+      est.erro = ''; est.aviso = ''; est.travado = false; est.escolha = null; est.dup = null; est.porParte = null; est.papelUnico = null; est.enviando = true; est.arq = null; est.sug = null; est.ler = ''; refresh();
       prepararArquivo(file).then(function (a) {
-        return h.api('/gerador/jornada-solar/obra/' + encodeURIComponent(O().card) + '/dinheiro/comprovante', 'POST', { base64: a.base64, media_type: a.media_type, nome: a.nome, ler: true, doc: 'comprovante', tipo: tipo }, 90000);
+        var corpoUp = { base64: a.base64, media_type: a.media_type, nome: a.nome, ler: true, doc: 'comprovante', tipo: tipo };
+        if (com) corpoUp.pessoa = com.nome;   // o mesmo comprovante da mesma pessoa (venda + sócio, um Pix só) não é "repetido" enquanto couber na linha dela
+        return h.api('/gerador/jornada-solar/obra/' + encodeURIComponent(O().card) + '/dinheiro/comprovante', 'POST', corpoUp, 90000);
       }).then(function (r) {
         est.enviando = false;
         if (r.status === 200 && r.json.ok !== false && r.json.arquivo) {
@@ -597,7 +607,9 @@
       var corpo, rota;
       if (com) {
         rota = 'comissao';
-        corpo = { id: est.id, nome: com.nome, papel: com.papel, data: refs.data_in.value, forma: refs.forma_in.value };
+        corpo = { id: est.id, nome: com.nome, data: refs.data_in.value, forma: refs.forma_in.value };
+        var papelEnvio = est.papelUnico || com.papel;
+        if (papelEnvio) corpo.papel = papelEnvio;   // sem papel o servidor paga a pessoa inteira (as partes que faltam)
         if (est.arq) corpo.arquivo_path = est.arq.path;
       } else {
         rota = 'lancamento';
@@ -621,7 +633,11 @@
         }
         var cod = codSrv(r);
         est.confirmarDup = false; est.escolha = null;
+        est.papelUnico = null; est.porParte = null;
         if (cod === 'comprovante_repetido') { est.travado = true; est.erro = msgSrv(r, 'Este comprovante já foi lançado em outra obra.'); }
+        else if (cod === 'comprovante_nao_cobre' && com && com.partes && com.partes.length > 1) {
+          est.erro = msgSrv(r, 'O comprovante não cobre as duas partes.'); est.porParte = com.partes;
+        }
         else if (cod === 'possivel_duplicado') { est.dup = { lista: r.json.duplicados || [] }; est.aviso = 'Parece que já existe um lançamento igual.'; }
         else if (cod === 'comprovante_obrigatorio') { est.erro = msgSrv(r, 'O recebimento só entra com comprovante.'); }
         else if (r.status === 409 && r.json && r.json.mudou) { est.erro = msgSrv(r, 'Outra pessoa mexeu agora. Feche e abra de novo.'); }
@@ -722,29 +738,69 @@
     if (Array.isArray(c)) return { linhas: c, liberadas: !!livro.liberadas, aviso: null };
     return c && Array.isArray(c.linhas) ? c : { linhas: [], liberadas: false, aviso: null };
   }
+  /** Uma linha por PESSOA. O livro já manda assim (com `partes`); a lista simples da Fase 1 (sem o livro) é agrupada aqui, com as mesmas contas. */
+  function agruparPorPessoa(linhas) {
+    var ordem = []; var por = {};
+    (linhas || []).forEach(function (x) {
+      if (Array.isArray(x.partes)) { ordem.push(x); return; }
+      var g = por[x.nome];
+      if (!g) { g = por[x.nome] = { nome: x.nome, papel: x.papel, pb: 0, valor_centavos: 0, onde: x.onde, partes: [] }; ordem.push(g); }
+      g.pb += Number(x.pb) || 0; g.valor_centavos += Number(x.valor_centavos) || 0;
+      g.partes.push({ papel: x.papel, pb: x.pb, devido: x.valor_centavos });
+      g.partes.sort(function (a, b2) { return a.papel === b2.papel ? 0 : (a.papel === 'venda' ? -1 : 1); });
+      if (g.partes.length > 1) { g.papel = 'venda'; g.onde = 'misto'; }
+    });
+    return ordem;
+  }
+  /** As partes da linha que ainda faltam pagar, com o valor de cada uma (devida menos paga NAQUELA parte): é o que o servidor pagaria parte por parte. */
+  function partesQueFaltam(x) {
+    return (x.partes || []).map(function (q) {
+      var pago = Number(q.pago_centavos) || 0;
+      return { papel: q.papel, pb: q.pb, valor: pago > 0 ? (Number(q.diferenca_centavos) || 0) : (Number(q.devido) || 0) };
+    }).filter(function (q) { return q.valor > 0; });
+  }
+  /** "Thiago · 7% (venda 5% + sócio 2%) · R$ 874,79"; com um papel só, como sempre foi ("Diego · sócio 2% · R$ 249,94 · retirada"). `curto`: sem o "onde" no fim. */
+  function tituloDaComissao(x, curto) {
+    var h = H(); var ps = x.partes || [];
+    var nome = h.nomeBonito(x.nome);
+    if (ps.length > 1) {
+      return nome + ' · ' + pct(x.pb / 100) + ' (' + ps.map(function (q) { return (q.papel === 'venda' ? 'venda' : 'sócio') + ' ' + pct(q.pb / 100); }).join(' + ') + ') · ' + h.rs(x.valor_centavos);
+    }
+    return nome + ' · ' + (x.papel === 'venda' ? 'venda' : 'sócio') + ' ' + pct(x.pb / 100) + ' · ' + h.rs(x.valor_centavos) + (curto ? '' : ' · ' + (x.onde === 'custo' ? 'custo da obra' : 'retirada'));
+  }
   function blocoComissoes(alvo, d, din) {
     injetarCss(); var h = H();
     var b = h.el('div', 'jor-bloco'); b.appendChild(h.el('div', 'jor-bloco-t', 'Comissões'));
     var livro = din && din.visivel !== false ? din.livro : null;
     var cm = comissoesDe(livro);
-    var regra = livro && cm.linhas.length ? cm.linhas : (d.comissoes || []);
+    var regra = agruparPorPessoa(livro && cm.linhas.length ? cm.linhas : (d.comissoes || []));
     if (regra.length) {
       var algumaSem = false;
       regra.forEach(function (x) {
         var lin = h.el('div', 'jor-din-lin');
-        lin.appendChild(h.el('b', '', h.nomeBonito(x.nome) + ' · ' + (x.papel === 'venda' ? 'venda' : 'sócio') + ' ' + pct(x.pb / 100) + ' · ' + h.rs(x.valor_centavos) + ' · ' + (x.onde === 'custo' ? 'custo da obra' : 'retirada')));
+        lin.appendChild(h.el('b', '', tituloDaComissao(x)));
         var m = h.el('div', 'jor-din-m');
         var jaPaga = Number(x.pago_centavos) > 0;
         var dif = Number(x.diferenca_centavos) || 0;
+        // Linha da pessoa (com as partes): o que falta vem do servidor, parte por parte. Sem partes (formato antigo), vale a conta de antes.
+        var falta = x.falta_centavos !== undefined ? Number(x.falta_centavos) || 0 : (jaPaga ? dif : x.valor_centavos);
+        var podePagar = x.falta_centavos !== undefined ? falta > 0 : (!jaPaga || dif > 0);
         if (x.pago) {
           m.appendChild(h.el('span', 'jor-din-chip ok', 'Paga em ' + h.ddmm(x.pago.data)));
           var ln = livro && (livro.linhas || []).filter(function (l) { return l.id === x.pago.id; })[0];
           if (ln && ln.comprovante && ln.comprovante.url) { var a = h.el('a', 'jor-din-chip ok', 'Comprovante'); a.href = ln.comprovante.url; a.target = '_blank'; a.rel = 'noopener'; m.appendChild(a); }
         }
-        if (jaPaga && dif < 0) m.appendChild(h.el('span', 'jor-din-chip er', 'A devolver ' + h.rs(-dif)));
-        if (jaPaga && dif > 0) m.appendChild(h.el('span', 'jor-din-chip av', 'Faltam ' + h.rs(dif)));
-        if ((!jaPaga || dif > 0) && livro && din.pode && din.pode.comissao && cm.liberadas) {
-          m.appendChild(h.btn('Pagar', '', function () { lancar({ tipo: 'saida', comissao: { nome: x.nome, papel: x.papel, pb: x.pb, valor_centavos: jaPaga ? dif : x.valor_centavos } }); }));
+        if (x.partes && x.partes.length) {
+          // A devolver parte por parte (a pessoa pode ter pago a mais numa e a menos na outra): a diferença líquida esconderia isso.
+          x.partes.forEach(function (q) {
+            var dq = Number(q.diferenca_centavos) || 0;
+            if (Number(q.pago_centavos) > 0 && dq < 0) m.appendChild(h.el('span', 'jor-din-chip er', 'A devolver' + (x.partes.length > 1 ? ' ' + (q.papel === 'venda' ? 'venda' : 'sócio') + ' ' + pct(q.pb / 100) : '') + ' ' + h.rs(-dq)));
+          });
+        } else if (jaPaga && dif < 0) m.appendChild(h.el('span', 'jor-din-chip er', 'A devolver ' + h.rs(-dif)));
+        if (jaPaga && falta > 0) m.appendChild(h.el('span', 'jor-din-chip av', 'Faltam ' + h.rs(falta)));
+        if (podePagar && livro && din.pode && din.pode.comissao && cm.liberadas) {
+          // Manda a PESSOA: o servidor calcula as partes que faltam (venda e/ou sócio) e grava as duas com o mesmo comprovante.
+          m.appendChild(h.btn('Pagar', '', function () { lancar({ tipo: 'saida', comissao: { nome: x.nome, papel: x.partes && x.partes.length ? '' : x.papel, pb: x.pb, valor_centavos: falta, rotulo: tituloDaComissao(x, true), partes: partesQueFaltam(x) } }); }));
         } else if (!jaPaga && livro) { algumaSem = true; }
         if (m.childNodes.length) lin.appendChild(m);
         b.appendChild(lin);

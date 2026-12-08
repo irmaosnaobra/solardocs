@@ -15,6 +15,8 @@ import crypto from 'crypto';
 import { segredoDoVinculo } from './vendaSolarHub';
 import { listaSocios, nomeSimples } from './solarObras';
 import type { LinhaComissao } from './jornadaSolar';
+import { agruparPorPessoa, divergentesPelaSoma, semParteDeSocio, type LinhaComissaoLivro } from './jornadaComissaoPessoa';
+export type { LinhaComissaoLivro, ParteComissaoLivro } from './jornadaComissaoPessoa';
 import {
   FORMAS, ID_LANCAMENTO, VALOR_MAX_CENTAVOS, DATA_MIN, DIAS_A_FRENTE, MAX_DESCRICAO, MAX_CONTRAPARTE, MAX_ID_TRANSACAO, MAX_NOME_ARQUIVO,
   dataReal, somaDias, ordenarLancamentos,
@@ -509,8 +511,7 @@ export interface LinhaLivro {
   divergencia: { lido_centavos: number; digitado_centavos: number } | null;
   nota_ia: string;
 }
-/** `pago`: a última linha viva e não estornada. `pago_centavos`: o líquido pago (estornos subtraem). `diferenca_centavos`: devida (pelo valor ATUAL da venda) menos paga. */
-export interface LinhaComissaoLivro extends LinhaComissao { pago: { id: string; data: string } | null; pago_centavos: number; diferenca_centavos: number }
+// `LinhaComissaoLivro` (uma linha por PESSOA, com as partes de venda e de sócio dentro) mora em `jornadaComissaoPessoa.ts`.
 export interface GrupoPrevistoLivro { grupo: GrupoPrevisto; rotulo: string; previsto: number; real: number; diferenca: number }
 export interface Fechamento {
   a_receber: number | null;
@@ -559,6 +560,8 @@ export function livroDaObra(e: EntradaLivro): Livro {
   for (const l of vivos) if (l.obra.estorno_de) estornoDe.set(l.obra.estorno_de, l);
   const sinal = (l: LancamentoObra): number => (l.obra.estorno_de ? -l.valor_centavos : l.valor_centavos);
   const estornada = (l: LancamentoObra): boolean => !l.obra.estorno_de && estornoDe.has(l.id);
+  // Linha `divergente` cujo comprovante é compartilhado com outras da MESMA pessoa e cuja SOMA bate com o que a IA leu: não é divergência. Só na leitura.
+  const pelaSoma = divergentesPelaSoma(vivos, estornada);
 
   let recebido = 0;
   let gasto = 0;
@@ -587,36 +590,39 @@ export function livroDaObra(e: EntradaLivro): Livro {
     return {
       id: l.id, tipo: l.tipo, data: l.data, etapa: l.obra.etapa, grupo: l.obra.grupo, categoria: l.categoria,
       rotulo: categoriaObra(l.tipo, l.categoria)?.rotulo ?? l.categoria, descricao: l.descricao, contraparte: l.contraparte, forma: l.forma,
-      valor_centavos: l.valor_centavos, criado_por: l.criado_por, criado_em: l.criado_em, conferencia: l.obra.conferencia,
+      valor_centavos: l.valor_centavos, criado_por: l.criado_por, criado_em: l.criado_em, conferencia: pelaSoma.has(l.id) ? 'bateu' : l.obra.conferencia,
       comprovante: l.arquivo ? { nome: l.arquivo.nome, url: null } : null,
       estornada: est ? { id: est.id, em: est.criado_em, por: est.criado_por, motivo: est.obra.motivo_estorno } : null,
       estorno_de: l.obra.estorno_de, devolucao: l.obra.devolucao, compra_id: l.obra.compra_id, carga_id: l.obra.carga_id, comissao: l.obra.comissao,
-      sem_comprovante: semComprovante(l) && !estornada(l), dispensa: l.obra.dispensa ?? null, divergencia: l.obra.divergencia ?? null, nota_ia: l.obra.nota_ia ?? '',
+      sem_comprovante: semComprovante(l) && !estornada(l), dispensa: l.obra.dispensa ?? null, divergencia: pelaSoma.has(l.id) ? null : (l.obra.divergencia ?? null), nota_ia: l.obra.nota_ia ?? '',
     };
   });
 
   // Comissões pela regra vigente, sobre o valor ATUAL da venda. Paga = os lançamentos vivos com o mesmo nome e papel (o estorno subtrai).
+  // O livro mostra UMA linha por PESSOA (venda + sócio juntos); as pendências abaixo continuam uma por parte, como sempre foram.
   const liberadas = recebido > 0;
   const regraLinhas = linhasDaRegra(e.regra, venda ?? 0);
-  const comLinhas: LinhaComissaoLivro[] = regraLinhas.map((r) => {
-    const deles = vivos.filter((l) => l.obra.comissao && l.obra.comissao.nome === r.nome && l.obra.comissao.papel === r.papel);
-    const liquido = deles.reduce((acc, l) => acc + sinal(l), 0);
+  const pagoDe = (nome: string, papel: 'venda' | 'socio'): { liquido: number; ultimo: { id: string; data: string } | null } => {
+    const deles = vivos.filter((l) => l.obra.comissao && l.obra.comissao.nome === nome && l.obra.comissao.papel === papel);
     const ult = [...deles].reverse().find((l) => !l.obra.estorno_de && !estornada(l));
-    return { ...r, pago: liquido > 0 && ult ? { id: ult.id, data: ult.data } : null, pago_centavos: liquido, diferenca_centavos: r.valor_centavos - liquido };
-  });
+    return { liquido: deles.reduce((acc, l) => acc + sinal(l), 0), ultimo: ult ? { id: ult.id, data: ult.data } : null };
+  };
+  const comLinhas: LinhaComissaoLivro[] = agruparPorPessoa(regraLinhas, pagoDe);
 
   // O "a pagar" (seção 3.3). A comissão que a venda corrigida deixou maior que a paga aparece como diferença; a paga a mais, como "a devolver".
   const pend: Pendencia[] = [];
   if (liberadas && venda) {
-    for (const r of comLinhas) {
+    for (const r of regraLinhas) {
+      const { liquido } = pagoDe(r.nome, r.papel);
+      const diferenca = r.valor_centavos - liquido;
       const papel = r.papel === 'venda' ? `venda ${pbTexto(r.pb)}` : `sócio ${pbTexto(r.pb)}`;
       const quem = `Comissão de ${nomeBonito(r.nome)} (${papel})`;
-      if (r.pago_centavos <= 0) {
+      if (liquido <= 0) {
         if (r.valor_centavos > 0) pend.push({ tipo: 'comissao', texto: `${quem}: ${reaisBR(r.valor_centavos)}`, valor_centavos: r.valor_centavos, etapa: 2, papel: r.papel });
-      } else if (r.diferenca_centavos > 0) {
-        pend.push({ tipo: 'comissao', texto: `${quem}: faltam ${reaisBR(r.diferenca_centavos)}`, valor_centavos: r.diferenca_centavos, etapa: 2, papel: r.papel });
-      } else if (r.diferenca_centavos < 0) {
-        pend.push({ tipo: 'comissao', texto: `${quem}: a devolver ${reaisBR(-r.diferenca_centavos)}`, valor_centavos: -r.diferenca_centavos, etapa: 2, devolver: true, papel: r.papel });
+      } else if (diferenca > 0) {
+        pend.push({ tipo: 'comissao', texto: `${quem}: faltam ${reaisBR(diferenca)}`, valor_centavos: diferenca, etapa: 2, papel: r.papel });
+      } else if (diferenca < 0) {
+        pend.push({ tipo: 'comissao', texto: `${quem}: a devolver ${reaisBR(-diferenca)}`, valor_centavos: -diferenca, etapa: 2, devolver: true, papel: r.papel });
       }
     }
   }
@@ -654,7 +660,7 @@ export function livroDaObra(e: EntradaLivro): Livro {
   for (const p of pend) faltam.push(p.texto);
   if (faltaComprovante > 0) faltam.push(textoFaltaComprovante(faltaComprovante));
   // A IA não conferiu o valor (`sem_leitura`, `baixa_confianca` ou `divergente`) e o ADM ainda não marcou como conferida: a conta não fecha.
-  const naoConferidas = vivos.filter((l) => !l.obra.estorno_de && !estornada(l) && NAO_CONFERIDAS.includes(l.obra.conferencia)).length;
+  const naoConferidas = vivos.filter((l) => !l.obra.estorno_de && !estornada(l) && NAO_CONFERIDAS.includes(l.obra.conferencia) && !pelaSoma.has(l.id)).length;
   if (naoConferidas > 0) faltam.push(`${naoConferidas} ${naoConferidas === 1 ? 'lançamento não conferido pela IA' : 'lançamentos não conferidos pela IA'}. O Thiago confere.`);
   const semMaterial = [...faltam];
   if (material.total === 0) faltam.push('Nenhum item de material na Compra');
@@ -723,7 +729,7 @@ export function recortarLivro(l: Livro, veRetirada: boolean): Livro | LivroSemRe
   void _a;
   return {
     ...resto, saldo: l.recebido - l.gasto, linhas,
-    comissoes: { ...l.comissoes, linhas: l.comissoes.linhas.filter((x) => x.papel !== 'socio') },
+    comissoes: { ...l.comissoes, linhas: semParteDeSocio(l.comissoes.linhas) },
     a_pagar,
     fechamento: {
       ...fech, a_pagar_total: a_pagar.reduce((acc, p) => acc + (p.devolver ? 0 : (p.valor_centavos ?? 0)), 0), pendencias: a_pagar.length, comprovantes, faltam,

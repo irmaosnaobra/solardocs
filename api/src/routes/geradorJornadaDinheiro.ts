@@ -21,9 +21,10 @@ import {
   validarAjustes, linkAvaliacaoValido, type AjustesSolar, type Conferencia, type Livro, type LancamentoObra, type LinhaLivro, type LinhaRegra, type Pendencia,
 } from '../services/gerador/jornadaDinheiro';
 import {
-  atualizarLancamentoObra, buscarNoFinanceiro, gravarAjustes, inserirLancamentoObra, lerAjustes, lerLancamentoObra, lerLancamentoObraComVersao, lerLancamentosDaObra,
+  atualizarLancamentoObra, buscarNoFinanceiro, gravarAjustes, inserirLancamentosObra, lerAjustes, lerLancamentoObra, lerLancamentoObraComVersao, lerLancamentosDaObra,
   type AchadoGlobal,
 } from '../services/gerador/jornadaDinheiroBanco';
+import { planoDoPagamento, shaCabeNaPessoa, type LinhaDoSha } from '../services/gerador/jornadaComissaoPessoa';
 import { catalogoFinanceiro, ID_LANCAMENTO, VALOR_MAX_CENTAVOS } from '../services/gerador/financeiroCliente';
 import {
   assinarComprovante, caminhoEhDoCard, decodificarBase64, gravarLeituraDoArquivo, lerLeituraDoArquivo, normalizarTipo, subirComprovante,
@@ -269,8 +270,19 @@ export interface PedidoGravacao {
   /** SÓ a rota `lancamento` (gasto) passa true. Comissão e retirada dos sócios seguem exigindo comprovante ("valor gasto" foi a ordem do dono). */
   aceitaSemProva?: boolean;
   pularAvisos?: boolean;
-  /** O valor que o comprovante TEM que mostrar (estorno de devolução: o da original). */
+  /**
+   * Pagamento por PESSOA (08/12/2026): as outras partes (venda + sócio) que entram JUNTO com `base`, na mesma gravação (tudo ou nada), com o MESMO comprovante.
+   * Só a rota da comissão passa isto.
+   */
+  maisBases?: Array<Record<string, unknown>>;
+  /** O nome da pessoa: liga a regra do "mesmo comprovante em mais de um lançamento" (só da mesma pessoa, na mesma obra, até a soma bater com o Pix). */
+  compartilhaDe?: string;
 }
+
+/** O valor que a IA leu no comprovante, só quando a leitura vale (a mesma condição que `avaliarLeitura` usa para comparar). */
+const valorLidoConfiavel = (reg: RegistroLido): number | null =>
+  reg.leitura === 'ok' && reg.sugestao && reg.sugestao.valor_centavos !== null && (reg.sugestao.confianca === 'alta' || reg.sugestao.confianca === 'media')
+    ? reg.sugestao.valor_centavos : null;
 
 export async function gravarLancamento(p: PedidoGravacao): Promise<Saida> {
   const { g, d, corpo, base } = p;
@@ -286,36 +298,58 @@ export async function gravarLancamento(p: PedidoGravacao): Promise<Saida> {
   }
 
   // D6 (regra de 05/11/2026): a IA lê NO SERVIDOR, pela leitura gravada na subida, e NUNCA barra. Ela só marca a linha.
-  const valor = centavosDoCorpo(base.valor_centavos, 0);
-  const av: Avaliacao | null = reg ? avaliarLeitura(reg, valor, centavosDoCorpo(corpo.valor_digitado_centavos, valor), g, corpo) : null;
-  let conferencia: Conferencia = p.semArquivo ? 'estorno' : (semProva ? 'sem_comprovante' : (av?.conferencia ?? 'sem_leitura'));
-  if (base.conferencia_fixa) conferencia = base.conferencia_fixa as Conferencia;
-
-  const idt = av?.idt ?? '';
-  const lido = av?.lido ?? null;
-  const { conferencia_fixa: _cf, ...resto } = base;
-  void _cf;
-  const m = montarLancamentoObra({
-    ...resto, conferencia, id_transacao: idt || (reg?.sugestao?.id_transacao ?? ''), lido_pela_ia: lido, origem: lido ? 'ia' : 'manual',
-    arquivo: reg ? { path: reg.path, nome: reg.nome, tipo: reg.tipo, tamanho: reg.tamanho, sha256: reg.sha256 } : null,
-    nota_ia: av?.nota_ia ?? '', divergencia: av?.divergencia ?? null,
-  }, { cardId: g.id, autor: g.nome, agoraIso, hojeBr: hojeBr() });
-  if (!m.ok) return erro(400, m.erro);
-  const assinado = lancamentoObraParaGravar(g.id, m.lancamento);
-  if (!assinado) return erro(503, 'sem_segredo', 'Não consegui gravar agora. Tente de novo.');
+  // Uma linha por `base`: o pagamento de uma PESSOA traz uma por parte (venda e sócio), todas com o MESMO comprovante.
+  const assinados: LancamentoObra[] = [];
+  let idt = '';
+  for (const bs of [base, ...(p.maisBases ?? [])]) {
+    const valor = centavosDoCorpo(bs.valor_centavos, 0);
+    const av: Avaliacao | null = reg ? avaliarLeitura(reg, valor, centavosDoCorpo(corpo.valor_digitado_centavos, valor), g, corpo) : null;
+    let conferencia: Conferencia = p.semArquivo ? 'estorno' : (semProva ? 'sem_comprovante' : (av?.conferencia ?? 'sem_leitura'));
+    if (bs.conferencia_fixa) conferencia = bs.conferencia_fixa as Conferencia;
+    idt = av?.idt ?? '';
+    const lido = av?.lido ?? null;
+    const { conferencia_fixa: _cf, ...resto } = bs;
+    void _cf;
+    const m = montarLancamentoObra({
+      ...resto, conferencia, id_transacao: idt || (reg?.sugestao?.id_transacao ?? ''), lido_pela_ia: lido, origem: lido ? 'ia' : 'manual',
+      arquivo: reg ? { path: reg.path, nome: reg.nome, tipo: reg.tipo, tamanho: reg.tamanho, sha256: reg.sha256 } : null,
+      nota_ia: av?.nota_ia ?? '', divergencia: av?.divergencia ?? null,
+    }, { cardId: g.id, autor: g.nome, agoraIso, hojeBr: hojeBr() });
+    if (!m.ok) return erro(400, m.erro);
+    const linhaAssinada = lancamentoObraParaGravar(g.id, m.lancamento);
+    if (!linhaAssinada) return erro(503, 'sem_segredo', 'Não consegui gravar agora. Tente de novo.');
+    assinados.push(linhaAssinada);
+  }
+  const assinado = assinados[0];
+  const mesmoQue = (a: LancamentoObra, b: LancamentoObra | null): boolean =>
+    !!b && b.arquivo?.sha256 === a.arquivo?.sha256 && b.valor_centavos === a.valor_centavos && b.categoria === a.categoria;
 
   const gravar = async (): Promise<Saida> => {
     // O mesmo id de novo (toque duplo, rede que caiu e repetiu): devolve o que existe, sem gravar de novo.
-    const existente = await lerLancamentoObra(g.id, assinado.id);
-    if (existente) {
-      return existente.arquivo?.sha256 === assinado.arquivo?.sha256 && existente.valor_centavos === assinado.valor_centavos && existente.categoria === assinado.categoria
+    const existentes = await Promise.all(assinados.map((a) => lerLancamentoObra(g.id, a.id)));
+    if (existentes.some((x) => x)) {
+      return assinados.every((a, i) => mesmoQue(a, existentes[i]))
         ? { http: 200, json: { ok: true, repetido_pedido: true } }
         : erro(409, 'mudou', 'Este lançamento já existe com outros dados.');
     }
     // Sem comprovante não há sha nem ID de Pix para recusar; o aviso de "mesmo valor e data" continua valendo (`confirmar_duplicado` passa).
     if (reg || semProva) {
-      const achados = reg ? await buscarNoFinanceiro(reg.sha256, idt) : { comprovante: null, transacoes: [] as AchadoGlobal[] };
-      if (achados.comprovante) {
+      const achados = reg ? await buscarNoFinanceiro(reg.sha256, idt) : { comprovante: null, transacoes: [] as AchadoGlobal[], doSha: [] as LinhaDoSha[] };
+      // Pagamento de UMA pessoa (venda + sócio, um Pix só): o mesmo comprovante serve a mais de um lançamento dela, até a soma bater com o que o Pix mostra.
+      const compartilha = !!reg && !!p.compartilhaDe;
+      const novos = assinados.map((a) => a.valor_centavos);
+      if (compartilha && reg && (achados.comprovante || assinados.length > 1)) {
+        const lidoC = valorLidoConfiavel(reg);
+        if (!shaCabeNaPessoa({ achados: achados.doSha, card: g.id, nome: p.compartilhaDe as string, novos, lidoCentavos: lidoC })) {
+          if (achados.comprovante) {
+            const onde = await ondeEsta(g, achados.comprovante);
+            return erro(409, 'comprovante_repetido', fraseOnde(onde, 'comprovante'), { onde });
+          }
+          return erro(409, 'comprovante_nao_cobre', lidoC !== null
+            ? `O comprovante mostra ${reaisBR(lidoC)}, menos que os ${reaisBR(novos.reduce((x, y) => x + y, 0))} do pagamento. Anexe o comprovante certo.`
+            : 'Não consegui ler o valor do comprovante. Para pagar as duas partes com um comprovante só, ele precisa estar legível.');
+        }
+      } else if (achados.comprovante) {
         const onde = await ondeEsta(g, achados.comprovante);
         return erro(409, 'comprovante_repetido', fraseOnde(onde, 'comprovante'), { onde });
       }
@@ -323,17 +357,22 @@ export async function gravarLancamento(p: PedidoGravacao): Promise<Saida> {
         const dups: Array<Record<string, unknown>> = [];
         const vistos = new Set<string>();
         const viva = (l: LancamentoObra): boolean => !l.obra.estorno_de && !d.livro.linhas.find((x) => x.id === l.id)?.estornada;
+        // Linha da mesma pessoa com o MESMO comprovante é a outra parte do mesmo pagamento, não duplicata.
+        const mesmaParte = (l: LancamentoObra): boolean => compartilha && !!reg && l.arquivo?.sha256 === reg.sha256;
         for (const l of d.lancamentos) {
-          if (!viva(l)) continue;
-          const mesmaTransacao = !!idt && l.id_transacao.trim() === idt;
-          // Mesmo valor e dia, mas comissão ou retirada de PESSOAS diferentes (dois sócios com R$ 500): são pagamentos distintos, não duplicata.
-          const nomeA = l.obra.comissao?.nome.trim().toLowerCase();
-          const nomeB = assinado.obra.comissao?.nome.trim().toLowerCase();
-          const pessoasDiferentes = !!nomeA && !!nomeB && nomeA !== nomeB;
-          const mesmoValor = !pessoasDiferentes && l.tipo === assinado.tipo && l.valor_centavos === assinado.valor_centavos && l.data === assinado.data;
-          if (!mesmaTransacao && !mesmoValor) continue;
-          vistos.add(l.id);
-          dups.push({ id: l.id, tipo: l.tipo, valor_centavos: l.valor_centavos, data: l.data, categoria: l.categoria, motivo: mesmaTransacao ? 'mesma_transacao' : 'mesmo_valor_e_data', onde: 'esta obra' });
+          if (!viva(l) || mesmaParte(l) || vistos.has(l.id)) continue;
+          for (const novo of assinados) {
+            const mesmaTransacao = !!idt && l.id_transacao.trim() === idt;
+            // Mesmo valor e dia, mas comissão ou retirada de PESSOAS diferentes (dois sócios com R$ 500): são pagamentos distintos, não duplicata.
+            const nomeA = l.obra.comissao?.nome.trim().toLowerCase();
+            const nomeB = novo.obra.comissao?.nome.trim().toLowerCase();
+            const pessoasDiferentes = !!nomeA && !!nomeB && nomeA !== nomeB;
+            const mesmoValor = !pessoasDiferentes && l.tipo === novo.tipo && l.valor_centavos === novo.valor_centavos && l.data === novo.data;
+            if (!mesmaTransacao && !mesmoValor) continue;
+            vistos.add(l.id);
+            dups.push({ id: l.id, tipo: l.tipo, valor_centavos: l.valor_centavos, data: l.data, categoria: l.categoria, motivo: mesmaTransacao ? 'mesma_transacao' : 'mesmo_valor_e_data', onde: 'esta obra' });
+            break;
+          }
         }
         for (const a of achados.transacoes) {
           if (a.card === g.id) continue;
@@ -342,9 +381,9 @@ export async function gravarLancamento(p: PedidoGravacao): Promise<Saida> {
         if (dups.length) return { http: 409, json: { ok: false, error: 'possivel_duplicado', duplicados: dups } };
       }
     }
-    if (!(await inserirLancamentoObra(assinado))) {
-      const l = await lerLancamentoObra(g.id, assinado.id);
-      return l && l.arquivo?.sha256 === assinado.arquivo?.sha256 && l.valor_centavos === assinado.valor_centavos
+    if (!(await inserirLancamentosObra(assinados))) {
+      const lidos = await Promise.all(assinados.map((a) => lerLancamentoObra(g.id, a.id)));
+      return assinados.every((a, i) => mesmoQue(a, lidos[i]))
         ? { http: 200, json: { ok: true, repetido_pedido: true } }
         : erro(409, 'mudou', 'Outra pessoa lançou agora. Tente de novo.');
     }
@@ -362,7 +401,7 @@ export async function gravarLancamento(p: PedidoGravacao): Promise<Saida> {
     return reg ? await comTrava(`fin_sha:${reg.sha256.slice(0, 32)}`, g.nome, gravar) : await gravar();
   });
   if (saida.http !== 200) return saida;
-  return { http: 200, json: { ok: true, id: assinado.id } };
+  return { http: 200, json: { ok: true, id: assinado.id, ids: assinados.map((a) => a.id) } };
 }
 
 /** A resposta de uma gravação que deu certo: o lançamento e, para quem pode ver, o livro novo inteiro. */
@@ -396,6 +435,8 @@ export function saidasParaAnexarComprovante(g: GuardaObra, d: Pick<DadosDinheiro
 export interface EntradaComprovante {
   base64: string; media_type: string; nome?: string; doc: 'comprovante' | 'nota'; tipo?: 'entrada' | 'saida'; pula: boolean;
   categorias?: ReadonlyArray<{ slug: string; rotulo: string }>;
+  /** O nome da pessoa cuja comissão o comprovante vai pagar (diálogo "Pagar" e anexo a uma comissão): o aviso de repetido só vale se o comprovante NÃO cabe na linha dela. */
+  pessoa?: string;
 }
 export type SaidaComprovante =
   | { ok: true; arquivo: { path: string; nome: string; tipo: string; tamanho: number; url: string | null }; leitura: 'ok' | 'nao_e_comprovante' | 'falhou' | 'pulada'; sugestao: Record<string, unknown> | null; nota: Record<string, unknown> | null; repetido?: { onde: string } }
@@ -477,7 +518,12 @@ export async function subirELerComprovante(g: GuardaObra, e: EntradaComprovante)
   let repetido: { onde: string } | undefined;
   if (e.doc === 'comprovante') {
     const achados = await buscarNoFinanceiro(arquivo.sha256, '');
-    if (achados.comprovante) repetido = { onde: await ondeEsta(g, achados.comprovante) };
+    if (achados.comprovante) {
+      // Do mesmo jeito da gravação: o mesmo comprovante da MESMA pessoa, na mesma obra, ainda com folga entre a soma dos lançamentos e o valor que a IA leu, não trava.
+      const lidoC = sugestao && (sugestao.confianca === 'alta' || sugestao.confianca === 'media') && typeof sugestao.valor_centavos === 'number' ? sugestao.valor_centavos : null;
+      const cabe = !!e.pessoa && shaCabeNaPessoa({ achados: achados.doSha, card: g.id, nome: nomeSimples(e.pessoa), novos: [2], lidoCentavos: lidoC });
+      if (!cabe) repetido = { onde: await ondeEsta(g, achados.comprovante) };
+    }
   }
   return {
     ok: true,
@@ -511,13 +557,19 @@ export async function anexarComprovanteNaSaida(g: GuardaObra, id: string, arquiv
     const av = avaliarLeitura(reg, l.valor_centavos, l.valor_centavos, g, corpo);
     return await comTrava(`fin_sha:${reg.sha256.slice(0, 32)}`, g.nome, async (): Promise<Saida> => {
       const achados = await buscarNoFinanceiro(reg.sha256, av.idt);
-      if (achados.comprovante) {
+      // Comissão ou retirada sem comprovante: o MESMO comprovante da mesma pessoa (a outra parte do mesmo Pix) vale, até a soma bater com o que a IA leu.
+      // Só vale para linha COM `comissao`: gasto comum (inclusive o da Compra) segue recusando o comprovante repetido.
+      const pessoa = l.obra.comissao?.nome;
+      const compartilhado = !!achados.comprovante && !!pessoa
+        && shaCabeNaPessoa({ achados: achados.doSha, card: g.id, nome: pessoa, novos: [l.valor_centavos], lidoCentavos: valorLidoConfiavel(reg) });
+      if (achados.comprovante && !compartilhado) {
         const onde = await ondeEsta(g, achados.comprovante);
         return erro(409, 'comprovante_repetido', fraseOnde(onde, 'comprovante'), { onde });
       }
       if (corpo.confirmar_duplicado !== true && av.idt) {
         const dups: Array<Record<string, unknown>> = [];
         for (const x of d.lancamentos) {
+          if (compartilhado && x.arquivo?.sha256 === reg.sha256) continue;
           if (x.id !== l.id && !x.obra.estorno_de && x.id_transacao.trim() === av.idt && !d.livro.linhas.find((y) => y.id === x.id)?.estornada) {
             dups.push({ id: x.id, tipo: x.tipo, valor_centavos: x.valor_centavos, data: x.data, categoria: x.categoria, motivo: 'mesma_transacao', onde: 'esta obra' });
           }
@@ -569,12 +621,15 @@ export function mountJornadaDinheiro(router: Router): void {
     const b = corpoDe(req);
     if (!b || typeof b.base64 !== 'string' || !b.base64 || typeof b.media_type !== 'string' || (b.nome !== undefined && typeof b.nome !== 'string')
       || (b.doc !== undefined && b.doc !== 'comprovante' && b.doc !== 'nota') || (b.ler !== undefined && typeof b.ler !== 'boolean')
-      || (b.tipo !== undefined && b.tipo !== 'entrada' && b.tipo !== 'saida')) {
+      || (b.tipo !== undefined && b.tipo !== 'entrada' && b.tipo !== 'saida') || (b.pessoa !== undefined && typeof b.pessoa !== 'string')) {
       res.status(400).json({ ok: false, error: MSG_PEDIDO }); return;
     }
     const doc = b.doc === 'nota' ? 'nota' : 'comprovante';
     try {
-      const r = await subirELerComprovante(g, { base64: b.base64, media_type: b.media_type, nome: b.nome as string | undefined, doc, tipo: b.tipo as 'entrada' | 'saida' | undefined, pula: pulaALeitura(req) });
+      const r = await subirELerComprovante(g, {
+        base64: b.base64, media_type: b.media_type, nome: b.nome as string | undefined, doc, tipo: b.tipo as 'entrada' | 'saida' | undefined, pula: pulaALeitura(req),
+        pessoa: typeof b.pessoa === 'string' ? b.pessoa.slice(0, 60) : undefined,
+      });
       if (!r.ok) { res.status(r.http).json(r.json); return; }
       const { ok: _ok, ...resto } = r;
       res.json({ ok: true, ...resto });
@@ -644,7 +699,9 @@ export function mountJornadaDinheiro(router: Router): void {
     if (typeof b.id !== 'string' || !ID_LANCAMENTO.test(b.id) || idReservado(b.id)) { res.status(400).json({ ok: false, error: 'id_invalido' }); return; }
     const idNovo = b.id;
     const nome = typeof b.nome === 'string' ? nomeSimples(b.nome) : '';
-    if (!nome || (b.papel !== 'venda' && b.papel !== 'socio')) { res.status(400).json({ ok: false, error: 'linha_invalida' }); return; }
+    // `papel` é opcional (08/12/2026): sem ele, o pedido é da PESSOA e o servidor calcula as partes que faltam (venda e/ou sócio) num pagamento só.
+    if (!nome || (b.papel !== undefined && b.papel !== 'venda' && b.papel !== 'socio')) { res.status(400).json({ ok: false, error: 'linha_invalida' }); return; }
+    const papelPedido: 'venda' | 'socio' | undefined = b.papel === 'venda' || b.papel === 'socio' ? b.papel : undefined;
     try {
       await comTrava(`fin_comissao:${g.id}`, g.nome, async () => {
         const d = await lerDinheiro(g);
@@ -653,28 +710,45 @@ export function mountJornadaDinheiro(router: Router): void {
         if (!d.livro.comissoes.liberadas) {
           res.status(409).json({ ok: false, error: 'sem_entrada', mensagem: 'A comissão libera depois que a entrada entrar.' }); return;
         }
-        const linha = d.livro.comissoes.linhas.find((l) => l.nome === nome && l.papel === b.papel);
+        const linha = d.livro.comissoes.linhas.find((l) => l.nome === nome);
         if (!linha) { res.status(400).json({ ok: false, error: 'linha_invalida' }); return; }
-        // A venda corrigida muda a devida: a comissão já paga recebe só a DIFERENÇA que falta; paga a mais ou igual, 409.
-        if (linha.pago_centavos > 0 && linha.diferenca_centavos <= 0) { res.status(409).json({ ok: false, error: 'ja_paga', mensagem: 'Esta comissão já foi paga.' }); return; }
-        const devido = linha.pago_centavos > 0 ? linha.diferenca_centavos : linha.valor_centavos;
-        if (!d.venda || linha.valor_centavos <= 0) { res.status(409).json({ ok: false, error: 'sem_valor', mensagem: 'Sem valor de venda: combine na etapa 2.' }); return; }
-        const pct = `${String(linha.pb / 100).replace('.', ',')}%`;
-        const s = await gravarLancamento({
-          g, d, corpo: b, arquivoPath: b.arquivo_path,
-          base: {
-            id: b.id, tipo: 'saida', categoria: linha.papel === 'venda' ? 'comissao_venda' : 'retirada_socio', etapa: 2, valor_centavos: devido,
-            data: b.data, forma: b.forma, descricao: (linha.papel === 'venda' ? `Comissão de venda, ${bonito(nome)} (${pct})` : `${bonito(nome)}, sócio ${pct}`) + (linha.pago_centavos > 0 ? ', diferença' : ''),
-            contraparte: bonito(nome), comissao: { nome, papel: linha.papel, pb: linha.pb },
-          },
+        const plano = planoDoPagamento(linha, papelPedido, !!d.venda);
+        if (!plano.ok) {
+          if (plano.erro === 'linha_invalida') res.status(400).json({ ok: false, error: 'linha_invalida' });
+          else if (plano.erro === 'ja_paga') res.status(409).json({ ok: false, error: 'ja_paga', mensagem: 'Esta comissão já foi paga.' });
+          else res.status(409).json({ ok: false, error: 'sem_valor', mensagem: 'Sem valor de venda: combine na etapa 2.' });
+          return;
+        }
+        // Uma linha do livro por parte que falta, cada uma com a categoria e a descrição do SEU papel, todas com o mesmo comprovante, na mesma gravação (tudo ou nada).
+        // Pedido de uma parte só (com `papel`) usa o id do corpo; o da pessoa deriva um id por parte, sempre os mesmos para o mesmo pedido.
+        // Pessoa que recebeu um Pix por parte (dois comprovantes): se o valor que a IA leu NÃO bate com a soma do que falta, mas bate (±1 centavo) com o que falta de
+        // UMA parte só, paga só essa parte (como se viesse com `papel`). Se bate com mais de uma parte, ou com nenhuma, segue a regra de sempre (409 `comprovante_nao_cobre`).
+        let itens = plano.itens;
+        if (!papelPedido && itens.length > 1 && typeof b.arquivo_path === 'string') {
+          const rr = await carregarRegistro(g, b.arquivo_path);
+          const lidoC = rr.ok ? valorLidoConfiavel(rr.reg) : null;
+          if (lidoC !== null && Math.abs(itens.reduce((x, y) => x + y.valor_centavos, 0) - lidoC) > 1) {
+            const batem = itens.filter((x) => Math.abs(x.valor_centavos - lidoC) <= 1);
+            if (batem.length === 1) itens = batem;
+          }
+        }
+        const bases = itens.map(({ parte, valor_centavos }, i) => {
+          const pct = `${String(parte.pb / 100).replace('.', ',')}%`;
+          return {
+            id: papelPedido ? idNovo : `${idNovo.slice(0, 60)}-${parte.papel === 'venda' ? 'v' : 's'}${i}`,
+            tipo: 'saida', categoria: parte.papel === 'venda' ? 'comissao_venda' : 'retirada_socio', etapa: 2, valor_centavos,
+            data: b.data, forma: b.forma, descricao: (parte.papel === 'venda' ? `Comissão de venda, ${bonito(nome)} (${pct})` : `${bonito(nome)}, sócio ${pct}`) + (parte.pago_centavos > 0 ? ', diferença' : ''),
+            contraparte: bonito(nome), comissao: { nome, papel: parte.papel, pb: parte.pb },
+          };
         });
+        const s = await gravarLancamento({ g, d, corpo: b, arquivoPath: b.arquivo_path, base: bases[0], maisBases: bases.slice(1), compartilhaDe: nome });
         if (s.http !== 200) { enviar(res, s); return; }
         // D14: a obra congela a regra no primeiro pagamento de comissão.
         if (!d.privada?.regra_comissao) {
           const congelar = await mudarObraPrivada(g.id, g.nome, null, null, (p) => (p.regra_comissao ? p : { ...p, regra_comissao: { linhas: d.regra.linhas.map((l) => ({ ...l })), congelada_em: new Date().toISOString() } }));
           if (ehRecusa(congelar)) logErroJornada('congelar', { codigo: congelar.recusa });
         }
-        enviar(res, await respostaDaGravacao(g, idNovo));
+        enviar(res, await respostaDaGravacao(g, bases[0].id));
       });
     } catch (err) { if (!res.headersSent) falhouJornada(res, 'comissao', err); }
   });
