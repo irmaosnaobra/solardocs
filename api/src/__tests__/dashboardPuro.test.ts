@@ -361,12 +361,18 @@ describe('negócio', () => {
 
 describe('tráfego', () => {
   const painel = (meta_ok: boolean) => ({
-    resultado: { agendados: 15 },
+    resultado: { agendados: 20 },
+    agendadosTrafego: 15,
     porAnuncio: [{ gasto: 900 }, { gasto: 60 }, { gasto: null }],
     meta_ok,
   }) as any;
   it('gasto é a soma dos anúncios e o custo é gasto por agendado', () => {
     expect(resumirTrafego(painel(true))).toEqual({ rotulo: 'Últimos 30 dias', gasto: 960, agendados: 15, custoPorAgendado: 64, meta_ok: true });
+  });
+  it('o custo divide só pelo agendado do anúncio: bio, dm e ig (20 no quiz, 15 do tráfego) ficam fora', () => {
+    const t = resumirTrafego(painel(true));
+    expect(t.agendados).toBe(15);
+    expect(t.custoPorAgendado).toBe(64);   // 960 / 15, e não 960 / 20 = 48
   });
   it('Meta fora: sem gasto e sem custo', () => {
     const t = resumirTrafego(painel(false));

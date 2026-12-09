@@ -43,7 +43,7 @@ const ETIQUETA_MAPA = {
 // ?src que marca canal ORGÂNICO. O mesmo intake pode servir os dois canais (a LP
 // do eletroposto recebe anúncio E o link da automação do IG) — o src separa.
 const ETIQUETA_SRC_ORGANIC = ['ig', 'instagram', 'organico', 'organic', 'dm'];
-// src=bio (botão Eletroposto da bio, 09/12/2026): etiqueta própria no EP, organic no solar. Espelho de SRC_BIO na API.
+// src=bio (botões Eletroposto e Solar da bio, 09/12/2026): etiqueta própria no EP ("EP Bio") e no quiz solar lp_solar ("Solar Bio"). Espelho de SRC_BIO na API.
 const ETIQUETA_SRC_BIO = 'bio';
 
 // Quem conta como cadastro "Manual". No backend isso sai da tabela `consultores`;
@@ -106,6 +106,7 @@ function etiquetaDeLead(createdBy, src) {
   // O src organic flipa o canal ANTES do mapa fixo (mesmo intake, dois canais).
   if (ETIQUETA_SRC_ORGANIC.indexOf(s) >= 0 || s === ETIQUETA_SRC_BIO) {
     if (cb.includes('eletroposto') || cb.indexOf('ep') === 0) return s === ETIQUETA_SRC_BIO ? 'EP Bio' : 'EP Organic';
+    if (s === ETIQUETA_SRC_BIO && cb.indexOf('lp_solar') === 0) return 'Solar Bio';
     if (cb.includes('solar') || cb === 'lead-meta' || cb === 'manychat') return 'Solar Organic';
   }
 

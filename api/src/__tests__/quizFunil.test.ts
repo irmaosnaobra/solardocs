@@ -222,6 +222,11 @@ describe('por conjunto', () => {
     expect(linhas.find((l) => l.id === '222')).toMatchObject({ nome: '222', gasto: null, parceiros: 1, custo_reuniao: null });
     // sem conjunto: fica com o rótulo próprio e gasto zero
     expect(linhas.find((l) => l.id === SEM_CONJUNTO)).toMatchObject({ fichas: 1, gasto: 0 });
+    // e sem custo: o gasto 0 dela é "não se sabe" (bio, DM, link direto), nunca "reunião de graça"
+    const sem = montarConjuntos(f.conjuntos, [
+      { conjunto: null, tipo: 'reuniao', status: 'agendado' }, { conjunto: '', tipo: 'reuniao', status: 'agendado' }, { conjunto: null, tipo: 'investidor' },
+    ], meta).find((l) => l.id === SEM_CONJUNTO)!;
+    expect(sem).toMatchObject({ gasto: 0, reunioes: 2, investidores: 1, custo_reuniao: null, custo_resultado: null });
     // quem gastou sem trazer nada aparece, e aparece em cima (ordem por gasto)
     expect(linhas[0].id).toBe('111');
     expect(linhas.find((l) => l.id === '333')).toMatchObject({ gasto: 90, reunioes: 0, custo_reuniao: null });

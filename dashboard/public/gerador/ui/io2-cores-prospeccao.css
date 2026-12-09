@@ -42,6 +42,7 @@ html.io2:not(#_):not(#_) .pill.tag-ep-prospec{background-color:#C6FF00;color:#1E
 html.io2:not(#_):not(#_) .pill.tag-solar,
 html.io2:not(#_):not(#_) .pill.tag-solar-trafego{background-color:#FF9100;color:#2A1200}
 html.io2:not(#_):not(#_) .pill.tag-solar-organic{background-color:#FFD000;color:#2A2200}
+html.io2:not(#_):not(#_) .pill.tag-solar-bio{background-color:#FDBA74;color:#2A1500}
 html.io2:not(#_):not(#_) .pill.tag-solar-prospec{background-color:#FF5E3A;color:#2A0C00}
 html.io2:not(#_):not(#_) .prog{background-color:var(--n-sf2)}
 html.io2:not(#_):not(#_) .cell{border-color:rgba(0,0,0,0)}

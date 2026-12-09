@@ -12,7 +12,7 @@ import { supabaseGerador } from '../../utils/supabaseGerador';
 import * as qf from './quizFunil';
 import { buscarConjuntosMeta, buscarAnunciosMeta, buscarAnunciosComGastoMeta } from './metaConjuntos';
 import {
-  lerLead, qualidadeDosLeads, resultadoDosCards, montarPorDia, montarPorAnuncio, montarResultadoPorAnuncio, idsDosAnuncios, acrescentarSoGasto,
+  lerLead, qualidadeDosLeads, resultadoDosCards, contaComoAgendadoDeTrafego, montarPorDia, montarPorAnuncio, montarResultadoPorAnuncio, idsDosAnuncios, acrescentarSoGasto,
   diaBRT, diasDoPeriodo,
   type CardQuiz, type VisitaComData, type LeadBruto, type PainelQuizSolar,
 } from './painelQuizSolarPuro';
@@ -61,7 +61,7 @@ async function lerBrutos(desde: string, ate: string | null): Promise<BrutosQuiz>
       return q.order('created_at', { ascending: true }).range(de, fim);
     }),
     lerTudo<CardQuiz>((de, fim) => {
-      let q = supabaseGerador.from('agendamentos').select('utm_term, utm_content, status, created_at')
+      let q = supabaseGerador.from('agendamentos').select('utm_term, utm_content, status, created_at, src')
         .eq('created_by', 'lp_solar').like('observacao', 'LP SOLAR QUIZ%')
         .gte('created_at', desde);
       if (ate) q = q.lt('created_at', ate);
@@ -146,6 +146,7 @@ export async function lerPainelQuizSolar(periodo: string): Promise<PainelQuizSol
     periodo, desde, ate, funil,
     leads: qualidadeDosLeads(leads),
     resultado: resultadoDosCards(b.cards),
+    agendadosTrafego: b.cards.filter(contaComoAgendadoDeTrafego).length,
     porDia: montarPorDia(dias, b.visitas, b.eventos, b.cards),
     porAnuncio: acrescentarSoGasto(montarPorAnuncio(leads, b.cards, ma.anuncios, ma.ok), sg.anuncios),
     resultadoPorAnuncio: montarResultadoPorAnuncio(b.cards, ma.anuncios, ma.ok),

@@ -33,6 +33,7 @@ interface Resp {
 const CORES: Record<string, string> = {
   'Solar Tráfego': '#F59E0B',
   'Solar Organic': '#FCD34D',
+  'Solar Bio': '#FDBA74',
   'Solar Prospec': '#B45309',
   'EP Tráfego': '#0EA5E9',
   'EP Organic': '#67E8F9',

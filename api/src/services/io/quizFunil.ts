@@ -592,8 +592,10 @@ export function montarConjuntos(
   return [...linhas.values()]
     .map((l) => ({
       ...l,
-      custo_reuniao: div(l.gasto, l.reunioes),
-      custo_resultado: div(l.gasto, l.reunioes + l.investidores + l.pontos),
+      // A linha "Sem conjunto" (bio, DM, link direto) não tem gasto de Meta: o 0 dela é "não se sabe", não "de graça". Sem custo (null), para o
+      // painel mostrar "—" e nunca eleger R$ 0,00 como o conjunto mais barato.
+      custo_reuniao: l.id === SEM_CONJUNTO ? null : div(l.gasto, l.reunioes),
+      custo_resultado: l.id === SEM_CONJUNTO ? null : div(l.gasto, l.reunioes + l.investidores + l.pontos),
     }))
     .sort((a, b) => (b.gasto || 0) - (a.gasto || 0) || b.visitas - a.visitas);
 }

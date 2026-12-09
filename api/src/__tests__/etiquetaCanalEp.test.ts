@@ -31,8 +31,7 @@ describe('etiquetaDeLead: canal do eletroposto', () => {
     expect(etiquetaDeLead('lp_eletroposto', 'fb', nenhum)).toBe('EP Tráfego');
   });
 
-  it('no solar, src=bio é orgânico como o ig', () => {
-    expect(etiquetaDeLead('lp_solar', 'bio', nenhum)).toBe('Solar Organic');
+  it('no solar, o ig segue orgânico (a bio ganhou etiqueta própria: etiquetaCanalSolar.test.ts)', () => {
     expect(etiquetaDeLead('lp_solar', 'ig', nenhum)).toBe('Solar Organic');
   });
 

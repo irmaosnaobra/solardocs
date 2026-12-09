@@ -1031,6 +1031,7 @@ html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-ep-prospec{backgroun
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-solar,
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-solar-trafego{background-color:#FF9100;color:#2A1200;box-shadow:rgba(255,145,0,.3) 0px 0px 8px}
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-solar-organic{background-color:#FFD000;color:#2A2200;box-shadow:rgba(255,208,0,.3) 0px 0px 8px}
+html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-solar-bio{background-color:#FDBA74;color:#2A1500;box-shadow:rgba(253,186,116,.3) 0px 0px 8px}
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-solar-prospec{background-color:#FF5E3A;color:#2A0C00;box-shadow:rgba(255,94,58,.3) 0px 0px 8px}
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-val{color:var(--io-ok)}
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-status-selo.selo-na{color:#B00C13}

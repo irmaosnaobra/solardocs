@@ -316,7 +316,24 @@ function metaCookies(){
   }catch(e){}
   return o;
 }
-const SRC = (() => { try{ const s = (new URLSearchParams(location.search).get('src')||'').trim().toLowerCase(); return /^[a-z0-9_-]{1,20}$/.test(s) ? s : ''; }catch(e){ return ''; } })();
+// O src é PRIMEIRO TOQUE, como as UTMs (sq_utm) e como o ep_src do eletroposto: a 1ª entrada da aba grava o src da URL (ou vazio, se veio sem
+// src) e ele não muda mais. Quem entrou pelo anúncio e depois passou pela bio na mesma aba continua tráfego; quem veio da bio (src=bio, "Solar Bio")
+// não vira tráfego se a URL perder a query no meio do caminho (recarga, volta do navegador).
+const SRC_KEY = 'solar_src';
+function leadSrc(){
+  try{
+    const re = /^[a-z0-9_-]{1,20}$/;
+    let g = null; try{ g = sessionStorage.getItem(SRC_KEY); }catch(_){}
+    if (g === null) {
+      const s = (new URLSearchParams(location.search).get('src')||'').trim().toLowerCase();
+      g = re.test(s) ? s : '';
+      try{ sessionStorage.setItem(SRC_KEY, g); }catch(_){}
+    }
+    g = String(g||'').trim().toLowerCase();
+    return re.test(g) ? g : '';
+  }catch(e){ return ''; }
+}
+const SRC = leadSrc();
 
 // ── Funil por pergunta (lp_events), o mesmo formato do eletroposto ────────────
 const PL = Date.now(); let SEQ = 0;

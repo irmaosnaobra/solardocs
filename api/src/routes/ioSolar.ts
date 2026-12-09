@@ -436,7 +436,13 @@ const utmDe = (b: Record<string, unknown>): Record<string, string> => {
  *  têm ficha na agenda, e sem isto a planilha do Leads Solar não sabe de que
  *  campanha, conjunto e anúncio eles vieram. */
 const camposComUtm = (campos: Array<{ name: string; values: string[] }>, b: Record<string, unknown>) =>
-  [...campos, ...Object.entries(utmDe(b)).map(([name, v]) => ({ name, values: [v] }))];
+  [...campos, ...Object.entries(utmDe(b)).map(([name, v]) => ({ name, values: [v] })), ...campoSrcDe(b)];
+/** O `src` (canal: bio, dm, ig...) também no rascunho (09/12/2026): o card SAIU SEM MARCAR nasce no tick, sem a página, e sem isto
+ *  ele nascia sem src e virava "Solar Tráfego" mesmo vindo da bio. Mesmo formato que as rotas gravam no card. */
+const campoSrcDe = (b: Record<string, unknown>): Array<{ name: string; values: string[] }> => {
+  const s = String(b.src ?? '').trim().toLowerCase();
+  return /^[a-z0-9_-]{1,20}$/.test(s) ? [{ name: 'src', values: [s] }] : [];
+};
 
 // ── Modo teste para a sonda (24/10/2026) ────────────────────────────────────
 // Com o header `x-cron-secret` igual a CRON_SECRET e `teste: true` no corpo, as rotas do quiz gravam com
