@@ -202,12 +202,11 @@ export default function PixAutomaticoModal({ origem, whatsappUrl, emailInicial =
   }, [onCartao, idCobranca]);
 
   // Abriu: mede uma vez (StrictMode monta duas vezes em dev), guarda quem abriu
-  // para devolver o foco, trava a rolagem da página e leva o foco ao 1º campo.
+  // para devolver o foco e leva o foco ao 1º campo. A trava da rolagem do fundo
+  // mora na Landing (quem abre o modal), num jeito que segura também no iPhone.
   // Reaberto sozinho pela LP (origem 'retomada') não conta como abertura nova.
   useEffect(() => {
     const abriu = document.activeElement as HTMLElement | null;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     // E-mail já veio do link: o foco vai direto ao WhatsApp, o próximo campo.
     if (campoEmail.current?.value) document.getElementById('pix-fone')?.focus(); else campoEmail.current?.focus();
     if (!jaMediu.current) {
@@ -215,8 +214,7 @@ export default function PixAutomaticoModal({ origem, whatsappUrl, emailInicial =
       if (origem !== 'retomada') registrarEvento('pix_abriu', { tela: 'lp', origem });
     }
     return () => {
-      document.body.style.overflow = overflow;
-      if (abriu && document.contains(abriu)) abriu.focus();
+      if (abriu && document.contains(abriu)) abriu.focus({ preventScroll: true });
     };
   }, [origem]);
 

@@ -18,9 +18,21 @@
   ],
   "headers": [
     {
-      "source": "/((?!_next/static|_next/image|favicon.ico|icons|images).*)",
+      "source": "/((?!_next/static|_next/image|favicon.ico|icons|images|tela/|logos/|conc/|og/|founder-).*)",
       "headers": [
         { "key": "Cache-Control", "value": "no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/(tela|logos|conc|og)/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/founder-(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
       ]
     },
     {
