@@ -953,6 +953,16 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
     });
   }
 
+  /* Eletroposto não tem mais fluxo próprio na bio (09/12/2026): leva para a LP do tráfego
+     (/io/eletroposto), a mesma agenda, com a query que chegou e a origem orgânica (src=ig).
+     O código do fluxo antigo abaixo fica sem entrada, para reverter com um diff pequeno. */
+  function irParaLpEletroposto() {
+    var q = new URLSearchParams(location.search);
+    q.set('src', 'ig');
+    if (!q.get('utm_source')) { q.set('utm_source', 'bio'); q.set('utm_medium', 'bio_ig'); }
+    location.href = '/io/eletroposto/?' + q.toString();
+  }
+
   /* ---------- tela 1: a porta ---------- */
   todos('.porta').forEach(function (b) {
     /* no computador, a foto do caminho começa a baixar quando o mouse chega na porta */
@@ -960,6 +970,7 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
     b.addEventListener('click', function () {
       if (!tocou()) return;
       var p = b.getAttribute('data-porta');
+      if (p === 'eletroposto') { irParaLpEletroposto(); return; }
       if (p !== estado.porta) { estado.respostas = {}; estado.caminho = ''; }
       estado.porta = p;
       marcar(); guardar();
@@ -1361,6 +1372,7 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
   $('outra').addEventListener('click', function () {
     var f = null; try { f = JSON.parse(localStorage.getItem(CH_FEITO) || 'null'); } catch (e) {}
     var alvo = OUTRA[portaFeita] || OUTRA[f && f.porta] || 'eletroposto';
+    if (alvo === 'eletroposto') { irParaLpEletroposto(); return; }
     portaFeita = '';
     try { localStorage.removeItem(CH_FEITO); } catch (e) {}
     avisoSessao(null);
@@ -1420,6 +1432,7 @@ h1,h2,h3{font-family:var(--tit);font-weight:700;letter-spacing:-.025em;line-heig
     if (r && r.e) {
       aplicar(r.e);
       CAMPOS.forEach(function (id) { if (typeof r[id] === 'string') $(id).value = r[id]; });
+      if (estado.porta === 'eletroposto') { irParaLpEletroposto(); return; } // rascunho do fluxo antigo
     }
     mostrar('porta', { semAnim: true, semFoco: true });
   }
