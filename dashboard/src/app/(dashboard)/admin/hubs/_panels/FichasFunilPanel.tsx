@@ -8,6 +8,7 @@ import {
   PASSO_NOME, fmtEur, fmtFracao, fmtInt, fmtPct, lerFunil, nomeCriativo, nomeDispositivo, nomePlano,
 } from './fichasDados';
 import { useLeituraFichas } from './FichasContexto';
+import FichasFunilDesenho from './FichasFunilDesenho';
 import type { FunilFichas } from './hubFichas.types';
 
 export default function FichasFunilPanel() {
@@ -19,6 +20,11 @@ export default function FichasFunilPanel() {
   return (
     <div>
       <Topo cab={d} carregando={carregando} erro={erro} oque="o funil" />
+      {d && !vazio && (
+        <div className={carregando ? s.velho : undefined}>
+          <FichasFunilDesenho d={d} />
+        </div>
+      )}
       {vazio && <Vazio titulo="Ninguém passou pela página neste período.">Escolha um período maior para ver o funil.</Vazio>}
       {d && !vazio && (
         <div className={carregando ? s.velho : undefined} aria-busy={carregando}>

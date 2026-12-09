@@ -11,7 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import api from '@/services/api';
 import type { PeriodoFichas } from './hubFichas.types';
 
-type Rota = 'resumo' | 'funil' | 'vendas';
+type Rota = 'resumo' | 'funil' | 'vendas' | 'publico';
 type Leitura = { dados: unknown; erro: string; em: number };
 
 type Ctx = {
@@ -31,7 +31,8 @@ function useCtx(): Ctx {
 }
 
 export function FichasProvider({ children }: { children: ReactNode }) {
-  const [periodo, setPeriodo] = useState<PeriodoFichas>('7dias');
+  // Abre em Hoje (pedido do dono, 08/12/2026: o funil do dia, como no UTMify).
+  const [periodo, setPeriodo] = useState<PeriodoFichas>('hoje');
   const [versao, setVersao] = useState(0);
   const [cache, setCache] = useState<Record<string, Leitura>>({});
   const emVoo = useRef(new Set<string>());
@@ -86,7 +87,10 @@ export function useLeituraFichas<T>(rota: Rota, ler: (x: unknown) => T | null, e
   useEffect(() => { if (!cache[chave]) pedir(chave, url); }, [cache, chave, url, pedir]);
 
   const lido = atual && !atual.erro ? ler(atual.dados) : null;
-  const erro = atual ? (atual.erro || (lido ? '' : 'A resposta do servidor veio num formato que o painel não conhece.')) : '';
+  const recusou = !!atual && !atual.erro && !lido && typeof (atual.dados as { error?: unknown } | null)?.error === 'string';
+  const erro = atual ? (atual.erro || (lido ? '' : recusou
+    ? 'Sem resposta do servidor. Tente de novo em instantes.'
+    : 'A resposta do servidor veio num formato que o painel não conhece.')) : '';
   // Enquanto o período novo não chega: a leitura boa mais recente desta rota.
   let anterior: T | null = null;
   if (!atual) {

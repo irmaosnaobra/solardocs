@@ -2,7 +2,7 @@
 // formatos (euro, real, hora de Brasília e de Lisboa) e os nomes que o painel mostra.
 // O contrato campo a campo está em hubFichas.types.ts.
 import type {
-  CabecalhoFichas, EtapaFichas, FunilFichas, PeriodoFichas, ResumoFichas, StatusItemFichas, VendasFichas,
+  CabecalhoFichas, EtapaFichas, FichasPublico, FunilFichas, PeriodoFichas, ResumoFichas, StatusItemFichas, VendasFichas,
 } from './hubFichas.types';
 
 export const PERIODOS: { k: PeriodoFichas; label: string }[] = [
@@ -23,6 +23,15 @@ export function lerResumo(x: unknown): ResumoFichas | null {
 export function lerFunil(x: unknown): FunilFichas | null {
   if (!eObj(x) || !temCabecalho(x)) return null;
   return listas(x, ['passos', 'porCriativo', 'porDispositivo', 'porPlano', 'posCompra']) ? (x as unknown as FunilFichas) : null;
+}
+const numero = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
+const aberturaOk = (x: unknown) => eObj(x) && Array.isArray(x.itens) && numero(x.ocultos);
+/** Público do Meta: sem total numérico (impressões, cliques, compras) é erro, nunca "NaN" na tela. */
+export function lerPublico(x: unknown): FichasPublico | null {
+  if (!eObj(x) || typeof x.desde !== 'string' || !eObj(x.total)) return null;
+  const t = x.total;
+  if (!numero(t.impressoes) || !numero(t.cliques) || !numero(t.compras)) return null;
+  return ['genero', 'idade', 'regiao', 'posicionamento'].every((k) => aberturaOk(x[k])) ? (x as unknown as FichasPublico) : null;
 }
 export function lerVendas(x: unknown): VendasFichas | null {
   if (!eObj(x) || !temCabecalho(x) || typeof x.total !== 'number') return null;
@@ -48,7 +57,7 @@ export const fmtPct = (n: number, d: number) => (d ? fmtFracao(n / d) : '—');
 
 export const diaCurto = (dia: string) => (/^\d{4}-\d{2}-\d{2}$/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}` : dia);
 
-export function intervalo(c: CabecalhoFichas): string {
+export function intervalo(c: Pick<CabecalhoFichas, 'desde' | 'ate'>): string {
   if (!c.desde) return '';
   return c.desde === c.ate ? diaCurto(c.desde) : `${diaCurto(c.desde)} a ${diaCurto(c.ate)}`;
 }

@@ -2,8 +2,8 @@
 
 // ───────────────────────────────────────────────────────────────────────────
 // Fichas na Mão no hub "Produtos" (08/12/2026), no lugar da Domina IA.
-// Fichas escolares vendidas em Portugal, em euro, pela Hotmart. Três sub-abas com o
-// mesmo período: Visão geral (/admin/fichas/resumo), Funil (/funil) e Vendas (/vendas).
+// Fichas escolares vendidas em Portugal, em euro, pela Hotmart. Quatro sub-abas com o
+// mesmo período: Visão geral (/admin/fichas/resumo), Público (/publico, dados do Meta), Funil (/funil) e Vendas (/vendas).
 // Acima delas, uma linha discreta: é Portugal, é euro, e a hora de Lisboa ao lado da de Brasília.
 // ───────────────────────────────────────────────────────────────────────────
 import { useSyncExternalStore } from 'react';
@@ -12,12 +12,14 @@ import s from './FichasPanel.module.css';
 import SubAbas, { type SubAba } from './SubAbas';
 import { FichasProvider } from './FichasContexto';
 import FichasVisaoPanel from './FichasVisaoPanel';
+import FichasPublicoPanel from './FichasPublicoPanel';
 import FichasFunilPanel from './FichasFunilPanel';
 import FichasVendasPanel from './FichasVendasPanel';
 import { fmtHora } from './fichasDados';
 
 const ABAS: SubAba[] = [
   { key: 'visao',  label: 'Visão geral', Comp: FichasVisaoPanel },
+  { key: 'publico', label: 'Público',    Comp: FichasPublicoPanel },
   { key: 'funil',  label: 'Funil',       Comp: FichasFunilPanel },
   { key: 'vendas', label: 'Vendas',      Comp: FichasVendasPanel },
 ];
