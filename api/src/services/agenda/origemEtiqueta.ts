@@ -106,6 +106,10 @@ const MAPA: Record<string, string> = {
 // MESMO intake serve tráfego e organic (ex.: a LP do eletroposto recebe anúncio
 // E o link da automação), o ?src=ig separa: sem src = tráfego; com src=ig = organic.
 const SRC_ORGANIC = new Set(['ig', 'instagram', 'organico', 'organic', 'dm']);
+// Link fixo da bio (/io/interesse, 09/12/2026): o botão Eletroposto leva à LP com src=bio. No
+// eletroposto ganha etiqueta própria ("EP Bio"), para medir a bio separada do tráfego e do resto
+// do orgânico. No solar, src=bio é orgânico como o ig ("Solar Organic").
+const SRC_BIO = 'bio';
 
 function titleCase(s: string): string {
   return s
@@ -137,8 +141,8 @@ export function etiquetaDeLead(
 
   // Canal orgânico marcado via ?src flipa o PRODUTO pra Organic (mesmo intake
   // que serve os dois canais). Roda antes do mapa fixo de propósito.
-  if (SRC_ORGANIC.has(s)) {
-    if (cb.includes('eletroposto') || cb.startsWith('ep')) return 'EP Organic';
+  if (SRC_ORGANIC.has(s) || s === SRC_BIO) {
+    if (cb.includes('eletroposto') || cb.startsWith('ep')) return s === SRC_BIO ? 'EP Bio' : 'EP Organic';
     if (cb.includes('solar') || cb === 'lead-meta' || cb === 'manychat') return 'Solar Organic';
   }
 
@@ -160,6 +164,7 @@ export const ETIQUETAS_ORDEM: string[] = [
   'Solar Prospec',
   'EP Tráfego',
   'EP Organic',
+  'EP Bio',
   'EP Prospec',
   'Indicado',
   'Import',

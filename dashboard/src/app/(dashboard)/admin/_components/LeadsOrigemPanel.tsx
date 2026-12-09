@@ -36,6 +36,7 @@ const CORES: Record<string, string> = {
   'Solar Prospec': '#B45309',
   'EP Tráfego': '#0EA5E9',
   'EP Organic': '#67E8F9',
+  'EP Bio': '#2EE6D6',
   'EP Prospec': '#1D4ED8',
   'Indicado': '#10B981',
   'Import': '#94A3B8',

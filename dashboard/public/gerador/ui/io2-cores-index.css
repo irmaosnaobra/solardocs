@@ -1026,6 +1026,7 @@ html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag{background-color:var(--n
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-ep,
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-ep-trafego{background-color:#39FF14;color:#06210A;box-shadow:rgba(57,255,20,.3) 0px 0px 8px}
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-ep-organic{background-color:#00E5A0;color:#00241A;box-shadow:rgba(0,229,160,.3) 0px 0px 8px}
+html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-ep-bio{background-color:#2EE6D6;color:#002B28;box-shadow:rgba(46,230,214,.3) 0px 0px 8px}
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-ep-prospec{background-color:#C6FF00;color:#1E2600;box-shadow:rgba(198,255,0,.3) 0px 0px 8px}
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-solar,
 html.io2[data-mode="app"]:not(#_):not(#_) .crm-card-tag.tag-solar-trafego{background-color:#FF9100;color:#2A1200;box-shadow:rgba(255,145,0,.3) 0px 0px 8px}

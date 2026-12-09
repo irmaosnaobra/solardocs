@@ -63,11 +63,13 @@ const MAX_FILA = 40;
 
 const desligado = (): boolean => (process.env.EP_IG_CONVITE_OFF || '').trim() === '1';
 
-/** A LP com a etiqueta de onde a pessoa veio — é o que faz a visita aparecer no
- *  funil como Instagram em vez de "direto". A LP lê utm_* da querystring. */
+/** O convite leva à BIO (/io/interesse), não direto à LP (ordem do dono, 09/12/2026: "o da DM forçar a
+ *  ele entrar na BIO"). A pessoa escolhe Eletroposto lá e `irParaLpEletroposto()` a leva à LP com src=bio,
+ *  repassando a query. As UTMs da DM seguem junto, e a bio, ao ver utm_medium=dm, põe src=dm (EP Organic, separado de EP Bio); SEM `src`
+ *  aqui: quem põe o src é a bio. O nome `linkDaLP` fica por causa dos chamadores e testes. */
 export function linkDaLP(): string {
   const base = (process.env.DASHBOARD_URL || 'https://solardoc.app').replace(/\/$/, '');
-  return base + '/io/eletroposto?utm_source=instagram&utm_medium=dm&utm_campaign=convite_agenda';
+  return base + '/io/interesse?utm_source=instagram&utm_medium=dm&utm_campaign=convite_agenda';
 }
 
 function horaBrasilia(): number {
@@ -104,7 +106,7 @@ export function bolhaConviteLP(nome: string | null | undefined): string[] {
   const p = primeiroNome(nome);
   return [
     'Oi ' + p + '! Aqui é da NEXUS Eletropostos, sobre o eletroposto que você viu no Instagram. '
-    + 'Antes de marcar a conversa eu preciso de 2 minutos seus: nesta página você diz onde seria o ponto '
+    + 'Antes de marcar a conversa eu preciso de 2 minutos seus: nesta página você toca em Eletroposto, diz onde seria o ponto '
     + 'e como pretende investir, e ela já te devolve a simulação de faturamento do seu caso.\n\n'
     + linkDaLP() + '\n\n'
     + 'É isso que faz a conversa valer: o consultor entra com o estudo do SEU ponto na mão, '

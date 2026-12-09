@@ -2906,12 +2906,26 @@ const cabeNoSlot = iso => {
 // Marcador de canal (tipo UTM): a automação do Instagram manda o link com ?src=ig
 // → o dashboard "Leads por Origem" conta como EP Organic. Anúncio Meta cai sem src
 // (= EP Tráfego). NÃO mexe no created_by (alerta da equipe e rodízio dependem dele).
+// O src é PRIMEIRO TOQUE, como as UTMs (ep_utm): a primeira entrada da aba grava o src da URL
+// (ou vazio, se veio sem src) e ele não muda mais. Assim a URL que perde a query no meio do caminho
+// (volta do navegador, página irmã, recarga) não vira tráfego, e quem entrou pelo anúncio e depois
+// passou pela bio na mesma aba continua contando para o anúncio, coerente com a UTM gravada.
+const SRC_KEY = 'ep_src';
 function leadSrc(){
   try{
-    const s = (new URLSearchParams(location.search).get('src')||'').trim().toLowerCase();
-    return /^[a-z0-9_-]{1,20}$/.test(s) ? s : null;
+    const re = /^[a-z0-9_-]{1,20}$/;
+    let g = null; try{ g = sessionStorage.getItem(SRC_KEY); }catch(_){}
+    if (g === null) {
+      const s = (new URLSearchParams(location.search).get('src')||'').trim().toLowerCase();
+      g = re.test(s) ? s : '';
+      try{ sessionStorage.setItem(SRC_KEY, g); }catch(_){}
+    }
+    g = String(g||'').trim().toLowerCase();
+    return re.test(g) ? g : null;
   }catch(e){ return null; }
 }
+// Grava já no carregamento (não só no envio): é aqui que a URL ainda traz o src.
+leadSrc();
 
 const DONOS = ['Thiago', 'Diego'];
 // O rodízio vem junto com a agenda: era uma segunda leitura do banco só pra
