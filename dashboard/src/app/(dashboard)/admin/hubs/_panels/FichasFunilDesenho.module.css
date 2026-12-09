@@ -1,0 +1,36 @@
+/* O funil do período no formato do UTMify: faixas centralizadas, texto branco dentro. */
+.caixa { margin-top: 14px; padding: 18px 16px 16px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; }
+.titulo { margin: 0 0 12px; font-size: 16px; font-weight: 800; color: var(--color-text); }
+.funil { list-style: none; margin: 0 auto; padding: 0; max-width: 720px; }
+.passo { display: flex; flex-direction: column; align-items: center; }
+.faixa {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 64px; padding: 8px 10px; color: #fff; text-align: center; box-sizing: border-box;
+}
+.faixa b { font-size: 24px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; }
+.faixa span { font-size: 12.5px; font-weight: 600; opacity: 0.92; white-space: nowrap; }
+.taxa { margin: 0; padding: 4px 0; font-size: 13px; font-weight: 800; color: var(--fi); }
+.taxa span { font-weight: 400; color: var(--color-text-muted); }
+.taxa .perda { font-weight: 600; }
+.taxa .dica { font-size: 12px; }
+.pior, .pior span, .pior .perda { color: var(--ambar); }
+.osso { background: var(--color-surface-2); color: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  .osso { animation: fiOsso 1.2s ease-in-out infinite alternate; }
+  @keyframes fiOsso { from { opacity: 1; } to { opacity: 0.55; } }
+}
+.total { max-width: 720px; margin: 14px auto 0; padding: 10px 14px; border-radius: 10px; background: var(--verde-suave); text-align: center; }
+.total p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 8px; margin: 0; color: var(--verde); font-size: 14px; font-weight: 700; }
+.total b { font-size: 20px; font-weight: 800; }
+.total span { font-size: 12.5px; font-weight: 500; color: var(--color-text-muted); }
+.total small { display: block; margin-top: 2px; font-size: 12px; color: var(--color-text-muted); }
+.saida { max-width: 720px; margin: 10px auto 0; text-align: center; font-size: 13px; color: var(--ambar); }
+.saida b { font-weight: 800; }
+.nota { max-width: 720px; margin: 6px auto 0; text-align: center; font-size: 12.5px; color: var(--color-text-muted); }
+
+@media (max-width: 760px) {
+  .caixa { padding: 16px 12px 14px; }
+  .faixa { min-height: 58px; padding: 6px 6px; }
+  .faixa b { font-size: 21px; }
+  .faixa span { font-size: 12px; }
+}

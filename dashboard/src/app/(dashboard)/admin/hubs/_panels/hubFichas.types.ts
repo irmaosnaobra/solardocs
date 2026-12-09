@@ -1,6 +1,6 @@
 // Tipos das 3 respostas de /admin/fichas/* (hub Produtos, Fichas na Mão), 08/12/2026. Só leitura.
 // Espelho de api/src/services/fichas/fichasTipos.ts: mudou lá, mude aqui.
-// Rotas: GET /admin/fichas/resumo?period=, GET /admin/fichas/funil?period=, GET /admin/fichas/vendas?period=&limite=
+// Rotas: GET /admin/fichas/resumo?period=, /funil?period=, /vendas?period=&limite= e /publico?period= (público dos anúncios)
 // period: hoje | ontem | 7dias | 30dias | maximo (padrão 7dias; valor inválido vira 7dias; nunca antes de 2026-12-07).
 // Dinheiro: eur é euro com IVA (o que o cliente pagou), eurSemIva é sem IVA, brl é o líquido do produtor em reais.
 
@@ -90,4 +90,45 @@ export interface VendasFichas extends CabecalhoFichas {
   /** Quantos itens o período tem no total (a lista traz só os `limite` mais recentes). */
   total: number;
   itens: VendaFichas[];
+}
+
+/** Uma linha de uma abertura do público (gênero, idade, região ou posicionamento). */
+export interface ItemPublicoFichas {
+  /** Valor cru da Meta (female, 35-44, "Lisbon District", "facebook|feed"). */
+  chave: string;
+  rotulo: string;
+  impressoes: number;
+  cliques: number;
+  checkouts: number;
+  compras: number;
+  /** Porcentagem sobre o total da abertura, 1 casa. Sempre maior que 0,1 (o resto vai para `ocultos`). */
+  pctImpressoes: number;
+  /** Null se o total de cliques (ou de compras) da abertura for 0: nunca divisão por zero. */
+  pctCliques: number | null;
+  pctCompras: number | null;
+}
+
+export interface AberturaPublicoFichas {
+  /** Ordenado por impressões, só quem tem pctImpressoes > 0,1. */
+  itens: ItemPublicoFichas[];
+  /** Quantos itens ficaram de fora por ter 0,1% ou menos das impressões. */
+  ocultos: number;
+  /** Soma das compras dos itens cortados pelo filtro de 0,1% (para o painel não esconder venda). */
+  comprasOcultas?: number;
+  /** Soma dos cliques dos itens cortados pelo filtro de 0,1%. */
+  cliquesOcultos?: number;
+}
+
+/** GET /admin/fichas/publico?period=: público dos anúncios (Meta, campanhas FNM_), mesma janela do resto. Erro: 500 { error: 'publico_indisponivel' }. */
+export interface FichasPublico {
+  periodo: PeriodoFichas;
+  desde: string;
+  ate: string;
+  atualizadoEm: string;
+  /** Total da conta no período (soma das linhas de gênero). gasto em reais. */
+  total: { impressoes: number; cliques: number; checkouts: number; compras: number; gasto: number };
+  genero: AberturaPublicoFichas;
+  idade: AberturaPublicoFichas;
+  regiao: AberturaPublicoFichas;
+  posicionamento: AberturaPublicoFichas;
 }

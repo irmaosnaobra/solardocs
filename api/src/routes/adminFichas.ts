@@ -5,14 +5,15 @@
 // ───────────────────────────────────────────────────────────────────────────
 import { Router, Request, Response } from 'express';
 import { logger } from '../utils/logger';
+import { lerPublicoFichas } from '../services/fichas/fichasPublico';
 import { lerFunilFichas, lerResumoFichas, lerVendasFichas, limiteValido } from '../services/fichas/fichasPainel';
 
 const router = Router();
 
 // O detalhe do erro vai para o log; quem chama só recebe uma mensagem genérica.
-function falhou(res: Response, rota: string, err: unknown): void {
+function falhou(res: Response, rota: string, err: unknown, codigo = 'fichas_indisponivel'): void {
   logger.error('admin-fichas', `falha em /admin/fichas/${rota}`, err);
-  res.status(500).json({ error: 'fichas_indisponivel' });
+  res.status(500).json({ error: codigo });
 }
 
 router.get('/resumo', async (req: Request, res: Response): Promise<void> => {
@@ -34,6 +35,14 @@ router.get('/vendas', async (req: Request, res: Response): Promise<void> => {
     res.set('Cache-Control', 'no-store');
     res.json(await lerVendasFichas(String(req.query.period || '7dias'), limiteValido(req.query.limite)));
   } catch (err) { falhou(res, 'vendas', err); }
+});
+
+// O público dos anúncios (gênero, idade, região, posicionamento), direto da Meta. Token sem acesso ou Meta fora: 500 genérico.
+router.get('/publico', async (req: Request, res: Response): Promise<void> => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json(await lerPublicoFichas(String(req.query.period || '7dias')));
+  } catch (err) { falhou(res, 'publico', err, 'publico_indisponivel'); }
 });
 
 export default router;

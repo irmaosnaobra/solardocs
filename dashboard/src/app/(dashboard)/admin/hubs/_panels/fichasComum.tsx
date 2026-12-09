@@ -15,7 +15,9 @@ import type { CabecalhoFichas, StatusItemFichas } from './hubFichas.types';
 export const COR_BARRA = '#1E3A5F';
 
 /** Período, Atualizar, de quando a quando e os avisos (carregando, erro, conta cortada). */
-export function Topo({ cab, carregando, erro, oque }: { cab: CabecalhoFichas | null; carregando: boolean; erro: string; oque: string }) {
+type Cab = Omit<CabecalhoFichas, 'truncado'> & { truncado?: boolean };
+/** `erroTitulo` troca o "Não consegui ler…" por uma frase própria da sub-aba. */
+export function Topo({ cab, carregando, erro, oque, erroTitulo }: { cab: Cab | null; carregando: boolean; erro: string; oque: string; erroTitulo?: string }) {
   const { periodo, trocarPeriodo, atualizar } = usePeriodoFichas();
   return (
     <>
@@ -39,7 +41,7 @@ export function Topo({ cab, carregando, erro, oque }: { cab: CabecalhoFichas | n
 
       {erro && (
         <div className={`${s.aviso} ${s.avisoRuim}`} role="alert">
-          <strong>Não consegui ler {oque}.</strong>
+          <strong>{erroTitulo ?? `Não consegui ler ${oque}.`}</strong>
           <span>{erro}</span>
         </div>
       )}

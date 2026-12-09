@@ -1,0 +1,63 @@
+/* ───────────────────────────────────────────────────────────────────────────
+   Sub-aba Público do Fichas na Mão. Mora dentro de .raiz do FichasPanel.module.css,
+   que define --fi (tinta), --fi-suave, --fi-meio e --verde.
+   ─────────────────────────────────────────────────────────────────────────── */
+.faixa { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; padding: 8px 14px; border-radius: 10px; background: var(--fi-suave); color: var(--fi); font-size: 13px; }
+.verde { color: var(--verde); font-weight: 700; }
+.mudo { color: var(--color-text-muted); }
+
+/* ── síntese ──────────────────────────── */
+.sintese { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); font-size: 13px; color: var(--color-text-muted); }
+.sintese > p { margin: 0 0 10px; }
+.sintese b { color: var(--color-text); font-weight: 800; }
+.sinteseLista { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.sinteseLista > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 12px; align-items: baseline; }
+.sinteseLista dt { font-size: 12px; font-weight: 800; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.sinteseLista dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; color: var(--color-text); }
+.sinteseLista dd.verde b { color: var(--verde); }
+
+/* ── blocos: uma coluna na ordem do DOM; no computador, duas colunas que não se esperam ──
+   Gênero (linha 1) e Onde (linhas 2-3) à esquerda; Idade (linhas 1-2) e Região (linha 3) à direita.
+   A linha 2 só cresce o que a Idade passa do Gênero, então cada coluna fica colada. */
+.grade { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.grade > .bloco { margin-top: 0; }
+.bloco { min-width: 0; }
+@media (min-width: 901px) {
+  .grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; align-items: start; }
+  .area_genero { grid-area: 1 / 1 / 2 / 2; }
+  .area_idade { grid-area: 1 / 2 / 3 / 3; }
+  .area_posicionamento { grid-area: 2 / 1 / 4 / 2; }
+  .area_regiao { grid-area: 3 / 2 / 4 / 3; }
+}
+
+.cabeca { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 12px; }
+.legenda { font-size: 11.5px; color: var(--color-text-muted); }
+
+.lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.item { padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.item:first-child { padding-top: 0; }
+.item:last-child { border-bottom: none; padding-bottom: 0; }
+.linha { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.rotulo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: 14px; font-weight: 700; color: var(--color-text); }
+.valor { white-space: nowrap; font-size: 22px; font-weight: 800; line-height: 1.15; color: var(--fi); letter-spacing: -0.01em; }
+
+/* Todas as barras na mesma cor: quem compra mais é marcado pelo selo e pelo verde. */
+.trilho { height: 10px; margin-top: 6px; border-radius: 999px; background: var(--color-surface-2); overflow: hidden; }
+.trilho span { display: block; height: 100%; border-radius: inherit; background: var(--fi-meio); }
+
+.sub { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 5px; font-size: 12.5px; color: var(--color-text-muted); }
+.selo { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--verde-suave); color: var(--verde); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.ocultos { margin: 10px 0 0; font-size: 12.5px; color: var(--color-text-dim); }
+.verTodas { display: none; }
+
+@media (max-width: 760px) {
+  .valor { font-size: 20px; }
+  .sinteseLista > div { grid-template-columns: minmax(0, 1fr); }
+  .extra { display: none; }
+  .verTodas {
+    display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin-top: 10px;
+    border: 1px solid var(--fi-meio); border-radius: 10px; background: var(--color-surface); color: var(--fi);
+    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .verTodas:hover { background: var(--fi-suave); }
+}
