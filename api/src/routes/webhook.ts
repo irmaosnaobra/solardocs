@@ -8,6 +8,7 @@ import { EQUIPE } from './ioEletroposto';
 import { transcribeAudio, downloadImageAsAnthropicSource } from '../utils/mediaProcessor';
 import { sendWhatsApp } from '../services/agents/zapiClient';
 import { kiwifyWebhook } from '../controllers/limpaproController';
+import { hotmartGabaritoWebhook } from '../controllers/hotmartGabaritoController';
 import { handleBiaInbound, ehLeadRecuperacao, marcarTakeoverBia } from '../services/agents/whatsapp/biaInboundService';
 import { ehGatilhoSolarDoc, vendedoraJaAtende } from '../services/agents/whatsapp/whatsappAgentService';
 import { encaminharMidiaAoConsultor, MidiaLead } from '../services/io/encaminharMidiaConsultor';
@@ -43,6 +44,9 @@ router.get('/kiwify', (_req: Request, res: Response): void => {
   res.json({ status: 'webhook kiwify online', ts: new Date().toISOString() });
 });
 router.post('/kiwify', kiwifyWebhook);
+
+// Webhook da Hotmart do Gabarito Solar (grava em limpapro_events, no formato da venda Kiwify). Auth por ?k=.
+router.post('/hotmart-gabarito', hotmartGabaritoWebhook);
 
 // Extrai texto de payloads Z-API (formato antigo e novo)
 function extractText(body: any): string {

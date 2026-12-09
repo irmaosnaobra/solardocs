@@ -80,6 +80,7 @@ class Consulta implements PromiseLike<any> {
   private deslocamento = 0;
   private ordem: { col: string; asc: boolean } | null = null;
   private onConflict = '';
+  private ignoraDuplicatas = false;
   private colunas = '';
 
   constructor(private tabela: string) {}
@@ -96,7 +97,7 @@ class Consulta implements PromiseLike<any> {
   }
   insert(p: any) { this.op = 'insert'; this.payload = p; return this; }
   update(p: any) { this.op = 'update'; this.payload = p; return this; }
-  upsert(p: any, opts?: { onConflict?: string }) { this.op = 'upsert'; this.payload = p; this.onConflict = opts?.onConflict ?? ''; return this; }
+  upsert(p: any, opts?: { onConflict?: string; ignoreDuplicates?: boolean }) { this.op = 'upsert'; this.payload = p; this.onConflict = opts?.onConflict ?? ''; this.ignoraDuplicatas = opts?.ignoreDuplicates === true; return this; }
   delete() { this.op = 'delete'; return this; }
 
   // `->>` devolve TEXTO no Postgres: o falso compara como texto (número gravado no JSON casa com o filtro em string).
@@ -121,13 +122,29 @@ class Consulta implements PromiseLike<any> {
     return this;
   }
   or(expr: string) {
-    // 'key.like.a%,key.eq.b,detail->>causa.eq.x'
-    const partes = expr.split(',').map(p => {
-      const m = /^(.+?)\.(like|eq)\.(.*)$/.exec(p);
+    // 'key.like.a%,key.eq.b,detail->>causa.eq.x,status.is.null,status.in.(a,b)'
+    // A vírgula dentro de in.(...) não separa condições.
+    const pedacos: string[] = [];
+    let atual = ''; let fundo = 0;
+    for (const ch of expr) {
+      if (ch === '(') fundo++;
+      if (ch === ')') fundo--;
+      if (ch === ',' && fundo === 0) { pedacos.push(atual); atual = ''; } else atual += ch;
+    }
+    if (atual) pedacos.push(atual);
+    const partes = pedacos.map(p => {
+      // Negação e and(...) aninhado não são simulados: erro em vez de resposta errada.
+      if (/(^|\.)not\./.test(p) || /^and\(/.test(p)) throw new Error('or() do banco falso não entende: ' + p);
+      const m = /^(.+?)\.(like|eq|is|in)\.(.*)$/.exec(p);
       if (!m) throw new Error('or() do banco falso não entende: ' + p);
       return { c: m[1]!, op: m[2]!, v: m[3]! };
     });
-    this.filtros.push(r => partes.some(p => (p.op === 'like' ? casaLike(caminho(r, p.c), p.v) : String(caminho(r, p.c)) === p.v)));
+    this.filtros.push(r => partes.some(p => {
+      if (p.op === 'like') return casaLike(caminho(r, p.c), p.v);
+      if (p.op === 'is') return p.v === 'null' ? caminho(r, p.c) == null : String(caminho(r, p.c)) === p.v;
+      if (p.op === 'in') return p.v.replace(/^\(|\)$/g, '').split(',').includes(String(caminho(r, p.c)));
+      return String(caminho(r, p.c)) === p.v;
+    }));
     return this;
   }
   order(col: string, opts?: { ascending?: boolean }) { this.ordem = { col, asc: opts?.ascending !== false }; return this; }
@@ -189,7 +206,7 @@ class Consulta implements PromiseLike<any> {
       const novas = (Array.isArray(this.payload) ? this.payload : [this.payload]).map((x: Linha) => ({ ...x }));
       for (const n of novas) {
         const i = t.findIndex(r => cols.every(col => r[col] === n[col]));
-        if (i >= 0) t[i] = { ...t[i], ...n }; else t.push(n);
+        if (i >= 0) { if (!this.ignoraDuplicatas) t[i] = { ...t[i], ...n }; } else t.push(n);
       }
       return { data: this.devolve ? novas : null, error: null };
     }
