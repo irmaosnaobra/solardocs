@@ -37,6 +37,7 @@ html.io2:not(#_):not(#_) tbody tr:hover{background-color:var(--n-sf)}
 html.io2:not(#_):not(#_) .pill.tag-ep,
 html.io2:not(#_):not(#_) .pill.tag-ep-trafego{background-color:#39FF14;color:#06210A}
 html.io2:not(#_):not(#_) .pill.tag-ep-organic{background-color:#00E5A0;color:#00241A}
+html.io2:not(#_):not(#_) .pill.tag-ep-bio{background-color:#2EE6D6;color:#002B28}
 html.io2:not(#_):not(#_) .pill.tag-ep-prospec{background-color:#C6FF00;color:#1E2600}
 html.io2:not(#_):not(#_) .pill.tag-solar,
 html.io2:not(#_):not(#_) .pill.tag-solar-trafego{background-color:#FF9100;color:#2A1200}

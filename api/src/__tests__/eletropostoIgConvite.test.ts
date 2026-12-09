@@ -100,11 +100,13 @@ describe('convite pra LP do lead que veio do Instagram', () => {
     expect(updates[0]!.id).toBe(1);
   });
 
-  it('a mensagem leva a LP etiquetada de Instagram', async () => {
+  it('a mensagem leva a BIO (/io/interesse) com as UTMs da DM e sem src', async () => {
     await tick();
     const texto = enviadas[0]!.bolhas[0]!;
-    expect(texto).toContain('/io/eletroposto?utm_source=instagram');
+    expect(texto).toContain('/io/interesse?utm_source=instagram');
     expect(texto).toContain('utm_medium=dm');
+    expect(texto).not.toMatch(/\bsrc=/);
+    expect(texto).not.toContain('/io/eletroposto');
   });
 
   it('não sai de madrugada — a hora do card que virou reunião das 8h', async () => {
@@ -182,7 +184,7 @@ describe('convite pra LP do lead que veio do Instagram', () => {
     const r = await (await mod()).runEletropostoIgConviteTick({ dry: true });
     expect(r.enviados).toBe(0);
     expect(r.publico).toBe(1);
-    expect(r.previa?.[0]).toContain('/io/eletroposto');
+    expect(r.previa?.[0]).toContain('/io/interesse');
     expect(enviadas).toHaveLength(0);
     expect(updates).toHaveLength(0);
   });
