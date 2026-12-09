@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   campoDoLead, lerLead, classeDoLead, qualidadeDosLeads, resultadoDosCards, diaBRT, diasDoPeriodo,
-  montarPorDia, montarPorAnuncio, montarResultadoPorAnuncio, idsDosAnuncios, respostaDoPainel, acrescentarSoGasto, SEM_ANUNCIO,
+  montarPorDia, contaComoAgendadoDeTrafego, montarPorAnuncio, montarResultadoPorAnuncio, idsDosAnuncios, respostaDoPainel, acrescentarSoGasto, SEM_ANUNCIO,
   type LeadLido, type CardQuiz, type PainelQuizSolar, type LinhaAnuncio,
 } from '../services/io/painelQuizSolarPuro';
 import { montarFunil, CONFIG_SOLAR, type EventoQuiz } from '../services/io/quizFunil';
@@ -179,7 +179,7 @@ describe('o corte do gasto', () => {
   const painel = (): PainelQuizSolar => ({
     periodo: '7dias', desde: '2026-10-03T15:00:00.000Z', ate: null,
     funil: montarFunil([], [], { config: CONFIG_SOLAR }),
-    leads: qualidadeDosLeads([]), resultado: resultadoDosCards([]), porDia: [],
+    leads: qualidadeDosLeads([]), resultado: resultadoDosCards([]), agendadosTrafego: 0, porDia: [],
     porAnuncio: [{ id: A, nome: 'x', situacao: 'ACTIVE', leads: 1, agendados: 1, notaMedia: 60, quentes: 0, gasto: 80, custoPorAgendado: 80 }],
     resultadoPorAnuncio: [{ id: A, nome: 'x', situacao: 'ACTIVE', cards: 2, agendados: 1, naoAtendeu: 0, cancelados: 0, orcamentos: 1, fechou: 0, outros: 0, gasto: 80, custoPorCard: 40, custoPorOrcamento: 80 }],
     porConjunto: [{
@@ -368,7 +368,7 @@ describe('anúncio que gastou e não trouxe nada', () => {
   ]);
   const painel = (): PainelQuizSolar => ({
     periodo: '7dias', desde: 'x', ate: null, funil: montarFunil([], [], { config: CONFIG_SOLAR }),
-    leads: qualidadeDosLeads([]), resultado: resultadoDosCards([]), porDia: [],
+    leads: qualidadeDosLeads([]), resultado: resultadoDosCards([]), agendadosTrafego: 0, porDia: [],
     porAnuncio: acrescentarSoGasto([base], extras), resultadoPorAnuncio: [], porConjunto: [], meta_ok: true, meta_motivo: null,
   });
   it('entram depois dos que têm resultado, do maior gasto ao menor, sem repetir nem pegar gasto zero', () => {
@@ -395,7 +395,7 @@ describe('conjuntos do consultor comum: sem ranking de verba', () => {
   const lista = [cj('X', 300, 0, 0), cj('Z', 90, 2, 3), cj('Y', 10, 5, 1), cj('W', 5, 5, 1)];
   const painel = (): PainelQuizSolar => ({
     periodo: '7dias', desde: 'x', ate: null, funil: montarFunil([], [], { config: CONFIG_SOLAR }),
-    leads: qualidadeDosLeads([]), resultado: resultadoDosCards([]), porDia: [], porAnuncio: [], resultadoPorAnuncio: [], porConjunto: lista,
+    leads: qualidadeDosLeads([]), resultado: resultadoDosCards([]), agendadosTrafego: 0, porDia: [], porAnuncio: [], resultadoPorAnuncio: [], porConjunto: lista,
     meta_ok: true, meta_motivo: null,
   });
   it('sócio: a lista como veio, inclusive o conjunto que só tem gasto', () => {
@@ -471,7 +471,7 @@ describe('resultado por anúncio (o que os cards de cada anúncio viraram)', () 
   it('o corte do consultor tira gasto e os dois custos, e mantém as contagens; o sócio recebe tudo', () => {
     const p: PainelQuizSolar = {
       periodo: '7dias', desde: 'x', ate: null, funil: montarFunil([], [], { config: CONFIG_SOLAR }),
-      leads: qualidadeDosLeads([]), resultado: resultadoDosCards([]), porDia: [], porAnuncio: [],
+      leads: qualidadeDosLeads([]), resultado: resultadoDosCards([]), agendadosTrafego: 0, porDia: [], porAnuncio: [],
       resultadoPorAnuncio: montarResultadoPorAnuncio(cards, meta, true), porConjunto: [], meta_ok: true, meta_motivo: null,
     };
     const socio = respostaDoPainel(p, true);
@@ -481,5 +481,24 @@ describe('resultado por anúncio (o que os cards de cada anúncio viraram)', () 
     expect(c.resultadoPorAnuncio[0]).toMatchObject({ id: A, cards: 6, orcamentos: 4 });
     expect(JSON.stringify(c.resultadoPorAnuncio)).not.toMatch(/gasto|custo/);
     expect(p.resultadoPorAnuncio[0].gasto).toBe(100);   // a cópia do cache segue inteira
+  });
+});
+
+describe('agendado do tráfego (custo por agendamento)', () => {
+  const comSrc = (status: string, src: string | null): CardQuiz => ({ ...card(status), src });
+  it('conta o card do anúncio (sem src ou src desconhecido) e deixa de fora bio, dm, ig e as outras orgânicas', () => {
+    expect(contaComoAgendadoDeTrafego(comSrc('agendado', null))).toBe(true);
+    expect(contaComoAgendadoDeTrafego(comSrc('agendado', ''))).toBe(true);
+    expect(contaComoAgendadoDeTrafego(comSrc('agendado', 'fb'))).toBe(true);
+    expect(contaComoAgendadoDeTrafego(card('agendado'))).toBe(true);   // card antigo, sem a coluna src
+    for (const s of ['bio', 'BIO', 'dm', 'ig', 'instagram', 'organic', 'organico']) {
+      expect(contaComoAgendadoDeTrafego(comSrc('agendado', s))).toBe(false);
+    }
+  });
+  it('cancelado não conta nem do anúncio; e o resultado geral segue contando todo o quiz', () => {
+    expect(contaComoAgendadoDeTrafego(comSrc('cancelado', null))).toBe(false);
+    const cards = [comSrc('agendado', null), comSrc('agendado', 'bio'), comSrc('fechou', 'dm'), comSrc('cancelado', null)];
+    expect(resultadoDosCards(cards).agendados).toBe(3);
+    expect(cards.filter(contaComoAgendadoDeTrafego)).toHaveLength(1);
   });
 });

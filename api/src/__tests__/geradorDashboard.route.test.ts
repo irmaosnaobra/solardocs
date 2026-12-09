@@ -82,6 +82,7 @@ vi.mock('../services/io/painelQuizSolar', async (orig) => {
       return {
         periodo: '30dias', desde: '', ate: null,
         resultado: { agendados: 15, orcamentos: 0, vendidos: 0, semInteresse: 0, naoAtendeu: 0, emAberto: 15 },
+        agendadosTrafego: 15,
         porAnuncio: [{ id: 'a', gasto: 900 }, { id: 'b', gasto: 60 }],
         meta_ok: !h.metaFora, meta_motivo: h.metaFora ? 'Meta 500 com detalhe interno' : null,
       };

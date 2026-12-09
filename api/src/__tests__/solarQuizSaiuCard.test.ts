@@ -56,6 +56,7 @@ import { limparRespostas, limparRespostasExtra, quandoDoAgora } from '../service
 import { TEL_AVISO } from '../services/io/solarEquipe';
 import { quandoDoCardTexto, avisoSaiuSemMarcar } from '../services/io/solarQuizTextos';
 import { ehCardMudo, ehCardSaiu, caminhoDaFicha } from '../services/agenda/solarRota';
+import { etiquetaDeLead } from '../services/agenda/origemEtiqueta';
 
 const app = express();
 app.set('trust proxy', true);
@@ -78,7 +79,7 @@ const LEAD = 'quiz_3491112222';
 const TEL = '5534991112222';
 
 function semearLead(id: string, p: {
-  tel?: string; atividade: number; resp?: Record<string, unknown>; agendado?: number | null; caminho?: string; pontos?: string; form?: string; nome?: string;
+  tel?: string; atividade: number; resp?: Record<string, unknown>; agendado?: number | null; caminho?: string; pontos?: string; form?: string; nome?: string; src?: string;
 }) {
   const resp = p.resp ?? RESP_BOA;
   h.ger.tabela('leads_meta').push({
@@ -86,6 +87,7 @@ function semearLead(id: string, p: {
     form_id: p.form ?? 'quiz_solar', created_time: new Date(p.atividade).toISOString(),
     field_data: [{ name: 'Pontos', values: [p.pontos ?? '80'] }, { name: 'Caminho', values: [p.caminho ?? 'ligacao'] },
       { name: 'utm_source', values: ['meta'] }, { name: 'utm_campaign', values: ['quiz-1'] },
+      ...(p.src !== undefined ? [{ name: 'src', values: [p.src] }] : []),
       ...camposDeRecuperacao(limparRespostas(resp), limparRespostasExtra(resp), p.atividade)],
   });
 }
@@ -940,5 +942,36 @@ describe('os textos com o horário do card', () => {
   it('as vagas do solar para o lead novo seguem a grade :00/:30 (a mesma que o tick usa)', async () => {
     const v = await vagasSolar({ dono: 'Nilce', caminho: 'ligacao', n: 3, agora: SEXTA_14H + 11 * MIN, faixa: 'novo' });
     expect((v ?? []).map(hhmmBRT)).toEqual(['15:00', '15:30', '16:00']);
+  });
+});
+
+// ── o canal (src) do card SAIU SEM MARCAR (09/12/2026): quem veio da bio não vira "Solar Tráfego" só porque saiu sem marcar ──────────────
+describe('o card SAIU SEM MARCAR leva o src do rascunho', () => {
+  it('rascunho com src=bio: o card nasce com src=bio (etiqueta "Solar Bio"), e as UTMs continuam', async () => {
+    semearLead(LEAD, { atividade: SEXTA_14H, src: 'bio' });
+    await tick(SEXTA_14H + 11 * MIN);
+    expect(cartoes()).toHaveLength(1);
+    expect(cartoes()[0]).toMatchObject({ created_by: 'lp_solar', src: 'bio', utm_source: 'meta' });
+    expect(etiquetaDeLead(cartoes()[0].created_by, cartoes()[0].src, new Set())).toBe('Solar Bio');
+  });
+  it('rascunho sem src (anúncio) ou com src inválido: o card nasce sem src e segue "Solar Tráfego"', async () => {
+    semearLead(LEAD, { atividade: SEXTA_14H });
+    semearLead('quiz_3491112223', { tel: '5534991112223', atividade: SEXTA_14H, src: '<script>' });
+    await tick(SEXTA_14H + 11 * MIN);
+    expect(cartoes()).toHaveLength(2);
+    for (const c of cartoes()) {
+      expect(c.src ?? null).toBeNull();
+      expect(etiquetaDeLead(c.created_by, c.src ?? null, new Set())).toBe('Solar Tráfego');
+    }
+  });
+  it('POST /quiz grava o src validado no rascunho (e o ignora se for lixo)', async () => {
+    const r = await request(app).post('/io/solar/quiz').send({ ...RESP_BODY, src: 'BIO', utm_source: 'bio' });
+    expect(r.status).toBe(200);
+    const campos = (lead().field_data as Array<{ name: string; values: string[] }>);
+    expect(campos.find(c => c.name === 'src')?.values).toEqual(['bio']);
+    expect(campos.find(c => c.name === 'utm_source')?.values).toEqual(['bio']);
+    h.ger = new BancoFalso();
+    await request(app).post('/io/solar/quiz').send({ ...RESP_BODY, src: '<x>' });
+    expect((lead().field_data as Array<{ name: string }>).some(c => c.name === 'src')).toBe(false);
   });
 });

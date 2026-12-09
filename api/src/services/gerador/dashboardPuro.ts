@@ -369,10 +369,11 @@ const centavos = (n: number) => Math.round(n * 100) / 100;
 export function resumirTrafego(painel: PainelQuizSolar | null): TrafegoResumo {
   const rotulo = 'Últimos 30 dias';
   if (!painel || !painel.meta_ok) {
-    return { rotulo, meta_ok: false, ...(painel ? { agendados: painel.resultado.agendados } : {}) };
+    return { rotulo, meta_ok: false, ...(painel ? { agendados: painel.agendadosTrafego } : {}) };
   }
   const gasto = centavos(painel.porAnuncio.reduce((s, a) => s + (a.gasto || 0), 0));
-  const agendados = painel.resultado.agendados;
+  // Só o agendado que o anúncio trouxe divide o gasto: card da bio, da DM ou do Instagram não custou nada de Meta (09/12/2026).
+  const agendados = painel.agendadosTrafego;
   // Sem gasto não existe custo por agendamento: R$ 0,00 por horário seria mentira.
   return { rotulo, gasto, agendados, custoPorAgendado: agendados > 0 && gasto > 0 ? centavos(gasto / agendados) : null, meta_ok: true };
 }

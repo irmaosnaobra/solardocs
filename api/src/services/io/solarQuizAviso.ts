@@ -670,11 +670,14 @@ async function cards(agora: number, r: ResultadoTick): Promise<void> {
       }
       const utm: Record<string, string> = {};
       for (const k of UTMS) { const v = campoDe(row.field_data, k).trim().slice(0, 200); if (v) utm[k] = v; }
+      // O canal (src: bio, dm, ig...) que o /quiz gravou no rascunho: sem ele o card SAIU virava "Solar Tráfego" mesmo vindo da bio.
+      const srcBruto = campoDe(row.field_data, 'src').trim().toLowerCase();
+      const src = /^[a-z0-9_-]{1,20}$/.test(srcBruto) ? srcBruto : null;
       // O dono do card SAIU (23/11/2026): o que o /quiz gravou no rascunho; sem ele, a divisão por conta de luz. Nunca a Nilce por padrão.
       const donoDoCard = await donoDoCardSaiu(hid);
       const ficha = {
         dono: donoDoCard, nome: hid.nome, tel: hid.tel, cidade: String(row.cidade ?? '') || null, observacao: observacaoDoCardSaiu(hid, modo === 'mudo', donoDoCard),
-        utm, createdBy: teste ? 'lp_solar_teste' as const : 'lp_solar' as const,
+        utm, src, createdBy: teste ? 'lp_solar_teste' as const : 'lp_solar' as const,
       };
       const dentroDaJanela = agora <= vence + ABANDONO_VALE_ATE_MS;
       let card: CardGravado | null = null;

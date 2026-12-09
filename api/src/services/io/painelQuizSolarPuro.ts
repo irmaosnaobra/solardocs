@@ -14,6 +14,7 @@
 import type { FunilQuiz, EventoQuiz, LinhaConjunto, VisitaQuiz } from './quizFunil';
 import { ehVisitaDaLpSolar } from './quizFunil';
 import type { MetaAnuncio } from './metaConjuntos';
+import { srcEhTrafego } from '../agenda/origemEtiqueta';
 
 /** Nota a partir da qual o painel chama o lead de quente (o rótulo QUENTE do quiz). O LeadQuente do Meta sai desde 70 (PONTOS_QUIZ_BOM). */
 export const NOTA_QUENTE = 80;
@@ -24,7 +25,7 @@ export const PORTAS = ['vistoria', 'video', 'ligacao', 'curioso'] as const;
 const MAX_DIAS = 31;
 
 export interface LeadBruto { lead_id?: string | null; created_time?: string | null; field_data: unknown }
-export interface CardQuiz { utm_term: string | null; utm_content?: string | null; status: string | null; created_at?: string | null }
+export interface CardQuiz { utm_term: string | null; utm_content?: string | null; status: string | null; created_at?: string | null; src?: string | null }
 export type VisitaComData = VisitaQuiz & { created_at?: string | null };
 
 // ── Leads ────────────────────────────────────────────────────────────────────
@@ -92,6 +93,10 @@ export function qualidadeDosLeads(leads: LeadLido[]): QualidadeDosLeads {
 
 /** Cancelado não é horário marcado: sai de tudo, inclusive de "agendados". */
 export const contaComoAgendado = (c: CardQuiz) => String(c.status || '') !== 'cancelado';
+
+/** Agendado que o ANÚNCIO trouxe (09/12/2026): fora o cancelado, fora o card de canal orgânico (bio, dm, ig...), que entra no quiz sem gastar
+ *  nada. É o divisor do custo por agendamento do tráfego; `resultado.agendados` segue contando todo o quiz. */
+export const contaComoAgendadoDeTrafego = (c: CardQuiz) => contaComoAgendado(c) && srcEhTrafego(c.src);
 
 export interface ResultadoDosCards {
   agendados: number; orcamentos: number; vendidos: number;
@@ -342,6 +347,8 @@ export interface PainelQuizSolar {
   funil: FunilQuiz;
   leads: QualidadeDosLeads;
   resultado: ResultadoDosCards;
+  /** Dos `resultado.agendados`, os que vieram do anúncio (sem bio, dm, ig...): o divisor do custo por agendamento do tráfego. */
+  agendadosTrafego: number;
   porDia: DiaDoQuiz[];
   porAnuncio: LinhaAnuncio[];
   /** Chave acrescentada em 03/11/2026: o que os cards de cada anúncio viraram. */

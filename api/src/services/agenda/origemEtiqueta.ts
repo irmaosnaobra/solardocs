@@ -105,11 +105,19 @@ const MAPA: Record<string, string> = {
 // Valores de ?src que marcam canal ORGÂNICO (veio da automação do IG). Quando o
 // MESMO intake serve tráfego e organic (ex.: a LP do eletroposto recebe anúncio
 // E o link da automação), o ?src=ig separa: sem src = tráfego; com src=ig = organic.
-const SRC_ORGANIC = new Set(['ig', 'instagram', 'organico', 'organic', 'dm']);
+export const SRC_ORGANIC = new Set(['ig', 'instagram', 'organico', 'organic', 'dm']);
 // Link fixo da bio (/io/interesse, 09/12/2026): o botão Eletroposto leva à LP com src=bio. No
 // eletroposto ganha etiqueta própria ("EP Bio"), para medir a bio separada do tráfego e do resto
-// do orgânico. No solar, src=bio é orgânico como o ig ("Solar Organic").
-const SRC_BIO = 'bio';
+// do orgânico. No solar, a bio também aponta para o quiz do tráfego (lp_solar) e o card dele com src=bio
+// ganha "Solar Bio"; as outras origens de solar (lead-meta, manychat...) seguem "Solar Organic".
+export const SRC_BIO = 'bio';
+
+/** O card veio do anúncio (tráfego pago)? Não vem se o src é de canal orgânico (ig, dm...) nem da bio. Vazio ou desconhecido = tráfego,
+ *  a mesma regra de `etiquetaDeLead`. Serve às contas de custo por agendamento, que dividem o gasto do Meta só pelo que o anúncio trouxe. */
+export function srcEhTrafego(src: unknown): boolean {
+  const s = norm(src);
+  return !SRC_ORGANIC.has(s) && s !== SRC_BIO;
+}
 
 function titleCase(s: string): string {
   return s
@@ -143,6 +151,7 @@ export function etiquetaDeLead(
   // que serve os dois canais). Roda antes do mapa fixo de propósito.
   if (SRC_ORGANIC.has(s) || s === SRC_BIO) {
     if (cb.includes('eletroposto') || cb.startsWith('ep')) return s === SRC_BIO ? 'EP Bio' : 'EP Organic';
+    if (s === SRC_BIO && cb.startsWith('lp_solar')) return 'Solar Bio';
     if (cb.includes('solar') || cb === 'lead-meta' || cb === 'manychat') return 'Solar Organic';
   }
 
@@ -161,6 +170,7 @@ export const ETIQUETAS_ORDEM: string[] = [
   // É a mesma leitura das cores: cada produto é uma família, cada canal um tom.
   'Solar Tráfego',
   'Solar Organic',
+  'Solar Bio',
   'Solar Prospec',
   'EP Tráfego',
   'EP Organic',

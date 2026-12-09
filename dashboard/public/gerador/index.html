@@ -2593,6 +2593,7 @@ html:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .epo-campo.falta select{bor
 .crm-card-tag.tag-solar,
 .crm-card-tag.tag-solar-trafego{background:#FF9100;color:#2A1200;box-shadow:0 0 8px rgba(255,145,0,.5)}
 .crm-card-tag.tag-solar-organic{background:#FFD000;color:#2A2200;box-shadow:0 0 8px rgba(255,208,0,.5)}
+.crm-card-tag.tag-solar-bio{background:#FDBA74;color:#2A1500;box-shadow:0 0 8px rgba(253,186,116,.5)}
 .crm-card-tag.tag-solar-prospec{background:#FF5E3A;color:#2A0C00;box-shadow:0 0 8px rgba(255,94,58,.5)}
 .crm-card-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:1px}
 .crm-card-val{font-size:14px;font-weight:800;color:#6EE7B7}
@@ -33546,7 +33547,7 @@ const pqLeg = itens => '<div class="pq-leg">' + itens.map(([cor, nome]) => '<spa
 function pqConteudo(d) {
   const e = escapeHtml;
   const f = d.funil || {}, l = d.leads || {}, r = d.resultado || {};
-  const visitas = pqNum(f.visitas), ag = pqNum(r.agendados);
+  const visitas = pqNum(f.visitas), ag = pqNum(r.agendados), agTr = pqNum(d.agendadosTrafego ?? r.agendados);
   if (!(visitas > 0 || pqNum(f.abriram) > 0 || pqNum(l.total) > 0 || ag > 0)) {
     return '<div class="card ql-vazio"><b>O quiz ainda não teve visitas neste período.</b>Escolha um período maior para ver o movimento.</div>';
   }
@@ -33568,7 +33569,8 @@ function pqConteudo(d) {
     const temGasto = d.meta_ok !== false && anuncios.some(a => typeof a.gasto === 'number');
     const gasto = anuncios.reduce((s, a) => s + (typeof a.gasto === 'number' ? a.gasto : 0), 0);
     tiles += pqStat(temGasto ? e(pqReais(gasto)) : 'Sem dado', 'Gasto no período', temGasto ? '' : 'a Meta não respondeu')
-      + pqStat(!temGasto ? 'Sem dado' : (ag > 0 ? e(pqReais(gasto / ag)) : 'Sem agendamento'), 'Custo por agendamento', temGasto && ag > 0 ? 'gasto ÷ agendaram' : '');
+      // Custo do anúncio divide só pelos agendados do tráfego: bio e DM (src orgânico) não entram (09/12/2026).
+      + pqStat(!temGasto ? 'Sem dado' : (agTr > 0 ? e(pqReais(gasto / agTr)) : 'Sem agendamento'), 'Custo por agendamento', temGasto && agTr > 0 ? 'gasto ÷ agendaram pelo anúncio' : '');
   }
   let html = '<div class="pq-stats' + (socio ? ' n4' : '') + '">' + tiles + '</div>';
 
