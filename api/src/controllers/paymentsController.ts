@@ -67,7 +67,7 @@ const PLAN_MAP: Record<string, { priceId: string; plano: string; limite: number;
     // ato (o checkout volta payment_status='paid', a sub nasce 'active' e o
     // webhook já grava a venda como paga em vez de 'trialing').
     trialDias: 0,
-    descricao: '📄 Documentos ilimitados  •  Todos os 8 documentos com a sua marca  •  Histórico permanente  •  Calculadora e inventário  •  Garantia de 7 dias',
+    descricao: 'Documentos ilimitados, histórico salvo e os 8 tipos de documento. Garantia de 7 dias.',
   },
   // Removido em 30/07/2026: 'vip_curso' era o VIP da campanha "o curso entra
   // junto", com cobrança imediata como contrapartida. Assinatura não libera mais
