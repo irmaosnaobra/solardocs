@@ -19,7 +19,8 @@ import { FILTRO_NAO_OCUPA } from '../services/agenda/salaDeEspera';
 import { ocupacoesSolar } from '../services/agenda/solarOcupacao';
 import { lerPaginado } from '../utils/lerPaginado';
 import { geocodificarLote, ItemGeo } from '../services/io/eletropostoGeo';
-import { geoLimiter, funilEletropostoLimiter } from '../middleware/rateLimiter';
+import { geoLimiter, funilEletropostoLimiter, rascunhoEletropostoLimiter } from '../middleware/rateLimiter';
+import { sanearRascunho, guardarRascunho, encerrarSaiuEletroposto } from '../services/io/eletropostoSaiuRascunho';
 import { enviarQuizMeta, navegadorDe, eventIdDe, capitalMinimo, CAPITAL_QUENTE, idDoTelefone } from '../utils/capiQuiz';
 import { registrarSchedulePagina } from '../services/meta/capiPagina';
 // O rodízio e o gravador do card saíram daqui para um serviço (10/10/2026): a
@@ -389,6 +390,24 @@ router.get('/funil', funilEletropostoLimiter, async (req: Request, res: Response
   }
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// RASCUNHO DO QUIZ (09/12/2026): a página manda UMA vez, quando a pessoa passa do passo do WhatsApp (e de novo só se o telefone mudar).
+// Só guarda (system_state `ep_rascunho:<DDD+8>`) e responde 204: não cria card e não envia nada. Quem vira card MUDO é o tick
+// `ep_saiu` (eletropostoSaiu.ts), 20 min depois, se a pessoa não concluiu (/agendar, /nota1, /parceria apagam o rascunho).
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/rascunho', rascunhoEletropostoLimiter, async (req: Request, res: Response): Promise<void> => {
+  const dados = sanearRascunho(req.body);
+  if (!dados) { res.status(400).json({ error: 'dados invalidos' }); return; }
+  try {
+    await guardarRascunho(dados);
+  } catch (err) {
+    logger.error('io-eletroposto-rascunho', 'falha guardando o rascunho', String((err as { code?: string } | null)?.code ?? ''));
+    res.status(500).json({ ok: false, error: 'nao consegui gravar' });
+    return;
+  }
+  res.status(204).end();
+});
+
 router.post('/nota1', async (req: Request, res: Response): Promise<void> => {
   const b = req.body || {};
   const nome = String(b.nome || '').trim();
@@ -477,8 +496,9 @@ router.post('/nota1', async (req: Request, res: Response): Promise<void> => {
       logger.error('io-eletroposto-nota1', `recado de sem horario falhou (${telefone})`, err);
     }
   }
-  // Terminou o quiz: os toques de cadastro da DM do Instagram (se veio de lá, `ig_ref`) deixam de sair. Nunca lança.
-  await cancelarToquesPorRef(b.ig_ref);
+  // Terminou o quiz: os toques de cadastro da DM (`ig_ref`) deixam de sair, e sai o rascunho do "saiu sem marcar" e o card dele.
+  // ANTES do res.json (a Vercel corta o que roda depois); as duas nunca lançam.
+  await Promise.all([cancelarToquesPorRef(b.ig_ref), encerrarSaiuEletroposto(telefone)]);
   // `aviso` só existe com `sem_horario`: a LP só diz "a equipe vai te chamar" se for
   // 'enviado' ou 'ja_avisado'.
   res.json({ ok: true, id, convite: false, ...(aviso ? { aviso } : {}) });
@@ -925,6 +945,8 @@ router.post('/agendar', async (req: Request, res: Response): Promise<void> => {
       // A etiqueta do tipo, em paralelo e antes da resposta (a Vercel corta o que
       // roda depois dela). Esta promessa nunca rejeita.
       etiquetarCardDaLp(gravado.id, b.tipo),
+      // Marcou: apaga o rascunho do "saiu sem marcar" e cancela o card SAIU que já tivesse nascido (nunca rejeita).
+      encerrarSaiuEletroposto(tel),
       // Linha de dedup do Schedule (29/10/2026): o navegador disparou o fbq mesmo sem event_id. EM PARALELO com a API, teto de 800 ms.
       // Ficha de teste não grava linha (30/10/2026).
       registrarSchedulePagina({ cardId: gravado.id, telefone: tel, nome, semEventId: !eventId, teste }, 'io-eletroposto-agendar'),
@@ -1431,7 +1453,8 @@ router.post('/parceria', async (req: Request, res: Response): Promise<void> => {
     }, 'io-eletroposto-parceria');
   }
 
-  await cancelarToquesPorRef(b.ig_ref);   // cadastro feito: os toques da DM do Instagram (`ig_ref`) deixam de sair
+  // Cadastrou (investidor, ponto, integrador ou arrendamento): param os toques da DM (`ig_ref`) e sai o "saiu sem marcar" (nunca lançam).
+  await Promise.all([cancelarToquesPorRef(b.ig_ref), encerrarSaiuEletroposto(telefone)]);
   res.json({ ok: true });
 
   (async () => {

@@ -2302,6 +2302,58 @@ async function agendarNaApi(body){
   return j;
 }
 
+// ===== RASCUNHO DO QUIZ (09/12/2026) =====
+// Quem passa do passo do WhatsApp e sai sem marcar horário (nem cair em NOTA 1 ou cadastro) virava ninguém: o card só nascia no /agendar.
+// Ao avançar do WhatsApp com o telefone válido, a página manda UM rascunho ao servidor (de novo só se o telefone mudar). Ele só guarda:
+// 20 min depois, se a pessoa não concluiu, o servidor cria um card MUDO na agenda para a equipe LIGAR. O cliente não recebe mensagem
+// nenhuma e nada muda na tela. Fire-and-forget com keepalive: falha de rede nunca atrapalha o quiz.
+let rascunhoEnviadoPara = null;
+/** O valor do campo em texto: o rótulo do select (vazio se nada escolhido) ou o que foi digitado. */
+function lerCampoDoQuiz(id){
+  const el = document.getElementById(id);
+  if(!el) return '';
+  if(el.tagName === 'SELECT') return el.value ? ((el.selectedOptions[0] || {}).text || '').trim() : '';
+  return String(el.value || '').trim();
+}
+/** As respostas da trilha em uma linha curta ("Rótulo: valor · ..."), só o que a pessoa já respondeu. */
+function resumoDoRascunho(){
+  const par = (rot, id) => { const v = lerCampoDoQuiz(id); return v ? rot + ': ' + v : ''; };
+  let l = [];
+  if(soCarregador()){
+    l = [par('Potência','f-car-potencia'), par('Unidades','f-car-qtd'), par('Uso','f-car-uso'), par('Local','f-car-local'),
+         par('Quem instala','f-car-instala'), par('Prazo','f-car-prazo')];
+  } else if(soIntegrador()){
+    l = [par('Empresa','f-i-empresa'), par('Atuação','f-i-atuacao'), par('Já instalou','f-i-exp'),
+         par('Interesse','f-i-interesse'), par('Equipe','f-i-equipe')];
+  } else if(trilhaComercio()){
+    const perfil = document.getElementById('f-perfil');
+    l = [perfil && perfil.value ? 'Perfil: ' + perfilTexto(perfil) : '', par('Ponto','f-ponto'), par('Local é seu','f-relacao'),
+         par('Vagas','f-vagas'), par('Modelo','f-modelo'), par('Como investir','f-invest'), par('Quanto','f-valor'), par('Decisor','f-decisor')];
+  } else {
+    l = [par('Local','f-cap-local'), par('Quanto pretende investir','f-inv-valor')];
+  }
+  return l.filter(Boolean).join(' · ');
+}
+function enviarRascunho(){
+  try{
+    const tel = telParaBanco();
+    if(rascunhoEnviadoPara === tel) return;
+    rascunhoEnviadoPara = tel;
+    let nota = null;
+    try{
+      if(trilhaComercio()) nota = pontuar({ perfil: val('f-perfil'), rota: val('f-rota'), ponto: val('f-ponto'),
+        relacao: val('f-relacao'), invest: val('f-invest'), decisor: val('f-decisor') }).nota;
+    } catch(_){}
+    fetch(`${API}/io/eletroposto/rascunho`, {
+      method:'POST', headers:{'Content-Type':'application/json'}, keepalive:true,
+      body: JSON.stringify({
+        nome: val('f-nome'), telefone: tel, cidade: val('f-cidade'), porta: val('f-porta'), nota,
+        resumo: resumoDoRascunho(), src: leadSrc(), ...utmPrimeiroToque(),
+      }),
+    }).catch(() => { if(rascunhoEnviadoPara === tel) rascunhoEnviadoPara = null; });   // não chegou: a próxima passagem tenta de novo
+  } catch(_){}
+}
+
 // ===== SIMULADOR — mesmas fórmulas do /gerador (computeEletro) =====
 const money = n => 'R$ ' + Math.round(n||0).toLocaleString('pt-BR');
 // O investimento é PREÇO, não estimativa: sai com centavos e sem arredondar, igual à
@@ -4545,7 +4597,7 @@ async function gravarCurioso(corpo, evento, textoFim, mostraLocal){
   try {
     const r = await fetch('/_api/io/eletroposto/nota1', {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ ...corpo, ...utmPrimeiroToque() }),
+      body: JSON.stringify({ ...corpo, ...utmPrimeiroToque(), src: leadSrc() }),
     });
     const j = await r.json().catch(() => null);
     if(!r.ok || !j || !j.id) throw new Error('ficha nao gravada');
@@ -4618,6 +4670,8 @@ function passoProximo(){
   const problema = vivos[passoAtual].ok();
   if(problema) return erro(problema);
   if(vivos[passoAtual].id === 'p-cidade' && !cidadeGate()) return;
+  // Passou do WhatsApp com o telefone válido: o rascunho vai ao servidor (ver enviarRascunho). Antes de qualquer gravação desta passagem.
+  if(vivos[passoAtual].id === 'p-whatsapp') enviarRascunho();
   if(passoAtual < vivos.length - 1){
     // REGRA DA AGENDA (13/10/2026): o arrendamento grava o cadastro na PASSAGEM
     // para o horário, e só avança com o ok. A guarda de todos os passos anteriores
@@ -4975,6 +5029,7 @@ async function gravarNota1DaTela(){
       decisor: txt(decisor), rota: PERFIL_SEM_FLUXO.has(perfil.value) ? txt(rota) : '',
       pts: q.pts,
       ...utmPrimeiroToque(),
+      src: leadSrc(),   // o canal (bio, ig, dm; null = tráfego) vai junto; a rota ainda não grava (ver /nota1)
       ficha: [
         `LP ELETROPOSTO · ${perfilTexto(perfil)}`,
         `Modelo de interesse: ${txt(modelo)}`,
@@ -5656,6 +5711,7 @@ async function salvarSemHorario(motivo){
       // servidor só faz o recado, sem inserir outra linha.
       ...(nota1GravadoPara === telParaBanco() ? { ja_gravado: true } : {}),
       ...utmPrimeiroToque(),
+      src: leadSrc(),
     };
     const r = await fetch('/_api/io/eletroposto/nota1', {
       method: 'POST', headers: {'Content-Type':'application/json'}, keepalive: true,

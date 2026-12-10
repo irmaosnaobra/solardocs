@@ -87,7 +87,7 @@ vi.mock('../services/io/eletropostoPares', () => ({
   blocoParesSeguro: vi.fn().mockResolvedValue([]), pool: vi.fn(), montarPares: vi.fn(), MAX_PARES: 3, TETO_KM: 100,
 }));
 vi.mock('../services/io/eletropostoGeo', () => ({ geocodificarLote: vi.fn() }));
-vi.mock('../middleware/rateLimiter', () => ({ geoLimiter: (_q: unknown, _r: unknown, n: () => void) => n(), funilEletropostoLimiter: (_q: unknown, _r: unknown, n: () => void) => n() }));
+vi.mock('../middleware/rateLimiter', () => ({ geoLimiter: (_q: unknown, _r: unknown, n: () => void) => n(), funilEletropostoLimiter: (_q: unknown, _r: unknown, n: () => void) => n(), rascunhoEletropostoLimiter: (_q: unknown, _r: unknown, n: () => void) => n() }));
 vi.mock('../utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('../utils/supabaseGerador', () => {
   const cadeia = (tabela: string) => {
@@ -320,7 +320,7 @@ describe('POST /nota1 com sem_horario: a ficha é gravada e UM recado sai, com a
     expect(r.body.id).toBe(9);
     expect(r.body.aviso).toBeUndefined();
     expect(envios()).toBe(0);
-    expect(h.ops).toEqual([]);
+    expect(h.ops.filter((o: string) => !o.includes("ep_rascunho:"))).toEqual([]);   // apagar o rascunho do "saiu sem marcar" é esperado
   });
 
   it('sem a flag nada muda: nenhuma mensagem, nenhuma escrita em system_state, nenhum aviso', async () => {
@@ -328,7 +328,7 @@ describe('POST /nota1 com sem_horario: a ficha é gravada e UM recado sai, com a
     expect(r.status).toBe(200);
     expect(r.body.aviso).toBeUndefined();
     expect(envios()).toBe(0);
-    expect(h.ops).toEqual([]);
+    expect(h.ops.filter((o: string) => !o.includes("ep_rascunho:"))).toEqual([]);   // apagar o rascunho do "saiu sem marcar" é esperado
     const r2 = await postar({ sem_horario: 'true' });   // só o booleano true vale
     expect(r2.status).toBe(200);
     expect(envios()).toBe(0);

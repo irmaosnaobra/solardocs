@@ -166,6 +166,17 @@ export const funilEletropostoLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Rascunho do quiz do eletroposto (09/12/2026): POST /io/eletroposto/rascunho só guarda UMA linha em system_state por telefone (o tick cria o
+// card mudo depois de 20 min, no máximo 3 por rodada). Por IP, 30 a cada 15 min (CGNAT de celular divide IP); a página manda uma vez por telefone.
+export const rascunhoEletropostoLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: { ok: false, error: 'muitas tentativas' },
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+});
+
 // Quiz solar (24/10/2026): /quiz/agora e /quiz/agendar CRIAM card da Nilce. Por IP, 20 por hora (CGNAT de celular divide IP, então
 // não é 10), para ninguém encher a agenda com celulares aleatórios. Fora dos testes; a sonda com `teste:true` e o header de segredo
 // também fica fora (a rota devolve 401 para segredo errado, então o header não abre nada). QUIZ_CARD_MAX_HORA ajusta sem deploy.

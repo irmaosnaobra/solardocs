@@ -175,40 +175,22 @@ export async function criarCardEletroposto(
   if (pode !== 'ok') return pode;
   const claim = `${PREFIXO_CARD}eletroposto:${e.listaId}`;
   try {
-    const { count } = await consultaDoRodizio([ORIGEM_LISTA_IG_EP]);
-    const dono = donoDaVez(count);
-    const agoraIso = new Date(agora).toISOString();
-    const base: Record<string, unknown> = {
-      vendedor_nome: dono, cliente_nome: e.pessoa.nome.slice(0, 120), cliente_telefone: e.pessoa.telefone,
-      cidade: `${e.pessoa.cidade}-${e.pessoa.uf}`.slice(0, 120), status: 'agendado', temperatura: 'morno',
-      observacao: observacaoEletroposto(e.pessoa, caminho, respostas).slice(0, 4000), created_by: ORIGEM_LISTA_IG_EP, src: 'ig',
-      ...utmDoCard(e.utm), ...Object.fromEntries(CARIMBOS_DO_TICK.map(c => [c, agoraIso])),
-    };
-    // A primeira vaga REAL do dono (sem cair em cima de reunião, fora do almoço e só em dia que a agenda abre).
-    let id: number | null = null;
-    let quando = '';
-    for (const iso of (await proximasVagas(dono, VAGAS_LIDAS, { agora, faixa: 'novo' })) ?? []) {
-      try {
-        const g = await gravarCardEletroposto({ ...base, quando: iso });
-        if (g.id) { id = g.id; quando = iso; }
-        break;
-      } catch (err) {
-        if (String((err as { code?: string })?.code) === '23505') continue;   // alguém pegou a vaga agora: a próxima
-        throw err;
-      }
-    }
-    if (!id) { await apagar(claim); return { status: 'erro' }; }
-    await marcarAvisoAntigo(id);
+    const gravado = await gravarCardEpMudo({
+      origem: ORIGEM_LISTA_IG_EP, agora,
+      campos: {
+        cliente_nome: e.pessoa.nome.slice(0, 120), cliente_telefone: e.pessoa.telefone,
+        cidade: `${e.pessoa.cidade}-${e.pessoa.uf}`.slice(0, 120),
+        observacao: observacaoEletroposto(e.pessoa, caminho, respostas).slice(0, 4000), src: 'ig', ...utmDoCard(e.utm),
+      },
+    });
+    if (!gravado) { await apagar(claim); return { status: 'erro' }; }
+    const { id, quando, dono } = gravado;
     const tipo = tipoDoCaminho(caminho);
     if (tipo) {
       await guardarEtiquetaDoCard(id, tipo, 'lista_ig').catch(err => logger.error(LOG, `etiqueta do card ${id}`, resumoDoErro(err)));
       await guardarTipoDoCard(id, tipo, 'lista_ig');
     }
-    if (!(await garantirMudo(id, quando))) {
-      // Não segue como ok: a pendência fica registrada e o tick refaz até conferir (condição 4).
-      logger.error(LOG, `card ${id}: marca ep_mudo ou repassar_em não conferiu, pendente`);
-      await inserir(`${PREFIXO_REPASSE}${id}`, { card: id, em: agoraIso }, agora);
-    }
+    await fecharCardEpMudo(id, quando, 'lista_ig', agora);
     await ligarNaLista(e.listaId, 'card_eletroposto_id', id);
     return { status: 'ok', card: { id, quando, dono } };
   } catch (err) {
@@ -218,11 +200,51 @@ export async function criarCardEletroposto(
   }
 }
 
+/**
+ * O MIOLO DO CARD MUDO DE ELETROPOSTO (extraído em 09/12/2026 para a lista do Instagram e o "saiu sem marcar" do quiz usarem o mesmo):
+ * dono pelo rodízio da `origem`, a 1ª vaga REAL dele (sem cair em cima de reunião, fora do almoço e só em dia que a agenda abre), os
+ * carimbos do tick no insert (confirmação e lembretes já dados: a régua não fala) e o `aviso_antigo`. Quem chama cuida do claim, da
+ * etiqueta e de `fecharCardEpMudo` (a marca ep_mudo e o repassar_em nulo). `campos` traz o que é da pessoa: nome, telefone, cidade,
+ * observação, src e UTMs. null = não deu para gravar (sem vaga, ou erro do banco que não é horário tomado: o erro vai para o log).
+ */
+export async function gravarCardEpMudo(
+  p: { origem: string; campos: Record<string, unknown>; agora: number },
+): Promise<{ id: number; quando: string; dono: string } | null> {
+  const { count } = await consultaDoRodizio([p.origem]);
+  const dono = donoDaVez(count);
+  const agoraIso = new Date(p.agora).toISOString();
+  const base: Record<string, unknown> = {
+    vendedor_nome: dono, status: 'agendado', temperatura: 'morno', created_by: p.origem,
+    ...p.campos, ...Object.fromEntries(CARIMBOS_DO_TICK.map(c => [c, agoraIso])),
+  };
+  for (const iso of (await proximasVagas(dono, VAGAS_LIDAS, { agora: p.agora, faixa: 'novo' })) ?? []) {
+    try {
+      const g = await gravarCardEletroposto({ ...base, quando: iso });
+      if (!g.id) return null;
+      await marcarAvisoAntigo(g.id);
+      return { id: g.id, quando: iso, dono };
+    } catch (err) {
+      if (String((err as { code?: string })?.code) === '23505') continue;   // alguém pegou a vaga agora: a próxima
+      throw err;
+    }
+  }
+  return null;
+}
+
+/** Depois do card mudo gravado: a marca ep_mudo e o repassar_em nulo, conferidos. Não confirmou = pendência `io_lista_repasse:<id>` (condição 4). */
+export async function fecharCardEpMudo(id: number, quando: string, por: string, agora: number): Promise<boolean> {
+  if (await garantirMudo(id, quando, por)) return true;
+  // Não segue como ok: a pendência fica registrada e o tick refaz até conferir (condição 4).
+  logger.error(LOG, `card ${id}: marca ep_mudo ou repassar_em não conferiu, pendente`);
+  await inserir(`${PREFIXO_REPASSE}${id}`, { card: id, em: new Date(agora).toISOString() }, agora);
+  return false;
+}
+
 /** A marca ep_mudo (3 tentativas) e o repassar_em nulo conferido. true = os dois confirmaram. */
-export async function garantirMudo(id: number, quando: string): Promise<boolean> {
+export async function garantirMudo(id: number, quando: string, por = 'lista_ig'): Promise<boolean> {
   let marcou = false;
   for (let t = 0; t < 3 && !marcou; t++) {
-    try { await gravarMarcaMuda(id, quando, 'lista_ig'); marcou = true; } catch (err) { logger.error(LOG, `ep_mudo do card ${id} falhou`, resumoDoErro(err)); }
+    try { await gravarMarcaMuda(id, quando, por); marcou = true; } catch (err) { logger.error(LOG, `ep_mudo do card ${id} falhou`, resumoDoErro(err)); }
   }
   return (await zerarRepasse(id)) && marcou;
 }

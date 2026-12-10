@@ -34,6 +34,8 @@ const ETIQUETA_MAPA = {
   // Agenda em lote dos investidores frios (13/10/2026). Espelha o MAPA de
   // api/src/services/agenda/origemEtiqueta.ts. Cor: tom BASE da família EP (verde).
   'cadastro_eletroposto': 'EP Cadastro',
+  // Saiu sem marcar no quiz do eletroposto (09/12/2026): card mudo; o src separa bio e organic antes deste mapa, sem src é tráfego.
+  'saiu_eletroposto': 'EP Tráfego',
   'prosp_solar': 'Solar Prospec',
   'crm-bulk': 'Import',
   'import': 'Import',
