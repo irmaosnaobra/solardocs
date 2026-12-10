@@ -771,7 +771,7 @@ function telaHorarios(){
 }
 
 // ── Telas finais ──────────────────────────────────────────────────────────────
-const IG = '<div class="ig"><span>Siga a gente e veja as obras</span><a href="https://www.instagram.com/irmaosnaobra__/" target="_blank" rel="noopener" data-source="solar_fim">Seguir</a></div>';
+const IG = '<div class="ig"><span>Siga <b>@irmaosnaobra__</b> e veja as obras por dentro</span><a href="https://www.instagram.com/irmaosnaobra__/" target="_blank" rel="noopener" data-source="solar_fim">Seguir</a></div>';
 function horaBrasilia(iso){ try{ const d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleTimeString('pt-BR', { timeZone:'America/Sao_Paulo', hour:'2-digit', minute:'2-digit' }); }catch(e){ return ''; } }
 function telaFim(){
   const dono = (agoraInfo && agoraInfo.dono) || (marcado && marcado.dono) || (srv && srv.dono) || 'Nilce';
@@ -784,6 +784,7 @@ function telaFim(){
       <p>${esc(dono)} já está com o seu diagnóstico. Fique de olho no celular.</p>
       ${hr ? `<div class="caixa">Na agenda: hoje, ${esc(hr)} · Ligação com ${esc(dono)}</div>` : ''}
       <a class="btn sec" href="${link}" target="_blank" rel="noopener" data-source="solar_agora">Chamar ${esc(dono)} no WhatsApp agora</a>
+      ${IG}
     </div>`;
   }
   if (fimTipo === 'marcado' && marcado){
