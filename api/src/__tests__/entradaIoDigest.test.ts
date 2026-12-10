@@ -29,14 +29,19 @@ import { runEntradaIoDigest } from '../services/io/entradaIoDigest';
 const BRT = (hhmm: string): Date => new Date(`2026-11-05T${hhmm}:00.000-03:00`);
 const chaves = () => banco.linhas('system_state').filter(r => String(r.key).startsWith('entrada_io_digest:')).map(r => r.key as string).sort();
 
+const envOriginal = process.env.EP_AVISOS_INTERNOS_OFF;
 beforeEach(() => {
+  delete process.env.EP_AVISOS_INTERNOS_OFF;
   banco.reset();
   h.envios.length = 0; h.erro = false; h.tabela.ok = true;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(BRT('12:17'));
   banco.poe('sdr_message_dedup', { phone: '5511999990001', processed_at: BRT('11:00').toISOString() });
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => {
+  vi.useRealTimers();
+  if (envOriginal === undefined) delete process.env.EP_AVISOS_INTERNOS_OFF; else process.env.EP_AVISOS_INTERNOS_OFF = envOriginal;
+});
 
 describe('recibo da entrada da 5040', () => {
   it('duas rodadas juntas no mesmo turno dão UM recibo só', async () => {
@@ -120,5 +125,46 @@ describe('recibo da entrada da 5040', () => {
     expect(r.motivo).toBe('dry');
     expect(chaves()).toHaveLength(0);
     expect(h.envios).toHaveLength(0);
+  });
+});
+
+describe('recibo da entrada da 5040 com EP_AVISOS_INTERNOS_OFF=1 (ordem do dono, 10/12/2026)', () => {
+  it('a Giovanna continua recebendo o recibo', async () => {
+    process.env.EP_AVISOS_INTERNOS_OFF = '1';
+    const r = await runEntradaIoDigest();
+    expect(r.enviado).toBe(true);
+    expect(r.destinatario).toBe('giovanna');
+    expect(h.envios).toHaveLength(1);
+  });
+
+  it('o do Diego não sai, mas o carimbo dele é gravado', async () => {
+    process.env.EP_AVISOS_INTERNOS_OFF = '1';
+    await runEntradaIoDigest();                     // Giovanna
+    vi.setSystemTime(BRT('13:17'));
+    const r = await runEntradaIoDigest();           // Diego
+    expect(r.enviado).toBe(false);
+    expect(r.motivo).toBe('avisos_internos_off');
+    expect(r.destinatario).toBe('diego');
+    expect(h.envios).toHaveLength(1);               // só o da Giovanna
+    expect(chaves()).toContain('entrada_io_digest:2026-11-05:12:diego');
+  });
+
+  it('com o carimbo do Diego gravado, quando a env sai ele não recebe de novo no turno', async () => {
+    process.env.EP_AVISOS_INTERNOS_OFF = '1';
+    await runEntradaIoDigest();
+    vi.setSystemTime(BRT('13:17'));
+    await runEntradaIoDigest();
+    delete process.env.EP_AVISOS_INTERNOS_OFF;
+    vi.setSystemTime(BRT('13:55'));
+    const r = await runEntradaIoDigest();
+    expect(r.enviado).toBe(false);
+    expect(h.envios).toHaveLength(1);
+  });
+
+  it('sem a env, o recibo sai como sempre', async () => {
+    delete process.env.EP_AVISOS_INTERNOS_OFF;
+    const r = await runEntradaIoDigest();
+    expect(r.enviado).toBe(true);
+    expect(h.envios).toHaveLength(1);
   });
 });

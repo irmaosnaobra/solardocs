@@ -21,6 +21,7 @@ import { supabase } from '../../utils/supabase';
 import { logger } from '../../utils/logger';
 import { sendWhatsApp } from '../agents/zapiClient';
 import { EQUIPE } from '../../routes/ioEletroposto';
+import { pularAvisoInterno } from './avisosInternosEletroposto';
 import { reservarChave } from '../agentes5040/cota';
 import { carregarTelefonesConsultores, telefoneDoConsultor } from '../agentes5040/fichaEnvio';
 
@@ -156,6 +157,9 @@ export async function runEntradaIoDigest(opts: { dry?: boolean; forcar?: boolean
   const claim = await reservarChave(`${chave}:${nome}`, { pessoas: porTelefone.size }, new Date());
   if (claim === 'ja_existe') return { enviado: false, motivo: 'ja_enviado_neste_turno' };
   if (claim === 'erro') { logger.error('entrada-io', `claim do recibo falhou pra ${nome}`); return { enviado: false, motivo: 'erro_claim' }; }
+  // EP_AVISOS_INTERNOS_OFF=1 (ordem do dono, 10/12/2026): só o recibo do Diego some; o da Giovanna continua.
+  // O carimbo do turno já foi gravado acima, então ele não reenvia quando a env sair.
+  if (nome === 'diego' && pularAvisoInterno(`ENTRADA DO 5040 (${nome})`)) return { enviado: false, motivo: 'avisos_internos_off', destinatario: nome, pessoas: porTelefone.size, mensagens: totalMsgs, texto };
   try {
     await sendWhatsApp(destinatarios.find(([n]) => n === nome)![1], texto, 'io');
   } catch (e) {

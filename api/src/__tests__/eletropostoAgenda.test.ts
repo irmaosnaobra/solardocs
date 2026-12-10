@@ -104,9 +104,14 @@ const carimboEm = new Map<string, string>();
  *  `ep_mudo:` guarda o horário que ela moveu, e é esse horário que decide se a
  *  ficha ainda está muda. */
 const carimboValor = new Map<string, unknown>();
+/** Mensagens que o cliente mandou na linha IO (tabela `wa_mensagens`), para o "avisou que não vem". */
+let mensagensIo: Array<{ telefone: string; texto: string; momment: string }> = [];
 vi.mock('../utils/supabase', () => ({
   supabase: {
-    from: () => ({
+    from: (tabela: string) => tabela === 'wa_mensagens' ? (() => {
+      const c: any = { select: () => c, eq: () => c, gte: () => c, order: () => c, limit: async () => ({ data: mensagensIo, error: null }) };
+      return c;
+    })() : ({
       upsert: async (r: any) => { carimbos.push(String(r.key)); return { error: null }; },
       // A RESERVA dos toques SEM coluna (bom dia, lembrete diário): a chave é
       // primary key de verdade, então o segundo tick leva 23505 e desiste.
@@ -122,6 +127,8 @@ vi.mock('../utils/supabase', () => ({
         },
       }),
       select: () => ({
+        // `.eq('key', marca).limit(1)`: a marca `ep_agenda_naovem:<id>` já existe?
+        eq: (_c: string, v: string) => ({ limit: async () => ({ data: carimbos.includes(String(v)) ? [{ key: v }] : [], error: null }) }),
         in: async (_col: string, chaves: string[]) => (leituraCarimboFalha
           ? { data: null, error: new Error('banco fora') }
           : {
@@ -150,8 +157,10 @@ vi.mock('../utils/supabase', () => ({
     }),
   },
 }));
+const avisosEquipe: Array<{ phone: string; texto: string }> = [];
 vi.mock('../services/agents/zapiClient', () => ({
   sendHuman: vi.fn(async (phone: string, bolhas: string[]) => { enviadas.push({ phone, bolhas }); }),
+  sendWhatsApp: vi.fn(async (phone: string, texto: string) => { avisosEquipe.push({ phone, texto }); }),
 }));
 
 // 04/08/2026 (terça), 13h BRT = 16h UTC. Dentro da janela de 08–20h BRT.
@@ -179,7 +188,8 @@ function fichaConfirmada(over: Partial<any> = {}) {
 
 const envOriginal = { ...process.env };
 beforeEach(() => {
-  enviadas.length = 0; updates.length = 0;
+  delete process.env.EP_AVISOS_INTERNOS_OFF;
+  enviadas.length = 0; updates.length = 0; avisosEquipe.length = 0; mensagensIo = [];
   carimbos.length = 0; carimboEm.clear(); tetoLivre = true; leituraCarimboFalha = false;
   tetoChamadas.length = 0;
   fichas = [ficha()];
@@ -1249,5 +1259,33 @@ describe('a origem da agenda em lote não recebe toque nenhum', () => {
     fichas = [ficha({ id: 90, quando: emMinutos(90), confirmacao_at: null })];
     await tick();
     expect(enviadas.length).toBeGreaterThan(0);
+  });
+});
+
+describe('DESMARCOU — eletroposto, com EP_AVISOS_INTERNOS_OFF=1 (ordem do dono, 10/12/2026)', () => {
+  const clienteDesmarcou = () => {
+    fichas = [fichaConfirmada()];
+    mensagensIo = [{ telefone: '5577991110001', texto: 'Não vou conseguir participar', momment: emMinutos(-10) }];
+  };
+
+  it('sem a env: o aviso sai para a equipe e para o consultor, e o lead não recebe toque', async () => {
+    clienteDesmarcou();
+    const r = await tick();
+    expect(r.avisou_que_nao_vem).toBe(1);
+    expect(avisosEquipe.length).toBeGreaterThan(0);
+    expect(avisosEquipe[0].texto).toContain('DESMARCOU');
+    expect(avisosEquipe.map(a => a.phone)).toContain('5534991360172');   // o consultor da ficha (Diego)
+    expect(carimbos).toContain('ep_agenda_naovem:1');
+    expect(enviadas).toHaveLength(0);
+  });
+
+  it('com a env: não chama sendWhatsApp, mas a marca ep_agenda_naovem é gravada e o lead segue sem toque', async () => {
+    process.env.EP_AVISOS_INTERNOS_OFF = '1';
+    clienteDesmarcou();
+    const r = await tick();
+    expect(r.avisou_que_nao_vem).toBe(1);
+    expect(avisosEquipe).toHaveLength(0);
+    expect(carimbos).toContain('ep_agenda_naovem:1');
+    expect(enviadas).toHaveLength(0);
   });
 });
