@@ -62,6 +62,7 @@ import { logger } from '../../utils/logger';
 import { sendHuman, sendWhatsApp } from '../agents/zapiClient';
 import { chaveContato } from '../agents/whatsapp/silenciar';
 import { EQUIPE } from '../../routes/ioEletroposto';
+import { pularAvisoInterno } from './avisosInternosEletroposto';
 
 /** Instancia Z-API da linha IO. Mesmo default do solarRespostas: um literal aqui
  *  evita import cruzado entre dois modulos de agenda so por causa de uma const. */
@@ -1014,9 +1015,13 @@ async function avisarConsultorQueNaoVem(
     '_Os lembretes automáticos foram cortados pra esta reunião. Remarcar ou cancelar é com você._',
   ].join('\n');
 
-  const destinos = new Set<string>(Object.values(EQUIPE));
-  if (telDoConsultor) destinos.add(telDoConsultor.replace(/\D/g, ''));
-  await Promise.allSettled([...destinos].filter(Boolean).map(n => sendWhatsApp(n, texto, 'io')));
+  // EP_AVISOS_INTERNOS_OFF=1 (ordem do dono, 10/12/2026): só o recado à equipe e ao consultor some; a marca abaixo continua.
+  const avisoPulado = pularAvisoInterno('DESMARCOU — eletroposto', ag.id);
+  if (!avisoPulado) {
+    const destinos = new Set<string>(Object.values(EQUIPE));
+    if (telDoConsultor) destinos.add(telDoConsultor.replace(/\D/g, ''));
+    await Promise.allSettled([...destinos].filter(Boolean).map(n => sendWhatsApp(n, texto, 'io')));
+  }
 
   await supabase.from('system_state').upsert(
     {
@@ -1026,7 +1031,7 @@ async function avisarConsultorQueNaoVem(
     },
     { onConflict: 'key' },
   );
-  logger.info('ep-agenda', `${ag.id} desmarcou — toques cortados e consultor avisado`);
+  logger.info('ep-agenda', `${ag.id} desmarcou — toques cortados e ${avisoPulado ? 'aviso pulado (EP_AVISOS_INTERNOS_OFF)' : 'consultor avisado'}`);
 }
 
 export async function runEletropostoAgendaTick(opts: { dry?: boolean } = {}): Promise<ResultadoAgendaEp> {
