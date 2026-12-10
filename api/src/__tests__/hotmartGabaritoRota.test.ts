@@ -76,11 +76,13 @@ beforeEach(() => {
     return proxy;
   }) as any);
   process.env.GABARITO_HOTMART_WEBHOOK_KEY = CHAVE;
+  process.env.AVISO_VENDA_GABARITO_DESLIGADO = '1';   // o aviso tem teste próprio (hotmartGabaritoAviso.test.ts)
   delete process.env.HOTMART_HOTTOK;
 });
 afterEach(() => {
   vi.restoreAllMocks();
   delete process.env.GABARITO_HOTMART_WEBHOOK_KEY;
+  delete process.env.AVISO_VENDA_GABARITO_DESLIGADO;
   delete process.env.HOTMART_HOTTOK;
 });
 
@@ -167,7 +169,10 @@ describe('POST /webhook/hotmart-gabarito', () => {
     consultas.length = 0;
     await postar(corpo());   // APPROVED reenviado
     expect(banco.linhas('limpapro_events')[0]!.status).toBe('refunded');
-    const [up] = updates();
+    const ups = updates();
+    expect(ups).toHaveLength(2);   // a transição para paid (não pegou) e o refresh de paid para paid (também não pegou)
+    expect(ups[0]!.metodos).toContainEqual(['or', ['status.is.null,status.in.(waiting_payment,canceled)']]);
+    const up = ups[1];
     expect(up!.metodos).toContainEqual(['or', ['status.is.null,status.in.(waiting_payment,canceled,paid)']]);
     expect(up!.metodos).toContainEqual(['eq', ['order_id', 'HP42']]);
   });
@@ -195,6 +200,7 @@ describe('POST /webhook/hotmart-gabarito', () => {
     banco.falhas['limpapro_events.upsert'] = { erro: { message: 'banco fora' }, uma: true };
     expect((await postar(corpo())).status).toBe(500);
     banco.reset();
+    await postar(corpo({ event: 'PURCHASE_DELAYED' }));   // linha já existe em waiting_payment: o APPROVED passa pelo update
     banco.falhas['limpapro_events.update'] = { erro: { message: 'banco fora' }, uma: true };
     expect((await postar(corpo())).status).toBe(500);
   });

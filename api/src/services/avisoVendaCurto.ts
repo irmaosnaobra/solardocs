@@ -171,6 +171,28 @@ export type OpcoesAvisoCurto = {
   limiteDoResumoMs?: number;
 };
 
+/** Manda o mesmo texto para cada número do aviso (dono e Diego, ou `VENDA_AVISO_PHONES`), pela linha 'solardoc'. Nunca lança. */
+export async function enviarTextoAosAvisados(
+  texto: string, opcoes: Pick<OpcoesAvisoCurto, 'soPrimeiro' | 'dormir'> = {},
+): Promise<{ destinos: string[]; primeiroEnviou: boolean; total: number }> {
+  const todos = telefonesDoAviso();
+  const lista = opcoes.soPrimeiro ? todos.slice(0, 1) : todos;
+  const dormir = opcoes.dormir ?? dormirPadrao;
+  const destinos: string[] = [];
+  let primeiroEnviou = false;
+  for (let i = 0; i < lista.length; i++) {
+    if (i > 0) await dormir(intervaloEntreEnvios());
+    try {
+      await sendWhatsApp(lista[i], texto, 'solardoc');
+      destinos.push(lista[i].slice(-4));
+      if (i === 0) primeiroEnviou = true;
+    } catch (err) {
+      logger.error('aviso-venda-curto', `o aviso não chegou em ...${lista[i].slice(-4)}`, err);
+    }
+  }
+  return { destinos, primeiroEnviou, total: lista.length };
+}
+
 /** Monta e envia o aviso curto. Nunca lança; cada número é isolado (falha de um não impede o outro). */
 export async function enviarAvisoVendaCurto(
   aviso: AvisoVendaCurto, opcoes: OpcoesAvisoCurto = {},
@@ -188,20 +210,6 @@ export async function enviarAvisoVendaCurto(
     texto = `☀️ *SolarDoc* · ${aviso.tipo === 'nova' ? 'Nova assinatura! 🎉' : 'Renovação 🔁'}\n\n💎 ${aviso.plano} · ${brl(aviso.valor)}`;
   }
 
-  const todos = telefonesDoAviso();
-  const lista = opcoes.soPrimeiro ? todos.slice(0, 1) : todos;
-  const dormir = opcoes.dormir ?? dormirPadrao;
-  const destinos: string[] = [];
-  let primeiroEnviou = false;
-  for (let i = 0; i < lista.length; i++) {
-    if (i > 0) await dormir(intervaloEntreEnvios());
-    try {
-      await sendWhatsApp(lista[i], texto, 'solardoc');
-      destinos.push(lista[i].slice(-4));
-      if (i === 0) primeiroEnviou = true;
-    } catch (err) {
-      logger.error('aviso-venda-curto', `o aviso não chegou em ...${lista[i].slice(-4)}`, err);
-    }
-  }
-  return { texto, enviados: destinos.length, primeiroEnviou, total: lista.length, resumo, destinos };
+  const { destinos, primeiroEnviou, total } = await enviarTextoAosAvisados(texto, opcoes);
+  return { texto, enviados: destinos.length, primeiroEnviou, total, resumo, destinos };
 }
