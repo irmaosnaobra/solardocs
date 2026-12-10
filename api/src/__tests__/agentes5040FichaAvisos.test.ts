@@ -81,6 +81,7 @@ vi.mock('../middleware/rateLimiter', () => ({
   caixaIpLimiter: (_q: unknown, _r: unknown, n: () => void) => n(),
   caixaPessoaLimiter: (_q: unknown, _r: unknown, n: () => void) => n(),
   quizCardLimiter: (_q: unknown, _r: unknown, n: () => void) => n(),
+  rascunhoEletropostoLimiter: (_q: unknown, _r: unknown, n: () => void) => n(),
 }));
 
 import ioEletroposto from '../routes/ioEletroposto';
