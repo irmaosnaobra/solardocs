@@ -46,6 +46,7 @@ import {
   carregarTelefonesConsultores, enviarFichaAoConsultor, erroProvaQueNaoSaiu, leadEhDeTeste, linhaIoEmCooldown, telefoneDoConsultor, telefoneDoDono,
 } from './fichaEnvio';
 import type { ContextoLead } from './tipos';
+import { pularAvisoInterno } from '../io/avisosInternosEletroposto';
 
 const JANELA_MIN = 360;                // cards das últimas 6 horas (uma ficha por rodada: uma rajada precisa de folga)
 const BANDA_PERDIDO_MIN = 60;          // a hora logo depois da janela: card coberto que passou por aqui sem reserva nem marca foi PERDIDO
@@ -351,7 +352,11 @@ async function rodarFicha(opts: OpcoesDaRodada): Promise<ResultadoDaRodada> {
     let resultado: ResultadoCard = 'enviada';
     let erroDoEnvio: unknown = null;
     try {
-      await enviarFichaAoConsultor(telDestino, texto);
+      // EP_AVISOS_INTERNOS_OFF=1: SÓ card de eletroposto. A ficha já está no card (acima); só o envio ao consultor é
+      // pulado e a rodada trata como enviada (estado 'enviada' gravado abaixo, sem repetir). Ficha de solar, perdida e presa seguem.
+      if (!(produtoDoCard(card.created_by) === 'eletroposto' && pularAvisoInterno('Ficha Eletroposto', card.id))) {
+        await enviarFichaAoConsultor(telDestino, texto);
+      }
     } catch (err) {
       erroDoEnvio = err;
       resultado = 'falha_envio';

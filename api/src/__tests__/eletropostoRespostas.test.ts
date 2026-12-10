@@ -651,3 +651,36 @@ describe('agente nova da linha 5040 com posse viva (Fase B1b)', () => {
     expect(avisos[0].texto).toContain('O robô já ofereceu');
   });
 });
+
+// EP_AVISOS_INTERNOS_OFF=1 (10/12/2026): a equipe não recebe o RESPONDEU, mas tudo o que o robô
+// faz no card continua: marcador, carimbo de resposta e presença. O alerta de 10 minutos depende
+// de `presenca_confirmada_at`, então este é o teste que não pode quebrar.
+describe('EP_AVISOS_INTERNOS_OFF=1', () => {
+  let log: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => { process.env.EP_AVISOS_INTERNOS_OFF = '1'; log = vi.spyOn(console, 'log').mockImplementation(() => undefined); });
+  afterEach(() => { log.mockRestore(); delete process.env.EP_AVISOS_INTERNOS_OFF; });
+
+  it('RESPONDEU não envia, mas presenca_confirmada_at e lead_resposta_at são gravados e o marcador fica', async () => {
+    const r = await tick();
+    expect(avisos).toHaveLength(0);
+    expect(r.avisados).toBe(0);
+    expect(presencas).toEqual([{ id: 1, valor: expect.any(String) }]);
+    expect(respostas).toEqual([{ id: 1, valor: expect.any(String) }]);
+    expect(state.has('ep_resposta:1')).toBe(true);
+    expect(log.mock.calls.map((c: unknown[]) => String(c[0]))).toContain('[ep-avisos-off] pulou RESPONDEU — eletroposto card=1');
+  });
+
+  it('pedido de remarcar: a presença cai do mesmo jeito, sem mensagem à equipe', async () => {
+    inbound = [msg({ texto: 'preciso remarcar, não vou conseguir' })];
+    await tick();
+    expect(avisos.some(a => a.phone === '34991360223' || a.phone === '34991360172')).toBe(false);   // nada à equipe
+    expect(presencas).toEqual([{ id: 1, valor: null }]);
+  });
+
+  it('o marcador impede repetir: sem a env no tick seguinte, o mesmo recado não sai', async () => {
+    await tick();
+    delete process.env.EP_AVISOS_INTERNOS_OFF;
+    expect((await tick()).motivo).toBe('ninguem_respondeu');
+    expect(avisos).toHaveLength(0);
+  });
+});

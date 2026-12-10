@@ -40,6 +40,7 @@ import { urlDoCliente } from './eletropostoEstudoCliente';
 import { criteriosDoIndice } from './eletropostoEstudoPagina';
 import { avaliarPortao } from './eletropostoPortao';
 import { ESTUDO_NO_AR_EM, estudoDesligado, garantirEstudo } from './eletropostoEstudoGarantir';
+import { pularAvisoInterno } from './avisosInternosEletroposto';
 import {
   TIPOS_ENTORNO, categoriaDoLugar, confiancaGeo, ehRodovia, extrairEndereco, extrairFicha,
   linkPedirLocalizacao, montarFatosIA, notaDoLocal, preNota, primeiroNome, quandoPorExtenso,
@@ -620,6 +621,8 @@ export async function runEletropostoEstudoTick(opts: {
         if (!(await banco.marcar(est.id, 'aviso', true))) continue;
         // Reunião que passou ou saiu da agenda: fica carimbada sem aviso.
         if (!reu || reu.status !== 'agendado' || !(quandoMs > agora + AVISO_ANTES_MIN * 60_000)) continue;
+        // EP_AVISOS_INTERNOS_OFF=1: o estudo e a linha dele no histórico do card seguem; só o aviso ao consultor é pulado (já carimbado acima).
+        if (pularAvisoInterno('ESTUDO DO LOCAL PRONTO', est.agendamento_id)) continue;
         const dono = String(reu.vendedor_nome || '');
         const tel = telDoDono(dono, cadastro);
         if (!tel) {

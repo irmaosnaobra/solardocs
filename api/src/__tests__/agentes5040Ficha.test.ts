@@ -538,6 +538,39 @@ describe('runFichaConsultorTick', () => {
     expect(h.estado.get('ficha_card:1')!.value.estado).toBe('enviada');
   });
 
+  it('EP_AVISOS_INTERNOS_OFF=1: a ficha é gravada no card, não é enviada e a rodada seguinte não repete', async () => {
+    process.env.EP_AVISOS_INTERNOS_OFF = '1';
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      h.agend.push(novoCard(1));
+      const r = await rodar();
+      expect(r.itens).toEqual([{ id: 1, resultado: 'enviada', origem_da_ficha: 'campos', card_gravado: true, destino: 'consultor' }]);
+      expect(h.enviados).toEqual([]);
+      expect(h.agend[0]!.observacao).toContain('FICHA 5040');
+      expect(h.estado.get('ficha_card:1')!.value.estado).toBe('enviada');
+      expect(log.mock.calls.map(c => String(c[0]))).toContain('[ep-avisos-off] pulou Ficha Eletroposto card=1');
+      expect((await rodar()).itens.map(i => i.resultado)).toEqual(['ja_tratado']);
+      expect(h.enviados).toEqual([]);
+    } finally {
+      log.mockRestore();
+      delete process.env.EP_AVISOS_INTERNOS_OFF;
+    }
+  });
+
+  it('EP_AVISOS_INTERNOS_OFF=1: a ficha de SOLAR continua sendo enviada', async () => {
+    process.env.EP_AVISOS_INTERNOS_OFF = '1';
+    try {
+      for (const [id, origem] of [[1, 'lp_solar'], [2, 'lead-meta'], [3, 'manychat']] as const) {
+        h.agend.push(novoCard(id, { created_by: origem, cliente_telefone: `553499111330${id}` }));
+      }
+      for (let i = 0; i < 3; i++) await rodar();
+      expect(h.enviados).toHaveLength(3);
+      expect(h.enviados.every(e => e.tel === '34991172222' || e.tel === '34991360223')).toBe(true);
+    } finally {
+      delete process.env.EP_AVISOS_INTERNOS_OFF;
+    }
+  });
+
   it('nenhuma chave nem valor do system_state leva telefone, nome ou texto', async () => {
     h.agend.push(novoCard(1));
     await rodar();

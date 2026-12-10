@@ -45,6 +45,7 @@ import { EQUIPE, montarMensagem } from '../../routes/ioEletroposto';
 import { extraDoCard, tokensDasReunioes } from './eletropostoEstudoGarantir';
 import { carregarConsultores, quandoPorExtenso } from './eletropostoAgenda';
 import { ehOrigemEletroposto, ehCardSemAvisoAutomatico } from '../agenda/origemEtiqueta';
+import { pularAvisoInterno } from './avisosInternosEletroposto';
 
 /** Último dono visto de cada card: `ep_card_dono:<id>` → { dono, em }. */
 export const EP_CARD_DONO_PREFIX = 'ep_card_dono:';
@@ -198,6 +199,8 @@ export async function runEletropostoCardPingTick(opts: { dry?: boolean } = {}): 
       erros++;
       continue;
     }
+    // EP_AVISOS_INTERNOS_OFF=1: a troca de dono continua (carimbo novo, sem repetir); só a mensagem é pulada.
+    if (pularAvisoInterno('card reenviado no repasse de 12h', f.id)) { await carimbar(f.id, para); continue; }
     try {
       await sendWhatsApp(
         tel,

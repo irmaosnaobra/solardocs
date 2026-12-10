@@ -5,6 +5,7 @@ import { supabase as supabasePc } from '../utils/supabase';
 import { sendWhatsApp, linhaEmCooldown } from '../services/agents/zapiClient';
 import { fichaSubstituiAviso } from '../services/agentes5040/chaves';
 import { logger } from '../utils/logger';
+import { pularAvisoInterno } from '../services/io/avisosInternosEletroposto';
 import { ehOrigemEletroposto } from '../services/agenda/origemEtiqueta';
 import { montarFunil, FUNIL_COLUNAS, type EventoFunil, type ResultadoFunil } from '../services/io/funilEletroposto';
 import { criarCacheDeMontagem } from '../services/io/centralAgentesCache';
@@ -282,6 +283,9 @@ router.post('/alerta', async (req: Request, res: Response): Promise<void> => {
     // escolhe o aviso. Leitura que falha devolve null e o aviso sai como sempre.
     const tipo = await lerTipoDoCard(id);
     const msg = montarMensagem(data, { ...extraDoCard(data.observacao, estudo?.token), tipo });
+
+    // EP_AVISOS_INTERNOS_OFF=1: o card do CRM já guarda tudo; só o envio à equipe é pulado.
+    if (pularAvisoInterno('NOVA REUNIÃO (/alerta)', id)) { res.json({ ok: true, enviados: 0, avisos_internos_off: true }); return; }
 
     // Manda pra equipe toda. Um envio que falha não pode impedir o outro.
     const envios = await Promise.allSettled(
@@ -1518,7 +1522,8 @@ router.post('/parceria', async (req: Request, res: Response): Promise<void> => {
       const aviso = lado === 'ponto'      ? montarAvisoPonto(reg!, dica)
                   : lado === 'integrador' ? montarAvisoIntegrador(reg!)
                   :                         montarAvisoCapital(reg!, dica);
-      await avisarEquipe(aviso);
+      // EP_AVISOS_INTERNOS_OFF=1: o cadastro já está gravado; só o envio à equipe é pulado.
+      if (!pularAvisoInterno(`ARRENDAMENTO — ${rotuloLado(lado)} NOVO`, reg!.id as number | string)) await avisarEquipe(aviso);
       logger.info('io-eletroposto-parceria', `${lado} novo #${reg!.id} de ${nome} (${telefone})`);
     } catch (err) {
       logger.error('io-eletroposto-parceria', `aviso falhou pra ${telefone}`, err);
