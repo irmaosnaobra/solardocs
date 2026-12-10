@@ -56,6 +56,7 @@ vi.mock('../services/io/eletropostoGeo', () => ({ geocodificarLote: vi.fn() }));
 vi.mock('../middleware/rateLimiter', () => ({
   geoLimiter: (_q: unknown, _r: unknown, n: () => void) => n(),
   funilEletropostoLimiter: (_q: unknown, _r: unknown, n: () => void) => n(),
+  rascunhoEletropostoLimiter: (_q: unknown, _r: unknown, n: () => void) => n(),
 }));
 
 import router from '../routes/ioEletroposto';
