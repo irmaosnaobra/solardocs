@@ -26,6 +26,10 @@ import { supabase } from '../../utils/supabase';
 import { supabaseGerador } from '../../utils/supabaseGerador';
 import { getIgConfig, getInsights } from './igClient';
 import { logger } from '../../utils/logger';
+import {
+  classificarReunioes, classificarNota1, formatarReunioes, formatarNota1,
+  type ReunioesPorOrigem, type Nota1PorOrigem, type LinhaAgendamento, type LinhaNota1,
+} from './resumoPorOrigem';
 
 const FUSO = 'America/Sao_Paulo';
 
@@ -60,6 +64,8 @@ export interface ResumoDoDia {
   empurroes: Array<{ lugar: string; n: number }>;
   agendamentos: number;
   nota1: number;
+  reunioes: ReunioesPorOrigem | null;
+  nota1PorOrigem: Nota1PorOrigem | null;
 }
 
 /**
@@ -126,23 +132,41 @@ async function lerEmpurroes(dia: string) {
   }
 }
 
+/** Lê TODAS as linhas do dia: o PostgREST corta em 1000 por resposta e ignora `.limit()`. */
+async function lerTodas<T>(
+  pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const TAM = 1000, TETO = 50;
+  const out: T[] = [];
+  for (let i = 0; i < TETO; i++) {
+    const { data, error } = await pagina(i * TAM, i * TAM + TAM - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < TAM) break;
+  }
+  return out;
+}
+
 /** O funil do eletroposto mora no banco do GERADOR, não no do SolarDoc. */
 async function lerFunil(dia: string) {
   const de = inicioDoDiaISO(dia), ate = fimDoDiaISO(dia);
-  let agendamentos = 0, nota1 = 0;
+  let reunioes: ReunioesPorOrigem | null = null;
+  let nota1PorOrigem: Nota1PorOrigem | null = null;
   try {
-    const { count } = await supabaseGerador
-      .from('agendamentos').select('id', { count: 'exact', head: true })
-      .gte('created_at', de).lt('created_at', ate);
-    agendamentos = count ?? 0;
+    const linhas = await lerTodas<LinhaAgendamento>((a, b) => supabaseGerador
+      .from('agendamentos').select('created_by, src, observacao')
+      .gte('created_at', de).lt('created_at', ate)
+      .order('id', { ascending: true }).range(a, b) as unknown as PromiseLike<{ data: LinhaAgendamento[] | null; error: unknown }>);
+    reunioes = classificarReunioes(linhas);
   } catch (err) { logger.error('resumo-dia', 'agendamentos falharam', err); }
   try {
-    const { count } = await supabaseGerador
-      .from('eletroposto_nota1').select('id', { count: 'exact', head: true })
-      .gte('created_at', de).lt('created_at', ate);
-    nota1 = count ?? 0;
+    const linhas = await lerTodas<LinhaNota1>((a, b) => supabaseGerador
+      .from('eletroposto_nota1').select('origem')
+      .gte('created_at', de).lt('created_at', ate)
+      .order('id', { ascending: true }).range(a, b) as unknown as PromiseLike<{ data: LinhaNota1[] | null; error: unknown }>);
+    nota1PorOrigem = classificarNota1(linhas);
   } catch (err) { logger.error('resumo-dia', 'nota1 falhou', err); }
-  return { agendamentos, nota1 };
+  return { reunioes, nota1PorOrigem, agendamentos: reunioes?.total ?? 0, nota1: nota1PorOrigem?.total ?? 0 };
 }
 
 /** Visitas do dia por página, das duas landings que empurram pro perfil. */
@@ -206,9 +230,9 @@ export async function montarResumoDoDia(agora = new Date()): Promise<ResumoDoDia
   L.push('');
 
   // ── funil ──
-  L.push('*ELETROPOSTO*');
-  L.push(`Reuniões marcadas: ${num(funil.agendamentos)}`);
-  L.push(`NOTA 1 (sem o ponto): ${num(funil.nota1)}`);
+  if (funil.reunioes) L.push(...formatarReunioes(funil.reunioes));
+  else L.push('*REUNIÕES MARCADAS HOJE:* não consegui ler');
+  L.push(funil.nota1PorOrigem ? formatarNota1(funil.nota1PorOrigem) : 'Eletroposto nota 1 (sem local): não consegui ler');
   L.push('');
 
   // ── páginas ──
@@ -224,5 +248,7 @@ export async function montarResumoDoDia(agora = new Date()): Promise<ResumoDoDia
     empurroes,
     agendamentos: funil.agendamentos,
     nota1: funil.nota1,
+    reunioes: funil.reunioes,
+    nota1PorOrigem: funil.nota1PorOrigem,
   };
 }
