@@ -36,6 +36,7 @@ import { paginaFalei, TEXTOS_FALEI, horaBonita, type DadosDaFicha, type OndeSaiu
 import { cadastrarInteresseIo, ioInteresseLimiter, listarInteresseIoAdmin } from './ioInteresse';
 import { authMiddleware } from '../middleware/auth';
 import { adminMiddleware } from '../middleware/adminAuth';
+import { cancelarToquesPorRef } from '../services/instagram/igRef';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Alerta de lead novo da LP de Energia Solar (/io/solar) no WhatsApp da equipe.
@@ -601,6 +602,7 @@ router.post('/quiz/agora', quizCardLimiter, async (req: Request, res: Response):
   if (await estaBloqueado(e.tel)) {
     // Mesma regra do /agendar: quem está FORA DO PADRÃO não ganha ficha e não fica sabendo.
     logger.info('io-solar-quiz', `${e.tel} esta FORA DO PADRAO: ficha nao criada`);
+    if (!teste) await cancelarToquesPorRef(b.ig_ref);
     res.json({ ok: true, id: null, quando: new Date(quandoDoAgora(agoraMs)).toISOString(), dono: DONA_SOLAR });
     return;
   }
@@ -641,6 +643,8 @@ router.post('/quiz/agora', quizCardLimiter, async (req: Request, res: Response):
     });
     // Antes de qualquer resposta (a Vercel corta o que roda depois dela): o card SAIU SEM MARCAR deste telefone sai da agenda. A sonda não mexe em card real.
     if (!teste) await cancelarCardsSaiuSemMarcar(e.alvo!, card.id);
+    // Marcou: os toques de cadastro da DM do Instagram (`ig_ref`) deixam de sair. Nunca lança.
+    if (!teste) await cancelarToquesPorRef(b.ig_ref);
 
     if (!teste) {
       // Schedule pelo pixel (a página) E pela API de Conversões, com o MESMO event_id. Sem event_id o Meta não junta os dois,
@@ -690,6 +694,7 @@ router.post('/quiz/agendar', quizCardLimiter, async (req: Request, res: Response
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || !/^\d{2}:\d{2}$/.test(h)) { res.status(400).json({ ok: false, error: 'horario invalido' }); return; }
   if (await estaBloqueado(e.tel)) {
     logger.info('io-solar-quiz', `${e.tel} esta FORA DO PADRAO: ficha nao criada`);
+    if (!teste) await cancelarToquesPorRef(b.ig_ref);
     res.json({ ok: true, id: null });
     return;
   }
@@ -746,6 +751,8 @@ router.post('/quiz/agendar', quizCardLimiter, async (req: Request, res: Response
     await gravarLead(leadId, { agendado_id: data.id, consultor: dono, field_data: camposDoRascunho(e, dec, semHorario, diag, b, req) });
     // Antes de qualquer resposta (a Vercel corta o que roda depois dela): o card SAIU SEM MARCAR deste telefone sai da agenda. A sonda não mexe em card real.
     if (!teste) await cancelarCardsSaiuSemMarcar(e.alvo!, data.id);
+    // Marcou: os toques de cadastro da DM do Instagram (`ig_ref`) deixam de sair. Nunca lança.
+    if (!teste) await cancelarToquesPorRef(b.ig_ref);
 
     // Sem código aqui: a tela "marcado" não tem botão de WhatsApp, e o código seria linha morta no banco. Só o /quiz/agora tem o botão.
     if (teste) {

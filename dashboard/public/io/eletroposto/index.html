@@ -2274,7 +2274,8 @@ function utmPrimeiroToque(){
   // o que esta pagina ja mandava (utmSomente + metaCookies) continua valendo por cima.
   let orig = {};
   try { if (window.ioOrigem && window.ioOrigem.paraEnvio) orig = window.ioOrigem.paraEnvio() || {}; } catch(_){}
-  return Object.assign({}, orig, utmSomente(), metaCookies());
+  const ref = igRef();
+  return Object.assign({}, orig, utmSomente(), metaCookies(), ref ? { ig_ref: ref } : {});
 }
 
 // Grava a ficha PELA API. Antes era um INSERT direto no PostgREST com a chave
@@ -2926,6 +2927,23 @@ function leadSrc(){
 }
 // Grava já no carregamento (não só no envio): é aqui que a URL ainda traz o src.
 leadSrc();
+// Token da DM do Instagram (`?r=` no link do robô): PRIMEIRO TOQUE, como o src. Ao concluir, vai como `ig_ref` e a API
+// cancela os toques de cadastro pendentes daquela pessoa. Sem token (anúncio, bio, link direto) devolve null e nada muda.
+const IGREF_KEY = 'ig_ref';
+function igRef(){
+  try{
+    const re = /^[A-Za-z0-9_-]{8,32}$/;
+    let g = null; try{ g = sessionStorage.getItem(IGREF_KEY); }catch(_){}
+    if (g === null) {
+      const s = (new URLSearchParams(location.search).get('r')||'').trim();
+      g = re.test(s) ? s : '';
+      try{ sessionStorage.setItem(IGREF_KEY, g); }catch(_){}
+    }
+    g = String(g||'').trim();
+    return re.test(g) ? g : null;
+  }catch(e){ return null; }
+}
+igRef();
 
 const DONOS = ['Thiago', 'Diego'];
 // O rodízio vem junto com a agenda: era uma segunda leitura do banco só pra
