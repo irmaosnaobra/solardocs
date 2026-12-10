@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import { supabase } from '../utils/supabase';
+import { emSegundoPlano } from '../utils/waitUntil';
+import { avisarVendaGabarito } from '../services/avisoVendaGabarito';
 
 // ── Webhook da Hotmart do Gabarito Solar ──
 // POST /webhook/hotmart-gabarito?k=<chave>
@@ -10,7 +12,8 @@ import { supabase } from '../utils/supabase';
 //
 // Dados pessoais: o comprador NUNCA entra no banco. semDadosPessoais roda antes do webhook_debug e
 // antes do raw; buyer_email e buyer_name ficam nulos. A chave (?k) e o hottok nunca são gravados nem logados.
-// Esta rota não envia nada a ninguém (sem WhatsApp, e-mail ao comprador ou aviso de venda).
+// Única mensagem que sai daqui: o aviso curto ao dono e ao Diego quando o produto PRINCIPAL passa a paid pela primeira vez
+// (services/avisoVendaGabarito.ts), sem dado do comprador. Sai depois da resposta à Hotmart; nada vai ao comprador.
 
 export const PRODUTO_GABARITO = '9201524';   // Gabarito Solar (principal)
 export const PRODUTO_BUMP = '9202086';       // Copia e Cola (order bump)
@@ -264,34 +267,69 @@ export async function hotmartGabaritoWebhook(req: Request, res: Response): Promi
     console.error('[hotmart-gabarito] audit log falhou:', (err as Error)?.message);
   }
 
+  let avisar: number | null | undefined;   // definido só quando o produto principal passou a paid agora
   try {
     const linha = mapearHotmartGabarito(corpo);
     if (!linha) { res.status(200).json({ ok: true, registrado: 'debug' }); return; }
 
-    // Duas escritas atômicas, sem leitura antes: (a) cria a linha se não existe; (b) atualiza só quando a regra do
+    // Escritas atômicas, sem leitura antes: (a) cria a linha se não existe; (b) atualiza só quando a regra do
     // status permite. Assim dois eventos simultâneos ou fora de ordem nunca rebaixam uma venda paga.
-    const { error: eIns } = await supabase.from('limpapro_events')
-      .upsert(linha, { onConflict: 'order_id', ignoreDuplicates: true });
+    // O aviso vale para o produto principal que PASSA a paid: o insert já paid devolve a linha criada (RETURNING; no
+    // conflito não devolve nada) e a transição é um UPDATE com filtro "status não é paid" e RETURNING. Só um dos eventos
+    // simultâneos vence a linha, então não há dois avisos.
+    const principal = linha.event_type === 'purchase' && idDoProduto(corpo) === PRODUTO_GABARITO;
+    const candidata = principal && linha.status === 'paid';
+
+    const insercao = supabase.from('limpapro_events').upsert(linha, { onConflict: 'order_id', ignoreDuplicates: true });
+    const { data: inseridas, error: eIns } = candidata ? await insercao.select('order_id') : await insercao;
     if (eIns) throw new Error(eIns.message);
+    let passouAPaid = candidata && Array.isArray(inseridas) && inseridas.length > 0;
 
     const regra = regraDeUpdate(linha.status);
     if (regra) {
       const { event_type: _t, order_id: _o, buyer_email: _e, buyer_name: _n, product_name: _p, amount_cents, ...resto } = linha;
       const mudanca: Record<string, unknown> = { ...resto };
       if (linha.status === 'paid' && amount_cents != null) mudanca.amount_cents = amount_cents;
-      let q = supabase.from('limpapro_events').update(mudanca).eq('order_id', linha.order_id);
-      if (!regra.qualquer) {
-        q = regra.aceitaNulo
-          ? q.or(`status.is.null,status.in.(${regra.de.join(',')})`)
-          : q.in('status', regra.de);
+
+      if (candidata && !passouAPaid) {
+        // Transição: só quem vem de nulo, waiting_payment ou canceled. Reembolso e chargeback não voltam a paid.
+        const { data: viraram, error: eTr } = await supabase.from('limpapro_events').update(mudanca)
+          .eq('order_id', linha.order_id)
+          .or(`status.is.null,status.in.(${regra.de.filter((s) => s !== 'paid').join(',')})`)
+          .select('order_id');
+        if (eTr) throw new Error(eTr.message);
+        passouAPaid = Array.isArray(viraram) && viraram.length > 0;
       }
-      const { error: eUp } = await q;
-      if (eUp) throw new Error(eUp.message);
+
+      // Refresh (paid para paid): atualiza utm e valor sem avisar. Já foi feito se a linha acabou de nascer ou de virar paid.
+      if (!passouAPaid) {
+        let q = supabase.from('limpapro_events').update(mudanca).eq('order_id', linha.order_id);
+        if (!regra.qualquer) {
+          q = regra.aceitaNulo
+            ? q.or(`status.is.null,status.in.(${regra.de.join(',')})`)
+            : q.in('status', regra.de);
+        }
+        const { error: eUp } = await q;
+        if (eUp) throw new Error(eUp.message);
+      }
     }
     res.status(200).json({ ok: true });
+    if (passouAPaid) avisar = linha.amount_cents;
   } catch (err) {
     console.error('[hotmart-gabarito] persistência falhou (corpo limpo em webhook_debug):', (err as Error)?.message);
     // 500 de propósito: a Hotmart reenvia, e o upsert por order_id é idempotente. Perder a venda é pior que repetir.
     res.status(500).json({ error: 'falha ao gravar' });
+    return;
+  }
+
+  // Depois de responder à Hotmart, sem segurar a resposta: na Vercel vai para o waitUntil; fora dela (testes, local) aguarda.
+  // `avisarVendaGabarito` não lança, e o try/catch cobre qualquer surpresa: erro aqui nunca muda a resposta nem a gravação.
+  if (avisar !== undefined) {
+    try {
+      const envio = avisarVendaGabarito(avisar);
+      if (!emSegundoPlano(envio, 'aviso-venda-gabarito')) await envio;
+    } catch (err) {
+      console.error('[hotmart-gabarito] aviso de venda falhou:', (err as Error)?.message);
+    }
   }
 }

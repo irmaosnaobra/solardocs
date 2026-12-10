@@ -204,11 +204,13 @@ class Consulta implements PromiseLike<any> {
     if (this.op === 'upsert') {
       const cols = (this.onConflict || unica || 'id').split(',').map(c => c.trim());
       const novas = (Array.isArray(this.payload) ? this.payload : [this.payload]).map((x: Linha) => ({ ...x }));
+      const criadas: Linha[] = [];
       for (const n of novas) {
         const i = t.findIndex(r => cols.every(col => r[col] === n[col]));
-        if (i >= 0) { if (!this.ignoraDuplicatas) t[i] = { ...t[i], ...n }; } else t.push(n);
+        if (i >= 0) { if (!this.ignoraDuplicatas) { t[i] = { ...t[i], ...n }; criadas.push(n); } } else { if (this.tabela === 'limpapro_events' && n.created_at == null) n.created_at = new Date().toISOString(); t.push(n); criadas.push(n); }
       }
-      return { data: this.devolve ? novas : null, error: null };
+      // Como o PostgREST: com ignoreDuplicates, o .select() devolve só as linhas que o upsert realmente gravou.
+      return { data: this.devolve ? criadas : null, error: null };
     }
     if (this.op === 'update') {
       const alvo = filtra();
