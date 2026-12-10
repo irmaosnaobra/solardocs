@@ -37,6 +37,7 @@ import { EQUIPE } from '../../routes/ioEletroposto';
 import { resolverCidade } from './geoCidade';
 import { frotaDoMunicipio } from './eletropostoEstudoFontes';
 import { listar, bancoConfigurado } from './eletropostoEstudoBanco';
+import { avisosInternosEletropostoDesligados } from './avisosInternosEletroposto';
 import {
   dataCurtaBRT, extrairEndereco, extrairFicha, normalizarEndereco, notaDoLocal, preNota,
   primeiroNome, semAcentoMin, urlDoEstudo,
@@ -388,6 +389,9 @@ export function naJanelaDaSexta(agoraMs: number): boolean {
 
 export async function runEletropostoTopPontosTick(opts: { dry?: boolean; agora?: number } = {}): Promise<ResultadoTop> {
   if (desligado()) return { enviados: 0, erros: 0, total: 0, motivo: 'desligado' };
+
+  // EP_AVISOS_INTERNOS_OFF=1: o top do dia vai só para a EQUIPE (Thiago e Diego), nunca ao lead; é pulado inteiro.
+  if (!opts.dry && avisosInternosEletropostoDesligados()) return { enviados: 0, erros: 0, total: 0, motivo: 'avisos_internos_off' };
 
   const agora = opts.agora ?? Date.now();
   // A prévia (dry) funciona em qualquer dia e hora: não envia nem carimba.

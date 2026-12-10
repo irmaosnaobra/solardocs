@@ -40,6 +40,7 @@ import { supabase } from '../../utils/supabase';
 import { supabaseGerador } from '../../utils/supabaseGerador';
 import { logger } from '../../utils/logger';
 import { sendWhatsApp } from '../agents/zapiClient';
+import { pularAvisoInterno } from './avisosInternosEletroposto';
 import { EQUIPE } from '../../routes/ioEletroposto';
 import {
   quandoPorExtenso, carregarConsultores, EP_NAO_ATENDEU_PREFIX, EP_RESPOSTA_PREFIX,
@@ -436,6 +437,8 @@ export async function runEletropostoRespostasTick(opts: { dry?: boolean } = {}):
         { key: `${EP_RESPOSTA_PREFIX}${id}`, value: { ate: ateLote, avisado_em: agoraLote }, updated_at: agoraLote },
         { onConflict: 'key' },
       );
+      // EP_AVISOS_INTERNOS_OFF=1: o marcador ep_resposta acima fica gravado; só o envio ao consultor é pulado.
+      if (pularAvisoInterno('LEAD DA SUA AGENDA ESCREVEU NA 5040', id)) continue;
       try {
         await sendWhatsApp(destino, texto, 'io');
         avisados++;
@@ -595,6 +598,9 @@ export async function runEletropostoRespostasTick(opts: { dry?: boolean } = {}):
           : '🔓 Ele perdeu o horário por silêncio (régua do SIM) e apareceu agora. O horário dele já voltou pra vitrine.';
     const avisoFinal = [aviso, notaRegua, posRemarcacao].filter(Boolean).join('\n\n');
 
+    // EP_AVISOS_INTERNOS_OFF=1: marcador, presença (presenca_confirmada_at), remarcação e volta do NÃO ATENDIDO
+    // já foram feitos acima; só o envio do RESPONDEU à equipe é pulado.
+    if (pularAvisoInterno('RESPONDEU — eletroposto', id)) continue;
     try {
       const envios = await Promise.allSettled(Object.values(EQUIPE).map(num => sendWhatsApp(num, avisoFinal, 'io')));
       const ok = envios.filter(e => e.status === 'fulfilled').length;

@@ -230,3 +230,20 @@ describe('alerta de 10 minutos com o estudo do local', () => {
     expect(enviados[0].texto).not.toContain('Estudo do local');
   });
 });
+
+// EP_AVISOS_INTERNOS_OFF=1 (10/12/2026) desliga os outros avisos internos do eletroposto, nunca este:
+// o alerta de 10 minutos é o único que a equipe continua recebendo no WhatsApp.
+describe('alerta de 10 minutos com EP_AVISOS_INTERNOS_OFF=1', () => {
+  it('continua enviando', async () => {
+    process.env.EP_AVISOS_INTERNOS_OFF = '1';
+    try {
+      fichas = [ficha()];
+      const r = await runEletropostoAlerta10minTick({ agora: AGORA });
+      expect(r.enviados).toBe(1);
+      expect(enviados).toHaveLength(1);
+      expect(enviados[0].texto).toContain('REUNIÃO CONFIRMADA EM 10 MINUTOS');
+    } finally {
+      delete process.env.EP_AVISOS_INTERNOS_OFF;
+    }
+  });
+});
