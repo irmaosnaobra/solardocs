@@ -55,7 +55,7 @@ export const ORIGEM_CADASTRO_EP = 'cadastro_eletroposto';
  */
 export function ehCardSemAvisoAutomatico(createdBy: unknown): boolean {
   const o = norm(createdBy);
-  return o === ORIGEM_CADASTRO_EP || o === ORIGEM_LISTA_IG_EP;
+  return o === ORIGEM_CADASTRO_EP || o === ORIGEM_LISTA_IG_EP || o === ORIGEM_SAIU_EP;
 }
 
 /**
@@ -64,6 +64,14 @@ export function ehCardSemAvisoAutomatico(createdBy: unknown): boolean {
  * só entra se o card não for atendido (ehCardDoLote, abaixo). Guarda a palavra "eletroposto" (quadro, CRM e repasse).
  */
 export const ORIGEM_LISTA_IG_EP = 'lista_ig_eletroposto';
+
+/**
+ * A origem do card de quem respondeu o quiz do Eletroposto (/io/eletroposto), deixou o WhatsApp e SAIU SEM MARCAR horário
+ * (tick `eletropostoSaiu.ts`, 09/12/2026). Mudo como a lista do Instagram (ehCardSemAvisoAutomatico): quem chama é o Thiago ou o Diego,
+ * o cliente não recebe nenhuma mensagem e a régua não dispara. NÃO é lote. Guarda a palavra "eletroposto" (quadro, CRM e repasse).
+ * A etiqueta sai do `src` do card, como a do `lp_eletroposto`: sem src = EP Tráfego, bio = EP Bio, ig/dm = EP Organic.
+ */
+export const ORIGEM_SAIU_EP = 'saiu_eletroposto';
 
 /** O card é do LOTE (`cadastro_eletroposto`)? Só ele: a Helena reabre o `agendado` do lote em qualquer data (investidorAgentePuro). */
 export function ehCardDoLote(createdBy: unknown): boolean {
@@ -96,6 +104,8 @@ const MAPA: Record<string, string> = {
   [ORIGEM_CADASTRO_EP]: 'EP Cadastro',
   // Lista de interesse do Instagram (19/11/2026): nasce sempre com src=ig, então a etiqueta já sai EP Organic antes do mapa.
   [ORIGEM_LISTA_IG_EP]: 'EP Organic',
+  // Saiu sem marcar no quiz do eletroposto (09/12/2026): o src separa bio e organic antes do mapa; sem src é tráfego, como o lp_eletroposto.
+  [ORIGEM_SAIU_EP]: 'EP Tráfego',
   'prosp_solar': 'Solar Prospec',
   'crm-bulk': 'Import',
   'import': 'Import',

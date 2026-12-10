@@ -92,6 +92,7 @@ import { novoAnthropic } from '../utils/anthropicClient';
 import { runFichaConsultorTick } from '../services/agentes5040/fichaTick';
 import { runAvisoPixPendenteTick } from '../services/solardoc/avisoPixPendenteTick';
 import { runSolarQuizAvisosTick } from '../services/io/solarQuizAviso';
+import { runEletropostoSaiuTick } from '../services/io/eletropostoSaiu';
 import { executarComandoPendente, depsDoBanco, type MapaAcoes } from '../services/agentes5040/comandos';
 
 const router = Router();
@@ -437,6 +438,9 @@ router.get('/process-messages', async (req: Request, res: Response) => {
       // aviso de quem saiu sem marcar, lista das 07:00 e cartão agrupado. Só aqui, fora do /master (SOLAR_QUIZ_AVISOS_OFF=1 desliga;
       // SOLAR_QUIZ_ESCALA_THIAGO=0 e SOLAR_QUIZ_FILA_MANHA=0 desligam as duas propostas).
       ['solar_quiz_avisos', () => runSolarQuizAvisosTick()],
+      // Eletroposto (09/12/2026): quem deixou o WhatsApp no quiz e saiu sem marcar vira card MUDO na agenda do Thiago ou do Diego, para ligarem
+      // (rascunho da página, 20 min de espera). NENHUMA mensagem ao cliente: a origem saiu_eletroposto é muda (EP_SAIU_OFF=1 desliga).
+      ['ep_saiu', () => runEletropostoSaiuTick()],
       // Lista do Instagram (19/11/2026): o resumo por pessoa de quem entrou na agenda sem aviso (teto ou fora da janela), 1 mensagem por rodada.
       ['io_lista_resumo', () => resumoListaIg()],
       ['solar_giovanna', () => runSolarAgendaGiovannaTick()],    // solar: a carteira da Giovanna recebe bom dia às 7h e um "oi" 5 min antes da ligação (SOLAR_GIOVANNA_OFF desliga)
