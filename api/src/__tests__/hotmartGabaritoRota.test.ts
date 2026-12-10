@@ -117,6 +117,22 @@ describe('POST /webhook/hotmart-gabarito', () => {
     expect(banco.escritas).toHaveLength(0);
   });
 
+  it('produto 9999999 continua ignorado e não grava', async () => {
+    const r = await postar(corpo({ produto: 9999999 }));
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ ignorado: true });
+    expect(banco.escritas).toHaveLength(0);
+  });
+
+  it('bump novo aprovado (9203725) grava como purchase_bump, sem comprador', async () => {
+    const r = await postar(corpo({ produto: 9203725 }));
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ ok: true });
+    const linha = banco.linhas('limpapro_events')[0]!;
+    expect(linha).toMatchObject({ order_id: 'HP42', event_type: 'purchase_bump', product_name: 'Simulador do Tá Caro (Hotmart)', status: 'paid', buyer_email: null, buyer_name: null, utm_content: 'AD8|333' });
+    expect(JSON.stringify(banco.escritas)).not.toContain('a@b.com');
+  });
+
   it('venda do Gabarito grava a linha sem comprador e o debug sem dados pessoais', async () => {
     const r = await postar(corpo());
     expect(r.status).toBe(200);

@@ -55,6 +55,22 @@ describe('mapearHotmartGabarito', () => {
     expect(porProduto.amount_cents).toBe(990);
   });
 
+  it.each([
+    ['9203725', 'Simulador do Tá Caro (Hotmart)'],
+    ['9203605', 'Planilha do Preço Mínimo (Hotmart)'],
+    ['9203632', '30 dias de Status (Hotmart)'],
+  ])('bump novo %s vira purchase_bump com o product_name certo', (id, nome) => {
+    const p = payload({ produto: id, price: 19.9 });
+    const l = mapearHotmartGabarito(p)!;
+    expect(l.event_type).toBe('purchase_bump');
+    expect(l.product_name).toBe(nome);
+    expect(l.status).toBe('paid');
+    expect(l.amount_cents).toBe(1990);
+    expect(l.utm_content).toBe('AD8|120210000000003');
+    expect(ehProdutoDeFora(p)).toBe(false);
+    expect(JSON.stringify(l)).not.toContain('comprador@exemplo.com');
+  });
+
   it('produto do Fichas na Mão é ignorado', () => {
     const p = payload({ produto: '1234567' });
     expect(mapearHotmartGabarito(p)).toBeNull();

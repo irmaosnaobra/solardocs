@@ -6,7 +6,7 @@ import { supabase } from '../utils/supabase';
 // POST /webhook/hotmart-gabarito?k=<chave>
 // Grava a venda em limpapro_events no MESMO formato da venda Kiwify do Gabarito (é de lá que o
 // gestor-gabarito lê: event_type=purchase, status in (paid,refunded), utm_content 'ADn|<id>').
-// A conta Hotmart é a mesma do Fichas na Mão, então só os dois produtos abaixo são tratados.
+// A conta Hotmart é a mesma do Fichas na Mão, então só o produto principal e os bumps abaixo são tratados.
 //
 // Dados pessoais: o comprador NUNCA entra no banco. semDadosPessoais roda antes do webhook_debug e
 // antes do raw; buyer_email e buyer_name ficam nulos. A chave (?k) e o hottok nunca são gravados nem logados.
@@ -14,6 +14,15 @@ import { supabase } from '../utils/supabase';
 
 export const PRODUTO_GABARITO = '9201524';   // Gabarito Solar (principal)
 export const PRODUTO_BUMP = '9202086';       // Copia e Cola (order bump)
+
+// Todos os order bumps do Gabarito: id Hotmart → product_name gravado. Bump novo entra aqui.
+export const BUMPS: Record<string, string> = {
+  [PRODUTO_BUMP]: 'Copia e Cola (Hotmart)',
+  '9203725': 'Simulador do Tá Caro (Hotmart)',
+  '9203605': 'Planilha do Preço Mínimo (Hotmart)',
+  '9203632': '30 dias de Status (Hotmart)',
+};
+const ehBump = (id: string | null): id is string => id !== null && Object.prototype.hasOwnProperty.call(BUMPS, id);
 
 export type StatusVenda = 'paid' | 'refunded' | 'chargeback' | 'waiting_payment' | 'canceled';
 
@@ -85,13 +94,13 @@ function idDoProduto(p: Obj): string | null {
 /** true = o evento é de um produto que esta rota trata. */
 export function ehProdutoDoGabarito(payload: unknown): boolean {
   const id = ehObj(payload) ? idDoProduto(payload) : null;
-  return id === PRODUTO_GABARITO || id === PRODUTO_BUMP;
+  return id === PRODUTO_GABARITO || ehBump(id);
 }
 
 /** true = o corpo traz um produto e ele NÃO é do Gabarito (o Fichas usa a mesma conta Hotmart). */
 export function ehProdutoDeFora(payload: unknown): boolean {
   const id = ehObj(payload) ? idDoProduto(payload) : null;
-  return id !== null && id !== PRODUTO_GABARITO && id !== PRODUTO_BUMP;
+  return id !== null && id !== PRODUTO_GABARITO && !ehBump(id);
 }
 
 // ── status ──
@@ -188,7 +197,7 @@ export function mapearHotmartGabarito(payload: unknown): LinhaGabarito | null {
   if (!transacao) return null;
 
   const idProduto = idDoProduto(payload);
-  const bump = compra.order_bump?.is_order_bump === true || idProduto === PRODUTO_BUMP;
+  const bump = compra.order_bump?.is_order_bump === true || ehBump(idProduto);
   const pai = compra.order_bump?.parent_purchase_transaction ?? null;
 
   const linha: LinhaGabarito = {
@@ -196,7 +205,7 @@ export function mapearHotmartGabarito(payload: unknown): LinhaGabarito | null {
     order_id: transacao,
     buyer_email: null,
     buyer_name: null,
-    product_name: bump ? 'Copia e Cola (Hotmart)' : 'Gabarito Solar (Hotmart)',
+    product_name: bump ? (ehBump(idProduto) ? BUMPS[idProduto] : 'Copia e Cola (Hotmart)') : 'Gabarito Solar (Hotmart)',
     status,
     amount_cents: centavos(compra.price?.value) ?? centavos(compra.full_price?.value),
     raw: { ...semDadosPessoais(payload), parent_purchase_transaction: pai == null ? null : String(pai) },
