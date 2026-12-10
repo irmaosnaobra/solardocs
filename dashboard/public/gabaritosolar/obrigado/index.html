@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gabarito Solar: acesso liberado</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%230A1630%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%227%22 fill=%22%23F59E0B%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0A1630">
+<meta name="color-scheme" content="dark">
+<!-- Obrigado do Gabarito Solar (Hotmart) que apresenta o SolarDoc. Estrutura do chefe-paginas e copy da chefe-copy (09/12/2026).
+     Esta página NUNCA dispara Purchase: a compra do Gabarito é da Hotmart e a do SolarDoc sai pelo servidor (webhook). -->
+<script>
+/* Roda antes de tudo, inclusive do pixel: a Hotmart pode anexar dados do comprador na URL (e-mail, nome, transação).
+   Guarda só o que serve (utm_source de teste), tira a query da barra e só então o resto da página lê location.href. */
+(function () {
+  var q = '';
+  try { q = location.search; } catch (e) { q = ''; }
+  window.__gobQuery = q;
+  if (q) { try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) { /* segue com a URL como veio */ } }
+})();
+</script>
+<link rel="preload" href="/gabaritosolar/obrigado/assets/nunito-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://res.cloudinary.com">
+<style>
+@font-face{font-family:"Nunito";src:url("/gabaritosolar/obrigado/assets/nunito-900.woff2") format("woff2");font-weight:900;font-style:normal;font-display:swap}
+@font-face{font-family:"Inter";src:url("/gabaritosolar/obrigado/assets/inter-var.woff2") format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:"Nunito fb";src:local("Arial Bold"),local("Arial-BoldMT"),local("Arial");font-weight:900;size-adjust:110%;ascent-override:92%;descent-override:32%;line-gap-override:0%}
+@font-face{font-family:"Inter fb";src:local("Arial"),local("ArialMT");size-adjust:107%;ascent-override:90%;descent-override:22%;line-gap-override:0%}
+
+:root{
+  --bg:#0A1630; --bg-2:#0F1F42; --bg-3:#132a58;
+  --line:rgba(173,196,235,.16);
+  --title:#FFFFFF; --text:#E3E9F3; --muted:#B4C1D6;
+  --amber:#F59E0B; --amber-hi:#FBB52E; --amber-txt:#FBBF24; --ink:#1A1206;
+  --paper:#EEF3FA; --paper-2:#FFFFFF; --paper-ink:#0B1733; --paper-muted:#44506A; --paper-line:#D5DEEC;
+  --ok:#13924A;
+  --display:"Nunito","Nunito fb",system-ui,sans-serif;
+  --body:"Inter","Inter fb",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --wrap:1080px; --pad:20px;
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:12px;scroll-padding-bottom:96px}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.55 var(--body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img{display:block;max-width:100%;height:auto}
+h1,h2,h3{font-family:var(--display);font-weight:900;color:var(--title);margin:0;text-wrap:balance;letter-spacing:-.01em}
+p,ul,ol,figure{margin:0}
+ul,ol{padding:0;list-style:none}
+button{font:inherit;color:inherit}
+a{color:inherit}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 var(--pad)}
+.skip{position:absolute;left:-9999px;top:8px;background:var(--amber);color:var(--ink);padding:10px 14px;border-radius:8px;font-weight:700;z-index:30}
+.skip:focus{left:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.nw{white-space:nowrap}
+a:focus-visible,button:focus-visible,summary:focus-visible,.folhas:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.claro a:focus-visible,.claro button:focus-visible,.claro summary:focus-visible{outline-color:var(--paper-ink)}
+
+.marca{font:800 17px/1 var(--body);letter-spacing:-.02em;color:var(--title)}
+.marca b{font-weight:800;color:var(--amber)}
+.topo{padding:12px 0 10px}
+
+/* botão principal (o mesmo da LP do Gabarito) */
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 20px;border:0;border-radius:12px;width:100%;
+  background:var(--amber);color:var(--ink);font:800 17px/1.1 var(--body);text-decoration:none;letter-spacing:-.01em;text-align:center;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer;
+  box-shadow:0 8px 22px rgba(245,158,11,.25);transition:background-color .15s ease,transform .15s ease}
+.cta:hover{background:var(--amber-hi)}
+.cta:active{transform:translateY(1px)}
+.cta[aria-disabled="true"]{opacity:.75;cursor:progress}
+.link-sec{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 6px;font-weight:700;color:var(--amber-txt);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
+.link-sec:hover{color:#fff}
+
+/* ===== 1. acesso ===== */
+.acesso{padding:0 0 26px}
+.acesso-card{background:var(--paper);color:var(--paper-ink);border-radius:16px;padding:14px 14px 12px;border:1px solid var(--paper-line)}
+.acesso-tit{display:flex;gap:12px;align-items:flex-start}
+.check{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--ok);color:#fff;margin-top:1px}
+.acesso h1{color:var(--paper-ink);font-size:20px;line-height:1.18}
+.passos{margin-top:10px;display:grid;gap:6px;counter-reset:p}
+.passos li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;font-size:15px;line-height:1.42;color:var(--paper-ink)}
+.passos li::before{counter-increment:p;content:counter(p);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--paper-ink);color:#fff;font:800 14px/1 var(--body)}
+.link-hot{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin-top:12px;padding:8px 12px;border:1.5px solid #1D4ED8;border-radius:12px;font:800 15px/1.25 var(--body);color:#1D4ED8;text-decoration:none;text-align:center;touch-action:manipulation}
+.link-hot svg{flex:none}
+.link-hot:hover{background:#fff;color:var(--paper-ink);border-color:var(--paper-ink)}
+.nao-chegou{margin-top:12px;padding-top:10px;border-top:1px solid var(--paper-line);font-size:14px;line-height:1.4;color:var(--paper-muted)}
+.nao-chegou b{color:var(--paper-ink)}
+
+/* ===== 2. ponte ===== */
+.ponte{padding:8px 0 34px}
+.ponte h2{font-size:clamp(26px,7.4vw,44px);line-height:1.08}
+.ponte h2 em{font-style:normal;color:var(--amber-txt)}
+.ponte p{margin-top:12px;font-size:16.5px;line-height:1.55;max-width:34em}
+.ponte .ponte-pre{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--bg-2);border:1px solid var(--line);font-size:15px;line-height:1.45;color:var(--text)}
+.chip{display:inline-block;margin-right:6px;padding:2px 9px;border-radius:999px;background:rgba(251,191,36,.16);border:1px solid rgba(251,191,36,.45);font:800 13px/1.4 var(--body);color:var(--amber-txt);vertical-align:1px}
+.par{position:relative;margin:22px auto 0;max-width:420px;aspect-ratio:10/8.6}
+.par figure{position:absolute;width:60%;top:0}
+.par img{width:100%;aspect-ratio:480/679;object-fit:cover;object-position:top;border-radius:8px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.par .f-gab{left:0;transform:rotate(-4deg)}
+.par .f-prop{right:0;top:9%;transform:rotate(3deg)}
+.par figcaption{position:absolute;left:8px;bottom:-12px;padding:5px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font:700 13px/1.2 var(--body);color:var(--title);white-space:nowrap}
+.par .f-prop figcaption{left:auto;right:8px;background:var(--amber);border-color:var(--amber);color:var(--ink)}
+.seta{position:absolute;left:50%;top:44%;z-index:2;display:grid;place-items:center;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:var(--bg);border:2px solid var(--amber);color:var(--amber-txt)}
+
+/* ===== 3 a 5: vídeo, folhas e oferta ===== */
+.demo{padding:12px 0 10px}
+.demo .wrap{display:grid;grid-template-areas:"video" "folhas" "oferta";row-gap:40px}
+.video{grid-area:video}
+.video h2,.folhas-sec h2,.oferta h2{font-size:clamp(24px,6.6vw,34px);line-height:1.12}
+.palco{position:relative;margin:14px auto 0;width:100%;max-width:360px;aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:#000;border:1px solid var(--line)}
+.palco video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.play{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;width:100%;border:0;padding:0;margin:0;
+  background:linear-gradient(180deg,rgba(10,22,48,0) 30%,rgba(10,22,48,.55) 100%);color:var(--title);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.play-ico{display:grid;place-items:center;width:88px;height:88px;border-radius:50%;background:var(--amber);color:var(--ink);box-shadow:0 12px 34px rgba(0,0,0,.45),0 0 0 8px rgba(245,158,11,.22);transition:transform .15s ease,background-color .15s ease}
+.play-ico svg{margin-left:5px}
+.play:hover .play-ico{background:var(--amber-hi);transform:scale(1.04)}
+.play-rot{padding:8px 16px;border-radius:999px;background:rgba(10,22,48,.92);border:1px solid var(--line);font:800 16px/1.2 var(--body);white-space:nowrap}
+.erro{position:absolute;left:12px;right:12px;top:50%;transform:translateY(-50%);padding:12px 14px;border-radius:12px;background:rgba(10,22,48,.94);border:1px solid var(--line);font-size:15px;text-align:center;color:var(--title)}
+.legenda{margin:10px auto 0;max-width:360px;font-size:14px;line-height:1.45;color:var(--muted);text-align:center}
+.sair-video{display:flex;justify-content:center;margin-top:4px}
+
+.folhas-sec{grid-area:folhas;min-width:0}
+.folhas{display:grid;grid-auto-flow:column;grid-auto-columns:72%;gap:12px;margin:14px calc(var(--pad)*-1) 0;padding:4px var(--pad) 8px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 var(--pad);overscroll-behavior-x:contain}
+.folhas{scrollbar-width:none}
+.folhas::-webkit-scrollbar{display:none}
+.folhas li{scroll-snap-align:start;min-width:0}
+.folhas img{width:100%;aspect-ratio:480/680;border-radius:8px;box-shadow:0 10px 26px rgba(0,0,0,.35)}
+.folhas p{margin-top:10px;font-size:15px;line-height:1.4;color:var(--text)}
+.folhas p b{display:block;color:var(--title);font-weight:800}
+.dica-rola{margin-top:2px;font-size:13px;color:var(--muted)}
+
+.oferta{grid-area:oferta;min-width:0;scroll-margin-top:12px}
+.card{margin-top:14px;background:var(--bg-2);border:1.5px solid rgba(251,191,36,.45);border-radius:18px;padding:20px 18px 18px}
+.preco{font:900 44px/1 var(--display);color:var(--title);font-variant-numeric:tabular-nums;white-space:nowrap}
+.preco small{font-size:.42em;color:var(--muted);margin-left:2px}
+.cobranca{margin-top:8px;font-size:15px;line-height:1.45;color:var(--text)}
+.cnpj{margin-top:8px;padding:8px 12px;border-radius:10px;background:rgba(173,196,235,.08);border:1px solid var(--line);font-size:14px;line-height:1.4;color:var(--text)}
+.itens{margin:14px 0 16px;display:grid;gap:8px}
+.itens li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;font-size:15.5px;line-height:1.42;color:var(--title)}
+.itens svg{margin-top:2px;color:var(--amber-txt)}
+.pix{display:flex;justify-content:center;margin-top:6px}
+.garantia{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;margin-top:10px;font-size:14.5px;line-height:1.45;color:var(--text)}
+.garantia svg{margin-top:1px;color:var(--amber-txt)}
+.garantia a{font-weight:700;color:var(--amber-txt);text-underline-offset:3px;display:inline-block;min-height:44px;padding:10px 0;margin:-10px 0;vertical-align:baseline}
+.garantia a:hover{color:#fff}
+.separada{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;line-height:1.45;color:var(--muted)}
+
+/* ===== 6. FAQ ===== */
+.faq-sec{padding:34px 0 10px}
+.faq{display:grid;gap:8px}
+.faq details{background:var(--paper-2);border:1.5px solid var(--paper-line);border-radius:14px;color:var(--paper-ink)}
+.faq summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:10px 16px;cursor:pointer;list-style:none;font:800 16px/1.3 var(--body);color:var(--paper-ink)}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary svg{flex:none;transition:transform .2s ease;color:var(--paper-muted)}
+.faq details[open] summary svg{transform:rotate(45deg)}
+.faq details p{padding:0 16px 14px;font-size:15.5px;line-height:1.55;color:var(--paper-muted)}
+
+/* ===== 7. fecho ===== */
+.fecho{padding:34px 0 40px;text-align:center}
+.fecho h2{font-size:clamp(23px,6.2vw,34px);line-height:1.15;max-width:16em;margin:0 auto}
+.fecho .cta{margin:18px auto 0;max-width:420px}
+.fecho .link-sec{margin-top:8px;color:var(--muted)}
+.fecho .link-sec:hover{color:#fff}
+
+.rodape{padding:18px 0 calc(96px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.rodape .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.rodape p{font-size:14px;color:var(--muted)}
+
+/* ===== barra fixa (só celular) ===== */
+.barra{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(10,22,48,.97);border-top:1px solid var(--line);
+  padding:10px var(--pad) calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px;
+  transform:translateY(110%);transition:transform .22s ease;visibility:hidden}
+.barra.on{transform:none;visibility:visible}
+.barra .preco{font-size:26px}
+.barra .cta{flex:1;min-height:52px;font-size:16px;padding:0 14px;box-shadow:none}
+
+@media (prefers-reduced-motion:no-preference){
+  .par .f-gab{animation:entra-a .6s cubic-bezier(.2,.8,.2,1) both}
+  .par .f-prop{animation:entra-b .6s .12s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes entra-a{from{opacity:0;transform:translateY(12px) rotate(-7deg)}to{opacity:1;transform:rotate(-4deg)}}
+  @keyframes entra-b{from{opacity:0;transform:translateY(16px) rotate(6deg)}to{opacity:1;transform:rotate(3deg)}}
+}
+@media (prefers-reduced-motion:reduce){.barra{transition:none}}
+
+/* ===== computador ===== */
+@media (min-width:960px){
+  :root{--pad:40px}
+  .topo{padding:22px 0 18px}
+  .acesso{padding-bottom:48px}
+  .acesso-card{max-width:760px;padding:22px 26px 18px}
+  .link-hot{display:inline-flex;margin-left:36px}
+  .acesso h1{font-size:28px}
+  .passos li{font-size:16px}
+  .ponte{padding:16px 0 64px}
+  .ponte .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);column-gap:56px;align-items:center}
+  .ponte p{font-size:18px}
+  .par{margin:0;max-width:none}
+  .demo{padding:0 0 20px}
+  .demo .wrap{grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-areas:"video oferta" "folhas folhas";column-gap:56px;row-gap:64px;align-items:start}
+  .palco{margin-left:0}
+  .legenda{margin-left:0;text-align:left}
+  .sair-video{justify-content:flex-start}
+  .oferta{position:sticky;top:24px}
+  .folhas{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-columns:auto;margin:18px 0 0;padding:0;overflow:visible;gap:28px}
+  .dica-rola{display:none}
+  .faq-sec{padding-top:56px}
+  .faq{max-width:760px;margin:0 auto}
+  .fecho{padding:72px 0 80px}
+  .rodape{padding-bottom:24px}
+  .barra{display:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#conteudo">Ir para o conteúdo</a>
+
+<header class="topo">
+  <div class="wrap"><span class="marca" translate="no">Gabarito <b>Solar</b></span></div>
+</header>
+
+<main id="conteudo">
+
+  <!-- 1. Acesso ao que a pessoa acabou de comprar: vem antes de qualquer venda. -->
+  <section class="acesso claro" aria-labelledby="t-acesso" id="acesso">
+    <div class="wrap">
+      <div class="acesso-card">
+        <div class="acesso-tit">
+          <span class="check" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+          <h1 id="t-acesso">Obrigado. O acesso ao Gabarito chega no seu e-mail.</h1>
+        </div>
+        <ol class="passos">
+          <li><span>Procure o e-mail da Hotmart. Ele chega quando o pagamento é aprovado.</span></li>
+          <li><span>Entre na Hotmart com o e-mail que você usou. O Gabarito fica nas suas compras.</span></li>
+        </ol>
+        <a class="link-hot" href="https://consumer.hotmart.com" target="_blank" rel="noopener" data-hotmart="topo">Abrir minhas compras na Hotmart<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="sr"> (abre em nova aba)</span></a>
+        <p class="nao-chegou"><b>Não chegou?</b> Olhe o spam ou fale com o suporte da Hotmart.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Ponte: a fala do Gabarito vira o papel do SolarDoc. -->
+  <section class="ponte" aria-labelledby="t-ponte">
+    <div class="wrap">
+      <div>
+        <p class="ponte-pre"><span class="chip">Opcional</span> As 87 páginas do Gabarito funcionam sem nenhum programa. O SolarDoc é para quem também quer gerar proposta, contrato e procuração com a própria marca.</p>
+        <h2 id="t-ponte">O Gabarito dá a fala. <em>O SolarDoc põe o número no papel.</em></h2>
+        <p>Na página 45, você pergunta o que trava. Se for o valor, a proposta sai ali mesmo, com a sua logo. O cliente lê quanto paga hoje, quanto vai pagar e em quanto tempo se paga.</p>
+      </div>
+      <div class="par">
+        <figure class="f-gab">
+          <img src="/gabaritosolar/obrigado/img/gabarito-p45-480.webp" width="480" height="678" alt="Página 45 do Gabarito Solar, A Trava Escondida: perguntar o que trava, o valor, o prazo de obra ou a confiança" decoding="async">
+          <figcaption>Gabarito, p. 45</figcaption>
+        </figure>
+        <span class="seta" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        <figure class="f-prop">
+          <img src="/gabaritosolar/obrigado/img/doc-proposta-480.webp" width="480" height="680" alt="Proposta de exemplo gerada no SolarDoc: quanto o cliente paga hoje, quanto vai pagar com energia solar e o retorno, com dados fictícios" decoding="async">
+          <figcaption>SolarDoc, proposta de exemplo</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <div class="demo">
+    <div class="wrap">
+
+      <!-- 3. Vídeo: a demonstração da /apresentacao, com capa nova (quadro do próprio vídeo, sem endereço, telefone nem rosto). -->
+      <section class="video" aria-labelledby="t-video">
+        <h2 id="t-video">Da conta de luz à proposta, no celular.</h2>
+        <div class="palco">
+          <video id="vsl" src="https://res.cloudinary.com/v755hoio/video/upload/v1789501262/solardoc/vsl-apresentacao.mp4"
+            poster="/gabaritosolar/obrigado/img/capa-video-720.webp" width="720" height="1280"
+            preload="none" controls playsinline webkit-playsinline controlslist="nodownload noplaybackrate" disablepictureinpicture
+            aria-label="Demonstração do SolarDoc, 7 minutos e 13 segundos"></video>
+          <button class="play" id="play" type="button" hidden>
+            <span class="play-ico" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></svg></span>
+            <span class="play-rot">Ver a demonstração (7:13)</span>
+          </button>
+          <p class="erro" id="erro" role="status" hidden>O vídeo não carregou. O plano está logo abaixo.</p>
+        </div>
+        <p class="legenda">Gravação da tela do app, com dados de exemplo. A proposta pronta aparece aos 2 minutos.</p>
+        <div class="sair-video"><a class="link-sec" href="#oferta" data-ir-oferta>Já entendi, quero ver o plano<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></div>
+      </section>
+
+      <!-- 4. Folhas reais do app (empresa e cliente de exemplo, as mesmas da home). -->
+      <section class="folhas-sec" aria-labelledby="t-folhas">
+        <h2 id="t-folhas">Os papéis que o Gabarito pede.</h2>
+        <ul class="folhas" tabindex="0" aria-label="Três documentos de exemplo gerados no SolarDoc">
+          <li>
+            <img src="/gabaritosolar/obrigado/img/doc-proposta-480.webp" width="480" height="680" loading="lazy" decoding="async" alt="Proposta de exemplo do SolarDoc com conta hoje, conta com energia solar e anos para o retorno">
+            <p><b>Proposta de exemplo:</b> conta hoje, conta depois e retorno, como na página 30.</p>
+          </li>
+          <li>
+            <img src="/gabaritosolar/obrigado/img/doc-contrato-480.webp" width="480" height="680" loading="lazy" decoding="async" alt="Contrato de fornecimento e instalação de exemplo gerado no SolarDoc">
+            <p><b>Contrato</b>Prazos e garantias escritos, para responder com papel.</p>
+          </li>
+          <li>
+            <img src="/gabaritosolar/obrigado/img/doc-procuracao-480.webp" width="480" height="680" loading="lazy" decoding="async" alt="Procuração de exemplo gerada no SolarDoc, com unidade consumidora e concessionária preenchidas">
+            <p><b>Procuração</b>Com UC, concessionária e os poderes já no lugar.</p>
+          </li>
+        </ul>
+        <p class="dica-rola" aria-hidden="true">Arraste para o lado</p>
+      </section>
+
+      <!-- 5. Oferta: preço atual, sem condição especial (decisão do dono, 09/12/2026). -->
+      <section class="oferta" id="oferta" aria-labelledby="t-oferta">
+        <h2 id="t-oferta">Um plano. R$ 67 por mês.</h2>
+        <div class="card">
+          <p class="preco">R$ 67<small>/mês</small></p>
+          <p class="cobranca">Cobrado todo mês, no cartão ou no Pix. Sem fidelidade.</p>
+          <p class="cnpj">Precisa de CNPJ. Sem CNPJ, o Gabarito serve do mesmo jeito.</p>
+          <ul class="itens">
+            <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Documentos ilimitados, sem teto no mês</span></li>
+            <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Os 8 tipos de documento com a sua logo e a sua cor</span></li>
+            <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Proposta, contrato e procuração com a sua logo</span></li>
+            <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Abre no navegador, sem instalar</span></li>
+            <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span>Garantia de 7 dias</span></li>
+          </ul>
+          <a class="cta" href="/#planos" data-assinar="obrigado_oferta">Assinar por R$ 67/mês</a>
+          <div class="pix"><a class="link-sec" href="/?pagar=pix#planos" data-pix>Pagar no Pix</a></div>
+          <p class="garantia"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>Garantia de 7 dias: se não servir, chame o suporte do SolarDoc no <a href="https://wa.me/5534998165040?text=Quero%20saber%20sobre%20o%20SolarDoc." target="_blank" rel="noopener" data-whats>WhatsApp<span class="sr"> (abre em nova aba)</span></a> e devolvemos o valor integral.</span></p>
+          <p class="separada">A cobrança do SolarDoc é separada da Hotmart, feita pela Stripe ou pelo Pix.</p>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- 6. Perguntas -->
+  <section class="faq-sec claro" aria-labelledby="t-faq">
+    <div class="wrap">
+      <h2 id="t-faq" class="sr">Perguntas frequentes</h2>
+      <div class="faq">
+        <details><summary>Preciso do SolarDoc para usar o Gabarito?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Não. As 87 páginas do Gabarito funcionam sem nenhum programa. O SolarDoc é para quem também quer gerar proposta, contrato e procuração com a própria marca.</p></details>
+        <details><summary>Preciso ter CNPJ para usar o SolarDoc?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Precisa. Hoje o SolarDoc pede o CNPJ da empresa para gerar os documentos, e ele sai neles com a sua logo e a sua cor. Sem CNPJ, o Gabarito serve do mesmo jeito.</p></details>
+        <details><summary>Quando sou cobrado e quando libera?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>A cobrança é na hora, e o acesso também. Depois do pagamento, você cria a sua senha e entra. A renovação é uma vez por mês, no mesmo dia.</p></details>
+        <details><summary>Como cancelo?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Quando quiser, sem multa. No cartão, em Minha conta, na opção Gerenciar assinatura. No Pix, pelo app do seu banco. Depois disso, o mês seguinte não é cobrado.</p></details>
+        <details><summary>Funciona no celular e no computador?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Funciona. Abre no navegador de Android, iPhone, iPad e Windows, e não precisa instalar nada. Se quiser, dá para fixar na tela inicial do celular e usar como aplicativo.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Fecho -->
+  <section class="fecho" id="fecho" aria-labelledby="t-fecho">
+    <div class="wrap">
+      <h2 id="t-fecho">Responda o próximo “quanto fica?” com a proposta.</h2>
+      <a class="cta" href="/#planos" data-assinar="obrigado_fim">Assinar por R$ 67/mês</a>
+      <a class="link-sec" href="https://consumer.hotmart.com" target="_blank" rel="noopener" data-hotmart="fecho">Agora não, quero só o meu Gabarito<span class="sr"> (abre em nova aba)</span></a>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <div class="wrap"><span class="marca" translate="no">Solar<b>Doc</b></span><p>Gabarito Solar</p></div>
+</footer>
+
+<div class="barra" id="barra" aria-hidden="true">
+  <p class="preco">R$ 67<small>/mês</small></p>
+  <a class="cta" href="/#planos" data-assinar="obrigado_barra" tabindex="-1">Assinar</a>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var PIXEL_ID = '824905216831401';
+  var PRECO = 67;
+  var TESTE = 'raio-x-teste';
+  var API = '/_api';
+  var NO_AR = /(^|\.)solardoc\.app$/i.test(location.hostname);
+  var UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+  var SK_SESSION = 'sd_lp_session', SK_UTMS = 'sd_lp_utms', SK_FBC = 'sd_lp_fbc', SK_FBP = 'sd_lp_fbp', SK_VISIT = 'sd_gob_visit_sent', SK_TESTE = 'sd_gob_teste';
+
+  function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } return null; }
+  function uuid() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); });
+  }
+
+  // Volta do checkout pelo botão do navegador: o cancel_url da Stripe só cobre a setinha dela.
+  // Mesma regra de src/lib/saidaCheckout.ts e do <VoltaDoCheckout> (500 ms a 2 h, só o caminho).
+  function conferirVolta() {
+    try {
+      var cru = sessionStorage.getItem('sd-saida-checkout');
+      if (!cru) return;
+      var d = JSON.parse(cru), idade = Date.now() - d.em;
+      if (!d.destino || typeof d.em !== 'number' || idade > 7200000) { sessionStorage.removeItem('sd-saida-checkout'); return; }
+      if (idade < 500) return;
+      sessionStorage.removeItem('sd-saida-checkout');
+      location.replace(d.destino);
+    } catch (e) { /* segue na página */ }
+  }
+  conferirVolta();
+  window.addEventListener('pageshow', function (ev) { if (ev.persisted) { conferirVolta(); destravar(); } });
+
+  // Acesso de teste do dono: utm_source=raio-x-teste na chegada. Sem pixel, sem beacon e sem ic_event_id.
+  var veio = new URLSearchParams(window.__gobQuery || '');
+  if (String(veio.get('utm_source') || '').toLowerCase() === TESTE) ss(SK_TESTE, '1');
+  var teste = ss(SK_TESTE) === '1';
+
+  // Sessão da landing do SolarDoc (a mesma chave da home e da /vsl): a venda volta para esta página.
+  var sid = ss(SK_SESSION);
+  if (!sid) { sid = uuid(); ss(SK_SESSION, sid); }
+
+  // UTMs desta página por cima das guardadas. utm_term = o anúncio que vendeu o Gabarito (LP do Gabarito, localStorage).
+  var utm = { utm_source: 'gabarito_obrigado', utm_medium: 'hotmart_obrigado', utm_campaign: 'gabarito_solar', utm_content: 'vsl_apresentacao' };
+  try {
+    var g = JSON.parse(localStorage.getItem('gabarito_utms') || '{}');
+    if (g && typeof g.utm_content === 'string' && g.utm_content) utm.utm_term = g.utm_content.slice(0, 200);
+  } catch (e) { /* sem a LP do Gabarito nesta máquina */ }
+  if (teste) utm.utm_source = TESTE;
+  ss(SK_UTMS, JSON.stringify(utm));
+  var qsUtm = new URLSearchParams(utm).toString();
+  var LANDING = location.origin + location.pathname + '?' + qsUtm;
+
+  // Links sem JS já funcionam (/#planos); com JS levam as UTMs para a home, que as lê da URL.
+  document.querySelectorAll('[data-assinar]').forEach(function (a) { a.setAttribute('href', '/?' + qsUtm + '#planos'); });
+  document.querySelectorAll('[data-pix]').forEach(function (a) { a.setAttribute('href', '/?' + qsUtm + '&pagar=pix#planos'); });
+
+  function cookie(n) { var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
+  function metaIds() {
+    var o = {};
+    try {
+      var fbc = cookie('_fbc'), fbp = cookie('_fbp');
+      if (fbc) { o.fbc = fbc; ss(SK_FBC, fbc); } else { var c = ss(SK_FBC); if (c) o.fbc = c; }
+      if (fbp) { o.fbp = fbp; ss(SK_FBP, fbp); } else { var p = ss(SK_FBP); if (p) o.fbp = p; }
+    } catch (e) { /* cookie indisponível */ }
+    return o;
+  }
+  function post(path, body) {
+    if (!NO_AR || teste) return;
+    try { fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}); } catch (e) { /* o rastreio nunca derruba a página */ }
+  }
+  var SEQ = 0;
+  function evento(tipo, dados) {
+    var d = { lp: 'gabarito_obrigado', seq: ++SEQ };
+    for (var k in dados) if (Object.prototype.hasOwnProperty.call(dados, k)) d[k] = dados[k];
+    post('/_t/e', { session_id: sid, event_type: tipo, event_data: d });
+  }
+  function fb(nome, params, opcoes) {
+    try { if (teste || !window.fbq) return; if (opcoes) window.fbq('track', nome, params, opcoes); else window.fbq('track', nome, params); } catch (e) { /* pixel bloqueado */ }
+  }
+  window.__gob = { evento: evento, utm: utm, sid: sid };
+
+  // ===== Pixel: só PageView aqui. Nunca Purchase. =====
+  if (NO_AR && !teste) {
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+    n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+    n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+    t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+    document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    window.fbq('init', PIXEL_ID);
+    window.fbq('track', 'PageView');
+  }
+
+  // ===== Visita (page_visits), uma por sessão nesta página =====
+  if (!ss(SK_VISIT)) {
+    var v = { session_id: sid, landing_url: LANDING, referrer: (function () { try { var r = new URL(document.referrer); return r.origin + r.pathname; } catch (e) { return null; } })() };
+    UTM_KEYS.forEach(function (k) { if (utm[k]) v[k] = utm[k]; });
+    var mi = metaIds(); if (mi.fbc) v.fbc = mi.fbc; if (mi.fbp) v.fbp = mi.fbp;
+    post('/_t/v', v);
+    ss(SK_VISIT, '1');
+  }
+
+  // ===== Hotmart (área de membros) =====
+  document.querySelectorAll('[data-hotmart]').forEach(function (a) {
+    a.addEventListener('click', function () { evento('acesso_hotmart', { origem: a.getAttribute('data-hotmart') }); });
+  });
+  var whats = document.querySelector('[data-whats]');
+  if (whats) whats.addEventListener('click', function () { evento('whatsapp', { origem: 'garantia' }); });
+  var irOferta = document.querySelector('[data-ir-oferta]');
+  if (irOferta) irOferta.addEventListener('click', function () { evento('cta_click', { label: 'obrigado_ver_plano' }); });
+
+  // ===== Vídeo =====
+  var video = document.getElementById('vsl'), play = document.getElementById('play'), erro = document.getElementById('erro');
+  var marcos = {};
+  function marco(nome, extra) { if (marcos[nome]) return; marcos[nome] = 1; var d = { acao: nome }; if (extra) for (var k in extra) d[k] = extra[k]; evento('vsl', d); }
+  if (video && play) {
+    video.controls = false;
+    play.hidden = false;
+    play.addEventListener('click', function () {
+      play.hidden = true;
+      video.controls = true;
+      var p = video.play();
+      if (p && p.catch) p.catch(function () { /* o navegador barrou: ficam os controles nativos */ });
+    });
+    video.addEventListener('play', function () {
+      play.hidden = true; video.controls = true;
+      if (!marcos.play) { marco('play'); fb('ViewContent', { content_name: 'vsl_gabarito_obrigado' }); }
+    });
+    video.addEventListener('timeupdate', function () {
+      var d = video.duration; if (!d || !isFinite(d)) return;
+      var p = video.currentTime / d;
+      if (p >= 0.25) marco('25'); if (p >= 0.5) marco('50'); if (p >= 0.75) marco('75');
+    });
+    video.addEventListener('ended', function () { marco('fim'); });
+    video.addEventListener('error', function () { play.hidden = true; erro.hidden = false; evento('vsl', { acao: 'erro' }); });
+  }
+
+  // ===== Checkout do SolarDoc =====
+  // Cartão: direto na Stripe pelo mesmo endpoint da home (Landing.tsx goToCheckout). Mesmo id no pixel (eventID)
+  // e no servidor (ic_event_id): o Meta conta um InitiateCheckout só. Falhou: cai no card da home com as UTMs.
+  var botoes = document.querySelectorAll('[data-assinar]');
+  var indo = false;
+  function travar() { indo = true; botoes.forEach(function (b) { b.setAttribute('aria-disabled', 'true'); if (!b.dataset.rotulo) b.dataset.rotulo = b.textContent; b.textContent = 'Abrindo o pagamento…'; }); }
+  function destravar() { indo = false; botoes.forEach(function (b) { b.removeAttribute('aria-disabled'); if (b.dataset.rotulo) b.textContent = b.dataset.rotulo; }); }
+  botoes.forEach(function (b) {
+    b.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      if (indo) return;
+      var reserva = b.getAttribute('href');
+      evento('cta_click', { label: b.getAttribute('data-assinar') });
+      var icId = 'ic_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+      fb('InitiateCheckout', { content_name: 'vip', value: PRECO, currency: 'BRL' }, { eventID: icId });
+      travar();
+      var corpo = { plan: 'vip', lp_session: sid, landing_url: LANDING };
+      if (!teste) corpo.ic_event_id = icId;
+      UTM_KEYS.forEach(function (k) { if (utm[k]) corpo[k] = utm[k]; });
+      var mi = metaIds(); if (mi.fbc) corpo.fbc = mi.fbc; if (mi.fbp) corpo.fbp = mi.fbp;
+      var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var t = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
+      fetch(API + '/payments/public-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          clearTimeout(t);
+          if (j && j.url) {
+            try { if (j.cancelUrl) { var u = new URL(j.cancelUrl, location.origin); sessionStorage.setItem('sd-saida-checkout', JSON.stringify({ destino: u.pathname + u.search, em: Date.now() })); } } catch (e) { /* segue sem o resgate */ }
+            location.href = j.url;
+            return;
+          }
+          evento('checkout_erro', { label: b.getAttribute('data-assinar') });
+          location.href = reserva;
+        })
+        .catch(function () { clearTimeout(t); evento('checkout_erro', { label: b.getAttribute('data-assinar') }); location.href = reserva; });
+    });
+  });
+  document.querySelectorAll('[data-pix]').forEach(function (a) {
+    a.addEventListener('click', function () { evento('cta_click', { label: 'obrigado_pix' }); });
+  });
+
+  // ===== Oferta à vista e barra fixa =====
+  if ('IntersectionObserver' in window) {
+    var oferta = document.getElementById('oferta');
+    var visto = false;
+    new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting && !visto) { visto = true; evento('section', { section: 'precos' }); } });
+    }, { threshold: 0, rootMargin: '0px 0px -25% 0px' }).observe(oferta);
+
+    var barra = document.getElementById('barra'), barraBtn = barra.querySelector('.cta');
+    var estado = { topo: true, card: false, palco: false, tocando: false };
+    function atualiza() {
+      // Some no topo (acesso), no card da oferta e com o vídeo TOCANDO na tela (tapava os controles do player).
+      var on = !estado.topo && !estado.card && !(estado.palco && estado.tocando);
+      barra.classList.toggle('on', on);
+      barra.setAttribute('aria-hidden', on ? 'false' : 'true');
+      barraBtn.tabIndex = on ? 0 : -1;
+    }
+    function obs(el, chave, limiar) {
+      new IntersectionObserver(function (es) { es.forEach(function (e) { estado[chave] = limiar ? e.isIntersecting && e.intersectionRatio >= limiar : e.isIntersecting; }); atualiza(); }, { threshold: limiar ? [0, limiar] : 0 }).observe(el);
+    }
+    obs(document.querySelector('.palco'), 'palco', 0.35);
+    obs(document.getElementById('acesso'), 'topo');
+    obs(document.querySelector('#oferta .card'), 'card');
+    if (video) {
+      video.addEventListener('play', function () { estado.tocando = true; atualiza(); });
+      video.addEventListener('pause', function () { estado.tocando = false; atualiza(); });
+      video.addEventListener('ended', function () { estado.tocando = false; atualiza(); });
+    }
+  }
+})();
+</script>
+</body>
+</html>
