@@ -43,6 +43,7 @@ import {
   etapaDepois, payloadSeguir, nudgeGate, lembrete1h, L1H_ATRASO_MS, repetiriaOToque, conviteSeguir,
 } from './igGate';
 import { carimbarEnvioIg } from './igLivro';
+import { criarRef, comRefNaUrl, payloadComRef, limparRefsVelhas } from './igRef';
 import { classificarFalha } from './igFalha';
 import { classificarHostil } from './igHostil';
 import { responderComIa, conversaAtiva } from './igIa';
@@ -1413,6 +1414,7 @@ async function limparLivrosCurtos(): Promise<void> {
       if (error) logger.error('ig', `limpar ${padrao} falhou`, error);
     } catch (err) { logger.error('ig', `limpar ${padrao} falhou`, err); }
   }
+  await limparRefsVelhas();   // `ig_ref:` com mais de 7 dias; no máximo 1 vez por hora, nunca lança
 }
 
 export async function drainIgQueue(): Promise<{ enviados: number; pulados: number; incertos?: number; adiados?: number; reason?: string }> {
@@ -1543,6 +1545,18 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
       payload = { text: payload.gate_nudge };
     }
 
+    // Toque de cadastro que sabe quem terminou o quiz: a 1ª DM da sequência leva `r=<token>` em todo link para
+    // solardoc.app/io/ (e os passos, na hora de entrar na fila), e o quiz devolve o token ao concluir (igRef.ts).
+    // Sem token (falha ao gravar), tudo sai exatamente como era.
+    let seqAgendar = item.payload?.seq_agendar;
+    if (seqAgendar?.passos?.length && payload === item.payload) {
+      const ref = await criarRef(String(seqAgendar.para), contaIgDaFila(conta));
+      if (ref) {
+        payload = payloadComRef(payload, ref);
+        seqAgendar = { ...seqAgendar, passos: seqAgendar.passos.map((p: PassoSequencia) => ({ ...p, link_url: p.link_url ? comRefNaUrl(p.link_url, ref) : p.link_url })) };
+      }
+    }
+
     try {
       const enviar = (p: any): Promise<any> =>
         item.tipo === 'private_reply' ? sendPrivateReply(igId, item.recipient, p, token)
@@ -1601,7 +1615,7 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
         // O lembrete continua agendado: ele exige janela de 24h aberta, então só
         // sai se a pessoa responder — e responder é a prova de que a DM chegou.
         if (item.payload?.l1h?.to) await agendarLembrete1h(item.automation_id, item.payload.l1h, contaIgId);
-        if (item.payload?.seq_agendar?.passos?.length) await agendarSequencia(item.automation_id, item.payload.seq_agendar, conta);
+        if (seqAgendar?.passos?.length) await agendarSequencia(item.automation_id, seqAgendar, conta);
         if (i < fila.length - 1) await dormir(sorteioSpacing());
         continue;
       }
@@ -1619,7 +1633,7 @@ export async function drainIgQueue(): Promise<{ enviados: number; pulados: numbe
       // …e agora começa a contar 1h pro lembrete. Aqui, e não no comentário,
       // porque o pedido do dono é "1h depois que a DM foi enviada".
       if (item.payload?.l1h?.to) await agendarLembrete1h(item.automation_id, item.payload.l1h, contaIgId);
-      if (item.payload?.seq_agendar?.passos?.length) await agendarSequencia(item.automation_id, item.payload.seq_agendar, conta);
+      if (seqAgendar?.passos?.length) await agendarSequencia(item.automation_id, seqAgendar, conta);
     } catch (err: any) {
       const msgErr = String(err?.message || err);
       if (classificarFalha(msgErr) === 'limite') {

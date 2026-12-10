@@ -334,6 +334,23 @@ function leadSrc(){
   }catch(e){ return ''; }
 }
 const SRC = leadSrc();
+// Token da DM do Instagram (`?r=` no link do robô): PRIMEIRO TOQUE, como o src. Ao concluir, vai como `ig_ref` e a API
+// cancela os toques de cadastro pendentes daquela pessoa. Sem token (anúncio, bio, link direto) devolve null e nada muda.
+const IGREF_KEY = 'ig_ref';
+function igRef(){
+  try{
+    const re = /^[A-Za-z0-9_-]{8,32}$/;
+    let g = null; try{ g = sessionStorage.getItem(IGREF_KEY); }catch(_){}
+    if (g === null) {
+      const s = (new URLSearchParams(location.search).get('r')||'').trim();
+      g = re.test(s) ? s : '';
+      try{ sessionStorage.setItem(IGREF_KEY, g); }catch(_){}
+    }
+    g = String(g||'').trim();
+    return re.test(g) ? g : null;
+  }catch(e){ return null; }
+}
+const IG_REF = igRef();
 
 // ── Funil por pergunta (lp_events), o mesmo formato do eletroposto ────────────
 const PL = Date.now(); let SEQ = 0;
@@ -917,7 +934,7 @@ async function agora(){
   const evId = novoEventId();
   let ok = false, info = null;
   try{
-    const { status, j } = await postar('/io/solar/quiz/agora', Object.assign(corpoBase(), evId ? { event_id: evId } : {}));
+    const { status, j } = await postar('/io/solar/quiz/agora', Object.assign(corpoBase(), evId ? { event_id: evId } : {}, IG_REF ? { ig_ref: IG_REF } : {}));
     if (status === 409 && j.error === 'descartado'){ ocupado = false; return descartar(j.motivo); }
     ok = status >= 200 && status < 300 && j.ok !== false; info = j;
   }catch(e){ ok = false; }
@@ -945,7 +962,7 @@ async function agendar(ymd, h, dono, via){
   ocupado = true; tela.querySelectorAll('.slots button, #btnSugerido').forEach(b => { b.disabled = true; });
   const evId = novoEventId();
   try{
-    const { status, j } = await postar('/io/solar/quiz/agendar', Object.assign(corpoBase(), { ymd, h, dono }, evId ? { event_id: evId } : {}));
+    const { status, j } = await postar('/io/solar/quiz/agendar', Object.assign(corpoBase(), { ymd, h, dono }, evId ? { event_id: evId } : {}, IG_REF ? { ig_ref: IG_REF } : {}));
     ocupado = false;
     if (status === 409 && j.error === 'descartado') return descartar(j.motivo);
     if (status === 409 && j.error === 'horario tomado' && Array.isArray(j.dias)){

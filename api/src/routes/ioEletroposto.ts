@@ -33,6 +33,7 @@ import { DONOS_EP, ORIGEM_LP_EP, ORIGEM_AGENTE_EP, consultaDoRodizio, donoDaVez,
 // A marca da etiqueta de negócio do card (`etiqueta_card:<id>`), a mesma que o
 // /gerador grava: desde 13/10/2026 o card da LP já nasce com ela.
 import { guardarEtiquetaDoCard, guardarTipoDoCard, lerTipoDoCard } from '../services/agenda/etiquetaCard';
+import { cancelarToquesPorRef } from '../services/instagram/igRef';
 // O aviso próprio dos três tipos do card (cotista, arrendamento, integrador).
 import { ehTipoDoAviso, montarAvisoDoTipo, ROTULO_DO_TIPO } from '../services/io/eletropostoAvisoTipo';
 
@@ -476,6 +477,8 @@ router.post('/nota1', async (req: Request, res: Response): Promise<void> => {
       logger.error('io-eletroposto-nota1', `recado de sem horario falhou (${telefone})`, err);
     }
   }
+  // Terminou o quiz: os toques de cadastro da DM do Instagram (se veio de lá, `ig_ref`) deixam de sair. Nunca lança.
+  await cancelarToquesPorRef(b.ig_ref);
   // `aviso` só existe com `sem_horario`: a LP só diz "a equipe vai te chamar" se for
   // 'enviado' ou 'ja_avisado'.
   res.json({ ok: true, id, convite: false, ...(aviso ? { aviso } : {}) });
@@ -897,6 +900,7 @@ router.post('/agendar', async (req: Request, res: Response): Promise<void> => {
     const gravado = await gravarCardEletroposto(ficha, rastreioDaRequisicao(req, b));
     if (gravado.bloqueado) {
       logger.info('io-eletroposto-agendar', `${tel} esta FORA DO PADRAO: ficha nao criada`);
+      await cancelarToquesPorRef(b.ig_ref);
       res.json({ ok: true, id: null });
       return;
     }
@@ -932,6 +936,8 @@ router.post('/agendar', async (req: Request, res: Response): Promise<void> => {
         produto: 'eletroposto', nome: 'LeadQuente', origem: 'website', eventId: eventIdLeadQuente(tel), pessoa, navegador,
         urlDaPagina: 'https://solardoc.app/io/eletroposto', dados: { nota: nota || undefined, capital_minimo: capital ?? undefined },
       }, 'io-eletroposto-agendar') : null,
+      // Marcou: os toques de cadastro da DM do Instagram (`ig_ref`) deixam de sair. Nunca rejeita.
+      cancelarToquesPorRef(b.ig_ref),
     ]);
     res.json({ ok: true, id: gravado.id });
   } catch (err) {
@@ -1425,6 +1431,7 @@ router.post('/parceria', async (req: Request, res: Response): Promise<void> => {
     }, 'io-eletroposto-parceria');
   }
 
+  await cancelarToquesPorRef(b.ig_ref);   // cadastro feito: os toques da DM do Instagram (`ig_ref`) deixam de sair
   res.json({ ok: true });
 
   (async () => {
