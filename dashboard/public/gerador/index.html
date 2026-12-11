@@ -22000,6 +22000,7 @@ function eletroTelaA4() {
 </div>`;
 
   host.innerHTML = html;
+  eletroSalvarHistorico();   // Simulador em PDF também entra em eletroposto_propostas (fire-and-forget)
   epPrint(host, epNomeArq('Simulador', t.cliente));
 }
 
@@ -22063,6 +22064,7 @@ function epBasicoImprimir() {
     titulo: 'Orçamento básico' + (t.cliente ? ' · ' + t.cliente : ''),
     opts: { umaPagina: true, piso: 0.74 },
     hist: t.cliente ? { id: epId(), tipo: 'Básico', cliente: t.cliente, valor: total, data: new Date().toLocaleDateString('pt-BR') } : null,
+    aoSair: () => { eletroSalvarHistorico(); eletroUltimoSalvar(); },
   });
 }
 
