@@ -370,6 +370,21 @@ router.post('/io/test-send', async (req: Request, res: Response): Promise<void> 
   res.json({ status: r.status, body: txt });
 });
 
+// Grupos internos da IO para onde /io/send-text pode mandar (id so em digitos, sem o "-group").
+// Qualquer outro grupo e recusado com 400, para a rota nao virar disparo livre em grupo.
+const GRUPOS_IO_PERMITIDOS = [
+  '120363420421710389', // "VENDAS, VENDAS E VENDAS" da IO: aviso de orcamento (ordem do dono, 11/12/2026)
+  '120363424419098566', // grupo Agendamento da IO (GRUPO_AGENDAMENTO_IO em services/chefe/destinos.ts)
+];
+
+function gruposInternosPermitidos(): Set<string> {
+  const extras = (process.env.ZAPI_IO_GRUPOS_PERMITIDOS || '')
+    .split(',')
+    .map(g => g.replace(/\D/g, ''))
+    .filter(Boolean);
+  return new Set([...GRUPOS_IO_PERMITIDOS, ...extras]);
+}
+
 // Envio livre via linha IO — phone na query, message no body JSON
 // Uso: POST /zapi-admin/io/send-text?key=BOOTSTRAP&phone=5534XXXXXXXXX  body: {"message": "texto"}
 router.post('/io/send-text', async (req: Request, res: Response): Promise<void> => {
@@ -378,9 +393,15 @@ router.post('/io/send-text', async (req: Request, res: Response): Promise<void> 
   const creds = getIOCreds();
   if ('error' in creds) { res.status(500).json({ error: creds.error }); return; }
 
-  const phone = String(req.query.phone || '').replace(/\D/g, '');
+  const phoneRaw = String(req.query.phone || '').trim();
+  const ehGrupo = /(-group|@g\.us)$/i.test(phoneRaw);
+  let phone = phoneRaw.replace(/\D/g, '');
   const message = typeof req.body?.message === 'string' ? req.body.message : '';
   if (!phone) { res.status(400).json({ error: 'phone query param obrigatorio' }); return; }
+  if (ehGrupo) {
+    if (!gruposInternosPermitidos().has(phone)) { res.status(400).json({ error: 'grupo nao permitido' }); return; }
+    phone = `${phone}-group`;
+  }
   if (!message) { res.status(400).json({ error: 'body.message obrigatorio' }); return; }
 
   const r = await fetch(`https://api.z-api.io/instances/${creds.id}/token/${creds.token}/send-text`, {
