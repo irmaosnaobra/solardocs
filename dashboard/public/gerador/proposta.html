@@ -1611,6 +1611,9 @@ async function supaInsert(table, body) {
     body: JSON.stringify(body)
   });
   if (!r.ok) throw new Error(await r.text());
+  // Orçamento gravado: avisa o servidor para o grupo de vendas receber o aviso na hora. SEM await, dentro de try/catch:
+  // nunca atrasa nem quebra o salvamento. Se este disparo se perder, o tick de 2 min do servidor pega a linha em `propostas`.
+  if (table === 'propostas') { try { fetch('/_api/gerador/orcamento-aviso/kick', { method: 'POST', keepalive: true }).catch(() => {}); } catch (e) {} }
   return r.json();
 }
 
