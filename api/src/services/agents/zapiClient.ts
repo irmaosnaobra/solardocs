@@ -337,8 +337,10 @@ export async function numeroTemWhatsApp(phone: string, instance: ZapiInstance = 
 // Envia mensagem pra grupo Z-API. NÃO formata phone (já é ID de grupo no
 // formato "120363xxx-group" ou similar). A linha precisa ser membro do grupo.
 // Retorna messageId pra permitir delete posterior (usado em cards atualizáveis).
-export async function sendToGroup(groupId: string, message: string, instance: ZapiInstance = 'solardoc'): Promise<{ messageId: string | null }> {
-  const r = await zapiPost('send-text', { phone: groupId, message }, 2, instance);
+// `retries`: tentativas EXTRAS dentro do zapiPost (padrão 2, o de sempre). Quem não pode arriscar duplicar (o aviso de orçamento) passa 0:
+// 5xx seguido de 4xx/429 pareceria "não saiu" quando a 1ª tentativa pode ter entregado.
+export async function sendToGroup(groupId: string, message: string, instance: ZapiInstance = 'solardoc', retries = 2): Promise<{ messageId: string | null }> {
+  const r = await zapiPost('send-text', { phone: groupId, message }, retries, instance);
   const messageId = r && typeof r === 'object'
     ? (r.messageId || r.zaapId || r.id || null)
     : null;

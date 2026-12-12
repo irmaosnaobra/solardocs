@@ -68,9 +68,9 @@ import { GRUPO_VENDAS_SOLARDOC } from './grupoVendasId';
 export { GRUPO_VENDAS_SOLARDOC };
 
 /** Grupo do cartão de agendamento da linha IO: este módulo NUNCA escreve nele. */
-const GRUPO_AGENDAMENTO_IO = '120363424419098566-group';
+export const GRUPO_AGENDAMENTO_IO = '120363424419098566-group';
 /** Grupo do eletroposto (routes/webhook.ts), onde a linha entra lead: também proibido aqui. */
-const GRUPO_ELETROPOSTO = '120363410228854732-group';
+export const GRUPO_ELETROPOSTO = '120363410228854732-group';
 
 export const PREFIXO_CLAIM_QUIZ = 'quiz_aviso:';
 export const PREFIXO_CLAIM_COMPRA = 'compra_aviso:';
@@ -86,7 +86,7 @@ const CHAVE_LINHA_PAUSA = 'ag5040_linha_pausa';
 const CHAVE_LINHA_ERROS = 'ag5040_linha_erros';
 const ERROS_PARA_PAUSAR = 2;
 const PAUSA_LINHA_MS = 15 * 60_000;
-const TETO_AVISOS_HORA = 12;
+export const TETO_AVISOS_HORA = 12;
 const LINHA_MAX_HORA_PARA_AVISAR = 40;
 const VEZ_ESPERA_MS = 2 * 60_000;
 const CARTAO_ESPERA_MS = 10 * 60_000;
@@ -102,7 +102,7 @@ const UTM_TESTE = 'raio-x-teste';
 
 const dig = (s: unknown): string => String(s ?? '').replace(/\D/g, '');
 /** O mesmo grupo, com ou sem o sufixo: só os dígitos do id. */
-const chaveGrupo = (g: string): string => dig(String(g).replace(/(-group|@g\.us)$/i, ''));
+export const chaveGrupo = (g: string): string => dig(String(g).replace(/(-group|@g\.us)$/i, ''));
 
 /** O id do grupo em uso, ou '' (= sem grupo: não envia). Lido a cada chamada. */
 export function grupoVendas(): string {
@@ -288,7 +288,7 @@ export async function marcarComprou(hmac: string): Promise<void> {
  * Toma uma chave de "vez": só passa quem encontra a chave mais velha que `janelaMs` (update condicional) ou
  * ainda inexistente (insert). Duas chamadas ao mesmo tempo: uma só leva.
  */
-async function tomarChave(chave: string, janelaMs: number): Promise<boolean> {
+export async function tomarChave(chave: string, janelaMs: number): Promise<boolean> {
   const agora = agoraIso();
   const { data, error } = await supabase.from('system_state')
     .update({ updated_at: agora, value: { em: agora } }).eq('key', chave).lt('updated_at', iso(Date.now() - janelaMs)).select('key');
@@ -299,14 +299,14 @@ async function tomarChave(chave: string, janelaMs: number): Promise<boolean> {
 }
 
 /** Devolve a vez tomada sem uso (o envio não aconteceu). */
-async function devolverChave(chave: string): Promise<void> {
+export async function devolverChave(chave: string): Promise<void> {
   await supabase.from('system_state').update({ updated_at: iso(0) }).eq('key', chave);
 }
 
-async function gravarTrava(status: string): Promise<void> {
+async function gravarTrava(status: string, chaveTrava: string = CHAVE_TRAVA_4XX): Promise<void> {
   const agora = agoraIso();
   const { error } = await supabase.from('system_state')
-    .upsert({ key: CHAVE_TRAVA_4XX, value: { ate: iso(Date.now() + TRAVA_4XX_MS), em: agora, status }, updated_at: agora }, { onConflict: 'key' });
+    .upsert({ key: chaveTrava, value: { ate: iso(Date.now() + TRAVA_4XX_MS), em: agora, status }, updated_at: agora }, { onConflict: 'key' });
   if (error) logger.warn('solardoc-aviso', 'gravar a trava do grupo falhou', { erro: error.message });
 }
 
@@ -319,8 +319,9 @@ async function gravarTrava(status: string): Promise<void> {
  */
 export type ParadaDoGrupo = { tipo: 'trava'; ate: number; status: string } | { tipo: 'pausa'; ate: number } | { tipo: 'duvida' } | null;
 
-export async function paradaDoGrupo(): Promise<ParadaDoGrupo> {
-  const t = await supabase.from('system_state').select('value').eq('key', CHAVE_TRAVA_4XX).maybeSingle();
+/** `chaveTrava`: a trava de 4xx que vale para quem chama (padrão: a do grupo do SolarDoc). A pausa da linha 5040 é de todos. */
+export async function paradaDoGrupo(chaveTrava: string = CHAVE_TRAVA_4XX): Promise<ParadaDoGrupo> {
+  const t = await supabase.from('system_state').select('value').eq('key', chaveTrava).maybeSingle();
   if (t.error) return { tipo: 'duvida' };
   const vt = (t.data as { value?: { ate?: string; status?: string } } | null)?.value;
   const ateT = Date.parse(String(vt?.ate ?? ''));
@@ -362,6 +363,22 @@ async function avisosDaUltimaHora(): Promise<number> {
   return enviados + (cartao?.length ?? 0);
 }
 
+/**
+ * Há aviso de COMPRA esperando a vez no grupo do SolarDoc (claim `compra_aviso:` em `pendente`, ou `novo` ainda não resolvido, de até 24 h)?
+ * É a fila que o descarregarPendentes esvazia. A compra tem prioridade sobre os outros avisos da linha (o de orçamento cede).
+ * Leitura que falha devolve null: quem chama trata como "na dúvida, cede".
+ */
+export async function haCompraPendente(idadeMaxMs: number = PENDENTE_VALIDADE_MS): Promise<boolean | null> {
+  const desde = iso(Date.now() - idadeMaxMs);
+  for (const estado of ['pendente', 'novo']) {
+    const { data, error } = await supabase.from('system_state').select('key')
+      .like('key', `${PREFIXO_CLAIM_COMPRA}%`).eq('value->>estado', estado).gte('updated_at', desde).limit(1);
+    if (error) return null;
+    if (data?.length) return true;
+  }
+  return false;
+}
+
 /** Envios da linha 5040 na última hora, com os do próprio módulo (a mesma conta do teto anti-ban). */
 async function enviosDaLinhaNaHora(): Promise<number> {
   const prefixos = [...new Set([...prefixosTotalDaLinha(), PREFIXO_CARIMBO_AVISO])];
@@ -375,7 +392,7 @@ async function enviosDaLinhaNaHora(): Promise<number> {
  * Cabe mais um aviso agora? Leitura que falha vale como "não cabe" (vira pendente, nunca se perde).
  * Avulso: 12 por hora do módulo e 40 da linha. Cartão (`avulso: false`): só os 40 da linha (o cartão inteiro conta 1 no teto dos 12).
  */
-async function cabeAgora(opts: { avulso: boolean } = { avulso: true }): Promise<boolean> {
+export async function cabeAgora(opts: { avulso: boolean } = { avulso: true }): Promise<boolean> {
   try {
     if (opts.avulso && await avisosDaUltimaHora() >= TETO_AVISOS_HORA) return false;
     if (await enviosDaLinhaNaHora() >= LINHA_MAX_HORA_PARA_AVISAR) return false;
@@ -391,7 +408,7 @@ async function cabeAgora(opts: { avulso: boolean } = { avulso: true }): Promise<
  * carimbo do próprio módulo): faz menos de 25 s mais um sorteio de 0 a 35 s? Então o aviso fica pendente, SEM sleep. Leitura que
  * falha, ou relógio do banco à frente do nosso, vale como "ainda não".
  */
-async function linhaEspacada(): Promise<boolean> {
+export async function linhaEspacada(): Promise<boolean> {
   try {
     const prefixos = [...new Set([...prefixosTotalDaLinha(), ...PREFIXOS_AGENDA, PREFIXO_CARIMBO_AVISO])];
     const filtro = prefixos.map(p => `key.like.${p}%`).join(',');
@@ -522,7 +539,7 @@ const status4xx = (e: unknown): string | null => {
  * (classificarErroEnvio diferente de 'destino') conta nos 2 seguidos que pausam a linha; só o 4xx de DESTINO grava a trava de 1 h.
  * Envio ok zera a conta de erros.
  */
-async function enviarAoDestino(destino: DestinoAviso, texto: string, chaves: string[] = []): Promise<{ ok: true } | { ok: false; erro: unknown }> {
+async function enviarAoDestino(destino: DestinoAviso, texto: string, chaves: string[] = [], chaveTrava: string = CHAVE_TRAVA_4XX, retries?: number): Promise<{ ok: true } | { ok: false; erro: unknown }> {
   const carimbo = `${PREFIXO_CARIMBO_AVISO}${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
   const em = agoraIso();
   // O carimbo leva as chaves dos avisos que vão neste envio: se o envio der certo e o `marcar(enviado)` falhar, o claim fica `novo`/`pendente`
@@ -531,11 +548,13 @@ async function enviarAoDestino(destino: DestinoAviso, texto: string, chaves: str
   if (erroCarimbo) logger.warn('solardoc-aviso', 'carimbo do envio não gravou (envia mesmo assim)', { erro: erroCarimbo.message });
   try {
     if (destino.tipo === 'giovanna') await sendWhatsApp(destino.tel, destino.paraDono ? [AVISO_SEM_TEL_GIOVANNA, '', texto].join('\n') : texto, 'io');
-    else await sendToGroup(destino.id, texto, 'io');
+    // `retries` só vem de quem não aceita retry interno (orçamento: 0). Sem ele, a chamada é a de sempre.
+    else if (retries === undefined) await sendToGroup(destino.id, texto, 'io');
+    else await sendToGroup(destino.id, texto, 'io', retries);
   } catch (erro) {
     if (classificarErroEnvio(erro) === 'destino') {
       const st = status4xx(erro);
-      if (st) await gravarTrava(st);
+      if (st) await gravarTrava(st, chaveTrava);
     } else {
       await contarErroDeLinha(new Date());
     }
@@ -543,6 +562,11 @@ async function enviarAoDestino(destino: DestinoAviso, texto: string, chaves: str
   }
   await zerarErros(new Date());
   return { ok: true };
+}
+
+/** O envio ao grupo com trava de 4xx própria e sem retry interno: usado pelo aviso de orçamento (services/gerador/orcamentoGrupo.ts). */
+export function enviarAoGrupo(grupo: string, texto: string, chaves: string[] = [], chaveTrava: string = CHAVE_TRAVA_4XX, retries?: number): Promise<{ ok: true } | { ok: false; erro: unknown }> {
+  return enviarAoDestino({ tipo: 'grupo', id: grupo }, texto, chaves, chaveTrava, retries);
 }
 
 interface OpcoesEmitir {
