@@ -41,40 +41,24 @@
 import { supabase } from '../../utils/supabase';
 import { supabaseGerador } from '../../utils/supabaseGerador';
 import { logger } from '../../utils/logger';
-import { sendOpsAlert } from '../../utils/mailer';
-import { classificarErroEnvio } from '../chefe/decidir';
-import { linhaEmCooldown } from '../agents/zapiClient';
-import {
-  GRUPO_AGENDAMENTO_IO, GRUPO_ELETROPOSTO, PREFIXO_CARIMBO_AVISO, CHAVE_VEZ_AVULSA, TETO_AVISOS_HORA,
-  chaveGrupo, paradaDoGrupo, motivoDaParada, cabeAgora, linhaEspacada, tomarChave, devolverChave, enviarAoGrupo, haCompraPendente, grupoVendas,
-} from '../solardoc/avisoGrupoSolardoc';
+import { CHAVE_VEZ_AVULSA, tomarChave, devolverChave, enviarAoGrupo } from '../solardoc/avisoGrupoSolardoc';
 import { GRUPO_ORCAMENTOS_ID } from './orcamentoGrupoId';
 import { montarTextoOrcamento, tipoDoOrcamento, type PropostaLinha, type TipoOrcamento } from './orcamentoAvisoTexto';
+import {
+  PREFIXO_CLAIM_ORCAMENTO, CHAVE_JANELA_ORCAMENTO, CHAVE_TRAVA_ORCAMENTO, iso, chaveDe, gravarEstado, tomar, expirar, lerJanela, avancarJanela,
+  type EstadoClaim, type LinhaClaim,
+} from './orcamentoGrupoClaim';
+import { grupoOrcamentos, desligado, emailDono, avisarSemGrupo, porQueNaoAgora, provadoNaoEnviado } from './orcamentoGrupoEnvio';
 
-export { GRUPO_ORCAMENTOS_ID };
-
-export const PREFIXO_CLAIM_ORCAMENTO = 'orcamento_aviso:';
-export const CHAVE_JANELA_ORCAMENTO = 'orcamento_aviso:desde';
-const PREFIXO_EMAIL_GRUPO = 'orcamento_aviso_mail:grupo:';
-/** A trava de 4xx do grupo de orçamentos: própria, para não parar os avisos de compra do SolarDoc (`quiz_aviso_trava`). */
-export const CHAVE_TRAVA_ORCAMENTO = 'orcamento_aviso_trava';
+export { GRUPO_ORCAMENTOS_ID, PREFIXO_CLAIM_ORCAMENTO, CHAVE_JANELA_ORCAMENTO, CHAVE_TRAVA_ORCAMENTO, grupoOrcamentos, provadoNaoEnviado };
+export type { EstadoClaim };
 
 const LIMITE_LINHAS = 30;
 const MAX_POR_EXECUCAO = 3;
 const MAX_TENTATIVAS = 5;
-const PRIMEIRA_JANELA_MS = 60 * 60_000;
 const IDADE_MAXIMA_MS = 24 * 3600_000;
 const FOLGA_JANELA_MS = 2 * 60_000;
-const ABANDONADO_MS = 10 * 60_000;
-/** Compra pendente há mais que isto não segura o orçamento (o tick de compra deveria ter esvaziado). */
-const COMPRA_PRIORIDADE_MS = 30 * 60_000;
 const LIMITE_MAXIMO_LINHAS = 480;
-
-const iso = (ms: number): string => new Date(ms).toISOString();
-
-export type EstadoClaim = 'enviando' | 'enviado' | 'pendente' | 'falhou' | 'expirado';
-interface ValorClaim { tipo?: string | null; estado?: EstadoClaim; tentativas?: number; em?: string; erro?: string }
-interface LinhaClaim { key: string; value?: ValorClaim | null; updated_at?: string }
 
 export interface ItemVarredura { codigo: string; tipo: TipoOrcamento; texto: string }
 export interface ResultadoVarredura {
@@ -88,218 +72,6 @@ export interface ResultadoVarredura {
   pendentes: number;
   /** Só no dry: o que seria enviado, com o texto. A rota NÃO devolve isto ao navegador. */
   itens?: ItemVarredura[];
-}
-
-// ── grupo ────────────────────────────────────────────────────────────────────
-
-/** O id do grupo em uso, ou '' (= não envia). Lido a cada chamada. Recusa o grupo de agendamento da IO e o do eletroposto. */
-export function grupoOrcamentos(): string {
-  const id = (process.env.ZAPI_ORCAMENTO_GRUPO_ID || '').trim() || GRUPO_ORCAMENTOS_ID.trim();
-  if (!id) return '';
-  const proibidos = [
-    GRUPO_AGENDAMENTO_IO, (process.env.ZAPI_IO_GROUP_ID || '').trim(),
-    GRUPO_ELETROPOSTO, (process.env.IO_GRUPO_ELETROPOSTO_ID || '').trim(),
-  ].filter(Boolean).map(chaveGrupo);
-  if (proibidos.includes(chaveGrupo(id))) {
-    logger.error('orcamento-aviso', 'o id do grupo de orçamentos é o do agendamento da IO ou o do eletroposto: recusado, nada será enviado');
-    return '';
-  }
-  return id;
-}
-
-const desligado = (): boolean => /^(1|true)$/i.test((process.env.ORCAMENTO_AVISO_OFF || '').trim());
-
-// ── e-mail ao dono ───────────────────────────────────────────────────────────
-
-const escapar = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-async function emailDono(assunto: string, motivo: string, texto?: string): Promise<boolean> {
-  try {
-    await sendOpsAlert(assunto, `<p>${escapar(motivo)}</p>${texto ? `<pre style="white-space:pre-wrap;font-family:inherit">${escapar(texto)}</pre>` : ''}`);
-    return true;
-  } catch (e) {
-    logger.error('orcamento-aviso', 'e-mail ao dono falhou', { erro: String(e) });
-    return false;
-  }
-}
-
-/** Dia de Brasília (AAAA-MM-DD): a chave do "no máximo 1 e-mail por dia". */
-const diaBRT = (ms: number): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
-
-/** Grupo vazio ou proibido: loga sempre e manda no máximo UM e-mail por dia (o insert da marca decide). */
-async function avisarSemGrupo(agora: number): Promise<void> {
-  logger.error('orcamento-aviso', 'sem id válido do grupo de orçamentos: nenhum aviso é enviado (ZAPI_ORCAMENTO_GRUPO_ID / GRUPO_ORCAMENTOS_ID)');
-  const em = iso(Date.now());
-  const { error } = await supabase.from('system_state').insert({ key: `${PREFIXO_EMAIL_GRUPO}${diaBRT(agora)}`, value: { em }, updated_at: em });
-  if (error) {
-    if ((error as { code?: string }).code !== '23505') logger.warn('orcamento-aviso', 'marca do e-mail diário não gravou (sem e-mail desta vez)', { erro: error.message });
-    return;
-  }
-  await emailDono(
-    'Avisos de orçamento sem grupo',
-    'O grupo de orçamentos do WhatsApp está sem id válido (vazio, ou igual ao grupo de agendamento da IO ou ao do eletroposto). Os avisos de orçamento não saem até corrigir ZAPI_ORCAMENTO_GRUPO_ID ou GRUPO_ORCAMENTOS_ID.',
-  );
-}
-
-// ── janela ───────────────────────────────────────────────────────────────────
-
-/** O início da janela (ms). 1ª execução: agora - 60 min, gravado por insert (23505 = outro gravou antes: lê). dry não grava. */
-async function lerJanela(agora: number, dry: boolean): Promise<number | null> {
-  const padrao = agora - PRIMEIRA_JANELA_MS;
-  const ler = async (): Promise<number | null | undefined> => {
-    const { data, error } = await supabase.from('system_state').select('value').eq('key', CHAVE_JANELA_ORCAMENTO).maybeSingle();
-    if (error) return null;
-    if (!data) return undefined;
-    const t = Date.parse(String((data as { value?: { desde?: string } }).value?.desde ?? ''));
-    return Number.isFinite(t) ? t : undefined;
-  };
-  const atual = await ler();
-  if (atual === null) return null;                       // leitura falhou: não varre às cegas
-  if (atual !== undefined) return atual;
-  if (dry) return padrao;
-  const em = iso(Date.now());
-  const { error } = await supabase.from('system_state').insert({ key: CHAVE_JANELA_ORCAMENTO, value: { desde: iso(padrao) }, updated_at: em });
-  if (!error) return padrao;
-  if ((error as { code?: string }).code === '23505') {
-    const de = await ler();
-    return typeof de === 'number' ? de : padrao;
-  }
-  logger.warn('orcamento-aviso', 'gravar o início da janela falhou (usa a janela padrão desta vez)', { erro: error.message });
-  return padrao;
-}
-
-async function avancarJanela(desdeAtual: number, para: number): Promise<void> {
-  if (para <= desdeAtual) return;
-  const em = iso(Date.now());
-  const { error } = await supabase.from('system_state').update({ value: { desde: iso(para) }, updated_at: em }).eq('key', CHAVE_JANELA_ORCAMENTO);
-  if (error) logger.warn('orcamento-aviso', 'avançar o início da janela falhou (sem prejuízo: o claim evita duplicar)', { erro: error.message });
-}
-
-// ── claim ────────────────────────────────────────────────────────────────────
-
-const chaveDe = (codigo: string): string => `${PREFIXO_CLAIM_ORCAMENTO}${codigo}`;
-
-async function gravarEstado(chave: string, estado: EstadoClaim, tipo: string | null, tentativas: number, extra: Record<string, unknown> = {}): Promise<void> {
-  const em = iso(Date.now());
-  const { error } = await supabase.from('system_state').update({ value: { tipo, estado, tentativas, em, ...extra }, updated_at: em }).eq('key', chave);
-  if (error) logger.warn('orcamento-aviso', 'gravar o estado do aviso falhou', { estado, erro: error.message });
-}
-
-/**
- * O carimbo do envio físico leva a chave do claim: se existe, o aviso JÁ foi tentado (e pode ter saído). Só vale carimbo POSTERIOR à hora em que
- * o claim foi tomada (`tomadaMs`, o `em` do claim `enviando`): o carimbo de uma tentativa ANTIGA que falhou de forma provada fica para trás
- * e não pode fazer o claim retomado virar `enviado`.
- */
-async function temCarimbo(chave: string, tomadaMs: number): Promise<boolean | null> {
-  const { data, error } = await supabase.from('system_state').select('value')
-    .like('key', `${PREFIXO_CARIMBO_AVISO}%`).gte('updated_at', iso(tomadaMs)).limit(2000);
-  if (error) return null;
-  return ((data ?? []) as Array<{ value?: { chaves?: unknown } }>).some(r => Array.isArray(r.value?.chaves) && (r.value!.chaves as unknown[]).includes(chave));
-}
-
-type Tomada = { ok: true; tentativas: number } | { ok: false; motivo: 'duplicado' | 'terminal' | 'erro' };
-
-/**
- * Toma a vez de enviar este orçamento. `claim` é o que a leitura viu (undefined = ainda não existe).
- * Nunca lança. Duas chamadas ao mesmo tempo: o insert (23505) e o update condicional deixam passar uma só.
- */
-async function tomar(chave: string, tipo: string | null, claim: LinhaClaim | undefined): Promise<Tomada> {
-  const em = iso(Date.now());
-  const v = claim?.value ?? {};
-  if (!claim) {
-    const { error } = await supabase.from('system_state').insert({ key: chave, value: { tipo, estado: 'enviando', tentativas: 0, em }, updated_at: em });
-    if (!error) return { ok: true, tentativas: 0 };
-    if ((error as { code?: string }).code === '23505') return { ok: false, motivo: 'duplicado' };
-    logger.error('orcamento-aviso', 'claim do aviso não gravou: nada será enviado', { erro: error.message });
-    return { ok: false, motivo: 'erro' };
-  }
-  if (v.estado === 'enviado' || v.estado === 'falhou') return { ok: false, motivo: 'terminal' };
-  const tentativas = Number(v.tentativas) > 0 ? Math.floor(Number(v.tentativas)) : 0;
-  let consulta = supabase.from('system_state')
-    .update({ value: { tipo, estado: 'enviando', tentativas, em }, updated_at: em })
-    .eq('key', chave).eq('value->>estado', String(v.estado));
-  if (v.estado === 'enviando') {
-    // Em voo há menos de 10 min: é de outra execução. Mais que isso: abandonado; se há carimbo do envio, vale enviado.
-    const parado = Date.parse(String(claim.updated_at ?? v.em ?? ''));
-    if (!Number.isFinite(parado) || Date.now() - parado < ABANDONADO_MS) return { ok: false, motivo: 'duplicado' };
-    const tomadaEm = Date.parse(String(v.em ?? claim.updated_at ?? ''));   // `em` do claim `enviando` = a hora em que foi tomado
-    const carimbo = await temCarimbo(chave, Number.isFinite(tomadaEm) ? tomadaEm : parado);
-    if (carimbo === null) return { ok: false, motivo: 'erro' };
-    if (carimbo) { await gravarEstado(chave, 'enviado', tipo, tentativas, { motivo: 'carimbo' }); return { ok: false, motivo: 'terminal' }; }
-    consulta = consulta.lt('updated_at', iso(Date.now() - ABANDONADO_MS));
-  }
-  const { data, error } = await consulta.select('key');
-  if (error) { logger.warn('orcamento-aviso', 'retomar o claim falhou', { erro: error.message }); return { ok: false, motivo: 'erro' }; }
-  return data?.length ? { ok: true, tentativas } : { ok: false, motivo: 'duplicado' };
-}
-
-// ── as travas da linha ───────────────────────────────────────────────────────
-
-/** 12 avisos de orçamento por hora (o mesmo número do teto avulso do SolarDoc; balde próprio). Leitura que falha = "não cabe". */
-async function cabeNoTetoDeOrcamento(): Promise<boolean> {
-  try {
-    const { data, error } = await supabase.from('system_state').select('key')
-      .like('key', `${PREFIXO_CLAIM_ORCAMENTO}%`).eq('value->>estado', 'enviado').gte('updated_at', iso(Date.now() - 3600_000)).limit(TETO_AVISOS_HORA + 1);
-    if (error) return false;
-    return (data?.length ?? 0) < TETO_AVISOS_HORA;
-  } catch { return false; }
-}
-
-/** Motivo de NÃO poder enviar agora (null = pode). Sem sleep: quem recebe um motivo deixa o orçamento pendente. */
-async function porQueNaoAgora(): Promise<string | null> {
-  const parada = await paradaDoGrupo(CHAVE_TRAVA_ORCAMENTO);
-  if (parada) {
-    logger.warn('orcamento-aviso', motivoDaParada(parada));
-    return parada.tipo === 'trava' ? 'trava_4xx' : parada.tipo === 'pausa' ? 'linha_pausada' : 'duvida';
-  }
-  if (linhaEmCooldown('io')) return 'cooldown';
-  // A compra do SolarDoc tem prioridade: com aviso de compra na fila (o descarregarPendentes esvazia), o orçamento cede. Leitura que falha = cede.
-  // Só cede se o grupo do SolarDoc está ENVIÁVEL agora (id preenchido e sem trava/pausa): sem isso nenhuma compra sai pelo grupo e esperar
-  // seria à toa. E só a compra de até 30 min: a mais velha deveria ter saído e não pode travar o orçamento por 24 h.
-  if (grupoVendas() && !(await paradaDoGrupo())) {
-    const compra = await haCompraPendente(COMPRA_PRIORIDADE_MS);
-    if (compra === null) return 'duvida';
-    if (compra) return 'compra_pendente';
-  }
-  // 40 envios/h da linha (todos os robôs, com os carimbos) e os 12 de orçamento.
-  if (!(await cabeAgora({ avulso: false })) || !(await cabeNoTetoDeOrcamento())) return 'teto';
-  if (!(await linhaEspacada())) return 'espacando';
-  return null;
-}
-
-/**
- * O erro PROVA que a mensagem não saiu? Só então reenviar é seguro (o critério do avisoGrupoSolardoc): 4xx de destino (menos 408, que é
- * timeout), 429, linha desconectada e "em cooldown" (o zapiPost recusou antes de enviar). Timeout, 5xx e erro de rede podem ter entregado.
- */
-export function provadoNaoEnviado(erro: unknown): boolean {
-  const s = String(erro instanceof Error ? erro.message : (erro ?? '')).toLowerCase();
-  if (!s.trim()) return false;
-  if (/em cooldown|http 429|too many requests/.test(s)) return true;
-  if (/instance not found|disconnected|desconectad|not connected|enqueue message is disabled|session (closed|expired)/.test(s)) return true;
-  return classificarErroEnvio(erro) === 'destino' && !/http 408/.test(s);
-}
-
-/** Passou de 24 h sem aviso: o claim vira `expirado` (não repete). true = este processo expirou. Nunca lança. */
-async function expirar(chave: string, tipo: string | null, claim: LinhaClaim | undefined): Promise<boolean> {
-  const em = iso(Date.now());
-  const novo = { tipo, estado: 'expirado', tentativas: Number(claim?.value?.tentativas) || 0, em };
-  if (!claim) {
-    const { error } = await supabase.from('system_state').insert({ key: chave, value: novo, updated_at: em });
-    return !error;
-  }
-  const estado = claim.value?.estado;
-  if (estado !== 'pendente' && estado !== 'enviando') return false;
-  if (estado === 'enviando') {
-    const parado = Date.parse(String(claim.updated_at ?? claim.value?.em ?? ''));
-    if (!Number.isFinite(parado) || Date.now() - parado < ABANDONADO_MS) return false;
-    const tomadaEm = Date.parse(String(claim.value?.em ?? claim.updated_at ?? ''));
-    const carimbo = await temCarimbo(chave, Number.isFinite(tomadaEm) ? tomadaEm : parado);
-    if (carimbo === null) return false;
-    if (carimbo) { await gravarEstado(chave, 'enviado', tipo, Number(claim.value?.tentativas) || 0, { motivo: 'carimbo' }); return false; }
-  }
-  const { data, error } = await supabase.from('system_state').update({ value: novo, updated_at: em })
-    .eq('key', chave).eq('value->>estado', String(estado)).select('key');
-  return !error && !!data?.length;
 }
 
 // ── a varredura ──────────────────────────────────────────────────────────────
