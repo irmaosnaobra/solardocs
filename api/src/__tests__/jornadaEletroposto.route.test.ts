@@ -134,6 +134,7 @@ beforeEach(() => {
   h.usuarios = { 'tk-thiago': 'thiago@irmaosnaobra.app', 'tk-diego': 'diego@irmaosnaobra.app', 'tk-nilce': 'nilce@irmaosnaobra.app' };
   h.agendamentos = [cardEp(740), cardEp(1321, { vendedor_nome: 'Diego' }), cardEp(500, { created_by: 'lp_solar' })];
   h.linhas = new Map(); h.priv = new Map(); h.tique = 0;
+  for (const id of [740, 1321]) h.linhas.set(`pos_venda:${id}`, { value: { modelo: 'chave_na_mao', valor: 150000, vendido_em: '2026-12-01' }, updated_at: 'pv' });
   process.env.VINCULO_SOLAR_SECRET = 'segredo-de-teste';
   delete process.env.SOLAR_ADM;
   reiniciarLogsDaJornadaEp();
@@ -164,11 +165,58 @@ describe('Vendido', () => {
     expect((await post('/jornada-ep/abc/vendido', {})).status).toBe(400);
     expect((await request(app).post('/gerador/jornada-ep/740/vendido').send({})).status).toBe(401);
   });
-  it('o gancho do pos-venda usa a mesma função: idempotente e só para eletroposto', async () => {
-    expect(await abrirJornadaDoCard(740, 'pos-venda')).toEqual({ ok: true, chave: '740', criada: true });
-    expect(await abrirJornadaDoCard(740, 'pos-venda')).toEqual({ ok: true, chave: '740', criada: false });
-    expect(await abrirJornadaDoCard(500, 'pos-venda')).toEqual({ ok: false, motivo: 'nao_eletroposto' });
-    expect(await abrirJornadaDoCard(999, 'pos-venda')).toEqual({ ok: false, motivo: 'nao_achou' });
+  it('só abre com o pos_venda do card gravado como chave_na_mao (senão 409 pos_venda_chave_na_mao)', async () => {
+    h.linhas.delete('pos_venda:740');
+    const sem = await post('/jornada-ep/740/vendido', {});
+    expect(sem.status).toBe(409);
+    expect(sem.body.precisa).toBe('pos_venda_chave_na_mao');
+    h.linhas.set('pos_venda:740', { value: { modelo: 'meio_a_meio' }, updated_at: 'pv' });
+    expect((await post('/jornada-ep/740/vendido', {})).body.precisa).toBe('pos_venda_chave_na_mao');
+    expect(h.linhas.has('jornada_ep:740')).toBe(false);
+    h.linhas.set('pos_venda:740', { value: { modelo: 'chave_na_mao' }, updated_at: 'pv' });
+    expect((await post('/jornada-ep/740/vendido', {})).status).toBe(200);
+  });
+  it('a função de abrir: idempotente, só eletroposto, só com pos_venda chave_na_mao', async () => {
+    expect(await abrirJornadaDoCard(740, 'diego')).toEqual({ ok: true, chave: '740', criada: true });
+    expect(await abrirJornadaDoCard(740, 'diego')).toEqual({ ok: true, chave: '740', criada: false });
+    expect(await abrirJornadaDoCard(500, 'diego')).toEqual({ ok: false, motivo: 'nao_eletroposto' });
+    expect(await abrirJornadaDoCard(999, 'diego')).toEqual({ ok: false, motivo: 'nao_achou' });
+    h.agendamentos.push(cardEp(741));
+    expect(await abrirJornadaDoCard(741, 'diego')).toEqual({ ok: false, motivo: 'sem_pos_venda' });
+  });
+});
+
+describe('assinatura inválida (HMAC): nunca recria nem sobrescreve', () => {
+  const estragar = (chave: string): void => {
+    const l = h.linhas.get(chaveJornadaEp(chave))!;
+    h.linhas.set(chaveJornadaEp(chave), { ...l, value: { ...l.value, sig: '0'.repeat(64) } });
+  };
+  it('o Vendido idempotente devolve 409 estado_invalido e a linha fica como estava', async () => {
+    await post('/jornada-ep/740/vendido', {});
+    estragar('740');
+    const antes = JSON.stringify(h.linhas.get('jornada_ep:740'));
+    const r = await post('/jornada-ep/740/vendido', {});
+    expect(r.status).toBe(409);
+    expect(r.body.recusa).toBe('estado_invalido');
+    expect(JSON.stringify(h.linhas.get('jornada_ep:740'))).toBe(antes);
+  });
+  it('a carga, as escritas e a leitura da obra também dão 409 estado_invalido; a lista aponta a chave', async () => {
+    await post('/jornada-ep/740/vendido', {});
+    estragar('740');
+    const antes = JSON.stringify(h.linhas.get('jornada_ep:740'));
+    expect((await post('/jornada-ep/carga', { card: 740, etapas: [] }, THIAGO)).body.recusa).toBe('estado_invalido');
+    expect((await post('/jornada-ep/carga', { card: 740, etapas: [] }, THIAGO)).status).toBe(409);
+    expect((await get('/jornada-ep/obra/740')).status).toBe(409);
+    expect((await put('/jornada-ep/obra/740/venda', VENDA)).status).toBe(409);
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'sem_fv', feito: true })).status).toBe(409);
+    expect((await post('/jornada-ep/obra/740/etapa', {})).status).toBe(409);
+    expect((await post('/jornada-ep/obra/740/espera', { motivo: 'cliente' })).status).toBe(409);
+    expect((await post('/jornada-ep/obra/740/cancelar', { motivo: 'teste' }, THIAGO)).status).toBe(409);
+    expect((await post('/contratos/numero', { prefixo: 'CF', inicial: 'T', ano: 2026, chave: '740' })).status).toBe(409);
+    expect(JSON.stringify(h.linhas.get('jornada_ep:740'))).toBe(antes);
+    const lista = await get('/jornada-ep/lista');
+    expect(lista.body.linhas).toEqual([]);
+    expect(lista.body.invalidas).toEqual(['740']);
   });
 });
 
@@ -250,6 +298,9 @@ describe('concluir etapas (qualquer pessoa logada, com o portão completo)', () 
     await ate1();
     expect((await post('/jornada-ep/obra/740/etapa', { dia_zero: '2026-12-20' })).status).toBe(400);   // no futuro
     expect((await post('/jornada-ep/obra/740/etapa', { dia_zero: '2026-02-30' })).status).toBe(400);   // não existe
+    const antes = await post('/jornada-ep/obra/740/etapa', { dia_zero: '2026-12-13' });   // a venda abriu em 14/12
+    expect(antes.status).toBe(400);
+    expect(antes.body.error).toMatch(/antes da venda \(2026-12-14\)/);
     expect((await post('/jornada-ep/obra/740/etapa', { termo_entrega_em: '2026-12-10' })).status).toBe(400);   // data de outra etapa
     const sem = await post('/jornada-ep/obra/740/etapa', { dia_zero: '2026-12-14' });
     expect(sem.status).toBe(409);
@@ -370,9 +421,9 @@ describe('a lista', () => {
   });
 });
 
-describe('carga de venda antiga (só ADM)', () => {
+describe('carga de venda antiga (só ADM, só por card)', () => {
   const corpo = {
-    card: 1321,
+    card: 1321, vendido_em: '2026-10-01',
     venda: { ...VENDA, prazos: null, co_contratante: { nome: 'Maria', cpf: '529.982.247-25' }, contratante: { ...VENDA.contratante, cnpj: '529.982.247-25' },
       valores: { total_centavos: 5_000_000, equipamento_centavos: null, mao_obra_centavos: null },
       parcelas: [{ pct: 10, gatilho: 'assinatura' }, { pct: 60, gatilho: 'emissao_nf' }, { pct: 30, gatilho: 'fim_obra' }] },
@@ -380,13 +431,19 @@ describe('carga de venda antiga (só ADM)', () => {
     checklist: ['sem_fv'],
     dia_zero: '2026-10-20', numero_contrato: 'CF-T-002/2026',
   };
+  const erro = async (mut: object, msg: RegExp, auth = THIAGO): Promise<void> => {
+    const x = await post('/jornada-ep/carga', { ...corpo, ...mut }, auth);
+    expect(x.status, JSON.stringify(x.body)).toBe(400);
+    expect(String(x.body.error ?? x.body.erro)).toMatch(msg);
+    expect([...h.linhas.values()].some((l) => l.value?.origem === 'carga')).toBe(false);   // nada gravado
+  };
   it('não-ADM recebe 403; ADM abre pela carga sem passar pelo portão, com `por: carga`', async () => {
     expect((await post('/jornada-ep/carga', corpo, DIEGO)).status).toBe(403);
     expect(h.linhas.has('jornada_ep:1321')).toBe(false);
     const ok = await post('/jornada-ep/carga', corpo, THIAGO);
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     const e = estadoGravado('1321')!;
-    expect(e).toMatchObject({ origem: 'carga', dia_zero: '2026-10-20', numero_contrato: 'CF-T-002/2026' });
+    expect(e).toMatchObject({ origem: 'carga', dia_zero: '2026-10-20', numero_contrato: 'CF-T-002/2026', vendido_em: '2026-10-01T15:00:00.000Z' });
     expect(e.etapas['1']).toEqual({ concluida_em: '2026-10-05T15:00:00.000Z', por: 'carga' });
     expect(e.checklist.sem_fv.por).toBe('carga');
     const o = await obra('1321');
@@ -397,20 +454,33 @@ describe('carga de venda antiga (só ADM)', () => {
     expect(o.venda.co_contratante).toEqual({ nome: 'Maria', cpf: '529.982.247-25' });
     expect(o.situacao.tipo).toBe('em_dia');   // contrato em dias corridos: etapas 5 e 6 sem prazo automático
   });
-  it('não sobrescreve jornada que já existe; por ficha vira E-<id>; exige card OU ficha, etapas seguidas e itens válidos', async () => {
+  it('carga por ficha está DESLIGADA (400): a jornada E-<n> leria o dossiê do card <n>', async () => {
+    const x = await post('/jornada-ep/carga', { ...corpo, card: undefined, ficha: 6 }, THIAGO);
+    expect(x.status).toBe(400);
+    expect(x.body.erro).toBe('carga por ficha desligada: use o card');
+    expect((await post('/jornada-ep/carga', { ...corpo, ficha: 6 }, THIAGO)).body.erro).toBe('carga por ficha desligada: use o card');
+    expect([...h.linhas.keys()].some((k) => k.startsWith('jornada_ep:'))).toBe(false);
+  });
+  it('não sobrescreve jornada que já existe; exige card, etapas seguidas e itens válidos', async () => {
     await post('/jornada-ep/1321/vendido', {});
     expect((await post('/jornada-ep/carga', corpo, THIAGO)).status).toBe(409);
-    const ficha = await post('/jornada-ep/carga', { ficha: 6, venda: VENDA, etapas: [{ n: 1, em: '2026-09-01' }] }, THIAGO);
-    expect(ficha.status).toBe(200);
-    expect(ficha.body.chave).toBe('E-6');
-    expect(estadoGravado('E-6')).toMatchObject({ card_id: null, ficha_id: 6 });
-    expect((await get('/jornada-ep/obra/E-6')).status).toBe(200);
-    expect((await post('/jornada-ep/carga', { ...corpo, card: undefined }, THIAGO)).status).toBe(400);
-    expect((await post('/jornada-ep/carga', { ...corpo, ficha: 7 }, THIAGO)).status).toBe(400);
-    expect((await post('/jornada-ep/carga', { ...corpo, card: 740, etapas: [{ n: 2, em: '2026-10-05' }] }, THIAGO)).status).toBe(400);
-    expect((await post('/jornada-ep/carga', { ...corpo, card: 740, checklist: ['nfe'] }, THIAGO)).status).toBe(400);
+    await erro({ card: undefined }, /card/);
+    await erro({ card: 740, etapas: [{ n: 2, em: '2026-10-05' }] }, /seguidas/);
+    await erro({ card: 740, checklist: ['nfe'] }, /checklist/);
     expect((await post('/jornada-ep/carga', { ...corpo, card: 500 }, THIAGO)).status).toBe(409);
-    expect((await post('/jornada-ep/carga', { ...corpo, card: 740, numero_contrato: 'qualquer' }, THIAGO)).status).toBe(400);
+    await erro({ card: 740, numero_contrato: 'qualquer' }, /número/);
+  });
+  it('datas: as etapas não andam para trás, não são anteriores à venda, e o vendido_em é obrigatório com etapas', async () => {
+    await erro({ etapas: [{ n: 1, em: '2026-10-20' }, { n: 2, em: '2026-10-05' }] }, /etapa 2.*anterior à da etapa 1/);
+    await erro({ etapas: [{ n: 1, em: '2026-09-30' }] }, /etapa 1.*anterior à venda \(2026-10-01\)/);
+    await erro({ vendido_em: undefined }, /vendido_em/);
+    await erro({ vendido_em: '2027-01-01' }, /depois de hoje/);
+    const mesmoDia = await post('/jornada-ep/carga', { ...corpo, etapas: [{ n: 1, em: '2026-10-05' }, { n: 2, em: '2026-10-05' }] }, THIAGO);
+    expect(mesmoDia.status).toBe(200);   // mesmo dia vale
+  });
+  it('dia zero da carga: nem antes da venda nem depois de hoje', async () => {
+    await erro({ dia_zero: '2026-09-30' }, /dia zero.*antes da venda/);
+    await erro({ dia_zero: '2026-12-20' }, /dia zero.*depois de hoje/);
   });
 });
 

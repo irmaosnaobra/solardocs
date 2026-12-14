@@ -2047,7 +2047,7 @@ html:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .epo-campo.falta select{bor
 .ep-brand-io .ep-brand-img{height:11mm;width:11mm;border-radius:50%;object-fit:cover}
 .ep-cf-n{font-family:"Arial Black",Arial,sans-serif;font-size:13.5px;color:#14284b;line-height:1.1}
 .ep-cf-s{font-size:7px;letter-spacing:2.6px;color:#6b7684;font-weight:700;margin-top:2px}
-.ep-ctr-tempo{width:100%;border-collapse:collapse;margin:6px 0 2px}
+.ep-ctr-tempo{width:100%;border-collapse:collapse;table-layout:fixed;margin:6px 0 2px}
 .ep-ctr-tempo td{border:1px solid #0B1A2B;text-align:center;font-weight:700;font-size:10.5px;padding:7px 0;color:#0B1A2B}
 .ep-ctr-tempo .cab td{font-size:9px;padding:4px 0;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
 .ep-ctr-tempo .e1{background:#eef0f3}
@@ -25518,10 +25518,10 @@ function ctrCfIncluso(K) {
 }
 // O título e o subtítulo do papel, pelo escopo.
 function ctrCfTitulo(K) {
-  const rot = K.modelo ? K.modelo.charAt(0).toUpperCase() + K.modelo.slice(1) : 'Carregador';
+  const rot = K.modelo ? K.modelo.charAt(0).toUpperCase() + K.modelo.slice(1) : 'Carregador'; // texto do cliente: o 'sub' vai cru para o HTML do papel, então sai escapado
   return {
     titulo: 'Contrato de fornecimento e instalação de estação de recarga<br>de veículos elétricos' + (K.fv ? ' e sistema fotovoltaico' : ''),
-    sub: [(K.qtd > 1 ? K.qtd + ' × ' : '') + rot, K.fv && `sistema fotovoltaico ${K.fvKwp} kWp`, K.carport && 'cobertura carport', K.padrao && `padrão de entrada ${K.padrao} A`, K.nexus && 'Software de Gestão Nexus'].filter(Boolean).join(' · '),
+    sub: [(K.qtd > 1 ? K.qtd + ' × ' : '') + rot, K.fv && `sistema fotovoltaico ${K.fvKwp} kWp`, K.carport && 'cobertura carport', K.padrao && `padrão de entrada ${K.padrao} A`, K.nexus && 'Software de Gestão Nexus'].filter(Boolean).map(orcEsc).join(' · '),
   };
 }
 // O topo de cada folha de abertura: a marca Irmãos na Obra (logo-io.png, no gerador) e a identificação do papel.
@@ -25591,7 +25591,7 @@ function ctrCfAnexo(d) {
       <div class="ep-ctr-tit">Anexo I · Cronograma de montagem</div>
       <div class="ep-ctr-sub">${sub}</div>`,
     `<table class="ep-ctr-pag">
-      <thead><tr><th style="width:30%">Etapa</th><th style="width:18%">Dias úteis</th><th>O que é feito</th></tr></thead>
+      <thead><tr><th style="width:30%">Etapa</th><th style="width:26%">Dias úteis</th><th>O que é feito</th></tr></thead>
       <tbody>
         <tr><td><b>Etapa 1 · Material e logística</b></td><td>${dias(1, mat, true)}</td><td>Organização de todo o material (${e(matTxt)}), transporte e entrega completa no local até o dia útil ${mat}.${parc(K.idxMat)}${dt('Material até ' + ctrCfDataBR(cron && cron.material_ate))}</td></tr>
         ${fases.map(linhaFase).join('\n        ')}
@@ -40739,6 +40739,7 @@ async function crmAtualizarStatus(novoStatus, extra) {
   }
   const histCrm = baseHistCrm ? `${linhaCrm}\n\n${baseHistCrm}` : linhaCrm;
   let posVendaFalhou = false;
+  let jornadaEpAviso = '';   // 'ok' | 'falhou': a jornada do eletroposto aberta pela rota autenticada (só modelo chave na mão)
   let jornadaAberta = false; // VENDIDO do solar: a etapa 1 abriu (sem jornada:false nem aviso). Só então a tela vai direto para a página do cliente.
   let avisoDoVendido = '';   // o servidor gravou o VENDIDO mas não abriu a etapa 1 (jornada:false): o aviso dele aparece no lugar da frase de sucesso
   try {
@@ -40848,6 +40849,15 @@ async function crmAtualizarStatus(novoStatus, extra) {
         else if (posVendaEscolhido.limpaValor) campos.valor = null;
         const reg = await PosVenda.gravar(APX_API, ag.id, campos);
         if (reg) crmPosVenda[String(ag.id)] = reg;
+        // A jornada do eletroposto NÃO abre mais dentro do /pos-venda (rota pública): abre aqui, pela rota autenticada, só no chave na mão.
+        // Se falhar, nada se desfaz: a venda já está registrada e a jornada abre depois, pela lista de Clientes.
+        if (posVendaEscolhido.modelo === 'chave_na_mao' && crmEhEletroposto(ag)) {
+          try {
+            const rj = await vdcFetch('/gerador/jornada-ep/' + encodeURIComponent(String(ag.id)) + '/vendido', 'POST', {}, 30000);
+            if (rj.status === 200 || rj.status === 201) jornadaEpAviso = 'ok';
+            else { jornadaEpAviso = 'falhou'; console.warn('jornada do eletroposto nao abriu', rj.status, rj.json); }
+          } catch (je) { jornadaEpAviso = 'falhou'; console.warn('jornada do eletroposto nao abriu', je); }
+        }
       } catch (e) {
         posVendaFalhou = true;
         console.warn('pos-venda nao gravado', e);
@@ -40891,6 +40901,8 @@ async function crmAtualizarStatus(novoStatus, extra) {
     else showToast((labels[novoStatus] || 'Status atualizado')
       + (extra && extra.ponto_relacao ? ' · ' + extra.ponto_relacao : ''));
     if (posVendaFalhou) showToast('O card virou vendido, mas não deu para guardar o modelo e o valor. Abra o card e informe de novo.');
+    else if (jornadaEpAviso === 'ok') showToast('Cliente aberto em Eletroposto › Clientes');
+    else if (jornadaEpAviso === 'falhou') showToast('Venda registrada; abra a jornada em Clientes depois');
     crmFecharDetalhe();
     renderCRM();                       // re-render local: card migra/ganha selo, sem refetch
     // Solar vendido: cai direto na página do cliente (a jornada da obra), de onde se faz o resto. Sem a jornada criada, fica o aviso.

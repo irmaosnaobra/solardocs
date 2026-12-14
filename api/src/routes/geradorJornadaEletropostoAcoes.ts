@@ -1,5 +1,6 @@
 import { Router, Request, Response, RequestHandler } from 'express';
 import { soAdmLogado } from './geradorAdm';
+import { diaDeBrasilia } from '../services/agenda/viradaDoDia';
 import { MOTIVOS_ESPERA } from '../services/gerador/jornadaSolar';
 import { ehRecusaEp, lerVendaEp, mudarEstadoEp, type RecusaEp } from '../services/gerador/jornadaEletropostoBanco';
 import { etapaAtual, faltamDoPortao, itensDaEtapa } from '../services/gerador/jornadaEletroposto';
@@ -50,6 +51,8 @@ async function rotaEtapa(req: Request, res: Response): Promise<void> {
       if (atual === null) return { recusa: 'ja_concluida', http: 409 };
       if (n !== null && n !== atual) return { recusa: 'nao_e_a_atual', http: 409, extra: { etapa_atual: atual } };
       if ((diaZero !== null && atual !== 2) || (termo !== null && atual !== 7)) return { recusa: 'data_fora_da_etapa', http: 400, extra: { error: 'Esta data não é desta etapa.' } };
+      const vendaDia = diaDeBrasilia(e.vendido_em);
+      if (diaZero !== null && (diaZero as string) < vendaDia) return { recusa: 'dia_zero_antes_da_venda', http: 400, extra: { error: `O dia zero não pode ser antes da venda (${vendaDia}).` } };
       const agora = new Date().toISOString();
       const cand: EstadoEp = {
         ...e, dia_zero: (diaZero as string | null) ?? e.dia_zero,

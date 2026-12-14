@@ -114,12 +114,23 @@ export function estadoAssinadoEp(chave: string, value: unknown): EstadoEp | null
 
 // ── Leitura e gravação com compare-and-swap ──────────────────────────────────────────────────────────────────────
 
-/** `versao`: null = a linha não existe; '' = existe sem `updated_at`; senão o `updated_at`. */
-export async function lerEstadoEpComVersao(chave: string): Promise<{ estado: EstadoEp | null; versao: string | null }> {
+/**
+ * `versao`: null = a linha não existe; '' = existe sem `updated_at`; senão o `updated_at`.
+ * `invalido`: a linha EXISTE mas a assinatura (ou o formato) não confere: `estado` vem null e NINGUÉM pode recriar por cima (ver `mudarEstadoEp`).
+ */
+export async function lerEstadoEpComVersao(chave: string): Promise<{ estado: EstadoEp | null; versao: string | null; invalido: boolean }> {
   const { data, error } = await supabase.from('system_state').select('key, value, updated_at').eq('key', chaveJornadaEp(chave)).maybeSingle();
   if (error) throw new ErroJornadaEp(codigoDe(error));
   const l = data as { value?: unknown; updated_at?: string | null } | null;
-  return l ? { estado: estadoAssinadoEp(chave, l.value), versao: l.updated_at ?? '' } : { estado: null, versao: null };
+  if (!l) return { estado: null, versao: null, invalido: false };
+  const estado = estadoAssinadoEp(chave, l.value);
+  return { estado, versao: l.updated_at ?? '', invalido: estado === null };
+}
+
+/** O card tem jornada ABERTA (existe, assinatura válida e não cancelada)? Libera o envio de anexo a quem não é sócio nem vendedor do card. */
+export async function jornadaEpAbertaDoCard(card: number): Promise<boolean> {
+  const { estado } = await lerEstadoEpComVersao(String(card));
+  return !!estado && !estado.cancelada;
 }
 
 /** true = gravou; false = perdeu a corrida (quem chama lê de novo). */
@@ -141,9 +152,10 @@ export async function gravarEstadoEp(chave: string, e: EstadoEp, versaoLida: str
   return Array.isArray(data) && data.length > 0;
 }
 
-/** Todos os estados válidos (chave -> estado). Páginas de 1000; o `_` do LIKE é curinga, então o `startsWith` descarta o excesso. */
-export async function lerTodosEstadosEp(): Promise<Map<string, EstadoEp>> {
-  const mapa = new Map<string, EstadoEp>();
+/** Todos os estados válidos (chave -> estado) e as chaves de linhas com assinatura inválida. Páginas de 1000; o `_` do LIKE é curinga, então o `startsWith` descarta o excesso. */
+export async function lerTodosEstadosEp(): Promise<{ estados: Map<string, EstadoEp>; invalidas: string[] }> {
+  const estados = new Map<string, EstadoEp>();
+  const invalidas: string[] = [];
   for (let de = 0; de < 100_000; de += 1000) {
     const { data, error } = await supabase.from('system_state').select('key, value')
       .like('key', `${PREFIXO_JORNADA_EP}%`).order('key', { ascending: true }).range(de, de + 999);
@@ -155,11 +167,11 @@ export async function lerTodosEstadosEp(): Promise<Map<string, EstadoEp>> {
       const chave = k.slice(PREFIXO_JORNADA_EP.length);
       if (!CHAVE_VALIDA.test(chave)) continue;
       const e = estadoAssinadoEp(chave, l.value);
-      if (e) mapa.set(chave, e);
+      if (e) estados.set(chave, e); else invalidas.push(chave);
     }
     if (lote.length < 1000) break;
   }
-  return mapa;
+  return { estados, invalidas };
 }
 
 export type RecusaEp = { recusa: string; http: number; extra?: Record<string, unknown> };
@@ -167,7 +179,7 @@ export const ehRecusaEp = (x: unknown): x is RecusaEp => !!x && typeof x === 'ob
 
 /**
  * Lê com versão, aplica `fn` e grava. `base()` monta o estado quando a linha não existe; sem `base`, linha ausente é recusa `nao_existe` (404).
- * `fn` devolve o estado novo, uma recusa ou `null` (nada a mudar: não grava; só vale quando a linha já existia). Até 4 voltas; perdeu as 4: `ErroJornadaEp('ocupado')`.
+ * `fn` devolve o estado novo, uma recusa ou `null` (nada a mudar: não grava; só vale quando a linha já existia). Assinatura inválida: recusa `estado_invalido` (409). Até 4 voltas; perdeu as 4: `ErroJornadaEp('ocupado')`.
  * Devolve `{ estado, gravou }`.
  */
 export async function mudarEstadoEp(
@@ -175,7 +187,9 @@ export async function mudarEstadoEp(
 ): Promise<{ estado: EstadoEp; gravou: boolean } | RecusaEp> {
   if (!segredoDoVinculo()) throw new ErroJornadaEp('sem_segredo');
   for (let t = 0; t < 4; t++) {
-    const { estado, versao } = await lerEstadoEpComVersao(chave);
+    const { estado, versao, invalido } = await lerEstadoEpComVersao(chave);
+    // Linha que existe com assinatura inválida NUNCA é recriada nem sobrescrita (nem pelo Vendido idempotente nem pela carga): 409 e alguém olha.
+    if (invalido) return { recusa: 'estado_invalido', http: 409, extra: { error: 'O registro desta jornada não confere (assinatura inválida). Avise o administrador.' } };
     const atual = estado ?? (base ? base() : null);
     if (!atual) return { recusa: 'nao_existe', http: 404 };
     const r = fn(normalizarEstadoEp(chave, atual) ?? atual);

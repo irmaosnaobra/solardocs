@@ -8,6 +8,7 @@ import {
   vendaSolarDoDono, codigosSolar, acessoVendaSolar, ErroVendaSolar, equipamentoDoCardParaRelatorio, type VendaSolarDoDono,
 } from './geradorClientes';
 import { lerLigacao } from '../services/gerador/vendaSolarHub';
+import { jornadaEpAbertaDoCard } from '../services/gerador/jornadaEletropostoBanco';
 import { tentarNumeroDaJornada } from './geradorJornadaNumero';
 import { waitUntil } from '../utils/waitUntil';
 import { SLOTS_LEITURA_AUTO, lerCadastroAutomatico } from '../services/gerador/cadastroLeituraAuto';
@@ -206,7 +207,7 @@ function falhou(res: Response, que: string, err: unknown): void {
  * Formato da linha e do código (400), depois a POSSE (404 igual para inexistente e alheia). Devolve null depois de
  * responder. Nada além disto é conferido antes da posse.
  */
-export async function contexto(req: Request, res: Response, linhaFixa?: Linha): Promise<Ctx | null> {
+export async function contexto(req: Request, res: Response, linhaFixa?: Linha, opcoes?: { envioPelaJornada?: boolean }): Promise<Ctx | null> {
   const { nome, socio } = quem(req);
   const linha = linhaFixa ?? req.params.linha;
   if (!ehLinha(linha)) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return null; }
@@ -228,7 +229,10 @@ export async function contexto(req: Request, res: Response, linhaFixa?: Linha): 
       return { linha, codigo, nome, socio, cliente: String(c.cliente_nome ?? ''), card: c };
     }
     const card = await lerCardVendido(Number(codigo));
-    if (!card || !(socio || podeVer(nome, String(card.vendedor_nome ?? '')))) {
+    // Jornada do eletroposto (13/12/2026; ordem do dono: qualquer pessoa logada conclui qualquer etapa): quem não é sócio nem vendedor do card ENVIA anexo
+    // quando o card tem jornada aberta e não cancelada. Só nos dois POSTs de envio (`opcoes.envioPelaJornada`), só na linha eletroposto; ler, remover e o resto seguem como eram.
+    const pelaJornada = !!card && !!opcoes?.envioPelaJornada && !(socio || podeVer(nome, String(card.vendedor_nome ?? ''))) && await jornadaEpAbertaDoCard(card.id);
+    if (!card || !(socio || podeVer(nome, String(card.vendedor_nome ?? '')) || pelaJornada)) {
       res.status(404).json({ ok: false, error: MSG_NAO_ACHEI });
       return null;
     }
@@ -535,7 +539,7 @@ export function mountClientesDocs(router: Router): void {
 
   // ── URL de envio ───────────────────────────────────────────────────────────
   router.post('/clientes/:linha/:codigo/docs/upload-url', ...envio, async (req: Request, res: Response) => {
-    const ctx = await contexto(req, res);
+    const ctx = await contexto(req, res, undefined, { envioPelaJornada: true });
     if (!ctx) return;
     if (await recusaSolarDoAlocador(ctx, res)) return;
     const b = corpoDe(req);
@@ -577,7 +581,7 @@ export function mountClientesDocs(router: Router): void {
   // ── Registrar o que foi enviado ────────────────────────────────────────────
   router.post('/clientes/:linha/:codigo/docs', ...envio, async (req: Request, res: Response) => {
     const inicioDoPedido = Date.now();
-    const ctx = await contexto(req, res);
+    const ctx = await contexto(req, res, undefined, { envioPelaJornada: true });
     if (!ctx) return;
     if (await recusaSolarDoAlocador(ctx, res)) return;
     const b = corpoDe(req);

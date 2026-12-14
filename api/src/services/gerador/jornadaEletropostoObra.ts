@@ -31,7 +31,10 @@ export function etapasDaVisao(estado: EstadoEp, venda: VendaEp, slots: ReadonlyS
   });
 }
 
-/** Tudo o que a tela da obra precisa. `dinheiro` só para o ADM. */
+/**
+ * Tudo o que a tela da obra precisa. `dinheiro` (total e a cobrar) só para o ADM. Os valores da `venda` e das `parcelas` vão para qualquer pessoa logada, POR
+ * DECISÃO: quem preenche e conclui a etapa 1 (qualquer um da equipe) precisa ver os valores.
+ */
 export function visaoDaObra(p: EntradaVisao): Record<string, unknown> {
   const { estado, venda, slots, hoje, adm } = p;
   const n = etapaAtual(estado);

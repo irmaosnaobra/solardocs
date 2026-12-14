@@ -60,7 +60,8 @@ export async function slotsDaObra(chave: string): Promise<Set<string>> {
 
 /** O estado, ou null (e já respondeu 404) quando a jornada não existe. */
 export async function estadoOu404(chave: string, res: Response): Promise<EstadoEp | null> {
-  const { estado } = await lerEstadoEpComVersao(chave);
+  const { estado, invalido } = await lerEstadoEpComVersao(chave);
+  if (invalido) { res.status(409).json({ ok: false, recusa: 'estado_invalido', error: 'O registro desta jornada não confere. Avise o administrador.' }); return null; }
   if (!estado) { res.status(404).json({ ok: false, error: MSG_NAO_ACHEI }); return null; }
   return estado;
 }

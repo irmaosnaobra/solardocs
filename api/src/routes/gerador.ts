@@ -42,7 +42,6 @@ import { mountContratosVersoes } from './geradorContratosVersoes';
 import { mountVendaSolar } from './geradorVendaSolar';
 import { mountJornadaSolar } from './geradorJornadaSolar';
 import { mountJornadaEletroposto } from './geradorJornadaEletroposto';
-import { abrirJornadaDoCard } from '../services/gerador/jornadaEletropostoAbrir';
 import { mountJornadaDinheiro } from './geradorJornadaDinheiro';
 import { mountJornadaObra } from './geradorJornadaObra';
 import { mountJornadaCompra } from './geradorJornadaCompra';
@@ -640,10 +639,7 @@ router.post('/pos-venda', async (req: Request, res: Response) => {
       { onConflict: 'key' },
     );
     if (error) throw error;
-    // Modelo "chave na mão": abre a jornada do eletroposto (13/12/2026). Idempotente. Se falhar, o pós-venda NÃO é desfeito: só loga. Outros modelos não mudam.
-    if (montado.registro.modelo === 'chave_na_mao') {
-      try { await abrirJornadaDoCard(id, montado.registro.por || 'pos-venda'); } catch (errJ: any) { logger.error('gerador', 'pos-venda: a jornada do eletroposto não abriu', errJ); }
-    }
+    // A jornada do eletroposto NÃO abre aqui: esta rota é PÚBLICA. Quem abre é o `POST /gerador/jornada-ep/:card/vendido` (com login), que o front chama depois.
     res.json({ ok: true, registro: montado.registro });
   } catch (err: any) {
     logger.error('gerador', 'pos-venda (gravação) falhou', err);

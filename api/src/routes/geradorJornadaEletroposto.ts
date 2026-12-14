@@ -19,7 +19,7 @@ import {
 // JORNADA DO ELETROPOSTO "CHAVE NA MÃO" (13/12/2026). Montada dentro de /gerador por `mountJornadaEletroposto`. Todas as rotas exigem consultor
 // logado e respondem `Cache-Control: no-store`. Qualquer pessoa logada conclui qualquer etapa (ordem do dono); cancelar, descancelar e a carga são do ADM.
 //
-//   POST /jornada-ep/:card/vendido                abre a etapa 1 do card de eletroposto (idempotente). Não grava status.
+//   POST /jornada-ep/:card/vendido                abre a etapa 1 do card de eletroposto com `pos_venda` chave_na_mao (idempotente). Não grava status.
 //   GET  /jornada-ep/lista                        a lista de Clientes (dinheiro só para o ADM)
 //   GET  /jornada-ep/obra/:chave                  a obra: estado, venda, portões, cronograma, parcelas e garantia
 //   PUT  /jornada-ep/obra/:chave/venda            a venda (JSON privado): contratante, escopo, valores, parcelas
@@ -39,6 +39,8 @@ async function rotaVendido(req: Request, res: Response): Promise<void> {
     const r = await abrirJornadaDoCard(id, nome);
     if (r.ok) { res.json({ ok: true, chave: r.chave, criada: r.criada, ja_aberta: !r.criada }); return; }
     if (r.motivo === 'nao_eletroposto') { res.status(409).json({ ok: false, precisa: 'eletroposto', error: 'Só card de eletroposto abre esta jornada.' }); return; }
+    if (r.motivo === 'sem_pos_venda') { res.status(409).json({ ok: false, precisa: 'pos_venda_chave_na_mao', error: 'Grave o pós-venda do card com o modelo "chave na mão" antes.' }); return; }
+    if (r.motivo === 'estado_invalido') { res.status(409).json({ ok: false, recusa: 'estado_invalido', error: 'O registro desta jornada não confere. Avise o administrador.' }); return; }
     if (r.motivo === 'nao_achou') { res.status(404).json({ ok: false, error: 'Card não encontrado.' }); return; }
     res.status(409).json({ ok: false, error: 'A jornada não abriu agora.' });
   } catch (err) {
@@ -63,7 +65,8 @@ async function rotaLista(req: Request, res: Response): Promise<void> {
   const { adm } = quemEp(req);
   const hoje = hojeEp();
   try {
-    const estados = [...(await lerTodosEstadosEp()).values()];
+    const todos = await lerTodosEstadosEp();
+    const estados = [...todos.estados.values()];
     const cards = await lerCardsPorIds(estados.flatMap((e) => (e.card_id ? [e.card_id] : []))).catch((err) => { logErroEp('cards da lista', err); return new Map(); });
     const vendas = await vendasDe(estados);
     const linhas = estados.map((e) => {
@@ -84,7 +87,7 @@ async function rotaLista(req: Request, res: Response): Promise<void> {
         ...(adm ? { dinheiro: { total_centavos: venda.valores.total_centavos, a_cobrar_centavos: totalACobrar(parcelas) } } : {}),
       };
     }).sort((a, b) => (a.vendida_em < b.vendida_em ? 1 : -1));
-    res.json({ ok: true, linhas });
+    res.json({ ok: true, linhas, invalidas: todos.invalidas });
   } catch (err) {
     falhouEp(res, 'lista', err, true);
   }

@@ -10,12 +10,12 @@ import { MAX_HISTORICO, TOTAL_ETAPAS, estadoNovo, type EstadoEp } from '../servi
 import { ErroNumero, reservarNumero } from '../services/gerador/contratoNumero';
 import { dataReal } from './geradorJornadaEletropostoAcoes';
 import {
-  MSG_GRAVAR, MSG_PEDIDO, corpoDe, falhouEp, logErroEp, quemEp, semCache,
+  MSG_GRAVAR, MSG_PEDIDO, corpoDe, falhouEp, hojeEp, logErroEp, quemEp, semCache,
 } from './geradorJornadaEletropostoBase';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // JORNADA DO ELETROPOSTO: a CARGA de uma venda antiga (só ADM) e o NÚMERO do contrato (qualquer pessoa logada).
-// A carga não passa pelo portão: grava as etapas concluídas como `por: 'carga'`, com a data que os documentos comprovam. Não anexa arquivo (os anexos
+// A carga não passa pelo portão: grava as etapas concluídas como `por: 'carga'`, com a data que os documentos comprovam (só por CARD; as datas não andam para trás e não passam da venda nem de hoje). Não anexa arquivo (os anexos
 // vão pelo dossiê) e não toca no Caixa. O número é uma sequência por tipo e ano no servidor (`contratoNumero.ts`).
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -30,11 +30,13 @@ const erro400 = (res: Response, texto: string): void => { res.status(400).json({
 interface PedidoCarga { chave: string; etapas: Array<{ n: number; em: string }>; marcas: Array<{ id: string; texto: string; em: string | null }>; vendidoEm: string | null }
 
 /** Valida o corpo da carga. Devolve o pedido ou a mensagem do erro. */
-function lerPedido(b: Record<string, unknown>): PedidoCarga | string {
-  const card = b.card === undefined || b.card === null ? null : b.card;
-  const ficha = b.ficha === undefined || b.ficha === null ? null : b.ficha;
-  const idOk = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x > 0 && x < 1e12;
-  if ((card === null) === (ficha === null) || (card !== null && !idOk(card)) || (ficha !== null && !idOk(ficha))) return 'Informe o card OU a ficha.';
+function lerPedido(b: Record<string, unknown>, hoje: string): PedidoCarga | string {
+  const card = b.card;
+  if (typeof card !== 'number' || !Number.isInteger(card) || card <= 0 || card >= 1e12) return 'Informe o card.';
+  const vendidoEm = b.vendido_em === undefined || b.vendido_em === null ? null : instante(b.vendido_em);
+  if (b.vendido_em !== undefined && b.vendido_em !== null && !vendidoEm) return 'Confira o vendido_em (AAAA-MM-DD).';
+  const diaVenda = vendidoEm ? diaDeBrasilia(vendidoEm) : null;
+  if (diaVenda && diaVenda > hoje) return 'O vendido_em não pode ser depois de hoje.';
   const etapas: PedidoCarga['etapas'] = [];
   for (const x of Array.isArray(b.etapas) ? b.etapas : []) {
     const o = x && typeof x === 'object' ? x as Record<string, unknown> : null;
@@ -44,6 +46,13 @@ function lerPedido(b: Record<string, unknown>): PedidoCarga | string {
   }
   etapas.sort((p, q) => p.n - q.n);
   if (etapas.some((e, i) => e.n !== i + 1)) return 'As etapas concluídas precisam ser seguidas, a partir da 1.';
+  if (etapas.length && !diaVenda) return 'Informe o vendido_em (a data da venda) junto das etapas concluídas.';
+  // As datas não andam para trás (a etapa 3 não pode ter data anterior à da 2) e nenhuma é anterior à venda.
+  for (let i = 0; i < etapas.length; i++) {
+    const dia = diaDeBrasilia(etapas[i].em);
+    if (diaVenda && dia < diaVenda) return `A etapa ${etapas[i].n} está com data anterior à venda (${diaVenda}).`;
+    if (i > 0 && dia < diaDeBrasilia(etapas[i - 1].em)) return `A etapa ${etapas[i].n} está com data anterior à da etapa ${etapas[i - 1].n}.`;
+  }
   const catalogo = marcasDoCatalogo();
   const marcas: PedidoCarga['marcas'] = [];
   for (const x of Array.isArray(b.checklist) ? b.checklist : []) {
@@ -53,19 +62,23 @@ function lerPedido(b: Record<string, unknown>): PedidoCarga | string {
     if (!o || typeof o.id !== 'string' || !catalogo.has(o.id) || (o.em !== undefined && !em)) return 'Confira os itens do checklist.';
     marcas.push({ id: o.id, texto, em });
   }
-  return { chave: card !== null ? String(card) : `E-${ficha}`, etapas, marcas, vendidoEm: b.vendido_em === undefined ? null : instante(b.vendido_em) };
+  return { chave: String(card), etapas, marcas, vendidoEm };
 }
 
 async function rotaCarga(req: Request, res: Response): Promise<void> {
   const { nome } = quemEp(req);
   const b = corpoDe(req);
-  const p = b ? lerPedido(b) : MSG_PEDIDO;
+  // A jornada `E-<n>` leria e gravaria o dossiê do CARD <n>, não o da ficha: carga por ficha fica desligada até haver dossiê próprio da ficha.
+  if (b && b.ficha !== undefined && b.ficha !== null) { res.status(400).json({ ok: false, erro: 'carga por ficha desligada: use o card' }); return; }
+  const p = b ? lerPedido(b, hojeEp()) : MSG_PEDIDO;
   if (!b || typeof p === 'string') { erro400(res, typeof p === 'string' ? p : MSG_PEDIDO); return; }
   const diaZero = b.dia_zero === undefined || b.dia_zero === null ? null : b.dia_zero;
   const termo = b.termo_entrega_em === undefined || b.termo_entrega_em === null ? null : b.termo_entrega_em;
   const numero = b.numero_contrato === undefined || b.numero_contrato === null ? null : b.numero_contrato;
+  const diaVenda = p.vendidoEm ? diaDeBrasilia(p.vendidoEm) : null;
+  if (diaZero !== null && dataReal(diaZero) && (diaZero > hojeEp() || (diaVenda !== null && diaZero < diaVenda))) { erro400(res, `O dia zero não pode ser antes da venda${diaVenda ? ` (${diaVenda})` : ''} nem depois de hoje.`); return; }
   if ((diaZero !== null && !dataReal(diaZero)) || (termo !== null && !dataReal(termo)) || (numero !== null && !(typeof numero === 'string' && RE_NUMERO.test(numero)))
-    || (b.vendido_em !== undefined && !p.vendidoEm)) { erro400(res, 'Confira as datas (AAAA-MM-DD) e o número do contrato.'); return; }
+    ) { erro400(res, 'Confira as datas (AAAA-MM-DD) e o número do contrato.'); return; }
   const venda = aplicarNaVenda(null, b.venda === undefined ? {} : b.venda);
   if (!venda.ok) { erro400(res, venda.erro); return; }
   try {
@@ -88,6 +101,7 @@ async function rotaCarga(req: Request, res: Response): Promise<void> {
     // Só cria: jornada que já existe não é sobrescrita (a recusa sai de dentro da leitura com versão).
     const r = await mudarEstadoEp(p.chave, base, (e) => { if (!criou) return { recusa: 'ja_existe', http: 409 }; criou = false; return e; });
     if (ehRecusaEp(r)) {
+      if (r.recusa === 'estado_invalido') { res.status(409).json({ ok: false, recusa: 'estado_invalido', ...(r.extra ?? {}) }); return; }
       if (r.recusa === 'ja_existe') { res.status(409).json({ ok: false, recusa: 'ja_existe', error: 'Esta venda já tem jornada.' }); return; }
       res.status(r.http).json({ ok: false, recusa: r.recusa }); return;
     }
@@ -120,6 +134,7 @@ async function rotaNumero(req: Request, res: Response): Promise<void> {
     let jornada = false;
     if (chave) {
       const atual = await mudarEstadoEp(chave, null, () => null);
+      if (ehRecusaEp(atual) && atual.recusa === 'estado_invalido') { res.status(409).json({ ok: false, recusa: 'estado_invalido', error: 'O registro desta jornada não confere. Avise o administrador.' }); return; }
       if (!ehRecusaEp(atual)) {
         jornada = true;
         if (jaTem(atual.estado.numero_contrato)) { res.json({ ok: true, numero: atual.estado.numero_contrato, ja_tinha: true, jornada }); return; }

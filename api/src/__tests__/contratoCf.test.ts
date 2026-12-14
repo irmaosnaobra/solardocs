@@ -273,6 +273,35 @@ describe('contrato CF: cada variável que falta sai da frase e a numeração se 
   });
 });
 
+describe('contrato CF: texto do cliente nunca vira tag (XSS)', () => {
+  const X = '<img src=x onerror=alert(1)>';
+  const sujo = (v: any) => {
+    const c = v.contratante;
+    c.razao_social = X; c.cnpj = X; c.ie = X; c.sede = X; c.telefone = X; c.email = X; c.representante = X; c.cargo = X;
+    c.representante_cpf = X; c.representante_rg = X;
+    v.co_contratante = { nome: X, cpf: X };
+    v.local_obra = X; v.cidade = X; v.uf = 'MG'; v.antecedentes = X; v.substitui = X; v.tipo_estabelecimento = X;
+    v.escopo.carregador_modelo = X;
+    v.notas = { nfe_numero: X, nfe_serie: X, nfse_numero: X, data: X };
+    v.financiamento = { banco: X };
+  };
+  it('em todos os campos do cliente e da venda, o HTML gerado não tem a tag injetada (só o logo é <img>)', () => {
+    const r = gerar(sujo, { cidade: X });
+    const imgs = (r.html.match(/<img\b[^>]*>/gi) || []).filter((t: string) => !/logo-io\.png/.test(t));
+    expect(imgs).toEqual([]);
+    expect(r.html).not.toContain('<img src=x');
+    expect(r.html).not.toMatch(/<[^>]*onerror=/i);
+    expect(r.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+  it('o cabeçalho (título e subtítulo) escapa o modelo do carregador', () => {
+    const r = gerar(sujo);
+    SB.__d = r.d;
+    const cab = vm.runInContext('ctrCabecalho(__d)', SB) as { sub: string };
+    expect(cab.sub).not.toContain('<img');
+    expect(cab.sub).toContain('&lt;img');
+  });
+});
+
 describe('contrato CF: regra do dono sobre o Software de Gestão Nexus (11/12/2026)', () => {
   it('a remuneração, o repasse e o encerramento do software têm o Software de Gestão Nexus como sujeito', () => {
     const t = gerar().texto;
