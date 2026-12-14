@@ -218,7 +218,7 @@
       '.jep-tab td.jep-c-n,.jep-tab tbody tr:last-child td.jep-c-n,.jep-so-pc{display:none}',
       '.jep-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 4px;font-size:12px;color:var(--n-tx2)}',
       'td.jep-c-cl{grid-area:cl;align-self:center}td.jep-c-ac{grid-area:ac;align-self:start;justify-self:end;width:auto}td.jep-c-et{grid-area:et;width:auto}td.jep-c-sit{grid-area:sit;width:auto;align-self:center}td.jep-c-din{grid-area:din;width:auto;text-align:right;align-self:center}',
-      '.jep-trena{max-width:none}.jep-abrir{min-height:44px}.jep-linha-nome{display:flex;align-items:center;min-height:44px;padding:4px 0;overflow-wrap:anywhere}',
+      '.jep-trena{max-width:none}.jep-abrir{min-height:44px}td.jep-c-cl .jep-sub{margin-top:-2px}.jep-linha-nome{display:flex;align-items:center;min-height:44px;padding:4px 0;overflow-wrap:anywhere}',
       '.jep-vazio-p{padding:24px 12px}',
       '}',
       // Obra
@@ -510,7 +510,8 @@
       else { andam.appendChild(el('span', 'jep-fase', l.etapa.n + '. ' + l.etapa.nome)); andam.appendChild(trena(l.etapa.n, false)); var sr2 = el('span', '', 'Etapa ' + l.etapa.n + ' de 8'); sr2.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)'; andam.appendChild(sr2); }
       td('et', andam);
       var sw = el('span', 'jep-sitw'); sw.appendChild(situacaoDe(l));
-      if (gr === 'ativas' && l.vence) sw.appendChild(el('span', 'jep-sub', (l.situacao === 'atrasada' ? 'Venceu ' : 'Vence ') + ddmm(l.vence)));
+      if (gr === 'ativas' && l.situacao === 'esperando') sw.appendChild(el('span', 'jep-sub', 'Atraso suspenso'));
+      else if (gr === 'ativas' && l.vence) sw.appendChild(el('span', 'jep-sub', (l.situacao === 'atrasada' ? 'Venceu ' : 'Vence ') + ddmm(l.vence)));
       td('sit', sw);
       if (comDinheiro) {
         var din = el('span', 'jep-din');
@@ -653,6 +654,7 @@
     add(tt, el('b', '', e.nome), el('small', '', quem));
     var st;
     if (e.concluida) st = el('span', 'jep-etq jep-etq-ok', 'Concluída ' + ddmm(dia(e.concluida_em)) + (e.concluida_por ? ' por ' + nomeBonito(e.concluida_por) : ''));
+    else if (e.atual && o.espera && !o.cancelada) st = el('span', 'jep-etq jep-etq-av', 'Em espera');
     else if (e.atual) st = el('span', 'jep-etq jep-etq-az', e.vence ? 'Em andamento, vence ' + ddmm(e.vence) : 'Em andamento');
     else st = el('span', 'jep-etq', 'A seguir');
     add(cab, el('span', 'jep-et-n', e.n), tt, st);
