@@ -14,7 +14,7 @@ const valorDe = (r: Linha, col: string): unknown => {
 
 function construtor(tabela: string) {
   const filtros: Array<(r: Linha) => boolean> = [];
-  let op: 'select' | 'insert' | 'update' | 'upsert' = 'select';
+  let op: 'select' | 'insert' | 'update' | 'upsert' | 'delete' = 'select';
   let valores: Linha = {};
   let max = 1000;
   let unico = false;
@@ -25,6 +25,7 @@ function construtor(tabela: string) {
     insert: (v: Linha) => { op = 'insert'; valores = v; return q; },
     upsert: (v: Linha) => { op = 'upsert'; valores = v; return q; },
     update: (v: Linha) => { op = 'update'; valores = v; return q; },
+    delete: () => { op = 'delete'; return q; },
     eq: (c: string, v: unknown) => { filtros.push(r => valorDe(r, c) === v); return q; },
     in: (c: string, vs: unknown[]) => { filtros.push(r => vs.includes(r[c])); return q; },
     gte: (c: string, v: string) => { filtros.push(r => String(r[c]) >= v); return q; },
@@ -50,6 +51,10 @@ function construtor(tabela: string) {
       if (op === 'upsert') {
         const ja = tabelas[tabela]!.find(r => r.key === valores.key);
         if (ja) Object.assign(ja, valores); else tabelas[tabela]!.push({ ...valores });
+        return res({ data: null, error: null });
+      }
+      if (op === 'delete') {
+        tabelas[tabela] = tabelas[tabela]!.filter(r => !alvo.includes(r));
         return res({ data: null, error: null });
       }
       if (op === 'update') {
@@ -99,18 +104,22 @@ const minAtras = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 const claim = (codigo: string) => tabelas.system_state!.find(r => r.key === `orcamento_aviso:${codigo}`);
 
 let n = 0;
-const solar = (o: Linha = {}): Linha => ({
-  codigo: `SOL-${++n}`, tipo: 'solar', consultor_nome: 'Diego', cliente_nome: 'Carlos Andrade', cliente_cidade: 'Uberlândia',
+// Desde 14/12/2026 é UM aviso por cliente: cada linha de teste nasce com um cliente diferente (o 1º de cada tipo mantém o nome do texto);
+// os testes do mesmo cliente passam cliente_nome/cliente_cidade de propósito (ver orcamentoGrupoCliente.test.ts).
+const vezes: Record<string, number> = {};
+const sufixo = (t: string): string => { vezes[t] = (vezes[t] ?? 0) + 1; return vezes[t]! > 1 ? ` ${vezes[t]}` : ''; };
+const solar = (o: Linha = {}): Linha => { const i = ++n; return {
+  codigo: `SOL-${i}`, tipo: 'solar', consultor_nome: 'Diego', cliente_nome: `Carlos Andrade${sufixo('s')}`, cliente_cidade: 'Uberlândia',
   kwp: 8.2, dados: { precoVista: 48900, precoOrcamento: 52000, item: { kwp: 8.2 } }, created_at: minAtras(5), ...o,
-});
-const eletroposto = (o: Linha = {}): Linha => ({
-  codigo: `EP-${++n}`, tipo: 'eletroposto', consultor_nome: 'Thiago', cliente_nome: 'Posto Boa Vista', cliente_cidade: 'Araguari',
+}; };
+const eletroposto = (o: Linha = {}): Linha => { const i = ++n; return {
+  codigo: `EP-${i}`, tipo: 'eletroposto', consultor_nome: 'Thiago', cliente_nome: `Posto Boa Vista${sufixo('e')}`, cliente_cidade: 'Araguari',
   kwp: null, dados: { produto: 'eletroposto', total: 65490.5 }, created_at: minAtras(4), ...o,
-});
-const equipamento = (o: Linha = {}): Linha => ({
-  codigo: `EQ-${++n}`, tipo: 'eletroposto', consultor_nome: 'Giovanna', cliente_nome: 'Auto Posto Sol', cliente_cidade: 'Ituiutaba',
+}; };
+const equipamento = (o: Linha = {}): Linha => { const i = ++n; return {
+  codigo: `EQ-${i}`, tipo: 'eletroposto', consultor_nome: 'Giovanna', cliente_nome: `Auto Posto Sol${sufixo('q')}`, cliente_cidade: 'Ituiutaba',
   kwp: null, dados: { produto: 'equipamento', total: 12000 }, created_at: minAtras(3), ...o,
-});
+}; };
 
 /** Simula o tempo passando para as travas da linha: carimbos e a vez ficam velhos, e a pausa e os erros da linha somem. */
 function liberarLinha(): void {
@@ -126,6 +135,7 @@ beforeEach(() => {
   tabelas.system_state = [];
   tabelas.propostas = [];
   n = 0;
+  for (const k of Object.keys(vezes)) delete vezes[k];
   h.grupoConst = GRUPO;
   h.falhaLeituraPropostas = false;
   h.falhaLike = '';

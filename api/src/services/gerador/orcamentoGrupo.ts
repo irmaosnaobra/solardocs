@@ -20,6 +20,9 @@
 //    claim (pendente), soma a tentativa; na 5ª marca `falhou` e manda UM e-mail ao dono.
 //  - FALHA AMBÍGUA (timeout, 5xx, erro de rede: a mensagem PODE ter chegado): marca `falhou`, NUNCA reenvia (reenviar duplica no grupo)
 //    e manda UM e-mail ao dono.
+//  - UM AVISO POR CLIENTE (14/12/2026): claim `orcamento_aviso_cliente:<hash>` (orcamentoGrupoCliente.ts; chave = nome + cidade normalizados, janela
+//    de 30 dias). Outro orçamento do mesmo cliente (qualquer tipo ou consultor) vira `duplicado_cliente`: terminal, sem envio, sem gastar a vez
+//    nem o teto, sem e-mail. A reserva só fica quando o aviso SAIU; pendente, falhou, expirado ou cedeu a vez liberam.
 //  - Claim em `enviando` há mais de 10 min (a função caiu): se há carimbo do envio, vale enviado (nunca reenvia); senão volta a valer.
 //
 // ANTI-BAN (a linha IO foi banida em 01/08/2026): sai pela MESMA fila do avisoGrupoSolardoc, sem duplicar a lógica dele:
@@ -48,6 +51,7 @@ import {
   PREFIXO_CLAIM_ORCAMENTO, CHAVE_JANELA_ORCAMENTO, CHAVE_TRAVA_ORCAMENTO, iso, chaveDe, gravarEstado, tomar, expirar, lerJanela, avancarJanela,
   type EstadoClaim, type LinhaClaim,
 } from './orcamentoGrupoClaim';
+import { chaveCliente, verReserva, decidirCliente, reservarCliente, liberarCliente } from './orcamentoGrupoCliente';
 import { grupoOrcamentos, desligado, emailDono, avisarSemGrupo, porQueNaoAgora, provadoNaoEnviado } from './orcamentoGrupoEnvio';
 
 export { GRUPO_ORCAMENTOS_ID, PREFIXO_CLAIM_ORCAMENTO, CHAVE_JANELA_ORCAMENTO, CHAVE_TRAVA_ORCAMENTO, grupoOrcamentos, provadoNaoEnviado };
@@ -70,8 +74,18 @@ export interface ResultadoVarredura {
   falhas: number;
   /** Candidatos que ficaram para o próximo tick (trava, teto, limite de 3 ou falha com tentativas restantes). */
   pendentes: number;
+  /** Orçamentos que viraram `duplicado_cliente` nesta execução (o cliente já tinha aviso nos últimos 30 dias). */
+  duplicados?: number;
   /** Só no dry: o que seria enviado, com o texto. A rota NÃO devolve isto ao navegador. */
   itens?: ItemVarredura[];
+}
+
+/** Marca o orçamento como `duplicado_cliente` (terminal) sem enviar nada. true = este processo marcou. */
+async function encerrarDuplicado(chave: string, tipo: TipoOrcamento, claim: LinhaClaim | undefined): Promise<boolean> {
+  const tomada = await tomar(chave, tipo, claim);
+  if (!tomada.ok) return false;
+  await gravarEstado(chave, 'duplicado_cliente', tipo, tomada.tentativas);
+  return true;
 }
 
 // ── a varredura ──────────────────────────────────────────────────────────────
@@ -133,7 +147,7 @@ export async function varrerOrcamentosNovos(opts: OpcoesVarredura = {}): Promise
 
   const resolvido = (l: PropostaLinha): boolean => {
     const e = claims.get(chaveDe(String(l.codigo).trim()))?.value?.estado;
-    return e === 'enviado' || e === 'falhou' || e === 'expirado';
+    return e === 'enviado' || e === 'falhou' || e === 'expirado' || e === 'duplicado_cliente';
   };
   const velho = (l: PropostaLinha): boolean => Date.parse(String(l.created_at ?? '')) < agora - IDADE_MAXIMA_MS;
 
@@ -145,6 +159,7 @@ export async function varrerOrcamentosNovos(opts: OpcoesVarredura = {}): Promise
       const chave = chaveDe(codigo);
       if (await expirar(chave, tipoDoOrcamento(l), claims.get(chave))) {
         expirados.push(codigo);
+        await liberarCliente(chaveCliente(l), codigo);          // expirou sem sair: a reserva do cliente não fica presa
         claims.set(chave, { key: chave, value: { estado: 'expirado' } });
       }
     }
@@ -173,13 +188,24 @@ export async function varrerOrcamentosNovos(opts: OpcoesVarredura = {}): Promise
   }
 
   if (dry) {
-    const itens = candidatos.map(l => ({ codigo: String(l.codigo).trim(), tipo: tipoDoOrcamento(l), texto: montarTextoOrcamento(l) }));
-    return { candidatos: candidatos.length, enviados: 0, falhas: 0, pendentes: candidatos.length, itens };
+    // O que sairia: o 1º de cada cliente (e só se o cliente não foi avisado nos últimos 30 dias).
+    const vistos = new Set<string>();
+    const unicos: PropostaLinha[] = [];
+    for (const l of candidatos) {
+      const cc = chaveCliente(l);
+      if (cc) {
+        if (vistos.has(cc) || (await verReserva(cc, String(l.codigo).trim())).situacao === 'ocupada') continue;
+        vistos.add(cc);
+      }
+      unicos.push(l);
+    }
+    const itens = unicos.map(l => ({ codigo: String(l.codigo).trim(), tipo: tipoDoOrcamento(l), texto: montarTextoOrcamento(l) }));
+    return { candidatos: unicos.length, enviados: 0, falhas: 0, pendentes: unicos.length, itens };
   }
   if (!candidatos.length) return vazio();
 
   // 5) Envia, no máximo 3, parando na primeira trava (sem dormir).
-  const r: ResultadoVarredura = { candidatos: candidatos.length, enviados: 0, falhas: 0, pendentes: 0 };
+  const r: ResultadoVarredura = { candidatos: candidatos.length, enviados: 0, falhas: 0, pendentes: 0, duplicados: 0 };
   let tentados = 0;
   let falhouDeVez = 0;
   for (const l of candidatos) {
@@ -188,13 +214,35 @@ export async function varrerOrcamentosNovos(opts: OpcoesVarredura = {}): Promise
     const chave = chaveDe(codigo);
     const tipo = tipoDoOrcamento(l);
 
+    // Um aviso por cliente: se outro orçamento dele já avisou (ou está avisando), este é encerrado ANTES das travas da linha (não gasta vez,
+    // teto nem espaçamento). Sem nome de cliente a chave é null e vale o comportamento por código.
+    const cliente = chaveCliente(l);
+    if (cliente) {
+      const dec = await decidirCliente(cliente, codigo);
+      if (dec.decisao === 'duplicado') {
+        if (await encerrarDuplicado(chave, tipo, claims.get(chave))) r.duplicados!++;
+        continue;
+      }
+      if (dec.decisao !== 'livre') continue;               // o dono da reserva ainda está em voo: espera (não é terminal nem conta como resolvido)
+    }
     const trava = await porQueNaoAgora();
     if (trava) { r.motivo = trava; break; }
     const tomada = await tomar(chave, tipo, claims.get(chave));
     if (!tomada.ok) continue;                            // outro já tem (ou já foi): segue para o próximo candidato
+    if (cliente) {
+      const reserva = await reservarCliente(cliente, codigo, tipo);
+      if (!reserva.ok) {
+        // Perdeu a corrida (outro orçamento do cliente reservou no mesmo instante, ainda em voo) ou a gravação falhou: devolve o claim sem gastar
+        // tentativa; a próxima varredura decide (duplicado se o outro foi enviado, aviso normal se ele foi liberado).
+        await gravarEstado(chave, 'pendente', tipo, tomada.tentativas);
+        if (reserva.motivo === 'erro') { r.motivo = 'erro_reserva'; break; }
+        continue;
+      }
+    }
     if (!(await tomarChave(CHAVE_VEZ_AVULSA, 2 * 60_000))) {
       // A vez de 2 min é de outro aviso: devolve o claim sem gastar tentativa e deixa para o próximo tick.
       await gravarEstado(chave, 'pendente', tipo, tomada.tentativas);
+      await liberarCliente(cliente, codigo);
       r.motivo = 'vez_ocupada';
       break;
     }
@@ -203,7 +251,7 @@ export async function varrerOrcamentosNovos(opts: OpcoesVarredura = {}): Promise
     const texto = montarTextoOrcamento(l);
     const env = await enviarAoGrupo(grupo, texto, [chave], CHAVE_TRAVA_ORCAMENTO, 0);   // retries = 0: 5xx/rede é ambíguo de verdade
     if (env.ok) {
-      await gravarEstado(chave, 'enviado', tipo, tomada.tentativas + 1);
+      await gravarEstado(chave, 'enviado', tipo, tomada.tentativas + 1);   // a reserva do cliente fica: o aviso saiu
       r.enviados++;
       continue;
     }
@@ -214,6 +262,7 @@ export async function varrerOrcamentosNovos(opts: OpcoesVarredura = {}): Promise
     if (provado) await devolverChave(CHAVE_VEZ_AVULSA);   // provado que não saiu: a vez volta. No ambíguo ela fica (a mensagem pode ter saído).
     if (!provado || tentativas >= MAX_TENTATIVAS) {
       await gravarEstado(chave, 'falhou', tipo, tentativas, { erro: String(env.erro).slice(0, 200), ambiguo: !provado });
+      await liberarCliente(cliente, codigo);
       falhouDeVez++;
       await emailDono(
         `Aviso de orçamento não chegou ao grupo (${codigo})`,
@@ -224,11 +273,12 @@ export async function varrerOrcamentosNovos(opts: OpcoesVarredura = {}): Promise
       );
     } else {
       await gravarEstado(chave, 'pendente', tipo, tentativas, { erro: String(env.erro).slice(0, 200) });
+      await liberarCliente(cliente, codigo);
     }
     // Uma falha encerra a rodada: a linha pode estar em trava/pausa, e o próximo tick reavalia tudo.
     r.motivo = r.motivo ?? 'falha_envio';
     break;
   }
-  r.pendentes = Math.max(0, r.candidatos - r.enviados - falhouDeVez);
+  r.pendentes = Math.max(0, r.candidatos - r.enviados - falhouDeVez - (r.duplicados ?? 0));
   return r;
 }
