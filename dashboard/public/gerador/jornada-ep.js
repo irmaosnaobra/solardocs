@@ -8,7 +8,7 @@
   'use strict';
 
   var L = { dados: null, aba: 'ativas', filtro: 'todas', busca: '', consultor: '', painel: false, carregando: false, erro: '' };
-  var O = { chave: null, obra: null, erro: '', carregando: false, abertas: {}, msg: '', faltam: null, ocupado: false, seq: 0, mudouDossie: false, focoAchar: 0 };
+  var O = { chave: null, obra: null, erro: '', carregando: false, abertas: {}, pn: {}, msg: '', faltam: null, ocupado: false, seq: 0, mudouDossie: false, focoAchar: 0 };
   var SEQ_LISTA = 0;
 
   // ── Rede ───────────────────────────────────────────────────────────────────
@@ -104,8 +104,8 @@
     '--n-tx': 'CanvasText', '--n-tx2': 'GrayText', '--n-tx3': 'GrayText', '--n-sf': 'Canvas', '--n-sf2': 'Canvas', '--n-sf3': 'Canvas', '--n-bd': 'GrayText', '--n-bd2': 'GrayText',
     '--n-inv': 'Canvas', '--io-borda-campo': 'GrayText', '--io-titulo': 'CanvasText', '--io-azul': 'Highlight', '--io-azul-tx': 'LinkText', '--io-azul-sf': 'Canvas',
     '--io-marcado': 'Highlight', '--io-amarelo': 'Mark', '--io-amarelo-forte': 'Mark', '--io-tinta': 'MarkText', '--io-ok': 'green', '--io-ok-tx': 'green', '--io-ok-sf': 'Canvas',
-    '--io-ok-fg': 'green', '--io-ok-bd': 'green', '--io-er': 'red', '--io-er-tx': 'red', '--io-er-sf': 'Canvas', '--io-er-bd': 'red', '--io-ambar-tx': 'darkorange',
-    '--io-ambar-bd': 'darkorange', '--io-av-sf': 'Canvas', '--io-fonte': 'inherit', '--sombra': 'none', '--ioc-sel': 'none'
+    '--io-ok-fg': 'green', '--io-ok-bd': 'green', '--io-er': 'firebrick', '--io-er-tx': 'firebrick', '--io-er-sf': 'Canvas', '--io-er-bd': 'firebrick', '--io-ambar-tx': 'saddlebrown',
+    '--io-ambar-bd': 'saddlebrown', '--io-av-sf': 'Canvas', '--io-fonte': 'inherit', '--sombra': 'none', '--ioc-sel': 'none'
   };
   function comReserva(css) { return css.replace(/var\((--[a-z0-9-]+)\)/g, function (m, k) { return RESERVA[k] ? 'var(' + k + ',' + RESERVA[k] + ')' : m; }); }
 
@@ -131,11 +131,14 @@
       '.jep-busca{width:280px;margin-left:auto;border-radius:999px}',
       '.jep-sel{width:auto;min-width:150px;-webkit-appearance:none;appearance:none;cursor:pointer;background-image:var(--ioc-sel);background-repeat:no-repeat;background-position:right 12px center;background-size:16px;padding-right:36px}',
       '.jep-ta{min-height:76px;resize:vertical;line-height:1.5}',
-      '.jep input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:0 0 24px;width:24px;height:24px;margin:0;border:1.5px solid var(--io-borda-campo);border-radius:6px;background:var(--n-sf);display:inline-grid;place-content:center;cursor:pointer}',
-      '.jep input[type=checkbox]:checked{background:var(--io-azul);border-color:var(--io-azul)}',
-      '.jep input[type=checkbox]:checked::after,.jep-dlg input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:solid var(--n-inv);border-width:0 2.2px 2.2px 0;transform:rotate(45deg) translate(-1px,-1px)}',
+      '.jep input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;flex:0 0 44px;width:44px!important;height:44px!important;margin:0 -10px;border:0;background:transparent;cursor:pointer}',
+      '.jep input[type=checkbox]::before{content:"";position:absolute;left:10px;top:10px;width:24px;height:24px;border:2px solid var(--n-tx2);border-radius:6px;background:var(--n-sf)}',
+      '.jep input[type=checkbox]:checked::before{background:var(--io-azul);border-color:var(--io-azul)}',
+      '.jep input[type=checkbox]:checked::after{content:"";position:absolute;left:19px;top:14px;width:6px;height:12px;border:solid var(--n-inv);border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}',
+      '.jep-dlg input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:solid var(--n-inv);border-width:0 2.2px 2.2px 0;transform:rotate(45deg) translate(-1px,-1px)}',
       '.jep input[type=checkbox]:disabled{cursor:not-allowed;opacity:.6}',
-      '.jep input[type=checkbox]:focus-visible,.jep-dlg input[type=checkbox]:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jep input[type=checkbox]:focus-visible::before{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jep-dlg input[type=checkbox]:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
       '.jep-dlg input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:0 0 24px;width:24px;height:24px;margin:0;border:1.5px solid var(--io-borda-campo);border-radius:6px;background:var(--n-sf);display:inline-grid;place-content:center;cursor:pointer}',
       '.jep-dlg input[type=checkbox]:checked{background:var(--io-azul);border-color:var(--io-azul)}',
       '.jep-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--n-bd2);background:var(--n-sf);color:var(--n-tx);border-radius:10px;padding:8px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;text-decoration:none}',
@@ -160,7 +163,14 @@
       '.jep-vazio-p{padding:32px 16px;text-align:center;color:var(--n-tx2);border:1px dashed var(--n-bd2);border-radius:12px;background:var(--n-sf)}',
       '.jep-vazio-p b{display:block;margin:0 0 4px;font-size:15px;color:var(--io-titulo)}',
       '.jep-vazio-p span{display:block;max-width:440px;margin:0 auto;font-size:13px}',
-      '.jep-esq{display:block;height:64px;margin:0 0 10px;border-radius:12px;background:var(--n-sf3);animation:jep-pulso 1.2s ease-in-out infinite alternate}',
+      // Esqueleto com a forma do cartão (código, nome, cidade, trena e situação) enquanto a API responde.
+      '.jep-esq-t{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--n-tx2)}',
+      '.jep-esq-c{display:flex;flex-direction:column;gap:10px;padding:14px 16px;margin:0 0 10px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
+      '.jep-esq-l{display:block;height:12px;border-radius:6px;background:var(--n-sf3);animation:jep-pulso 1.2s ease-in-out infinite alternate}',
+      '.jep-esq-l.g{height:16px}.jep-esq-l.b{height:8px;border-radius:4px}.jep-esq-l.p{height:22px;border-radius:999px}',
+      '.jep-esq-l.w1{width:34%}.jep-esq-l.w2{width:74%}.jep-esq-l.w3{width:46%}.jep-esq-l.w4{width:100%}.jep-esq-l.w5{width:28%}',
+      '.jep-esq-r{display:flex;align-items:center;justify-content:space-between;gap:16px}',
+      '.jep-esq-r .jep-esq-l{flex:0 0 auto}',
       '@keyframes jep-pulso{from{opacity:.55}to{opacity:1}}',
       '.jep-abas{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 0 16px;border-bottom:1px solid var(--n-bd)}',
       '.jep-abas::-webkit-scrollbar{display:none}',
@@ -172,7 +182,7 @@
       '.jep-aba.on .jep-ct{background:var(--io-amarelo);color:var(--io-tinta)}',
       '.jep-ct.er{background:var(--io-er-sf);color:var(--io-er-tx)}',
       '.jep-fil{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}',
-      '.jep-fil-painel{display:contents}.jep-filtros-bt{display:none}',
+      '.jep-fil-painel{display:contents}.jep-filtros-bt,.jep-ativos{display:none}',
       '.jep-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--n-bd2);border-radius:12px;background:var(--n-sf)}',
       '.jep-segb{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--n-tx2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}',
       '.jep-segb:hover:not(.on){background:var(--n-sf3);color:var(--n-tx)}',
@@ -181,7 +191,7 @@
       '.jep-segb.on .jep-ct.er{background:var(--io-er-sf);color:var(--io-er-tx)}',
       '.jep-segb:focus-visible,.jep-btn:focus-visible,.jep-et-cab:focus-visible,.jep-linha-nome:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
       '.jep-wrap{border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
-      '.jep-tab{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}',
+      '.jep-tab{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:14px}',
       '.jep-tab th{padding:10px 12px;background:var(--n-sf2);color:var(--n-tx2);font-size:12px;font-weight:600;text-align:left;white-space:nowrap;border-bottom:1px solid var(--n-bd)}',
       '.jep-tab th:first-child{border-top-left-radius:11px}.jep-tab th:last-child{border-top-right-radius:11px}',
       '.jep-tab td{padding:12px;border-bottom:1px solid var(--n-bd);vertical-align:middle;text-align:left;background:transparent}',
@@ -190,8 +200,8 @@
       '.jep-linha{cursor:pointer}',
       '.jep-linha:hover td{background:var(--n-sf2)}',
       '.jep-linha.atrasada td:first-child{box-shadow:inset 3px 0 0 var(--io-er-tx)}',
-      '.jep-c-n{width:124px}.jep-c-et{width:180px}.jep-c-sit{width:152px}.jep-c-din{width:150px;white-space:nowrap}.jep-c-cl{min-width:190px}',
-      'th.jep-c-ac,td.jep-c-ac{width:1%;white-space:nowrap}',
+      '.jep-c-n{width:138px}.jep-c-et{width:178px}.jep-c-sit{width:166px}.jep-c-din{width:156px;white-space:nowrap}.jep-c-cl{min-width:170px}',
+      'th.jep-c-ac,td.jep-c-ac{width:84px;white-space:nowrap}',
       '.jep-meta{display:none}',
       '.jep-linha-nome{display:block;border:0;background:none;padding:0;font:inherit;font-size:14px;font-weight:600;line-height:1.35;color:var(--io-titulo);text-align:left;cursor:pointer;min-height:24px}',
       '.jep-cod{display:inline-block;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:13px;font-weight:600;color:var(--io-titulo);background:var(--n-sf3);border-radius:6px;padding:2px 8px;white-space:nowrap}',
@@ -199,30 +209,41 @@
       '.jep-sub{display:block;font-size:12px;color:var(--n-tx2);margin-top:2px}',
       '.jep-fase{display:block;font-size:13px;font-weight:600;color:var(--n-tx);line-height:1.25;margin:0 0 6px}',
       '.jep-fase.apagada{font-weight:500;color:var(--n-tx3);margin:0}',
-      '.jep-trena{position:relative;display:block;height:8px;max-width:180px;border-radius:4px;background:var(--n-sf3);overflow:hidden}',
-      '.jep-trena i{position:absolute;top:0;bottom:0;left:0;background:var(--io-amarelo)}',
-      '.jep-trena i.vez{opacity:.4}',
-      '.jep-trena::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(100% / 8 - 1px),var(--io-tinta) calc(100% / 8 - 1px),var(--io-tinta) calc(100% / 8))}',
+      '.jep-trena{display:flex;gap:3px;height:10px;max-width:220px}',
+      '.jep-trena i{flex:1 1 0;min-width:0;border-radius:3px;background:var(--n-sf3);box-shadow:inset 0 0 0 1px var(--n-bd2)}',
+      '.jep-trena i.f{background:var(--io-amarelo);box-shadow:inset 0 0 0 1px var(--io-amarelo-forte)}',
+      '.jep-trena i.v{background:repeating-linear-gradient(135deg,var(--io-amarelo) 0,var(--io-amarelo) 3px,var(--n-sf) 3px,var(--n-sf) 6px);box-shadow:inset 0 0 0 1px var(--io-amarelo-forte)}',
       '.jep-sitw .jep-sub{margin-top:4px}',
       '.jep-din b{display:block;font-size:14px;font-weight:600}',
       '.jep-abrir{min-height:36px;padding:4px 14px;font-size:13px}',
-      '@media (max-width:860px){.jep-c-et{width:160px}.jep-c-sit{width:140px}.jep-c-din{width:136px}}',
+      '@media (max-width:860px){.jep-c-n{width:104px}.jep-c-et{width:170px}.jep-c-sit{width:124px}.jep-c-din{width:112px}th.jep-c-ac,td.jep-c-ac{width:80px}}',
       '@media (max-width:700px){html:not(.io2) .jep{padding:10px}',
       '.jep-fil{gap:8px}.jep-busca{flex:1 1 0;min-width:0;width:auto;margin-left:0;order:1;font-size:16px}.jep-filtros-bt{display:inline-flex;order:2;flex:0 0 auto}',
-      '.jep-fil-painel{display:none;order:3;flex:1 0 100%;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}.jep-fil-painel.aberto{display:flex}.jep-sel{flex:1 1 auto;width:100%;font-size:16px}',
-      '.jep-seg{display:flex;width:100%}.jep-segb{flex:1 1 0;justify-content:center;padding:0 8px}',
+      // Filtros: uma linha de chips com rolagem para o lado, sem caixa. O que está ligado aparece como chip com ×.
+      '.jep-fil-painel{display:none;order:3;flex:1 0 100%;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}.jep-fil-painel.aberto{display:flex}',
+      '.jep-fil-painel>.jep-seg{flex:0 0 auto}.jep-sel{flex:1 1 100%;width:100%;min-width:0;max-width:none;font-size:16px}',
+      '.jep-seg{display:inline-flex;width:auto}.jep-segb{position:relative;padding:0 12px}.jep-segb::before{content:"";position:absolute;inset:-4px 0}',
+      '.jep-ativos{display:flex;order:4;flex:1 0 100%;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}.jep-ativos::-webkit-scrollbar{display:none}',
+      '.jep-chip{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px 0 12px;border:1px solid var(--io-azul-tx);border-radius:999px;background:var(--io-azul-sf);color:var(--io-azul-tx);font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}',
+      '.jep-chip::before{content:"";position:absolute;inset:-5px 0}.jep-chip i{font-style:normal;font-size:18px;line-height:1}',
+      '.jep-chip:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
       '.jep-wrap{border:0;background:transparent}',
       '.jep-tab thead{display:none}.jep-tab,.jep-tab tbody{display:block}.jep-tab tbody{display:flex;flex-direction:column;gap:10px}',
-      '.jep-linha{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"cl cl cl ac" "et et et et" "sit sit din din";gap:12px;padding:14px 14px 14px 16px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
+      // O cartão inteiro é a área de toque do nome (botão esticado). Sem "Abrir" repetido: só a seta.
+      '.jep-linha{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-areas:"cl cl cl cl cl cl cl ac" "et et et et et et et et" "sit sit sit sit din din din din";gap:10px 12px;padding:14px 14px 14px 16px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
       '.jep-linha:hover td{background:transparent}',
       '.jep-linha.atrasada{border-color:var(--io-er-bd)}.jep-linha.atrasada td:first-child{box-shadow:none}',
       '.jep-tab td,.jep-tab tbody tr:last-child td{display:block;width:auto;padding:0;border:0;border-radius:0}',
       '.jep-tab td.jep-c-n,.jep-tab tbody tr:last-child td.jep-c-n,.jep-so-pc{display:none}',
-      '.jep-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 4px;font-size:12px;color:var(--n-tx2)}',
-      'td.jep-c-cl{grid-area:cl;align-self:center}td.jep-c-ac{grid-area:ac;align-self:start;justify-self:end;width:auto}td.jep-c-et{grid-area:et;width:auto}td.jep-c-sit{grid-area:sit;width:auto;align-self:center}td.jep-c-din{grid-area:din;width:auto;text-align:right;align-self:center}',
-      '.jep-trena{max-width:none}.jep-abrir{min-height:44px}td.jep-c-cl .jep-sub{margin-top:-2px}.jep-linha-nome{display:flex;align-items:center;min-height:44px;padding:4px 0;overflow-wrap:anywhere}',
+      '.jep-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 6px;font-size:12px;color:var(--n-tx2)}',
+      'td.jep-c-cl{grid-area:cl;align-self:center}td.jep-c-ac{grid-area:ac;align-self:center;justify-self:end;width:auto}td.jep-c-et{grid-area:et;width:auto}td.jep-c-sit{grid-area:sit;width:auto;align-self:center}td.jep-c-din{grid-area:din;width:auto;text-align:right;align-self:center}',
+      'td.jep-c-ac .jep-abrir{display:none}td.jep-c-ac::after{content:"";display:block;width:10px;height:10px;margin-right:4px;border:solid var(--n-tx2);border-width:2px 2px 0 0;transform:rotate(45deg)}',
+      '.jep-trena{max-width:none}td.jep-c-cl .jep-sub{margin-top:2px}.jep-linha-nome{display:block;min-height:0;padding:0;overflow-wrap:anywhere}',
+      '.jep-linha-nome::after{content:"";position:absolute;inset:0;border-radius:12px}',
+      '.jep-linha-nome:focus-visible{outline:none}.jep-linha-nome:focus-visible::after{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
       '.jep-vazio-p{padding:24px 12px}',
       '}',
+      // (o !important do checkbox vence a regra do io2 que o fixa em 24 px com ids; aqui a área de toque é de 44 px)
       // Obra
       '.jep-voltar{margin:0 0 10px}',
       '.jep-passo-txt{display:none;margin:0 0 12px;font-size:13px;font-weight:600;color:var(--io-titulo)}',
@@ -234,52 +255,84 @@
       '.jep-cab-din{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:4px 24px;margin:0;padding:12px 0 0;border-top:1px solid var(--n-bd);color:var(--n-tx2);font-size:13px}',
       '.jep-cab-din b{display:block;font-size:16px;font-weight:700;color:var(--n-tx)}',
       '.jep-acoes{display:flex;flex-wrap:wrap;gap:8px;flex:1 0 100%}',
+      // Menu "Mais ações": o que é raro ou grave fica aqui; o cancelar por último, separado.
+      '.jep-mais{position:relative}',
+      '.jep-mais-s{list-style:none;user-select:none}.jep-mais-s::-webkit-details-marker{display:none}',
+      '.jep-mais-s::after{content:"";width:7px;height:7px;margin:-3px 0 0 2px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}',
+      '.jep-mais[open]>.jep-mais-s{background:var(--n-sf3)}.jep-mais[open]>.jep-mais-s::after{transform:rotate(-135deg);margin-top:3px}',
+      '.jep-mais-l{position:absolute;z-index:30;top:calc(100% + 6px);right:0;min-width:230px;padding:6px;border:1px solid var(--n-bd2);border-radius:12px;background:var(--n-sf);box-shadow:0 8px 24px rgba(3,10,24,.22)}',
+      '.jep-mi{display:flex;align-items:center;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:8px;background:transparent;color:var(--n-tx);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}',
+      '.jep-mi:hover{background:var(--n-sf3)}.jep-mi:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:-2px}',
+      '.jep-mi.perigo{color:var(--io-er-tx);margin-top:6px;border-top:1px solid var(--n-bd);border-radius:0 0 8px 8px;padding-top:10px}',
       '.jep-passos{display:flex;gap:6px;list-style:none;margin:0 0 12px;padding:0 0 4px;overflow-x:auto}',
       '.jep-passo{flex:1 0 74px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--n-tx3);text-align:center}',
       '.jep-passo i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--n-bd2);background:var(--n-sf);font-size:13px;font-weight:700}',
       '.jep-passo.feita{color:var(--io-ok-fg)}.jep-passo.feita i{background:var(--io-ok);border-color:var(--io-ok);color:var(--n-inv)}',
       '.jep-passo.atual{color:var(--io-titulo)}.jep-passo.atual i{background:var(--io-azul);border-color:var(--io-azul);color:var(--n-inv)}',
-      '.jep-et{margin:0 0 8px;overflow:hidden}',
+      // Etapas: a fechada é uma linha (número, nome, situação, data). Só a aberta mostra o checklist.
+      '.jep-et{margin:0 0 6px;overflow:hidden}',
       '.jep-et.atual{border-color:var(--io-azul);box-shadow:0 0 0 1px var(--io-azul)}',
-      '.jep-et-cab{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 16px;border:0;background:transparent;color:var(--n-tx);font:inherit;text-align:left;cursor:pointer}',
+      '.jep-et-cab{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 14px;border:0;background:transparent;color:var(--n-tx);font:inherit;text-align:left;cursor:pointer}',
+      '.jep-et.aberta .jep-et-cab{min-height:56px;padding:10px 14px}',
       '.jep-et.atual .jep-et-cab{background:var(--io-azul-sf)}',
       '.jep-et-cab:hover{background:var(--n-sf2)}',
-      '.jep-et-n{flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:var(--n-sf3);color:var(--n-tx2);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}',
+      '.jep-et-cab::after{content:"";flex:0 0 auto;width:8px;height:8px;margin:-3px 2px 0 0;border:solid var(--n-tx2);border-width:0 2px 2px 0;transform:rotate(45deg)}',
+      '.jep-et.aberta .jep-et-cab::after{transform:rotate(-135deg);margin-top:3px}',
+      '.jep-et-n{flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:var(--n-sf3);color:var(--n-tx2);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}',
       '.jep-et.feita .jep-et-n{background:var(--io-ok);color:var(--n-inv)}.jep-et.atual .jep-et-n{background:var(--io-azul);color:var(--n-inv)}',
       '.jep-et-t{flex:1 1 auto;min-width:0}',
-      '.jep-et-t b{display:block;font-size:15px;font-weight:700;color:var(--io-titulo)}',
-      '.jep-et-t small{display:block;font-size:12px;color:var(--n-tx2)}',
-      '.jep-et:not(.atual) .jep-et-t small{color:var(--n-tx3)}',
-      '.jep-et-corpo{padding:4px 16px 16px;border-top:1px solid var(--n-bd)}',
+      '.jep-et-t b{display:block;font-size:14px;font-weight:600;line-height:1.3;color:var(--io-titulo)}',
+      '.jep-et.aberta .jep-et-t b{font-size:15px;font-weight:700}',
+      '.jep-et-t small{display:block;font-size:12px;font-weight:400;color:var(--n-tx2)}',
+      '.jep-et-cab .jep-etq{flex:0 0 auto}',
+      '.jep-et-corpo{padding:0 16px 14px;border-top:1px solid var(--n-bd)}',
       '.jep-itens{list-style:none;margin:0;padding:0}',
-      '.jep-item{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-top:1px solid var(--n-bd)}',
+      '.jep-item{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:48px;padding:2px 0;border-top:1px solid var(--n-bd)}',
       '.jep-item:first-child{border-top:0}',
-      '.jep-ck{flex:0 0 24px;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--io-borda-campo);background:var(--n-sf);color:var(--n-tx3);font-size:12px;font-weight:700}',
+      '.jep-ck{flex:0 0 24px;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--n-tx2);background:var(--n-sf);color:var(--n-tx3);font-size:12px;font-weight:700}',
       '.jep-item.ok .jep-ck{background:var(--io-ok);border-color:var(--io-ok);color:var(--n-inv)}',
-      '.jep-item-t{flex:1 1 240px;min-width:0;font-weight:500;overflow-wrap:anywhere}',
-      '.jep-item-t small{display:block;font-size:12px;color:var(--n-tx3);font-weight:400}',
+      '.jep-item-t{flex:1 1 150px;min-width:0;padding:8px 0;font-weight:500;overflow-wrap:anywhere}',
+      '.jep-item-t small{display:block;font-size:12px;color:var(--n-tx2);font-weight:400}',
       'label.jep-item-t{cursor:pointer}',
       '.jep-item.ok .jep-item-t{color:var(--n-tx2)}',
-      '.jep-item-c{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:0 1 auto;max-width:100%}',
-      '.jep-item-c .jep-in{width:240px}',
+      '.jep-item-c{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:0 0 auto;max-width:100%}',
+      '.jep-item-c.larga{flex:1 0 100%;padding:0 0 10px 34px}.jep-item-c.larga .jep-in{width:100%;max-width:360px}',
+      '.jep-item-c .jep-btn-peq{min-height:44px;padding:4px 14px;border-color:var(--io-borda-campo)}',
       '.jep-barra-concluir{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px;padding:12px;border-radius:10px;background:var(--n-sf2)}',
-      '.jep-barra-concluir p{flex:1 1 220px;margin:0;color:var(--n-tx2);font-size:13px}',
+      '.jep-barra-concluir p{flex:1 1 220px;margin:0;color:var(--n-tx);font-size:13px;font-weight:600}.jep-barra-concluir p small{display:block;font-size:12px;font-weight:400;color:var(--n-tx2)}',
+      '.jep-concl{margin:8px 0 0}',
+      // Barra fixa no rodapé, só abaixo de 900 px. Fica acima da navegação inferior do app (--io-bot), como a faixa do simulador.
+      '.jep-fixa{display:none}',
+      '@media (max-width:899px){.jep.tem-fixa{padding-bottom:84px}.jep-fixa{display:flex;align-items:center;gap:12px;position:fixed;left:0;right:0;bottom:var(--io-bot,0px);z-index:905;padding:10px calc(12px + env(safe-area-inset-right,0px)) 10px calc(12px + env(safe-area-inset-left,0px));background:var(--n-sf);border-top:1px solid var(--n-bd2);box-shadow:0 -4px 12px rgba(10,36,80,.12)}',
+      '.jep-fixa p{flex:1 1 auto;min-width:0;margin:0;font-size:13px;font-weight:700;color:var(--n-tx);line-height:1.3}.jep-fixa p small{display:block;font-size:12px;font-weight:400;color:var(--n-tx2)}',
+      '.jep-fixa .jep-btn{flex:0 0 auto}.jep-barra-concluir .jep-btn-pri{display:none}}',
       '.jep-paineis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;align-items:start}',
       '.jep-paineis .jep-p-larga{grid-column:1/-1}',
-      '.jep-painel{padding:14px 16px}',
-      '.jep-painel h3{font-size:15px;font-weight:700;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
-      '.jep-painel h3 .jep-btn{margin-left:auto}',
+      // Painéis: <details>. Fechados no celular, abertos no computador (o JS define o open na hora de desenhar).
+      '.jep-painel{padding:0}',
+      '.jep-sum{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 16px;list-style:none;cursor:pointer}.jep-sum::-webkit-details-marker{display:none}',
+      '.jep-sum h3{margin:0;font-size:15px;font-weight:700;flex:0 0 auto}',
+      '.jep-sum-r{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-size:13px;font-weight:500;color:var(--n-tx2)}',
+      '.jep-painel[open] .jep-sum-r{visibility:hidden}',
+      '.jep-sum::after{content:"";flex:0 0 auto;width:8px;height:8px;margin:-3px 2px 0 0;border:solid var(--n-tx2);border-width:0 2px 2px 0;transform:rotate(45deg)}',
+      '.jep-painel[open]>.jep-sum::after{transform:rotate(-135deg);margin-top:3px}',
+      '.jep-sum:focus-visible,.jep-mais-s:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jep-painel-c{padding:0 16px 14px}',
       '.jep-dl{display:grid;grid-template-columns:minmax(110px,max-content) minmax(0,1fr);gap:6px 14px;margin:0}',
-      '.jep-dl dt{color:var(--n-tx3);font-size:13px}.jep-dl dd{margin:0;overflow-wrap:anywhere;font-weight:500}',
+      '.jep-dl dt{color:var(--n-tx2);font-size:13px}.jep-dl dd{margin:0;overflow-wrap:anywhere;font-weight:500}',
       '.jep-lista{list-style:none;margin:0;padding:0}',
       '.jep-lista li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:8px 0;border-top:1px solid var(--n-bd)}',
       '.jep-lista li:first-child{border-top:0;padding-top:0}',
-      '.jep-lista li small{color:var(--n-tx3);font-size:12px}',
+      '.jep-lista li small{color:var(--n-tx2);font-size:12px}',
       '.jep-lista li .jep-l-t{display:block;min-width:0}',
       '.jep-lista li .jep-l-t small{display:block}',
-      '@media (max-width:760px){.jep-paineis{grid-template-columns:minmax(0,1fr)}.jep-cab{padding:14px}.jep-cab-t h2{font-size:20px}.jep-et-corpo{padding:4px 12px 14px}.jep-item-c{flex:1 1 100%;padding-left:36px}.jep-item-c .jep-in{width:100%}',
-      '.jep-passos{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;overflow:visible;margin-bottom:6px}.jep-passo{flex:none;min-width:0}.jep-passo span{display:none}.jep-passo i{width:100%;max-width:40px;height:32px;border-radius:16px}.jep-passo-txt{display:block}',
-      '.jep-btn-peq{min-height:44px}}',
+      '.jep-so-lg{display:inline;margin-left:.3em}',
+      '@media (max-width:760px){.jep-paineis{grid-template-columns:minmax(0,1fr);gap:4px;margin-top:8px}.jep-cab{padding:14px}.jep-cab-t h2{font-size:20px}.jep-et-corpo{padding:0 12px 12px}',
+      '.jep-acoes{gap:6px}.jep-acoes>.jep-btn,.jep-mais-s{flex:1 1 auto;padding-inline:8px;font-size:13.5px;white-space:nowrap}.jep-mais{flex:0 0 auto}',
+      '.jep-mais[open]{flex:1 0 100%}.jep-mais[open]>.jep-mais-s{width:100%}.jep-mais-l{position:static;min-width:0;margin-top:6px;box-shadow:none}',
+      '.jep-et-cab{min-height:44px;padding:4px 12px}.jep-et{margin-bottom:4px}.jep-sum{min-height:44px;padding:4px 14px}.jep-voltar{margin-bottom:8px}.jep-cab{gap:8px 12px}.jep-cab-din{padding-top:8px}.jep-passos{margin-bottom:8px}.jep-item{min-height:44px}.jep-item-t{padding:6px 0}',
+      '.jep-passos{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;overflow:visible;margin-bottom:6px;padding:0 6px 4px}.jep-passo{flex:none;min-width:0}.jep-passo span{display:none}.jep-passo i{width:100%;max-width:38px;height:32px;border-radius:16px}.jep-passo-txt{display:block;margin:0 0 10px;padding:0 6px;text-align:center}',
+      '.jep-so-lg{display:none}.jep-btn-peq{min-height:44px}}',
       // Diálogos
       '.jep-dlg{position:fixed;inset:0;z-index:1300;background:rgba(3,10,24,.72);display:flex;align-items:center;justify-content:center;padding:16px;font-family:var(--io-fonte)}',
       '.jep-dlg>div{background:var(--n-sf);color:var(--n-tx);border:1px solid var(--n-bd);border-radius:12px;padding:18px;width:min(460px,100%);display:flex;flex-direction:column;gap:10px;max-height:92vh;overflow:auto;font-size:14px;line-height:1.5}',
@@ -353,10 +406,19 @@
   function grupoDe(l) { return l.situacao === 'cancelada' ? 'canceladas' : l.situacao === 'pos_venda' ? 'posvenda' : 'ativas'; }
   function ehAtrasada(l) { return grupoDe(l) === 'ativas' && l.situacao === 'atrasada'; }
 
-  /** Três barras no lugar do conteúdo enquanto a API responde. */
-  function esqueleto() {
-    var d = el('div', 'jep'); d.setAttribute('role', 'status'); d.setAttribute('aria-label', 'Carregando');
-    for (var i = 0; i < 3; i++) d.appendChild(el('span', 'jep-esq'));
+  /** Esqueleto com a forma do que vem: cartões de cliente (lista) ou cabeçalho e linhas de etapa (obra). */
+  function esqueleto(tipo) {
+    var d = el('div', 'jep'); d.setAttribute('role', 'status'); d.setAttribute('aria-busy', 'true');
+    d.appendChild(el('p', 'jep-esq-t', tipo === 'obra' ? 'Carregando obra…' : 'Carregando clientes…'));
+    function linha(cls) { return el('span', 'jep-esq-l ' + cls); }
+    function cartao() { var c = el('div', 'jep-esq-c'); for (var i = 0; i < arguments.length; i++) c.appendChild(arguments[i]); return c; }
+    function par(a, b) { return add(el('div', 'jep-esq-r'), a, b); }
+    if (tipo === 'obra') {
+      d.appendChild(cartao(linha('w1'), linha('g w2'), linha('w3'), par(linha('p w5'), linha('p w5'))));
+      for (var k = 0; k < 4; k++) d.appendChild(cartao(par(linha('g w3'), linha('p w5'))));
+    } else {
+      for (var i = 0; i < 3; i++) d.appendChild(cartao(linha('w1'), linha('g w2'), linha('w3'), linha('b w4'), par(linha('p w5'), linha('w5'))));
+    }
     return d;
   }
 
@@ -398,12 +460,10 @@
     var t = el('span', 'jep-etq jep-etq-ok', 'Em dia'); if (l.vence) t.title = 'Vence em ' + dataBr(l.vence); return t;
   }
 
-  /** A trena de 8 marcas: o que já passou cheio, a etapa da vez mais clara. `n` é a etapa da vez; `tudo` pinta as 8 (pós-venda). */
+  /** A trena: 8 segmentos. O que já passou cheio, a etapa da vez mais clara. `n` é a etapa da vez; `tudo` pinta as 8 (pós-venda). */
   function trena(n, tudo) {
     var t = el('span', 'jep-trena'); t.setAttribute('aria-hidden', 'true');
-    var feitas = tudo ? 8 : Math.max(0, n - 1);
-    if (feitas) { var i1 = el('i'); i1.style.width = (feitas / 8 * 100) + '%'; t.appendChild(i1); }
-    if (!tudo) { var i2 = el('i', 'vez'); i2.style.left = (feitas / 8 * 100) + '%'; i2.style.width = (100 / 8) + '%'; t.appendChild(i2); }
+    for (var i = 1; i <= 8; i++) t.appendChild(el('i', tudo || i < n ? 'f' : i === n ? 'v' : ''));
     return t;
   }
   function vendaCurta(iso) {
@@ -478,6 +538,19 @@
       bF.addEventListener('click', function () { L.painel = !L.painel; desenharLista(); });
       filtros.appendChild(bF);
     }
+    // No celular, o que está filtrado aparece como chip com ×, numa linha só, esteja o painel aberto ou não.
+    var ativos = [];
+    if (L.aba === 'ativas' && L.filtro === 'atrasadas') ativos.push(['Atrasadas', function () { L.filtro = 'todas'; desenharLista(); }]);
+    if (L.consultor) ativos.push([nomeBonito(L.consultor), function () { L.consultor = ''; desenharLista(); }]);
+    if (ativos.length) {
+      var lin = el('div', 'jep-ativos'); lin.setAttribute('aria-label', 'Filtros ligados');
+      ativos.forEach(function (a) {
+        var ch = el('button', 'jep-chip'); ch.type = 'button'; ch.setAttribute('aria-label', 'Limpar o filtro ' + a[0]);
+        add(ch, el('span', '', a[0]), el('i', '', '×')); ch.lastChild.setAttribute('aria-hidden', 'true');
+        ch.addEventListener('click', a[1]); lin.appendChild(ch);
+      });
+      filtros.appendChild(lin);
+    }
     raiz.appendChild(filtros);
 
     var vis = linhasVisiveis();
@@ -544,9 +617,9 @@
     injetarCss();
     var c = corpo(); if (!c) return;
     chave = String(chave);
-    if (O.chave !== chave) { O.abertas = {}; O.msg = ''; O.faltam = null; O.obra = null; }
+    if (O.chave !== chave) { O.abertas = {}; O.pn = {}; O.msg = ''; O.faltam = null; O.obra = null; }
     O.chave = chave; O.erro = '';
-    c.replaceChildren(esqueleto());
+    c.replaceChildren(esqueleto('obra'));
     window.scrollTo({ top: 0 });
     recarregarObra();
   }
@@ -603,20 +676,33 @@
     t.appendChild(el('span', o.numero_contrato ? 'jep-cod' : 'jep-cod vazio', o.numero_contrato ? 'Contrato ' + o.numero_contrato : 'Contrato ainda sem número'));
     add(t, el('h2', '', nomeCliente(o)), el('span', 'jep-meta-l', sub.join(' · ')));
     cab.appendChild(t);
-    cab.appendChild(situacaoObra(o));
+    // A faixa (cancelada) ou o aviso (em espera) já dizem a situação: o selo do topo só aparece quando não há faixa.
+    if (!o.cancelada && !o.espera) cab.appendChild(situacaoObra(o));
     if (o.dinheiro) {
       var dn = el('p', 'jep-cab-din');
       var d1 = el('span', '', 'Total'); d1.appendChild(el('b', '', reais(o.dinheiro.total_centavos)));
       var d2 = el('span', '', 'A cobrar agora'); d2.appendChild(el('b', '', reais(o.dinheiro.a_cobrar_centavos)));
       add(dn, d1, d2); cab.appendChild(dn);
     }
+    // Visíveis: Gerar contrato e Editar (secundários). Esperar e Cancelar a venda ficam no menu "Mais ações", com o cancelar por último.
     var ac = el('div', 'jep-acoes');
-    if (mostraContrato(o)) ac.appendChild(btn('Gerar contrato', '', gerarContrato));
-    if (!o.cancelada && o.espera) ac.appendChild(btn('Retomar', '', retomar));
-    else if (pode.esperar) ac.appendChild(btn('Esperar', '', esperarDialogo));
-    if (eAdm() && pode.cancelar) ac.appendChild(btn('Cancelar a venda', 'jep-btn-er', cancelarDialogo));
+    var emEspera = !o.cancelada && !!o.espera;
+    var rotEditar = ((o.venda || {}).contratante || {}).razao_social ? 'Editar' : 'Preencher';
+    var mais = [];
+    if (emEspera) {
+      // Em espera, o que importa é Retomar. Gerar contrato e Editar ficam no menu.
+      ac.appendChild(btn('Retomar', '', retomar));
+      if (mostraContrato(o)) mais.push(['Gerar contrato', gerarContrato, false]);
+      mais.push([rotEditar, abrirVenda, false]);
+    } else {
+      if (mostraContrato(o)) ac.appendChild(btn('Gerar contrato', '', gerarContrato));
+      ac.appendChild(btn(rotEditar, '', abrirVenda));
+    }
     if (eAdm() && pode.descancelar) ac.appendChild(btn('Desfazer o cancelamento', '', descancelarDialogo));
-    if (ac.childNodes.length) cab.appendChild(ac);
+    if (!emEspera && pode.esperar) mais.push(['Esperar', esperarDialogo, false]);
+    if (eAdm() && pode.cancelar) mais.push(['Cancelar a venda', cancelarDialogo, true]);
+    if (mais.length) ac.appendChild(menuMais(mais));
+    cab.appendChild(ac);
     raiz.appendChild(cab);
     if (O.msg) { var m = el('p', 'jep-erro', O.msg); m.setAttribute('role', 'alert'); raiz.appendChild(m); }
     if (o.cancelada) raiz.appendChild(el('div', 'jep-faixa', 'Venda cancelada em ' + dataBr(dia(o.cancelada.em)) + ' por ' + nomeBonito(o.cancelada.por) + '. Motivo: ' + o.cancelada.motivo));
@@ -631,17 +717,54 @@
       add(li, el('i', '', e.concluida ? '✓' : e.n), el('span', '', e.curto)); passos.appendChild(li);
     });
     raiz.appendChild(passos);
-    if (vez) raiz.appendChild(el('p', 'jep-passo-txt', 'Etapa ' + vez.n + ' de 8: ' + vez.nome));
+    if (vez) raiz.appendChild(el('p', 'jep-passo-txt', 'Etapa ' + vez.n + ' de 8 · ' + vez.nome));
 
     // Etapas
     (o.etapas || []).forEach(function (e) { raiz.appendChild(blocoEtapa(o, e)); });
 
+    // Barra fixa (celular): a mesma ação do botão da etapa da vez, sempre à mão.
+    var vezEt = (o.etapas || []).filter(function (x) { return x.atual; })[0];
+    if (vezEt && !o.cancelada) {
+      var fx = el('div', 'jep-fixa'); fx.setAttribute('role', 'region'); fx.setAttribute('aria-label', 'Concluir a etapa da vez');
+      var nf = faltaDa(vezEt);
+      var pf = el('p', '', nf ? (nf === 1 ? 'Falta 1' : 'Faltam ' + nf) : 'Tudo certo'); pf.appendChild(el('small', '', 'Etapa ' + vezEt.n + ' de 8'));
+      var bf = btn('Concluir etapa ' + vezEt.n, 'jep-btn-pri', function () { concluirClique(o, vezEt, bf); });
+      bf.disabled = O.ocupado || !(o.pode && o.pode.concluir);
+      add(fx, pf, bf); raiz.appendChild(fx); raiz.className += ' tem-fixa';
+    }
+
     // Painéis: a venda inteira em cima, o resto em pares
     var pn = el('div', 'jep-paineis');
-    var pv = painelVenda(o); pv.className += ' jep-p-larga';
-    add(pn, pv, painelCronograma(o), painelParcelas(o), painelGarantia(o), painelHistorico(o));
+    var pv = painelVenda(o); pv.raiz.className += ' jep-p-larga';
+    add(pn, pv.raiz, painelCronograma(o).raiz, painelParcelas(o).raiz, painelGarantia(o).raiz, painelHistorico(o).raiz);
     raiz.appendChild(pn);
     c.replaceChildren(raiz);
+  }
+
+  var MENU_LIGADO = false;
+  /** Um só par de ouvintes no documento: clique fora ou Esc fecham todo "Mais ações" aberto. */
+  function ligarMenuMais() {
+    if (MENU_LIGADO) return; MENU_LIGADO = true;
+    document.addEventListener('mousedown', function (e) {
+      Array.prototype.forEach.call(document.querySelectorAll('.jep-mais[open]'), function (d) { if (!d.contains(e.target)) d.open = false; });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      Array.prototype.forEach.call(document.querySelectorAll('.jep-mais[open]'), function (d) { d.open = false; var sm = d.querySelector('summary'); if (sm) sm.focus(); });
+    });
+  }
+  /** Menu "Mais ações": <details>/<summary>. Fecha ao escolher, ao clicar fora e com Esc. */
+  function menuMais(itens) {
+    var d = el('details', 'jep-mais'); var sm = el('summary', 'jep-btn jep-mais-s', 'Mais ações');
+    var lista = el('div', 'jep-mais-l');
+    itens.forEach(function (it) {
+      var b = el('button', 'jep-mi' + (it[2] ? ' perigo' : ''), it[0]); b.type = 'button';
+      b.addEventListener('click', function () { d.open = false; it[1](); });
+      lista.appendChild(b);
+    });
+    add(d, sm, lista);
+    ligarMenuMais();
+    return d;
   }
 
   function situacaoObra(o) {
@@ -661,12 +784,14 @@
     var bloco = el('section', cls);
     var cab = el('button', 'jep-et-cab'); cab.type = 'button'; cab.setAttribute('aria-expanded', aberta ? 'true' : 'false');
     var tt = el('span', 'jep-et-t');
-    var quem = 'Costuma fazer: ' + e.quem_costuma;
-    add(tt, el('b', '', e.nome), el('small', '', quem));
+    add(tt, el('b', '', e.nome));
     var st;
-    if (e.concluida) st = el('span', 'jep-etq jep-etq-ok', 'Concluída ' + ddmm(dia(e.concluida_em)) + (e.concluida_por ? ' por ' + nomeBonito(e.concluida_por) : ''));
+    if (e.concluida) {
+      st = el('span', 'jep-etq jep-etq-ok', 'Concluída ' + ddmm(dia(e.concluida_em)));
+      if (e.concluida_por) st.appendChild(el('span', 'jep-so-lg', ' por ' + nomeBonito(e.concluida_por)));
+    }
     else if (e.atual && o.espera && !o.cancelada) st = el('span', 'jep-etq jep-etq-av', 'Em espera');
-    else if (e.atual) st = el('span', 'jep-etq jep-etq-az', e.vence ? 'Em andamento, vence ' + ddmm(e.vence) : 'Em andamento');
+    else if (e.atual) st = el('span', 'jep-etq jep-etq-az', e.vence ? 'Vence ' + ddmm(e.vence) : 'Em andamento');
     else st = el('span', 'jep-etq', 'A seguir');
     add(cab, el('span', 'jep-et-n', e.n), tt, st);
     cab.addEventListener('click', function () { O.abertas[e.n] = !aberta; desenharObra(); });
@@ -678,6 +803,7 @@
     var editavel = e.atual && !o.cancelada;
     (e.itens || []).forEach(function (it) { ul.appendChild(linhaItem(o, e, it, editavel)); });
     corpoEt.appendChild(ul);
+    if (e.concluida) corpoEt.appendChild(el('p', 'jep-nota jep-concl', 'Concluída em ' + dataBr(dia(e.concluida_em)) + (e.concluida_por ? ' por ' + nomeBonito(e.concluida_por) : '') + '.'));
     if (e.atual && O.faltam && O.faltam.n === e.n) corpoEt.appendChild(caixaFaltam(O.faltam.lista));
     if (e.atual && !o.cancelada) corpoEt.appendChild(barraConcluir(o, e));
     else if (!e.concluida && !e.atual) corpoEt.appendChild(el('p', 'jep-nota', 'Esta etapa abre quando a etapa ' + (e.n - 1) + ' for concluída.'));
@@ -689,6 +815,7 @@
     var li = el('li', 'jep-item' + (it.feito ? ' ok' : ''));
     var ctl = el('div', 'jep-item-c');
     var t;
+    var larga = false;
     if (it.tipo === 'marca') {
       // A caixa de marcar é o próprio tique do item, e o texto é o rótulo dela (alvo de toque maior).
       var marca = (o.checklist || {})[it.id];
@@ -707,7 +834,7 @@
       });
       li.appendChild(cx);
       t = el('label', 'jep-item-t', it.texto); t.htmlFor = idCx;
-      if (tx) ctl.appendChild(tx);
+      if (tx) { ctl.appendChild(tx); larga = true; }
     } else {
       li.appendChild(el('span', 'jep-ck', it.feito ? '✓' : ''));
       t = el('span', 'jep-item-t', it.texto);
@@ -716,12 +843,13 @@
         var ba = btn(rot, 'jep-btn-peq', function () { abrirDossie(it.slot, it.texto); }); ba.setAttribute('aria-label', rot + ': ' + it.texto);
         ctl.appendChild(ba);
       } else if (it.tipo === 'dado') {
-        if (DADO_PROPRIO[it.id]) { if (!it.feito) ctl.appendChild(el('span', 'jep-nota', DADO_PROPRIO[it.id])); }
+        if (DADO_PROPRIO[it.id]) { if (!it.feito) t.appendChild(el('small', '', DADO_PROPRIO[it.id])); }
         else ctl.appendChild(btn(it.feito ? 'Ver dados da venda' : 'Preencher dados da venda', 'jep-btn-peq', abrirVenda));
       }
     }
     if (it.opcional) t.appendChild(el('small', '', 'Opcional'));
     li.insertBefore(t, null);
+    if (larga) ctl.className += ' larga';
     if (ctl.childNodes.length) li.appendChild(ctl);
     return li;
   }
@@ -737,7 +865,10 @@
   function barraConcluir(o, e) {
     var barra = el('div', 'jep-barra-concluir');
     var faltaTxt = faltaDa(e);
-    barra.appendChild(el('p', '', faltaTxt ? (faltaTxt === 1 ? 'Falta 1 item' : 'Faltam ' + faltaTxt + ' itens') + ' para concluir. Qualquer pessoa da equipe pode concluir.' : 'Tudo certo nesta etapa. Qualquer pessoa da equipe pode concluir.'));
+    var p = el('p', '', faltaTxt ? (faltaTxt === 1 ? 'Falta 1 item para concluir.' : 'Faltam ' + faltaTxt + ' itens para concluir.') : 'Tudo certo nesta etapa.');
+    // Dica leve: quem costuma fazer não é o responsável. Qualquer pessoa conclui.
+    p.appendChild(el('small', '', (e.quem_costuma ? 'Geralmente quem faz: ' + e.quem_costuma + '. ' : '') + 'Qualquer pessoa da equipe pode concluir.'));
+    barra.appendChild(p);
     var b = btn('Concluir etapa ' + e.n, 'jep-btn-pri', function () { concluirClique(o, e, b); });
     b.disabled = O.ocupado || !(o.pode && o.pode.concluir);
     barra.appendChild(b);
@@ -871,8 +1002,17 @@
   }
 
   // ── Painéis ────────────────────────────────────────────────────────────────
-  function painel(titulo, extra) {
-    var p = el('section', 'jep-cartao jep-painel'); var h = el('h3', '', titulo); if (extra) h.appendChild(extra); p.appendChild(h); return p;
+  /** Painel recolhível. Devolve o corpo (onde se põe o conteúdo); `.raiz` é o <details>. Aberto no computador (>= 900 px), fechado no celular, a menos que a pessoa já tenha mexido. */
+  function painel(id, titulo, resumo) {
+    var d = el('details', 'jep-cartao jep-painel');
+    var grande = !!(window.matchMedia && window.matchMedia('(min-width: 900px)').matches);
+    d.open = O.pn[id] !== undefined ? O.pn[id] : grande;
+    var sm = el('summary', 'jep-sum'); sm.appendChild(el('h3', '', titulo));
+    if (resumo) sm.appendChild(el('span', 'jep-sum-r', resumo));
+    sm.addEventListener('click', function () { setTimeout(function () { O.pn[id] = d.open; }, 0); });
+    var corpoP = el('div', 'jep-painel-c');
+    add(d, sm, corpoP); corpoP.raiz = d;
+    return corpoP;
   }
   function dl(pares) {
     var d = el('dl', 'jep-dl');
@@ -894,8 +1034,7 @@
   }
   function painelVenda(o) {
     var v = o.venda || {}; var c = v.contratante || {};
-    var p = painel('Dados da venda', btn('Preencher', 'jep-btn-peq', abrirVenda));
-    p.querySelector('h3 .jep-btn').textContent = c.razao_social ? 'Editar' : 'Preencher';
+    var p = painel('venda', 'Dados da venda', c.razao_social ? (v.cidade ? v.cidade + (v.uf ? '-' + v.uf : '') : '') : 'Nada preenchido');
     p.appendChild(dl([
       ['Contratante', c.razao_social], ['CNPJ ou CPF', c.cnpj], ['Representante', c.representante ? c.representante + (c.cargo ? ', ' + c.cargo : '') : ''],
       ['Local da obra', v.local_obra], ['Escopo', escopoTexto(v.escopo || {})],
@@ -906,7 +1045,7 @@
     return p;
   }
   function painelCronograma(o) {
-    var p = painel('Cronograma');
+    var p = painel('cronograma', 'Cronograma', o.prazo_conforme_contrato || !o.cronograma ? 'Conforme contrato' : o.cronograma.com_datas ? 'Termo até ' + dataOuTexto(o.cronograma.termo_ate) : 'Em dias úteis');
     if (o.prazo_conforme_contrato || !o.cronograma) { p.appendChild(el('p', 'jep-nota', 'Prazo conforme contrato. Sem datas calculadas.')); return p; }
     var cr = o.cronograma;
     p.appendChild(dl([
@@ -917,7 +1056,8 @@
     return p;
   }
   function painelParcelas(o) {
-    var p = painel('Parcelas'); var ps = o.parcelas || [];
+    var ps = o.parcelas || [];
+    var p = painel('parcelas', 'Parcelas', ps.length ? plural(ps.length, 'parcela', 'parcelas') : 'Nenhuma');
     if (!ps.length) { p.appendChild(el('p', 'jep-nota', 'Nenhuma parcela definida.')); return p; }
     var ul = el('ul', 'jep-lista');
     ps.forEach(function (x) {
@@ -928,13 +1068,15 @@
     p.appendChild(ul); return p;
   }
   function painelGarantia(o) {
-    var p = painel('Garantia'); var g = o.garantia || {};
+    var g = o.garantia || {};
+    var p = painel('garantia', 'Garantia', g.vence_em ? 'Vence em ' + dataBr(g.vence_em) : 'Começa na entrega');
     if (g.vence_em) p.appendChild(dl([['Começou em', dataBr(g.inicio)], ['Vence em', dataBr(g.vence_em)], ['Prazo', (g.meses || 24) + ' meses']]));
     else p.appendChild(el('p', 'jep-nota', 'A garantia de ' + (g.meses || 24) + ' meses começa na data do termo de entrega (etapa 7).'));
     return p;
   }
   function painelHistorico(o) {
-    var p = painel('Histórico'); var h = (o.historico || []).slice(-10).reverse();
+    var h = (o.historico || []).slice(-10).reverse();
+    var p = painel('historico', 'Histórico', h.length ? plural(h.length, 'registro', 'registros') : 'Sem registros');
     if (!h.length) { p.appendChild(el('p', 'jep-nota', 'Sem registros.')); return p; }
     var ul = el('ul', 'jep-lista');
     h.forEach(function (x) {
