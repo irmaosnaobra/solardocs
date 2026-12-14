@@ -18,8 +18,8 @@ const PREFIXO_EMAIL_GRUPO = 'orcamento_aviso_mail:grupo:';
 const COMPRA_PRIORIDADE_MS = 30 * 60_000;
 
 /** O id do grupo em uso, ou '' (= não envia). Lido a cada chamada. Recusa o grupo de agendamento da IO e o do eletroposto. */
-export function grupoOrcamentos(): string {
-  const id = (process.env.ZAPI_ORCAMENTO_GRUPO_ID || '').trim() || GRUPO_ORCAMENTOS_ID.trim();
+export function grupoOrcamentos(envNome: string = 'ZAPI_ORCAMENTO_GRUPO_ID'): string {
+  const id = (process.env[envNome] || '').trim() || GRUPO_ORCAMENTOS_ID.trim();
   if (!id) return '';
   const proibidos = [
     GRUPO_AGENDAMENTO_IO, (process.env.ZAPI_IO_GROUP_ID || '').trim(),
@@ -69,17 +69,18 @@ export async function avisarSemGrupo(agora: number): Promise<void> {
 // ── as travas da linha ───────────────────────────────────────────────────────
 
 /** 12 avisos de orçamento por hora (o mesmo número do teto avulso do SolarDoc; balde próprio). Leitura que falha = "não cabe". */
-export async function cabeNoTetoDeOrcamento(): Promise<boolean> {
+export async function cabeNoTetoDeOrcamento(prefixo: string = PREFIXO_CLAIM_ORCAMENTO): Promise<boolean> {
   try {
     const { data, error } = await supabase.from('system_state').select('key')
-      .like('key', `${PREFIXO_CLAIM_ORCAMENTO}%`).eq('value->>estado', 'enviado').gte('updated_at', iso(Date.now() - 3600_000)).limit(TETO_AVISOS_HORA + 1);
+      .like('key', `${prefixo}%`).eq('value->>estado', 'enviado').gte('updated_at', iso(Date.now() - 3600_000)).limit(TETO_AVISOS_HORA + 1);
     if (error) return false;
     return (data?.length ?? 0) < TETO_AVISOS_HORA;
   } catch { return false; }
 }
 
 /** Motivo de NÃO poder enviar agora (null = pode). Sem sleep: quem recebe um motivo deixa o orçamento pendente. */
-export async function porQueNaoAgora(): Promise<string | null> {
+/** `prefixoTeto`: o balde dos 12/h (orçamento por padrão; o aviso de venda passa o dele). A trava de 4xx é a mesma: o grupo é o mesmo. */
+export async function porQueNaoAgora(prefixoTeto: string = PREFIXO_CLAIM_ORCAMENTO): Promise<string | null> {
   const parada = await paradaDoGrupo(CHAVE_TRAVA_ORCAMENTO);
   if (parada) {
     logger.warn('orcamento-aviso', motivoDaParada(parada));
@@ -95,7 +96,7 @@ export async function porQueNaoAgora(): Promise<string | null> {
     if (compra) return 'compra_pendente';
   }
   // 40 envios/h da linha (todos os robôs, com os carimbos) e os 12 de orçamento.
-  if (!(await cabeAgora({ avulso: false })) || !(await cabeNoTetoDeOrcamento())) return 'teto';
+  if (!(await cabeAgora({ avulso: false })) || !(await cabeNoTetoDeOrcamento(prefixoTeto))) return 'teto';
   if (!(await linhaEspacada())) return 'espacando';
   return null;
 }

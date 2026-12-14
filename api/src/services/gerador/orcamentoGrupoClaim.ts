@@ -14,8 +14,10 @@ export const ABANDONADO_MS = 10 * 60_000;
 
 export const iso = (ms: number): string => new Date(ms).toISOString();
 
-export type EstadoClaim = 'enviando' | 'enviado' | 'pendente' | 'falhou' | 'expirado' | 'duplicado_cliente';
-export interface ValorClaim { tipo?: string | null; estado?: EstadoClaim; tentativas?: number; em?: string; erro?: string }
+/** `previo` (aviso de venda): venda que já existia na hora da semente; terminal, sem envio e sem reservar o cliente. */
+/** `aguardando` (aviso de venda, fonte B): vista pela 1ª vez, esperando o `pos_venda` ou 10 min; NÃO terminal, sem envio e sem reservar o cliente. */
+export type EstadoClaim = 'enviando' | 'enviado' | 'pendente' | 'falhou' | 'expirado' | 'duplicado_cliente' | 'previo' | 'aguardando';
+export interface ValorClaim { tipo?: string | null; estado?: EstadoClaim; tentativas?: number; em?: string; erro?: string; visto?: string }
 export interface LinhaClaim { key: string; value?: ValorClaim | null; updated_at?: string }
 
 // ── janela ───────────────────────────────────────────────────────────────────
@@ -90,7 +92,7 @@ export async function tomar(chave: string, tipo: string | null, claim: LinhaClai
     logger.error('orcamento-aviso', 'claim do aviso não gravou: nada será enviado', { erro: error.message });
     return { ok: false, motivo: 'erro' };
   }
-  if (v.estado === 'enviado' || v.estado === 'falhou' || v.estado === 'duplicado_cliente') return { ok: false, motivo: 'terminal' };
+  if (v.estado === 'enviado' || v.estado === 'falhou' || v.estado === 'duplicado_cliente' || v.estado === 'previo') return { ok: false, motivo: 'terminal' };
   const tentativas = Number(v.tentativas) > 0 ? Math.floor(Number(v.tentativas)) : 0;
   let consulta = supabase.from('system_state')
     .update({ value: { tipo, estado: 'enviando', tentativas, em }, updated_at: em })

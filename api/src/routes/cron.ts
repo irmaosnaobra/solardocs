@@ -40,6 +40,7 @@ import { normalizarCidadesRecentes } from '../services/io/normalizarCidadesRecen
 import { runSementeTick, publicoSemente, bolhasSemente } from '../services/io/sementeSolarService';
 import { runEletropostoAgendaTick } from '../services/io/eletropostoAgenda';
 import { varrerOrcamentosNovos } from '../services/gerador/orcamentoGrupo';
+import { varrerVendasNovas, type ResultadoVenda } from '../services/gerador/vendaGrupo';
 import { runEletropostoRespostasTick } from '../services/io/eletropostoRespostas';
 import { runEletropostoCobraSimTick } from '../services/io/eletropostoCobraSim';
 import { runEletropostoRetornoTick } from '../services/io/eletropostoRetorno';
@@ -615,16 +616,25 @@ router.get('/ig-drain', async (req: Request, res: Response) => {
 
 // ── Aviso de orçamento no grupo de vendas (11/12/2026) ───────────────────────
 // Rede de segurança do kick do front (POST /gerador/orcamento-aviso/kick): a cada 2 min (`api/vercel.json`) varre `propostas` e avisa no grupo
-// "VENDAS, VENDAS E VENDAS" o orçamento que ainda não foi avisado. Idempotente: claim por código em system_state, janela, tetos e espaçamento da
+// "VENDAS, VENDAS E VENDAS" o orçamento que ainda não foi avisado.
+// Na MESMA chamada roda antes o aviso de VENDA (vendaGrupo.ts; VENDA_AVISO_OFF=1 desliga). Idempotente: claim por código em system_state, janela, tetos e espaçamento da
 // linha IO (os mesmos do avisoGrupoSolardoc), sem sleep e no máximo 3 por rodada. ORCAMENTO_AVISO_OFF=1 desliga. ?seco=1 só mostra o que enviaria.
 router.get('/orcamento-aviso', async (req: Request, res: Response) => {
   if (!verifyCronSecret(req, res)) return;
   try {
     const dry = req.query.seco === '1' || req.query.seco === 'true';
+    // Aviso de VENDA primeiro (tem prioridade: o envio dele fecha a vez e o espaçamento da linha para o orçamento da mesma chamada). Se a
+    // varredura de venda estourar, o orçamento roda assim mesmo.
+    let v: ResultadoVenda | null = null;
+    try { v = await varrerVendasNovas({ dry }); } catch (e) { logger.error('cron', 'aviso de venda falhou (o de orçamento segue)', e); }
     const r = await varrerOrcamentosNovos({ dry });
     // Sem o texto (nome de cliente) na resposta: só números e, no seco, o código e o tipo.
     res.json({ ok: true, dry, motivo: r.motivo, candidatos: r.candidatos, enviados: r.enviados, falhas: r.falhas, pendentes: r.pendentes,
-      ...(dry ? { itens: (r.itens ?? []).map(i => ({ codigo: i.codigo, tipo: i.tipo })) } : {}) });
+      ...(dry ? { itens: (r.itens ?? []).map(i => ({ codigo: i.codigo, tipo: i.tipo })) } : {}),
+      venda: v
+        ? { motivo: v.motivo, candidatos: v.candidatos, enviados: v.enviados, falhas: v.falhas, pendentes: v.pendentes, semeados: v.semeados,
+            ...(dry ? { itens: (v.itens ?? []).map(i => ({ codigo: i.codigo, tipo: i.tipo })) } : {}) }
+        : { motivo: 'erro' } });
   } catch (err: any) {
     logger.error('cron', 'orcamento-aviso falhou', err);
     res.status(500).json({ error: 'Cron failed', detail: String(err?.message || err) });
