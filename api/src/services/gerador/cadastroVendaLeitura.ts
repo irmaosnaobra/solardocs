@@ -20,7 +20,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { novoAnthropic } from '../../utils/anthropicClient';
 import { logger } from '../../utils/logger';
-import { assinaturaBate, itemDoCatalogo, CATALOGO, SLOT_A_CONFERIR, type ArquivoDoc } from './docsCliente';
+import { assinaturaBate, itemDoCatalogo, CATALOGO, SLOT_A_CONFERIR, SLOTS_JORNADA_EP, type ArquivoDoc } from './docsCliente';
 import { baixarObjeto } from './docsClienteBanco';
 import { modeloInexistente, type ClienteLeitura } from './financeiroLeitura';
 import { CAMPOS, CAMPOS_VENDASOLAR, CAMPOS_DECISAO_PAPEIS, CAMPOS_ENGENHARIA, validarCampo, type Campo } from './cadastroVenda';
@@ -35,7 +35,7 @@ const LOG = 'cadastro-venda';
  * Slots do catálogo do eletroposto que a leitura enxerga: todos que são DOCUMENTO (aceitam pdf). Ficam de fora os que são
  * só foto (`aceita: 'imagem'`): foto do local, do padrão de entrada, do quadro elétrico e fotos da instalação.
  */
-export const SLOTS_LIDOS: readonly string[] = CATALOGO.eletroposto.filter((i) => i.aceita !== 'imagem').map((i) => i.chave);
+export const SLOTS_LIDOS: readonly string[] = CATALOGO.eletroposto.filter((i) => i.aceita !== 'imagem' && !SLOTS_JORNADA_EP.includes(i.chave)).map((i) => i.chave);
 /** Idem para a venda solar pelo card: ficam de fora as 4 fotos de homologação (fachada, padrão, disjuntor, medidor). */
 /** Datasheet é ficha do fabricante, não documento de pessoa: a IA não lê e não gasta vaga do teto de arquivos lidos. */
 const SLOTS_NAO_LIDOS_SOLAR: ReadonlySet<string> = new Set([
@@ -159,7 +159,7 @@ const formatoDa = (linha: LinhaLeitura) => (linha === 'vendasolar' ? FORMATO_CAD
 const camposPedidosDa = (linha: LinhaLeitura): readonly string[] => (linha === 'vendasolar' ? CAMPOS_PEDIDOS_SOLAR : CAMPOS_PEDIDOS);
 
 /** As chaves do catálogo que valem como "tipo" de um arquivo (todas menos `outros`), com o nome de cada uma. */
-const TIPOS_DO_CATALOGO = CATALOGO.eletroposto.filter((i) => i.chave !== 'outros');
+const TIPOS_DO_CATALOGO = CATALOGO.eletroposto.filter((i) => i.chave !== 'outros' && !SLOTS_JORNADA_EP.includes(i.chave));
 const TIPOS_DO_CATALOGO_SOLAR = CATALOGO.vendasolar.filter((i) => i.chave !== 'outros' && i.chave !== 'contrato_externo' && i.chave !== SLOT_A_CONFERIR);
 const tiposDa = (linha: LinhaLeitura) => (linha === 'vendasolar' ? TIPOS_DO_CATALOGO_SOLAR : TIPOS_DO_CATALOGO);
 const TIPOS_PARA_O_PROMPT = TIPOS_DO_CATALOGO.map((i) => `"${i.chave}" (${i.rotulo})`).join(', ');
@@ -192,6 +192,14 @@ export const DESCRICAO_DOS_ITENS: Record<string, string> = {
   art: 'ART, Anotação de Responsabilidade Técnica do engenheiro',
   projeto: 'projeto elétrico da instalação (diagramas, pranchas, memorial)',
   parecer_acesso: 'parecer de acesso emitido pela distribuidora de energia',
+  // Jornada do eletroposto (13/12/2026): fora da leitura, só para o catálogo ter descrição de tudo.
+  nfe: 'nota fiscal eletrônica do equipamento (não é lida)',
+  nfse: 'nota fiscal de serviço da mão de obra (não é lida)',
+  comprovante_parcela1: 'comprovante de pagamento da primeira parcela (não é lido)',
+  pedido_compra: 'pedido e comprovante de compra de material (não é lido)',
+  fotos_material: 'foto do material entregue no local (não é lida)',
+  teste_recarga: 'foto ou registro do teste de recarga (não é lido)',
+  termo_entrega: 'termo de entrega da obra assinado (não é lido)',
 };
 const ehFotoDoLocal = (chave: string): boolean => CATALOGO.eletroposto.some((i) => i.chave === chave && i.aceita === 'imagem');
 const LISTA_FOTOS_DO_LOCAL = TIPOS_DO_CATALOGO.filter((i) => ehFotoDoLocal(i.chave))

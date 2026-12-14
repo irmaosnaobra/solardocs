@@ -173,6 +173,8 @@ import { limparCacheBucketDocs } from '../services/gerador/docsClienteBanco';
 import { mountSolar, limparCachesSolar } from '../routes/geradorSolar';
 import { lerCaminho, nomesParecidos, lerRegistroDocs, CATALOGO, codigoDeRota, LIMITES, limiteDoItem, LIMITE_BYTES } from '../services/gerador/docsCliente';
 import { logger } from '../utils/logger';
+import { assinarEstadoEp, chaveJornadaEp } from '../services/gerador/jornadaEletropostoBanco';
+import { estadoNovo } from '../services/gerador/jornadaEletropostoTipos';
 import { supabaseGerador } from '../utils/supabaseGerador';
 
 const CABECALHO: string[] = [
@@ -345,7 +347,7 @@ describe('módulo puro', () => {
       'documento_titular', 'comprovante_endereco_comprador', 'documento_cedente', 'comprovante_endereco_cedente', 'documento_avalista',
       'comprovante_endereco_avalista', 'documento_outra_pessoa', 'documento_imovel', 'conta_luz', 'conta_luz_geradora', 'conta_luz_beneficiaria',
       'foto_local', 'padrao', 'quadro_eletrico', 'contrato_assinado', 'procuracao', 'anuencia', 'vistoria', 'art', 'projeto', 'parecer_acesso',
-      'instalacao', 'outros']);
+      'instalacao', 'nfe', 'nfse', 'comprovante_parcela1', 'pedido_compra', 'fotos_material', 'teste_recarga', 'termo_entrega', 'outros']);   // os 7 do meio são da jornada do eletroposto (13/12/2026)
   });
 });
 
@@ -1199,5 +1201,44 @@ describe('arquivo órfão se a leitura dos bytes falhar', () => {
     expect(logado).not.toContain(UUID);
     expect(logado).not.toContain('solar/0057');
     expect(JSON.stringify(x.body)).not.toContain(UUID);
+  });
+});
+
+describe('envio de anexo pela jornada do eletroposto (13/12/2026: qualquer pessoa logada conclui qualquer etapa)', () => {
+  const urlEnvio = '/clientes/eletroposto/101/docs/upload-url';
+  const corpoEnvio = { slot: 'nfe', mime: 'application/pdf', bytes: 500 };
+  const abrir = (cancelada = false): void => {
+    process.env.VINCULO_SOLAR_SECRET = 'segredo-de-teste';
+    const e = estadoNovo('101', 'vendido', 'nilce', '2026-12-14T15:00:00.000Z');
+    if (cancelada) e.cancelada = { em: '2026-12-15T15:00:00.000Z', por: 'thiago', motivo: 'desistiu' };
+    h.linhas.set(chaveJornadaEp('101'), { value: { ...e, sig: assinarEstadoEp('101', e) }, updated_at: 'j1' });
+  };
+  it('quem não é sócio nem vendedor do card é recusado (404) quando o card NÃO tem jornada', async () => {
+    expect((await post(urlEnvio, corpoEnvio, GIOVANNA)).status).toBe(404);
+    expect((await registra('/clientes/eletroposto/101/docs', 'nfe', caminhoDe('eletroposto', '101', UUID, 'pdf'), GIOVANNA)).status).toBe(404);
+  });
+  it('com a jornada aberta e não cancelada, qualquer pessoa logada envia (os dois POSTs), em slot da linha eletroposto', async () => {
+    abrir();
+    const x = await post(urlEnvio, corpoEnvio, GIOVANNA);
+    expect(x.status).toBe(200);
+    expect(x.body.caminho).toMatch(/^eletroposto\/101\/[0-9a-f-]{36}\.pdf$/);
+    sobe(x.body.caminho, 500, 'application/pdf');
+    expect((await registra('/clientes/eletroposto/101/docs', 'nfe', x.body.caminho, GIOVANNA)).status).toBe(200);
+  });
+  it('jornada cancelada ou com assinatura inválida não libera', async () => {
+    abrir(true);
+    expect((await post(urlEnvio, corpoEnvio, GIOVANNA)).status).toBe(404);
+    abrir();
+    const l = h.linhas.get(chaveJornadaEp('101'))!;
+    h.linhas.set(chaveJornadaEp('101'), { ...l, value: { ...(l.value as object), sig: '0'.repeat(64) } });
+    expect((await post(urlEnvio, corpoEnvio, GIOVANNA)).status).toBe(404);
+  });
+  it('a liberação é só do ENVIO: ler a lista e remover continuam exigindo ser sócio ou vendedor; outras linhas e outros cards não mudam', async () => {
+    abrir();
+    expect((await get('/clientes/eletroposto/101/docs', GIOVANNA)).status).toBe(404);
+    expect((await del(`/clientes/eletroposto/101/docs/${UUID}`, GIOVANNA)).status).toBe(404);
+    expect((await post('/clientes/eletroposto/103/docs/upload-url', corpoEnvio, GIOVANNA)).status).toBe(404);   // card solar, sem jornada
+    expect((await post('/clientes/solar/57/docs/upload-url', { slot: 'documento', mime: 'application/pdf', bytes: 5 }, GIOVANNA)).status).toBe(404);   // solar segue como era
+    expect((await post('/clientes/eletroposto/102/docs/upload-url', corpoEnvio, NILCE)).status).toBe(404);   // card de outra pessoa, sem jornada
   });
 });

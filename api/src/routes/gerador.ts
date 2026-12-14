@@ -41,6 +41,7 @@ import { mountCadastroVenda } from './geradorCadastroVenda';
 import { mountContratosVersoes } from './geradorContratosVersoes';
 import { mountVendaSolar } from './geradorVendaSolar';
 import { mountJornadaSolar } from './geradorJornadaSolar';
+import { mountJornadaEletroposto } from './geradorJornadaEletroposto';
 import { mountJornadaDinheiro } from './geradorJornadaDinheiro';
 import { mountJornadaObra } from './geradorJornadaObra';
 import { mountJornadaCompra } from './geradorJornadaCompra';
@@ -638,6 +639,7 @@ router.post('/pos-venda', async (req: Request, res: Response) => {
       { onConflict: 'key' },
     );
     if (error) throw error;
+    // A jornada do eletroposto NÃO abre aqui: esta rota é PÚBLICA. Quem abre é o `POST /gerador/jornada-ep/:card/vendido` (com login), que o front chama depois.
     res.json({ ok: true, registro: montado.registro });
   } catch (err: any) {
     logger.error('gerador', 'pos-venda (gravação) falhou', err);
@@ -1220,6 +1222,8 @@ mountContratosVersoes(router);
 mountVendaSolar(router);
 // Jornada da obra, fase 1 (05/11/2026): lista de Clientes, obra, etapas 1 a 3, papéis da SolarDoc e o número na assinatura.
 mountJornadaSolar(router);
+// Jornada do eletroposto chave na mão (13/12/2026): venda, 8 etapas com portão, contrato numerado no servidor e carga das vendas antigas.
+mountJornadaEletroposto(router);
 // Jornada da obra, fase 2 (06/11/2026): o dinheiro da obra (comprovante obrigatorio, IA no servidor, repetido recusado, estorno, comissoes e Ajustes).
 mountJornadaDinheiro(router);
 // Jornada da obra, fase 2 (06/11/2026): etapas 4 a 8, nota lida por IA, termo de garantia e Book, cofre, agenda das equipes e fechamento da conta.
