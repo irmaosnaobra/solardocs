@@ -40902,7 +40902,7 @@ async function crmAtualizarStatus(novoStatus, extra) {
       + (extra && extra.ponto_relacao ? ' · ' + extra.ponto_relacao : ''));
     if (posVendaFalhou) showToast('O card virou vendido, mas não deu para guardar o modelo e o valor. Abra o card e informe de novo.');
     else if (jornadaEpAviso === 'ok') showToast('Cliente aberto em Eletroposto › Clientes');
-    else if (jornadaEpAviso === 'falhou') showToast('Venda registrada; abra a jornada em Clientes depois');
+    else if (jornadaEpAviso === 'falhou') showToast('Venda registrada, mas o cliente não entrou em Clientes. Marque Vendido de novo ou avise o ADM.');
     crmFecharDetalhe();
     renderCRM();                       // re-render local: card migra/ganha selo, sem refetch
     // Solar vendido: cai direto na página do cliente (a jornada da obra), de onde se faz o resto. Sem a jornada criada, fica o aviso.
