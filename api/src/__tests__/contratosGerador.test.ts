@@ -165,7 +165,7 @@ const CENARIOS: Record<string, Cenario[]> = {
     { nome: 'cartão de crédito', tipo: 'completo', campos: { ...PF, ...OBRA }, extra: { pagModelo: 'cartao' }, vale: r => tem(r, 'Cartão de crédito') },
     { nome: 'parcelamento direto (reserva de domínio)', tipo: 'completo', campos: { ...PF, ...OBRA }, extra: { pagModelo: 'boleto' }, vale: r => tem(r, 'reserva de domínio') },
     { nome: 'financiamento', tipo: 'completo', campos: { ...PF, ...OBRA }, extra: { pagModelo: 'fin' }, vale: r => tem(r, 'Financiamento bancário', 'o banco') },
-    { nome: 'com Software e percentual da plataforma', tipo: 'completo', campos: { ...PF, ...OBRA, 'ctr-pct': '5', 'ctr-mostra-pct': '1' }, extra: { pre: 'ctrSoftware = () => true;' }, vale: r => tem(r, 'plataforma de gestão', /5% \(cinco por cento\) do faturamento bruto/) },
+    { nome: 'com Software e percentual da plataforma', tipo: 'completo', campos: { ...PF, ...OBRA, 'ctr-pct': '5', 'ctr-mostra-pct': '1' }, extra: { pre: 'ctrSoftware = () => true;' }, vale: r => tem(r, 'Software de Gestão Nexus', /5% \(cinco por cento\) do faturamento bruto/) },
     { nome: 'com vistoria', tipo: 'completo', campos: { ...PF, ...OBRA, 'vis-conclusao': 'apto', 'vis-num': 'V-1', 'vis-data': '2026-10-10' }, vale: r => tem(r, 'Relatório de Vistoria Técnica') },
     { nome: 'multa de 10% digitada: pessoa física no máximo 2%', tipo: 'completo', campos: { ...PF, ...OBRA, 'ctr-multa': '10' }, vale: ambos(r => tem(r, '2% (dois por cento)'), r => nao(r, '10% (dez por cento)')) },
     { nome: 'multa de 10% digitada: empresa mantém', tipo: 'completo', campos: { ...PJ, ...OBRA, 'ctr-multa': '10' }, vale: r => tem(r, '10% (dez por cento)') },

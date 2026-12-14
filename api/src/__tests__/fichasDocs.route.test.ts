@@ -345,7 +345,7 @@ describe('módulo puro', () => {
       'documento_titular', 'comprovante_endereco_comprador', 'documento_cedente', 'comprovante_endereco_cedente', 'documento_avalista',
       'comprovante_endereco_avalista', 'documento_outra_pessoa', 'documento_imovel', 'conta_luz', 'conta_luz_geradora', 'conta_luz_beneficiaria',
       'foto_local', 'padrao', 'quadro_eletrico', 'contrato_assinado', 'procuracao', 'anuencia', 'vistoria', 'art', 'projeto', 'parecer_acesso',
-      'instalacao', 'outros']);
+      'instalacao', 'nfe', 'nfse', 'comprovante_parcela1', 'pedido_compra', 'fotos_material', 'teste_recarga', 'termo_entrega', 'outros']);   // os 7 do meio são da jornada do eletroposto (13/12/2026)
   });
 });
 

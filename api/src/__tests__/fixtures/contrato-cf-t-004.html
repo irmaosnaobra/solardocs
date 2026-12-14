@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Contrato CF-T-004/2026 · Jequitiara Hotel e Serviços Ltda</title>
+<style>
+  @page {
+    size: A4;
+    margin: 15mm 21mm 17mm 21mm;
+    @bottom-left {
+      content: "Contrato de Fornecimento e Instalação · Eletroposto · Jequitiara Hotel e Serviços Ltda";
+      font-family: Arial, Helvetica, sans-serif; font-size: 6.8pt; color: #8a94a3;
+      border-top: 1px solid #e5e7eb; vertical-align: top; padding-top: 2.5mm;
+    }
+    @bottom-center {
+      content: "Rubricas  ________   ________";
+      font-family: Arial, Helvetica, sans-serif; font-size: 6.8pt; color: #8a94a3;
+      border-top: 1px solid #e5e7eb; vertical-align: top; padding-top: 2.5mm; white-space: pre;
+    }
+    @bottom-right {
+      content: "Página " counter(page) " de " counter(pages);
+      font-family: Arial, Helvetica, sans-serif; font-size: 6.8pt; color: #8a94a3;
+      border-top: 1px solid #e5e7eb; vertical-align: top; padding-top: 2.5mm;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; color: #1a1a1a; font-family: Arial, Helvetica, sans-serif; }
+  .serif { font-family: 'Times New Roman', Times, Georgia, serif; }
+
+  .topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid #d6dbe2; padding-bottom: 9px; margin-bottom: 4px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand img { height: 11mm; width: 11mm; border-radius: 50%; object-fit: cover; }
+  .brand .n { font-family: "Arial Black", Arial, sans-serif; font-size: 13.5px; color: #14284b; line-height: 1.1; }
+  .brand .s { font-size: 7px; letter-spacing: 2.6px; color: #6b7684; font-weight: 700; margin-top: 2px; }
+  .ident { font-size: 10px; color: #6b7684; letter-spacing: .3px; text-align: right; white-space: nowrap; }
+  .ident b { color: #1a1a1a; font-weight: 700; }
+
+  .tit { text-align: center; font-size: 14px; font-weight: 900; color: #1a1a1a; text-transform: uppercase; letter-spacing: .6px; margin: 18px 0 5px; line-height: 1.45; }
+  .sub { text-align: center; font-size: 10.5px; color: #8a94a3; margin-bottom: 14px; }
+
+  .p { font-family: 'Times New Roman', Times, Georgia, serif; font-size: 12.5px; color: #22303d; line-height: 1.6; text-align: justify; margin: 0 0 10px; }
+  .p b, .li b { color: #1a1a1a; }
+  .cl { font-size: 11px; color: #0B1A2B; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; margin: 15px 0 7px; break-after: avoid; }
+  .li { font-family: 'Times New Roman', Times, Georgia, serif; font-size: 12.5px; color: #22303d; line-height: 1.6; margin: 0 0 7px; padding-left: 26px; text-indent: -26px; text-align: justify; }
+  .li.sub2 { padding-left: 44px; text-indent: -18px; margin-bottom: 4px; }
+  .cl + .li { break-before: avoid; }
+
+  .esc { display: flex; gap: 14px; margin: 8px 0 10px; break-inside: avoid; }
+  .esc > div { flex: 1; border: 1px solid #e5e7eb; border-radius: 7px; padding: 9px 12px; }
+  .esc h4 { margin: 0 0 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #0B1A2B; }
+  .esc ul { margin: 0; padding-left: 16px; font-size: 11.5px; color: #333; line-height: 1.55; font-family: 'Times New Roman', Times, Georgia, serif; columns: 2; column-gap: 22px; }
+  .esc li { break-inside: avoid; margin-bottom: 1px; }
+
+  table.pag { width: 100%; border-collapse: collapse; margin: 2px 0 12px; color: #22303d; break-inside: avoid; }
+  table.pag th { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #0B1A2B; text-align: left; padding: 5px 8px; border-bottom: 1.2px solid #0B1A2B; }
+  table.pag td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; font-family: 'Times New Roman', Times, Georgia, serif; font-size: 11.5px; line-height: 1.45; }
+  table.pag td b { color: #1a1a1a; }
+  table.pag td span { display: block; font-size: 10px; color: #6b7684; margin-top: 1px; }
+  table.pag .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  table.pag tfoot td { font-family: Arial, Helvetica, sans-serif; font-weight: 800; font-size: 10.5px; color: #0B1A2B; border-bottom: none; border-top: 1.2px solid #0B1A2B; }
+
+  .fim { break-inside: avoid; margin-top: 6px; }
+  .assin { display: flex; gap: 38px; margin-top: 24mm; }
+  .assin .a { flex: 1; text-align: center; border-top: 1.2px solid #1a1a1a; padding-top: 7px; font-size: 10.5px; color: #5a6472; line-height: 1.55; letter-spacing: .2px; }
+  .assin .a b { display: block; font-size: 11.5px; color: #1a1a1a; letter-spacing: .1px; }
+  .assin .a span { display: block; font-size: 9.5px; color: #8a94a3; margin-bottom: 1px; }
+
+  .quebra { break-before: page; }
+  /* Anexo I */
+  .tempo { width: 100%; border-collapse: collapse; margin: 6px 0 2px; }
+  .tempo td { border: 1px solid #0B1A2B; text-align: center; font-weight: 700; font-size: 10.5px; padding: 7px 0; color: #0B1A2B; }
+  .tempo .cab td { font-size: 9px; padding: 4px 0; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; }
+  .tempo .e1 { background: #eef0f3; }
+  .tempo .f1 { background: #14284b; color: #fff; }
+  .tempo .f2 { background: #5b6b86; color: #fff; }
+  .tempo .f3 { background: #b9c3d3; }
+  .legenda { display: flex; font-size: 9px; text-align: center; color: #5a6472; margin-bottom: 12px; }
+  .legenda div { padding-top: 3px; }
+  .legenda b { display: block; color: #0B1A2B; font-size: 9px; letter-spacing: .3px; }
+</style>
+</head>
+<body>
+
+<div class="topo">
+  <div class="brand">
+    <img src="file:///C:/Users/55349/Desktop/CLAUDE/dashboard/public/gerador/logo-io.png" alt="">
+    <div><div class="n">Irmãos na Obra</div><div class="s">MOBILIDADE ELÉTRICA</div></div>
+  </div>
+  <div class="ident">Contrato nº <b>CF-T-004/2026</b> · 10/12/2026 · Uberlândia</div>
+</div>
+
+<div class="tit">Contrato de fornecimento e instalação de estação de recarga<br>de veículos elétricos e sistema fotovoltaico</div>
+<div class="sub">Carregador DC 80 kW · sistema fotovoltaico 9,3 kWp · cobertura carport · padrão de entrada 200 A · Software de Gestão Nexus</div>
+
+<p class="p"><b>CONTRATADA: AIOROS LTDA</b> (nome fantasia AIOROS GROUP LTDA), marca Irmãos na Obra, CNPJ 63.636.043/0001-88, com sede na Av. Ana Godoy de Sousa, 890, Santa Mônica, Uberlândia/MG, CEP 38.408-290, telefone (34) 99816-5040, e-mail aiorosgroup@gmail.com, representada na forma do seu contrato social.</p>
+<p class="p"><b>CONTRATANTE: JEQUITIARA HOTEL E SERVIÇOS LTDA</b>, CNPJ 09.688.744/0001-15, Inscrição Estadual 0010774960078, com sede na Av. Rio Bahia, 444, Amândio Ventura, Itaobim/MG, CEP 39.625-000, telefone (33) 3734-1401, e-mail bruno@jequitiarahotel.com.br, representada pelo sócio administrador Bruno Martins Lages, CPF 029.564.096-03, RG MG-10.077.916 SSP/MG.</p>
+<p class="p">As partes acima fazem este contrato, nas condições abaixo.</p>
+
+<div class="cl">Cláusula 1ª. Do objeto</div>
+<p class="li">1.1&nbsp;&nbsp;A CONTRATADA fornece e instala, para o CONTRATANTE, uma estação de recarga de veículos elétricos com <b>1 (um) carregador de corrente contínua de 80 kW</b>, alimentada por um <b>sistema fotovoltaico de 9,3 kWp</b> com 15 (quinze) módulos e inversor, montado sobre <b>cobertura carport</b> para 15 módulos, com <b>padrão de entrada novo de 200 A</b>. A estação é operada pelo <b>Software de Gestão Nexus</b> (Cláusula 10ª).</p>
+<p class="li">1.2&nbsp;&nbsp;Local da instalação: <b>Av. Rio Bahia, 430, Itaobim/MG</b>, CEP 39.625-000, o mesmo endereço do parecer de acesso emitido pela Cemig.</p>
+<p class="li">1.3&nbsp;&nbsp;Este contrato dá sequência ao contrato nº 0001-H, pelo qual a CONTRATADA fez o projeto elétrico e a homologação desta obra. A Cemig emitiu o parecer de acesso e liberou o padrão de entrada novo de 200 A. Com o financiamento aprovado, as partes passam agora ao fornecimento dos equipamentos e à montagem.</p>
+
+<div class="cl">Cláusula 2ª. Do escopo</div>
+<p class="li">2.1&nbsp;&nbsp;O preço cobre o que está no quadro abaixo. Outro serviço, inclusive obra de conexão, reforço de rede ou participação financeira que a distribuidora de energia exigir para ligar a estação (REN ANEEL nº 1.000/2021), é custo do CONTRATANTE, orçado à parte e feito só com a aprovação escrita dele.</p>
+<div class="esc"><div>
+  <h4>Incluído</h4>
+  <ul>
+    <li>Carregador DC 80 kW</li>
+    <li>Kit fotovoltaico 9,3 kWp: 15 módulos e inversor</li>
+    <li>Cobertura carport para 15 módulos</li>
+    <li>Padrão de entrada 200 A e aterramento</li>
+    <li>Transformador 220/380 V</li>
+    <li>Material elétrico geral: cabos, eletrodutos e proteções</li>
+    <li>Transporte de todo o material até o local</li>
+    <li>Bases do carport e do carregador</li>
+    <li>Valas, eletrodutos e cabeamento</li>
+    <li>Montagem do carport, dos módulos, do inversor e do carregador</li>
+    <li>ART de execução da montagem</li>
+    <li>Testes, orientação de uso, limpeza e termo de entrega</li>
+    <li>Software de Gestão Nexus, com a cobrança das recargas (Cláusula 10ª)</li>
+  </ul>
+</div></div>
+<p class="li">2.2&nbsp;&nbsp;Condição do local que a vistoria não tinha como ver, como o aterramento, a distância até o quadro de energia ou a capacidade do padrão de entrada e da rede interna, é orçada em aditivo.</p>
+<p class="li">2.3&nbsp;&nbsp;Não fazem parte deste contrato: o projeto elétrico e a homologação, que são do contrato nº 0001-H; taxas e licenças da prefeitura, se forem exigidas; e a energia consumida e a demanda contratada com a Cemig.</p>
+
+<div class="cl">Cláusula 3ª. Do preço e do pagamento</div>
+<p class="li">3.1&nbsp;&nbsp;O preço total do fornecimento e da instalação é de <b>R$ 186.295,00 (cento e oitenta e seis mil, duzentos e noventa e cinco reais)</b>: R$ 158.350,75 de equipamentos e materiais, na NF-e nº 5, e R$ 27.944,25 de mão de obra, na NFS-e nº 14, as duas emitidas pela CONTRATADA em 10/12/2026.</p>
+<p class="li">3.2&nbsp;&nbsp;O preço é pago como no quadro abaixo.</p>
+<table class="pag">
+  <thead><tr><th style="width:17%">Parcela</th><th class="n" style="width:18%">Valor</th><th>Condição</th><th style="width:22%">Vencimento</th></tr></thead>
+  <tbody>
+    <tr><td><b>1ª · 70%</b></td><td class="n"><b>R$ 130.406,50</b></td><td>Emissão das notas fiscais<span>Abre a contagem do prazo da Cláusula 4ª</span></td><td>10/12/2026</td></tr>
+    <tr><td><b>2ª · 15%</b></td><td class="n"><b>R$ 27.944,25</b></td><td>Entrega completa dos materiais no local<span>Registro do item 3.5</span></td><td>Na data da entrega</td></tr>
+    <tr><td><b>3ª · 15%</b></td><td class="n"><b>R$ 27.944,25</b></td><td>Finalização da obra<span>Termo de entrega do item 5.4</span></td><td>Na data do termo</td></tr>
+  </tbody>
+  <tfoot><tr><td>Total</td><td class="n">R$ 186.295,00</td><td></td><td></td></tr></tfoot>
+</table>
+<p class="li">3.3&nbsp;&nbsp;Os pagamentos são feitos só na conta da CONTRATADA abaixo, por Pix ou por transferência, inclusive a do banco financiador. Pagamento a terceiro ou em outra conta não quita o preço.</p>
+<table class="pag">
+  <thead><tr><th>Titular</th><th>Banco</th><th>Agência</th><th>Conta corrente</th><th>Chave Pix (CNPJ)</th></tr></thead>
+  <tbody><tr><td><b>AIOROS GROUP</b><span>CNPJ 63.636.043/0001-88</span></td><td><b>Sicredi (748)</b></td><td><b>0333</b></td><td><b>25506-3</b></td><td><b>63636043000188</b></td></tr></tbody>
+</table>
+<p class="li">3.4&nbsp;&nbsp;O financiamento do CONTRATANTE já foi aprovado pelo banco. A demora do banco em liberar uma parcela não gera multa, mas o prazo da Cláusula 4ª só começa, ou volta a correr, com o comprovante do pagamento. Se o banco não liberar uma parcela, o CONTRATANTE a paga direto à CONTRATADA.</p>
+<p class="li">3.5&nbsp;&nbsp;A entrega completa dos materiais é registrada por comprovante assinado por alguém do CONTRATANTE. Se ninguém puder assinar, vale o registro com fotos enviado pela CONTRATADA por WhatsApp ou e-mail.</p>
+<p class="li">3.6&nbsp;&nbsp;Parcela em atraso tem multa de 2% (dois por cento) e juros de 1% (um por cento) ao mês. A CONTRATADA paga a mesma multa e os mesmos juros sobre devolução que fizer com atraso.</p>
+<p class="li">3.7&nbsp;&nbsp;Com mais de 10 (dez) dias de atraso, a CONTRATADA pode parar a obra e o Software de Gestão Nexus pode suspender o acesso até o pagamento, e os prazos da Cláusula 4ª se estendem pelo tempo parado.</p>
+
+<div class="cl">Cláusula 4ª. Dos prazos e dos atrasos</div>
+<p class="li">4.1&nbsp;&nbsp;Os equipamentos e materiais chegam ao local em até <b>15 (quinze) dias úteis</b>, e a CONTRATADA entrega a obra em até <b>25 (vinte e cinco) dias úteis</b>, os dois contados da emissão do comprovante de pagamento da 1ª parcela. O dia útil 1 é o primeiro dia útil depois desse comprovante. As etapas estão no Anexo I.</p>
+<p class="li">4.2&nbsp;&nbsp;Dias úteis são de segunda a sexta-feira, exceto feriados. A montagem leva 10 (dez) dias úteis, e o dia 1 da montagem é o primeiro dia de trabalho da equipe no local: a viagem da equipe de Uberlândia até Itaobim não entra nessa conta.</p>
+<p class="li">4.3&nbsp;&nbsp;Os prazos ficam suspensos pelo tempo que durarem exigência ou atraso da distribuidora, chuva forte que impeça o trabalho, falta de energia ou de acesso ao local, embargo, caso fortuito ou força maior, aditivo à espera de aprovação e atraso do CONTRATANTE em pagamento ou documento.</p>
+<p class="li">4.4&nbsp;&nbsp;Passado o prazo do item 4.1, sem contar as suspensões, a CONTRATADA paga ao CONTRATANTE multa de 2% (dois por cento), uma vez só, e juros de 1% (um por cento) ao mês enquanto durar o atraso, sobre o valor que ele já pagou. Esse valor é abatido do saldo ou, sem saldo a pagar, pago em até 30 (trinta) dias da entrega da obra.</p>
+<p class="li">4.5&nbsp;&nbsp;Se o atraso do item 4.4 chegar a <b>90 (noventa) dias</b>, o CONTRATANTE pode encerrar este contrato e recebe de volta, em até 30 (trinta) dias, tudo o que pagou, corrigido pelo IPCA e sem desconto, com a multa e os juros devidos, e a parte paga pelo banco volta ao banco, se o financiamento exigir. A CONTRATADA retira à sua custa os equipamentos e o material que levou ao local e recompõe a área.</p>
+
+<div class="cl">Cláusula 5ª. Das obrigações da CONTRATADA</div>
+<p class="li">5.1&nbsp;&nbsp;A CONTRATADA fornece os equipamentos novos, como descritos nas notas fiscais, leva todo o material até o local e faz a instalação com equipe especializada, seguindo as normas técnicas (NBR 5410 e NR-10) e as normas da Cemig. Ela conserta à sua custa dano que a equipe dela causar no local.</p>
+<p class="li">5.2&nbsp;&nbsp;A CONTRATADA recolhe a ART de execução da montagem e acompanha na Cemig a vistoria e a ligação do padrão de entrada novo, com base no parecer de acesso já emitido.</p>
+<p class="li">5.3&nbsp;&nbsp;Ao fim da montagem, a CONTRATADA testa o sistema fotovoltaico e faz o teste de recarga do carregador, orienta a equipe do CONTRATANTE sobre o uso e os cuidados do sistema e deixa a área limpa, sem o entulho da obra.</p>
+<p class="li">5.4&nbsp;&nbsp;A obra está entregue no termo de entrega que a CONTRATADA apresenta com a estação funcionando. O CONTRATANTE tem 5 (cinco) dias úteis para assinar o termo ou apontar por escrito defeito aparente, e defeito que impeça o funcionamento adia a entrega até o conserto. Sem apontamento, ou começada a venda de recargas, a obra está recebida, sem prejuízo da garantia da Cláusula 7ª.</p>
+<p class="li">5.5&nbsp;&nbsp;Se, com a montagem concluída, só faltar ato da Cemig (vistoria, troca de medidor ou ligação), a montagem é registrada no termo de entrega e a obra está finalizada para o pagamento da 3ª parcela. Depois da ligação, a CONTRATADA faz o teste de recarga e a orientação, no local ou por chamada de vídeo com a equipe do CONTRATANTE, sem custo.</p>
+
+<div class="cl">Cláusula 6ª. Das obrigações do CONTRATANTE</div>
+<p class="li">6.1&nbsp;&nbsp;O CONTRATANTE entrega o local da instalação livre, com acesso para a equipe, os veículos e os equipamentos durante a obra e, depois dela, para a garantia e a manutenção. Ele fornece a energia elétrica e a água para a obra e informa, antes da abertura das valas, onde passam canos, cabos e tubulações enterrados.</p>
+<p class="li">6.2&nbsp;&nbsp;O CONTRATANTE entrega, em até 3 (três) dias úteis do pedido, os documentos e autorizações que a Cemig ainda pedir, inclusive os do titular da unidade consumidora, se for outra pessoa.</p>
+<p class="li">6.3&nbsp;&nbsp;A ligação da estação fica em nome do CONTRATANTE ou de quem vai operá-la, que assina os pedidos à distribuidora e dá à CONTRATADA procuração específica para o trâmite. O CONTRATANTE contrata a demanda de energia compatível com a potência instalada e paga a energia consumida, inclusive nos testes.</p>
+<p class="li">6.4&nbsp;&nbsp;Depois que os equipamentos chegam ao local, a guarda deles e o risco de furto, roubo, vandalismo, batida e temporal passam ao CONTRATANTE, salvo dano causado pela equipe da CONTRATADA. Cabe a ele fazer o seguro dos equipamentos e oferecer local coberto e seguro para guardar o material até a montagem.</p>
+<p class="li">6.5&nbsp;&nbsp;Os equipamentos são bens móveis, podem ser retirados e não se incorporam ao imóvel. O CONTRATANTE declara que tem a posse do local e, se o imóvel for de outra pessoa, a autorização do dono para a instalação, a obra e a ligação de energia.</p>
+
+<div class="cl">Cláusula 7ª. Da garantia</div>
+<p class="li">7.1&nbsp;&nbsp;A CONTRATADA garante a instalação (montagem, infraestrutura elétrica, carport e comissionamento) por <b>24 (vinte e quatro) meses, contados da entrega do item 5.4</b>, e corrige à sua custa todo defeito de execução que aparecer nesse prazo. As garantias desta cláusula se somam às que a lei dá.</p>
+<p class="li">7.2&nbsp;&nbsp;Os equipamentos (carregador, módulos e inversor) têm a garantia do fabricante, no prazo e nas condições do certificado entregue ao CONTRATANTE, e não a do item 7.1. Durante o prazo do item 7.1, a CONTRATADA aciona o fabricante pelo CONTRATANTE, sem cobrar mão de obra.</p>
+<p class="li">7.3&nbsp;&nbsp;Dano causado por uso fora do manual, vandalismo, raio, oscilação da rede, intervenção de quem a CONTRATADA não autorizou ou falta de manutenção é consertado por orçamento à parte.</p>
+<p class="li">7.4&nbsp;&nbsp;O pedido de garantia é feito pelo WhatsApp (34) 99816-5040 ou pelo e-mail aiorosgroup@gmail.com.</p>
+
+<div class="cl">Cláusula 8ª. Das projeções de resultado</div>
+<p class="li">8.1&nbsp;&nbsp;Estudos, simulações e outros materiais que estimem faturamento, lucro, retorno, payback ou volume de recargas são projeções, feitas com as premissas que eles mostram, e não são promessa nem garantia de resultado. O resultado depende de fatores que a CONTRATADA não controla, como o movimento de veículos, a tarifa de energia, a concorrência, as regras do setor e as decisões do CONTRATANTE sobre a estação, como o preço da recarga. Ele declara que não decidiu com base em promessa de rentabilidade, de prazo de retorno ou de renda.</p>
+<p class="li">8.2&nbsp;&nbsp;A responsabilidade da CONTRATADA por perdas e danos deste contrato fica limitada ao valor que ela recebeu, e nenhuma das partes responde por lucro cessante, perda de faturamento ou perda de uma chance, salvo dolo.</p>
+
+<div class="cl">Cláusula 9ª. Dos tributos e das notas fiscais</div>
+<p class="li">9.1&nbsp;&nbsp;O preço já tem os tributos. A NF-e nº 5, série 1 (equipamentos e materiais), e a NFS-e nº 14 (mão de obra), emitidas em 10/12/2026, fazem parte deste contrato.</p>
+
+<div class="cl">Cláusula 10ª. Do Software de Gestão Nexus</div>
+<p class="li">10.1&nbsp;&nbsp;O <b>Software de Gestão Nexus</b> faz a gestão e a cobrança da estação (protocolo OCPP) e cuida de toda a administração das recargas: cadastro do ponto, preço da recarga definido pelo CONTRATANTE, controle de acesso, meio de pagamento, cobrança e relatórios de recargas e de faturamento. O Software de Gestão Nexus é um serviço: nem ele nem a CONTRATADA se tornam sócios do CONTRATANTE ou responsáveis pelo resultado da estação.</p>
+<p class="li">10.2&nbsp;&nbsp;O Software de Gestão Nexus recebe <b>10% (dez por cento) do faturamento bruto</b> da estação, apurado em cada período de repasse e descontado dele.</p>
+<p class="li">10.3&nbsp;&nbsp;O faturamento, já descontado o item 10.2, é repassado ao CONTRATANTE na periodicidade que ele escolher: <b>semanal, quinzenal ou mensal</b>. A escolha é feita por escrito na entrega da obra e pode ser mudada a qualquer tempo, por aviso escrito, valendo a partir do período seguinte. Sem escolha, o repasse é mensal. O repasse é feito em até 5 (cinco) dias úteis do fim de cada período e cobre o que o Software de Gestão Nexus já recebeu: recarga paga no cartão entra no repasse quando o meio de pagamento libera o valor.</p>
+<p class="li">10.4&nbsp;&nbsp;Os equipamentos e a obra são do CONTRATANTE e não dependem do Software de Gestão Nexus. O Software de Gestão Nexus é serviço continuado, que dura enquanto as partes quiserem, e qualquer delas pode encerrá-lo com aviso de 90 (noventa) dias, quando acaba a remuneração do item 10.2.</p>
+
+<div class="cl">Cláusula 11ª. Da desistência e do encerramento</div>
+<p class="li">11.1&nbsp;&nbsp;A execução deste contrato já começou com a emissão das notas fiscais e a compra dos equipamentos. Se o CONTRATANTE desistir, paga os custos comprovados e os equipamentos comprados, que ficam com ele, descontado o que já pagou. Se o que ele pagou passar desse total, a diferença volta a ele em até 30 (trinta) dias.</p>
+<p class="li">11.2&nbsp;&nbsp;Se uma parte descumprir este contrato e não corrigir em 10 (dez) dias da notificação, a outra pode encerrá-lo, e quem deu causa responde por perdas e danos.</p>
+
+<div class="cl">Cláusula 12ª. Das disposições gerais</div>
+<p class="li">12.1&nbsp;&nbsp;Este contrato substitui os entendimentos anteriores sobre o mesmo assunto, inclusive a minuta nº 0001 de 13/08/2026, que não foi assinada, e só muda por aditivo assinado pelas partes. O contrato nº 0001-H continua valendo em separado. Os avisos valem quando enviados por escrito, inclusive por e-mail ou WhatsApp, aos contatos das partes no início deste contrato. Tolerar descumprimento não é novação nem renúncia ao direito.</p>
+<p class="li">12.2&nbsp;&nbsp;Os dados pessoais trocados entre as partes e os dados de recarga e de usuários da estação são usados só para este contrato e para operar o Software de Gestão Nexus, na forma da Lei nº 13.709/2018 (LGPD). O projeto e a marca NEXUS são da CONTRATADA, o Software de Gestão Nexus pertence à empresa que o fornece, e o CONTRATANTE pode usar o projeto nesta estação.</p>
+<p class="li">12.3&nbsp;&nbsp;O CONTRATANTE autoriza a CONTRATADA a fotografar e filmar a obra e a estação pronta e a usar esse material na divulgação da marca Irmãos na Obra, sem mostrar documentos, dados de hóspedes ou pessoas que não autorizarem. Ele pode retirar essa autorização por escrito a qualquer momento.</p>
+<p class="li">12.4&nbsp;&nbsp;As partes aceitam a assinatura eletrônica deste contrato, por meio que comprove autoria e integridade, com o mesmo efeito da assinatura à mão (MP nº 2.200-2/2001, art. 10, § 2º). Assinado em plataforma de assinatura eletrônica, ele dispensa testemunhas para ser cobrado diretamente (CPC, art. 784, § 4º).</p>
+
+<div class="cl">Cláusula 13ª. Do foro</div>
+<p class="li">13.1&nbsp;&nbsp;Fica eleito o foro da comarca de <b>Itaobim/MG</b>, com renúncia a qualquer outro.</p>
+
+<div class="fim">
+  <p class="p">E por estarem de acordo, as partes assinam este contrato em duas vias de igual teor ou, eletronicamente, em via única, em Uberlândia, 10 de dezembro de 2026.</p>
+  <div class="assin">
+    <div class="a"><b>AIOROS LTDA</b><span>CNPJ 63.636.043/0001-88</span>CONTRATADA</div>
+    <div class="a"><b>JEQUITIARA HOTEL E SERVIÇOS LTDA</b><span>CNPJ 09.688.744/0001-15 · Bruno Martins Lages</span>CONTRATANTE</div>
+  </div>
+</div>
+
+<!-- ANEXO I -->
+<div class="quebra"></div>
+<div class="topo">
+  <div class="brand">
+    <img src="file:///C:/Users/55349/Desktop/CLAUDE/dashboard/public/gerador/logo-io.png" alt="">
+    <div><div class="n">Irmãos na Obra</div><div class="s">MOBILIDADE ELÉTRICA</div></div>
+  </div>
+  <div class="ident">Contrato nº <b>CF-T-004/2026</b> · Anexo I</div>
+</div>
+<div class="tit">Anexo I · Cronograma de montagem</div>
+<div class="sub">Jequitiara Hotel e Serviços Ltda · CNPJ 09.688.744/0001-15 · Av. Rio Bahia, 430, Itaobim/MG</div>
+
+<table class="pag">
+  <thead><tr><th style="width:30%">Etapa</th><th style="width:18%">Dias úteis</th><th>O que é feito</th></tr></thead>
+  <tbody>
+    <tr><td><b>Etapa 1 · Material e logística</b></td><td>Dias 1 a 15</td><td>Organização de todo o material (carregador DC 80 kW, kit fotovoltaico 9,3 kWp, cobertura carport para 15 módulos, padrão de entrada 200 A, transformador 220/380 V e material elétrico geral), transporte e entrega completa no local até o dia útil 15.<span>Vencimento da 2ª parcela</span></td></tr>
+    <tr><td><b>Fase 1 · Obra civil e elétrica</b></td><td>Montagem, dias 1 a 5</td><td>Bases do carport e do carregador; padrão de entrada 200 A e aterramento; valas, eletrodutos e cabos.</td></tr>
+    <tr><td><b>Fase 2 · Montagem</b></td><td>Montagem, dias 6 a 8</td><td>Estrutura do carport; 15 módulos fotovoltaicos e inversor; carregador DC 80 kW.</td></tr>
+    <tr><td><b>Fase 3 · Testes e entrega</b></td><td>Montagem, dias 9 e 10</td><td>Ligação no padrão novo de 200 A; teste do sistema fotovoltaico; teste de recarga do carregador; orientação de uso para a equipe do hotel; limpeza da área e termo de entrega.<span>Vencimento da 3ª parcela</span></td></tr>
+  </tbody>
+</table>
+
+<div class="cl">Linha do tempo · 25 dias úteis</div>
+<table class="tempo">
+  <tr class="cab"><td colspan="15">Etapa 1 · Material e logística</td><td colspan="10">Etapa 2 · Montagem</td></tr>
+  <tr>
+    <td class="e1">1</td><td class="e1">2</td><td class="e1">3</td><td class="e1">4</td><td class="e1">5</td><td class="e1">6</td><td class="e1">7</td><td class="e1">8</td><td class="e1">9</td><td class="e1">10</td><td class="e1">11</td><td class="e1">12</td><td class="e1">13</td><td class="e1">14</td><td class="e1">15</td>
+    <td class="f1">16</td><td class="f1">17</td><td class="f1">18</td><td class="f1">19</td><td class="f1">20</td><td class="f2">21</td><td class="f2">22</td><td class="f2">23</td><td class="f3">24</td><td class="f3">25</td>
+  </tr>
+</table>
+<div class="legenda">
+  <div style="width:60%"><b>DIAS ÚTEIS 1 A 15</b>entrega do material</div>
+  <div style="width:20%"><b>FASE 1</b>dias 1 a 5</div>
+  <div style="width:12%"><b>FASE 2</b>dias 6 a 8</div>
+  <div style="width:8%"><b>FASE 3</b>dias 9 e 10</div>
+</div>
+
+<div class="cl">Como contamos os prazos</div>
+<p class="li">•&nbsp;&nbsp;Dia útil 1 é o primeiro dia útil depois da emissão do comprovante de pagamento da 1ª parcela (70%).</p>
+<p class="li">•&nbsp;&nbsp;Dias úteis: de segunda a sexta-feira, exceto feriados.</p>
+<p class="li">•&nbsp;&nbsp;A viagem da equipe de Uberlândia até Itaobim não entra nos 10 dias de montagem: o dia 1 da montagem é o primeiro dia de trabalho da equipe no hotel.</p>
+<p class="li">•&nbsp;&nbsp;Dia de chuva forte que impeça o trabalho fica suspenso e não conta no prazo. As outras suspensões estão no item 4.3 do contrato.</p>
+
+</body>
+</html>

@@ -150,6 +150,15 @@ export const CATALOGO: Record<Linha, readonly ItemDoc[]> = {
     it('projeto', 'Projeto', 'ambos', true),
     it('parecer_acesso', 'Parecer de acesso', 'ambos', true),
     it('instalacao', 'Fotos da instalação', 'imagem', true, true),
+    // Jornada do eletroposto chave na mão (13/12/2026): a obrigação mora no portão da etapa (`jornadaEletroposto.ts`), não aqui; por isso nenhum é obrigatório.
+    // Ficam fora da leitura por IA (`SLOTS_JORNADA_EP`) e do relatório de engenharia (`SLOTS_FORA_DO_RELATORIO`).
+    it('nfe', 'NF-e do equipamento', 'ambos', false),
+    it('nfse', 'NFS-e da mão de obra', 'ambos', false),
+    it('comprovante_parcela1', 'Comprovante da 1ª parcela', 'ambos', false),
+    it('pedido_compra', 'Pedido e comprovante da compra', 'ambos', false, true),
+    it('fotos_material', 'Fotos do material no local', 'imagem', false, true),
+    it('teste_recarga', 'Teste de recarga', 'ambos', false),
+    it('termo_entrega', 'Termo de entrega da obra assinado', 'ambos', false),
     it('outros', 'Outros documentos', 'ambos', false, true),
   ],
   // Venda SOLAR pelo card (20/10/2026). Também por PESSOA e por FINALIDADE. As chaves `documento_titular`, `conta_luz`, `fachada`,
@@ -227,6 +236,9 @@ export const CATALOGO: Record<Linha, readonly ItemDoc[]> = {
   ],
 };
 
+/** Os itens do dossiê eletroposto que só a jornada chave na mão usa (13/12/2026). A IA do cadastro não os lê nem os classifica. */
+export const SLOTS_JORNADA_EP: readonly string[] = ['nfe', 'nfse', 'comprovante_parcela1', 'pedido_compra', 'fotos_material', 'teste_recarga', 'termo_entrega'];
+
 /**
  * Slot do dossiê da proposta -> item do catálogo `vendasolar`. Só leitura: o dossiê não migra. O `documento` do dossiê é o
  * "documento com foto do TITULAR DA CONTA" de luz (veja `ARQUIVOS_SOLAR`), que nem sempre é o contratante: vira
@@ -248,6 +260,8 @@ export const SLOTS_FORA_DO_RELATORIO: ReadonlySet<string> = new Set([
   // Jornada, fase 2: nada das etapas 4 a 8 vai ao relatório de engenharia nem ao Trello.
   'cert_modulo', 'cert_inversor', 'log_documento', 'log_conferencia', 'log_avaria', 'log_assinatura', 'obra_foto', 'ent_vista_geral', 'ent_arranjo', 'ent_inversor', 'ent_quadro', 'ent_aterramento', 'ent_padrao', 'ent_etiquetas', 'ent_local_limpo', 'ent_termo_assinado', 'lib_pedido', 'lib_vistoria', 'lib_medidor', 'lib_liberacao', 'lib_exigencia',
   'ent_extra', 'pos_geracao', 'pos_conta',
+  // Jornada do eletroposto: notas, comprovantes e termos têm dinheiro e não servem à engenharia.
+  'nfe', 'nfse', 'comprovante_parcela1', 'pedido_compra', 'fotos_material', 'teste_recarga', 'termo_entrega',
   // Anexador: o arquivo que espera confirmação não é documento entregue (nem relatório, nem Trello, nem relatório final).
   SLOT_A_CONFERIR,
 ]);

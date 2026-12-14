@@ -11,7 +11,7 @@ vi.mock('../utils/anthropicClient', () => ({ novoAnthropic: () => ({}) }));
 vi.mock('../utils/logger', () => ({ logger: { error: () => {}, warn: () => {}, info: () => {} } }));
 
 import {
-  CATALOGO, LIMITES, limiteDoItem, motivoSemEspaco, mimeServeAoItem, itemDoCatalogo, registroDocsVazio, type ArquivoDoc,
+  CATALOGO, LIMITES, SLOTS_JORNADA_EP, limiteDoItem, motivoSemEspaco, mimeServeAoItem, itemDoCatalogo, registroDocsVazio, type ArquivoDoc,
 } from '../services/gerador/docsCliente';
 import {
   CAMPOS, CAMPOS_CEDENTE, CAMPOS_AVALISTA, CAMPOS_IMOVEL, validarCampo, faltando, faltandoPorPapel, vistaDe, normalizarCadastro, type Campo,
@@ -52,7 +52,7 @@ describe('catálogo do eletroposto por pessoa e por finalidade', () => {
     expect(rot('conta_luz_beneficiaria')).toBe('Conta de luz que recebe o excedente');
   });
   it('todos aceitam imagem e pdf; os novos são opcionais; só os de "outras pessoas" e "imóvel" aceitam vários', () => {
-    const novos = CATALOGO.eletroposto.filter((i) => !['documento_titular', 'conta_luz', 'foto_local', 'padrao', 'quadro_eletrico', 'contrato_assinado', 'procuracao', 'anuencia', 'vistoria', 'art', 'projeto', 'parecer_acesso', 'instalacao', 'outros'].includes(i.chave));
+    const novos = CATALOGO.eletroposto.filter((i) => !['documento_titular', 'conta_luz', 'foto_local', 'padrao', 'quadro_eletrico', 'contrato_assinado', 'procuracao', 'anuencia', 'vistoria', 'art', 'projeto', 'parecer_acesso', 'instalacao', 'outros', ...SLOTS_JORNADA_EP].includes(i.chave));   // a jornada do eletroposto (13/12/2026) tem os seus 7 itens, fora da leitura
     expect(novos).toHaveLength(9);
     for (const i of novos) {
       expect(i.aceita, i.chave).toBe('ambos');

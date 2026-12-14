@@ -2042,6 +2042,21 @@ html:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .epo-campo.falta select{bor
 .ep-ctr-pag td span{display:block;font-size:10px;color:#6b7684;margin-top:1px}
 .ep-ctr-pag .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ep-ctr-anexo{font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#0B1A2B;border:1.2px solid #0B1A2B;border-radius:4px;padding:6px 10px;margin:0 0 10px}
+/* Contrato CF (modelo CF-T-004): marca Irmãos na Obra no topo e o Anexo I (cronograma) */
+.ep-brand-io{gap:10px}
+.ep-brand-io .ep-brand-img{height:11mm;width:11mm;border-radius:50%;object-fit:cover}
+.ep-cf-n{font-family:"Arial Black",Arial,sans-serif;font-size:13.5px;color:#14284b;line-height:1.1}
+.ep-cf-s{font-size:7px;letter-spacing:2.6px;color:#6b7684;font-weight:700;margin-top:2px}
+.ep-ctr-tempo{width:100%;border-collapse:collapse;margin:6px 0 2px}
+.ep-ctr-tempo td{border:1px solid #0B1A2B;text-align:center;font-weight:700;font-size:10.5px;padding:7px 0;color:#0B1A2B}
+.ep-ctr-tempo .cab td{font-size:9px;padding:4px 0;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
+.ep-ctr-tempo .e1{background:#eef0f3}
+.ep-ctr-tempo .f1{background:#14284b;color:#fff}
+.ep-ctr-tempo .f2{background:#5b6b86;color:#fff}
+.ep-ctr-tempo .f3{background:#b9c3d3}
+.ep-ctr-legenda{display:flex;font-size:9px;text-align:center;color:#5a6472;margin-bottom:12px}
+.ep-ctr-legenda div{padding-top:3px}
+.ep-ctr-legenda b{display:block;color:#0B1A2B;font-size:9px;letter-spacing:.3px}
 .ep-ctr-fotos{display:flex;gap:4%;margin:4px 0 10px;break-inside:avoid;page-break-inside:avoid}
 .ep-ctr-foto{width:48%}
 .ep-ctr-foto img{width:100%;height:62mm;object-fit:cover;border:1px solid #d1d5db;border-radius:3px;display:block}
@@ -5492,6 +5507,7 @@ html.io2[data-mode="app"]:not(#_):not(#_) #eletroSection .orc-fin-outro label{co
          continuam alcançáveis: Avisos em Cadastros, Mercado dentro de Painel (a Frota é a primeira). -->
     <div class="eletro-subnav">
       <button type="button" id="eletro-tab-simulador" class="eletro-subtab ativa" onclick="eletroSubaba('simulador')">Simulador</button>
+      <button type="button" id="eletro-tab-clientes" class="eletro-subtab" onclick="eletroSubaba('clientes')">Clientes</button>
       <button type="button" id="eletro-tab-planilha" class="eletro-subtab" onclick="eletroSubaba('planilha')">Planilha do Cliente</button>
       <button type="button" id="eletro-grp-painel" class="eletro-subtab" onclick="eletroGrupo('painel')">Painel</button>
       <button type="button" id="eletro-grp-cadastros" class="eletro-subtab" onclick="eletroGrupo('cadastros')">Cadastros</button>
@@ -6691,6 +6707,52 @@ html.io2[data-mode="app"]:not(#_):not(#_) #eletroSection .orc-fin-outro label{co
         <div class="orc-note">Projeto, obra e documentos seguem a contagem escolhida acima. Financiamento, correção e aviso prévio contam em dias corridos. O prazo do banco só entra no papel quando houver financiamento nas formas de pagamento.</div>
       </div>
 
+      <!-- CONTRATO CF (13/12/2026): o texto do Completo é o do modelo CF-T-004 (aprovado pelo dono). Estes campos são as variáveis dele:
+           o que ficar em branco sai da frase, e a numeração das cláusulas se ajusta. Tudo o mais no texto é fixo. -->
+      <div class="card" data-ctr-tipos="completo">
+        <div class="calc-card-title"><span class="dot"></span>Dados do contrato padrão (modelo CF)</div>
+        <div class="orc-note" style="margin-top:-2px">O texto do contrato Completo é o modelo fechado pelo dono: só mudam os dados abaixo. O que ficar em branco sai da frase. O contrato leva sempre a assinatura eletrônica, sem testemunhas.</div>
+        <div class="eletro-field"><label>Cargo do representante</label>
+          <div class="eletro-inp eletro-inp-wide"><input type="text" id="ctr-cf-repcargo" placeholder="Ex.: sócio administrador"></div></div>
+        <div class="eletro-field"><label>RG do representante</label>
+          <div class="eletro-inp eletro-inp-wide"><input type="text" id="ctr-cf-reprg" placeholder="Ex.: MG-10.077.916 SSP/MG"></div></div>
+        <div class="eletro-field"><label>Tipo de estabelecimento</label>
+          <div class="eletro-inp eletro-inp-wide"><input type="text" id="ctr-cf-estab" placeholder="Ex.: hotel, posto (em branco: genérico)"></div></div>
+        <div class="eletro-field"><label>Sistema fotovoltaico</label>
+          <div class="eletro-inp has-suf"><input type="text" id="ctr-cf-fv" inputmode="decimal" placeholder="sem FV"><span class="suf">kWp</span></div></div>
+        <div class="eletro-field"><label>Módulos do sistema fotovoltaico</label>
+          <div class="eletro-inp has-suf"><input type="number" id="ctr-cf-fvmod" inputmode="numeric" min="0" placeholder="Ex.: 15"><span class="suf">módulos</span></div></div>
+        <div class="eletro-field"><label>Cobertura carport</label>
+          <div class="eletro-inp has-suf"><input type="number" id="ctr-cf-carport" inputmode="numeric" min="0" placeholder="sem carport"><span class="suf">módulos</span></div></div>
+        <div class="eletro-field"><label>Padrão de entrada novo</label>
+          <div class="eletro-inp has-suf"><input type="number" id="ctr-cf-padrao" inputmode="numeric" min="0" placeholder="sem padrão"><span class="suf">A</span></div></div>
+        <div class="eletro-field"><label>Transformador</label>
+          <div class="eletro-inp eletro-inp-wide"><select id="ctr-cf-trafo"><option value="">Não</option><option value="sim">Sim (220/380 V)</option></select></div></div>
+        <div class="eletro-field"><label>Material chega em até</label>
+          <div class="eletro-inp has-suf"><input type="number" id="ctr-cf-pmat" inputmode="numeric" min="1" value="15"><span class="suf">dias úteis</span></div></div>
+        <div class="eletro-field"><label>Montagem leva</label>
+          <div class="eletro-inp has-suf"><input type="number" id="ctr-cf-pmont" inputmode="numeric" min="1" value="10"><span class="suf">dias úteis</span></div></div>
+        <div class="eletro-field"><label>Banco do financiamento</label>
+          <div class="eletro-inp eletro-inp-wide"><input type="text" id="ctr-cf-banco" placeholder="Em branco: pagamento direto, sem a cláusula do financiamento"></div></div>
+        <div class="eletro-field"><label>NF-e nº</label>
+          <div class="eletro-inp eletro-inp-wide"><input type="text" id="ctr-cf-nfe" placeholder="Ex.: 5"></div></div>
+        <div class="eletro-field"><label>Série da NF-e</label>
+          <div class="eletro-inp eletro-inp-wide"><input type="text" id="ctr-cf-nfserie" placeholder="Ex.: 1"></div></div>
+        <div class="eletro-field"><label>Equipamentos e materiais (NF-e)</label>
+          <div class="eletro-inp has-pre"><span class="pre">R$</span><input type="text" id="ctr-cf-nfeval" inputmode="decimal" placeholder="0,00"></div></div>
+        <div class="eletro-field"><label>NFS-e nº</label>
+          <div class="eletro-inp eletro-inp-wide"><input type="text" id="ctr-cf-nfse" placeholder="Ex.: 14"></div></div>
+        <div class="eletro-field"><label>Mão de obra (NFS-e)</label>
+          <div class="eletro-inp has-pre"><span class="pre">R$</span><input type="text" id="ctr-cf-nfseval" inputmode="decimal" placeholder="0,00"></div></div>
+        <div class="eletro-field"><label>Data de emissão das notas</label>
+          <div class="eletro-inp eletro-inp-wide"><input type="date" id="ctr-cf-nfdata"></div></div>
+        <div class="eletro-field" style="grid-column:1/-1"><label>Antecedentes (cláusula 1.3, opcional)</label>
+          <div class="eletro-inp eletro-inp-wide"><textarea id="ctr-cf-antec" class="ctr-ta" rows="3" placeholder="Ex.: Este contrato dá sequência ao contrato nº 0001-H, pelo qual a CONTRATADA fez o projeto elétrico e a homologação desta obra. Em branco: a cláusula some."></textarea></div></div>
+        <div class="eletro-field" style="grid-column:1/-1"><label>Minuta que este contrato substitui (opcional)</label>
+          <div class="eletro-inp eletro-inp-wide"><input type="text" id="ctr-cf-subst" placeholder="Ex.: a minuta nº 0001 de 13/08/2026, que não foi assinada"></div></div>
+        <div class="orc-note">Percentual do Software de Gestão Nexus: campo "Percentual da plataforma", no escopo (padrão 10%). Parcelas: as formas de pagamento abaixo; sem forma montada, vale 70/15/15. Foro: a comarca do local da obra.</div>
+      </div>
+
       <!-- FORMAS DE PAGAMENTO (05/10/2026). Antes era UM texto livre. Agora e'
            uma lista de formas (Pix, boleto, cartao, financiamento, permuta... o
            campo aceita qualquer nome) que vira tabela na Clausula 3a. Corre
@@ -7608,6 +7670,12 @@ html.io2[data-mode="app"]:not(#_):not(#_) #eletroSection .orc-fin-outro label{co
          na primeira abertura (epPlanilhaAbrir) e o authLimpar derruba o iframe. Sem cabeçalho: a régua é a saída. -->
     <div id="eletro-pane-planilha" style="display:none;">
       <iframe id="planilha-eletro-frame" title="Planilha do Cliente"></iframe>
+    </div>
+
+    <!-- ===== PANE: CLIENTES (jornada chave na mão, 13/12/2026) =====
+         A lista e a obra de 8 etapas. Quem desenha é /gerador/jornada-ep.js (window.JornadaEp), pela API /gerador/jornada-ep/*. -->
+    <div id="eletro-pane-clientes" style="display:none;">
+      <div id="jep-corpo" class="jep"></div>
     </div>
 
     <!-- ===== PANE: INDICADORES (Painel, 14/10/2026) =====
@@ -8641,6 +8709,7 @@ html.io2[data-mode="app"]:not(#_):not(#_) #eletroSection .orc-fin-outro label{co
 <script src="/gerador/jornada-dinheiro.js"></script>
 <script src="/gerador/jornada-obra.js"></script>
 <script src="/gerador/jornada-posvenda.js"></script>
+<script src="/gerador/jornada-ep.js"></script>
 <!-- QR do WhatsApp no rodapé do orçamento de 1 página (qrcode-generator, MIT).
      Vendorizado porque o documento é impresso offline pelo PWA — CDN não serve. -->
 <script src="/gerador/qrcode.js"></script>
@@ -12524,7 +12593,7 @@ function eletroSubaba(qual) {
   // documentos imprimem se edita na revisao do Simulador. Os PAINEIS continuam
   // aqui, e continuam sendo abertos por dentro — Recibo, Contrato, Procuracao e
   // Proposta de banco dependem do orcInit, que roda por este caminho.
-  const abas = ['simulador', 'orcamento', 'equipamento', 'recibo', 'contrato', 'procuracao', 'finame', 'cadastros', 'avisos', 'historico', 'pesquisa', 'mercado', 'estados', 'postos', 'mapa', 'planilha', 'indicadores', 'leads', 'obras'];
+  const abas = ['simulador', 'orcamento', 'equipamento', 'recibo', 'contrato', 'procuracao', 'finame', 'cadastros', 'avisos', 'historico', 'pesquisa', 'mercado', 'estados', 'postos', 'mapa', 'planilha', 'indicadores', 'leads', 'obras', 'clientes'];
   // A cada abertura: monta a lista de potências (uma vez) e tenta completar o
   // vendedor. Fica aqui, e não só no load, porque o cadastro de consultores
   // carrega assíncrono — na primeira abertura o telefone ainda pode não existir.
@@ -12606,6 +12675,10 @@ function eletroSubaba(qual) {
   if (qual === 'indicadores') epiAbrir();
   if (qual === 'leads') eplAbrir();
   if (qual === 'obras') epoAbrir();
+  if (qual === 'clientes') {
+    if (window.JornadaEp) window.JornadaEp.abrirLista();
+    else { const c = document.getElementById('jep-corpo'); if (c) c.textContent = 'Não consegui abrir a lista agora. Atualize a página.'; }
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -24207,7 +24280,10 @@ const CTR_CAMPOS_MODELOS = ['ctr-soc-qtd', 'ctr-soc-dia', 'ctr-soc-captacao', 'c
   'ctr-ti-deposito-quando', 'ctr-ti-pep', 'ctr-ti-faixa', 'ctr-ti-origem', 'ctr-ti-consent', 'ctr-soc-dono', 'ctr-eq-atraso', 'ctr-eq-garantia', 'ctr-origem-ref', 'ctr-prazo-equip', 'ctr-soc-dados', 'ctr-int-rep', 'ctr-int-rep-doc', 'ctr-ti-ja', 'ctr-arr-soc-ref',
   'ctr-arr-multa-saida', 'ctr-arr-multa-min', 'ctr-arr-retirada', 'ctr-arr-base', 'ctr-arr-mora-multa', 'ctr-arr-mora-juros', 'ctr-arr-corrigir',
   // Quem é o cessionário, o cedente de fora e o avalista (19/10/2026). Papel salvo antes não tem as chaves: orcSnapApply as zera.
-  'ctr-arr-cess', 'ctr-aval-tem', ...CTR_PESSOAS_IDS];
+  'ctr-arr-cess', 'ctr-aval-tem', ...CTR_PESSOAS_IDS,
+  // Contrato CF (modelo CF-T-004, 13/12/2026): os dados que o texto fixo do dono pede além dos campos de sempre.
+  'ctr-cf-fv', 'ctr-cf-fvmod', 'ctr-cf-carport', 'ctr-cf-padrao', 'ctr-cf-trafo', 'ctr-cf-estab', 'ctr-cf-repcargo', 'ctr-cf-reprg', 'ctr-cf-antec', 'ctr-cf-subst',
+  'ctr-cf-nfe', 'ctr-cf-nfserie', 'ctr-cf-nfse', 'ctr-cf-nfdata', 'ctr-cf-nfeval', 'ctr-cf-nfseval', 'ctr-cf-banco', 'ctr-cf-pmat', 'ctr-cf-pmont'];
 // Campo que ainda não existe na tela conta como marcado: vale a origem.
 function ctrEspLigado(id) { const el = document.getElementById(id); return !el || el.dataset.tocado !== '1'; }
 function ctrEspOrigem(id) {
@@ -25142,7 +25218,7 @@ function ctrDados() {
   // fora do híbrido): decididos UMA vez, aqui. Quem copia este objeto para outro modelo (a minuta do
   // termo do arrendador) força os dois para desligado.
   const arrCli = ctrArrCliAtivo() && tipo === 'arrend', avalOn = ctrAvalAtivo() && (tipo === 'completo' || tipo === 'equip');
-  return {
+  const d = {
     // Modelo do contrato e os números de cada um (null fora do modelo).
     tipo, soc: ctrSocModo(tipo) ? ctrSoc() : null, socP: ctrSocModo(tipo) ? ctrSocPrazos() : null, obP: tipo === 'completo' ? ctrObraPrazos() : null,
     arr: (tipo === 'arrend' || tipo === 'termo_arr') ? ctrArr() : null,
@@ -25236,6 +25312,9 @@ function ctrDados() {
     mostraPct: orcVal('ctr-mostra-pct') !== '',
     vendedor: { nome: t.autor, contato: t.contato },
   };
+  // Completo = o contrato CF (modelo CF-T-004/2026): as variáveis dele saem dos campos da tela; sem testemunhas (assinatura eletrônica, 12.4).
+  if (tipo === 'completo') { d.cf = ctrCfDoForm(d); d.testemunhas = false; }
+  return d;
 }
 
 // ─── Cláusulas de proteção (05/10/2026) ─────────────────────────────────────
@@ -25355,127 +25434,423 @@ function epPaginar(blocos, pe) {
 // constantes de ctrObraPrazos(). Marco do sinal (decisão do dono): até a compra do equipamento
 // avisada por escrito ou o início da obra vale arras (rescisao.desistencia); depois, o cliente paga
 // os custos e o equipamento comprado (rescisao.execucao).
+// ═══ CONTRATO CF: o modelo CF-T-004/2026 (aprovado pelo dono em 11/12/2026) ═════════════════════════════════════════════
+// O Completo do eletroposto é o contrato da Jequitiara (CF-T-004/2026): o texto é do dono, palavra por palavra, e só mudam as
+// VARIÁVEIS, que moram em `d.cf` (PLANO.md, seção 5). Quem monta `d.cf`: ctrCfDoForm (o assistente de contrato, tela de Contratos)
+// e ctrDadosCf (a jornada do eletroposto, a partir de obra.venda). O resto do texto é fixo. Cláusula e item que dependem do escopo
+// (NEXUS, financiamento, antecedentes, carport, FV) saem inteiros, e a numeração se ajusta sozinha (ctrNumerar numera pela posição).
+// A remissão entre itens usa o rótulo "item N.M" (itemRot, como no modelo) e entre cláusulas "Cláusula Nª".
+// A CONTRATADA do contrato CF (modelo CF-T-004/2026). TODOS os dados dela moram neste objeto, e só aqui: trocar a empresa, o CNPJ, o endereço ou a conta é
+// decisão do dono. Hoje é a AIOROS LTDA, com a conta Sicredi do item 3.3 do modelo. O parágrafo das partes, o item 3.3, a assinatura e o contato da garantia saem dele.
+const CTR_CF_EMPRESA = {
+  razao: 'AIOROS LTDA', fantasia: 'AIOROS GROUP LTDA', marca: 'Irmãos na Obra', cnpj: '63.636.043/0001-88',
+  sede: 'Av. Ana Godoy de Sousa, 890, Santa Mônica, Uberlândia/MG', cep: '38.408-290', telefone: '(34) 99816-5040', email: 'aiorosgroup@gmail.com',
+  banco: { titular: 'AIOROS GROUP', banco: 'Sicredi (748)', agencia: '0333', conta: '25506-3', pix: '63636043000188' },
+};
+const CTR_CF_CONTRATADA = `<b>CONTRATADA: ${CTR_CF_EMPRESA.razao}</b> (nome fantasia ${CTR_CF_EMPRESA.fantasia}), marca ${CTR_CF_EMPRESA.marca}, CNPJ ${CTR_CF_EMPRESA.cnpj}, com sede na ${CTR_CF_EMPRESA.sede}, CEP ${CTR_CF_EMPRESA.cep}, telefone ${CTR_CF_EMPRESA.telefone}, e-mail ${CTR_CF_EMPRESA.email}, representada na forma do seu contrato social.`;
+const CTR_CF_BANCO = Object.assign({ cnpj: CTR_CF_EMPRESA.cnpj }, CTR_CF_EMPRESA.banco);
+// O que cada gatilho de parcela escreve na tabela do item 3.2 (Condição, linha miúda e Vencimento).
+const CTR_CF_GATILHOS = {
+  assinatura: { cond: 'Assinatura do contrato', sub: 'Abre a contagem do prazo da {{c:prazos}}', venc: 'Na assinatura' },
+  emissao_nf: { cond: 'Emissão das notas fiscais', sub: 'Abre a contagem do prazo da {{c:prazos}}', venc: 'Na emissão das notas' },
+  entrega_material: { cond: 'Entrega completa dos materiais no local', sub: 'Registro do {{i:preco.entrega}}', venc: 'Na data da entrega' },
+  fim_obra: { cond: 'Finalização da obra', sub: 'Termo de entrega do {{i:opc.aceite}}', venc: 'Na data do termo' },
+};
+const ctrCfDataBR = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+// "JEQUITIARA HOTEL E SERVIÇOS LTDA" vira "Jequitiara Hotel e Serviços Ltda" (só se estiver todo em maiúsculas).
+const ctrCfNomeTitulo = s => {
+  const t = String(s || '').trim();
+  if (!t || t !== t.toUpperCase()) return t;
+  return t.toLowerCase().split(/\s+/).map((w, i) => (i > 0 && /^(e|de|da|do|das|dos)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+};
+
+// Tudo o que o texto precisa, já lido de d.cf: número positivo ou 0, texto sem escape. Quem imprime escapa.
+function ctrCfNorm(d) {
+  const cf = d.cf || {}, es = cf.esc || {}, ca = es.carregador || {}, nx0 = es.nexus || {}, pr = cf.prazos || {}, rep = cf.rep || {}, nt = cf.notas || null;
+  const pos = v => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
+  const virg = n => String(n).replace('.', ',');
+  const modelo = String(ca.modelo || '').trim();
+  const kw = pos(ca.kw) || pos((modelo.match(/(\d+(?:[.,]\d+)?)\s*k\s*w/i) || [])[1]);
+  const mat = Math.round(pos(pr.material)) || 15, mont = Math.round(pos(pr.montagem)) || 10;
+  const f1 = Math.round(mont * 0.5), f2 = Math.round(mont * 0.3), f3 = mont - f1 - f2;
+  const parcelas = (cf.parcelas || []).filter(p => p && p.valor > 0);
+  const idx = g => parcelas.findIndex(p => p.gatilho === g) + 1;
+  const antec = String(cf.antecedentes || '').trim();
+  const foro = String(d.foro || '').trim();
+  const fvKwp = pos(es.fvKwp), carport = Math.round(pos(es.carportModulos));
+  return {
+    qtd: Math.max(1, Math.round(pos(ca.qtd)) || 1), modelo, kw: kw ? virg(kw) : '', ca: ca.ca != null ? !!ca.ca : /\bAC\b|alternada/i.test(modelo),
+    fv: fvKwp > 0, fvKwp: fvKwp ? virg(fvKwp) : '', fvMod: Math.round(pos(es.fvModulos)) || carport, carport, padrao: Math.round(pos(es.padraoA)), trafo: !!es.trafo,
+    nexus: !!nx0.ativo, pct: pos(nx0.pct) || 10,
+    local: String(cf.localObra || d.local || '').trim(), antecedentes: antec, substitui: String(cf.substitui || '').trim(),
+    ref: ((antec.match(/contrato\s+(?:n[º°o.]*\s*)?(\d[\w./-]*)/i) || [])[1] || '').replace(/[.\/-]+$/, ''),
+    parecer: /parecer de acesso/i.test(antec),
+    notas: nt && (nt.nfe || nt.nfse || nt.data || nt.equip > 0 || nt.mao > 0) ? { nfe: String(nt.nfe || '').trim(), nfse: String(nt.nfse || '').trim(), serie: String(nt.serie || '').trim(), data: ctrCfDataBR(nt.data), equip: pos(nt.equip), mao: pos(nt.mao) } : null,
+    parcelas, idxMat: idx('entrega_material'), idxFim: idx('fim_obra') || parcelas.length,
+    fin: !!cf.fin, mat, mont, f1, f2, f3, cron: cf.cron && cf.cron.com_datas ? cf.cron : null,
+    cidadeObra: String(cf.cidadeObra || foro.replace(/\s*[\/-]\s*[A-Za-z]{2}\s*$/, '')).trim(),
+    estab: String(cf.estab || '').trim().toLowerCase(),
+    rep: { cargo: String(rep.cargo || '').trim(), cpf: String(rep.cpf || d.repDoc || '').trim(), rg: String(rep.rg || '').trim() },
+    co: cf.co && cf.co.nome ? cf.co : null,
+  };
+}
+const ctrCfMinus = K => (K.modelo ? K.modelo.charAt(0).toLowerCase() + K.modelo.slice(1) : 'carregador');
+// A lista "Incluído" que sai do escopo (quando a lista não vem digitada na tela).
+function ctrCfIncluso(K) {
+  const rot = K.modelo ? (K.qtd > 1 ? K.qtd + ' × ' : '') + K.modelo : 'Carregador';
+  const mont = [K.carport && 'do carport', K.fv && 'dos módulos', K.fv && 'do inversor', 'do carregador'].filter(Boolean);
+  const lista = mont.length > 1 ? mont.slice(0, -1).join(', ') + ' e ' + mont[mont.length - 1] : mont[0];
+  return [
+    rot,
+    K.fv && `Kit fotovoltaico ${K.fvKwp} kWp: ${K.fvMod ? K.fvMod + ' ' : ''}módulos e inversor`,
+    K.carport && `Cobertura carport para ${K.carport} módulos`,
+    K.padrao && `Padrão de entrada ${K.padrao} A e aterramento`,
+    K.trafo && 'Transformador 220/380 V',
+    'Material elétrico geral: cabos, eletrodutos e proteções',
+    'Transporte de todo o material até o local',
+    K.carport ? 'Bases do carport e do carregador' : 'Base do carregador',
+    'Valas, eletrodutos e cabeamento',
+    `Montagem ${lista}`,
+    'ART de execução da montagem',
+    'Testes, orientação de uso, limpeza e termo de entrega',
+    K.nexus && 'Software de Gestão Nexus, com a cobrança das recargas ({{c:plataforma}})',
+  ].filter(Boolean);
+}
+// O título e o subtítulo do papel, pelo escopo.
+function ctrCfTitulo(K) {
+  const rot = K.modelo ? K.modelo.charAt(0).toUpperCase() + K.modelo.slice(1) : 'Carregador';
+  return {
+    titulo: 'Contrato de fornecimento e instalação de estação de recarga<br>de veículos elétricos' + (K.fv ? ' e sistema fotovoltaico' : ''),
+    sub: [(K.qtd > 1 ? K.qtd + ' × ' : '') + rot, K.fv && `sistema fotovoltaico ${K.fvKwp} kWp`, K.carport && 'cobertura carport', K.padrao && `padrão de entrada ${K.padrao} A`, K.nexus && 'Software de Gestão Nexus'].filter(Boolean).join(' · '),
+  };
+}
+// O topo de cada folha de abertura: a marca Irmãos na Obra (logo-io.png, no gerador) e a identificação do papel.
+function ctrCfTopo(ident) {
+  return `<div class="ep-ctr-topo">
+        <div class="ep-brand ep-brand-io"><img class="ep-brand-img" src="/gerador/logo-io.png" alt="Irmãos na Obra"><div><div class="ep-cf-n">Irmãos na Obra</div><div class="ep-cf-s">MOBILIDADE ELÉTRICA</div></div></div>
+        <div class="ep-ctr-ident">${ident}</div>
+      </div>`;
+}
+// A parte CONTRATANTE: empresa (CNPJ) ou pessoa física (CPF), com co-contratante opcional.
+function ctrCfContratante(d, K, vazio) {
+  const e = orcEsc;
+  const dg = String(d.contratanteDoc || '').replace(/\D/g, '');
+  const pj = dg.length === 14;
+  const rotDoc = dg.length === 14 ? 'CNPJ' : dg.length === 11 ? 'CPF' : 'CPF/CNPJ';
+  const sede = [d.contratanteEnd, d.cep ? 'CEP ' + d.cep : ''].filter(Boolean).join(', ');
+  const cargo = K.rep.cargo, pela = /^\S*a(\s|$)/i.test(cargo) && !/^gerente/i.test(cargo) ? 'pela' : 'pelo';
+  const repTxt = d.rep ? `, representad${pj ? 'a' : 'o(a)'} ${cargo ? pela + ' ' + e(cargo) : 'por'} ${e(d.rep)}${K.rep.cpf ? ', CPF ' + e(K.rep.cpf) : ''}${K.rep.rg ? ', RG ' + e(K.rep.rg) : ''}` : '';
+  const co = K.co ? `, e ${e(K.co.nome)}${K.co.cpf ? ', CPF ' + e(K.co.cpf) : ''}` : '';
+  return `<p class="ep-ctr-p"><b>CONTRATANTE: ${vazio(d.contratante)}</b>, ${rotDoc} ${vazio(d.contratanteDoc)}${co}${pj && d.ie ? ', Inscrição Estadual ' + e(d.ie) : ''}${sede ? (pj ? ', com sede na ' : ', com endereço em ') + e(sede) : ''}${d.tel ? ', telefone ' + e(epFoneBR(d.tel)) : ''}${d.email ? ', e-mail ' + e(d.email) : ''}${repTxt}.</p>`;
+}
+const ctrCfPct = n => String(Math.round(n * 100) / 100).replace('.', ',');
+// 3.2: o quadro das parcelas. 3.3: a conta da CONTRATADA. Os marcadores {{c:...}} e {{i:...}} são resolvidos no ctrBlocosDoc.
+function ctrCfQuadroParcelas(d) {
+  const e = orcEsc, money = ORC_MONEY, K = ctrCfNorm(d);
+  const soma = K.parcelas.reduce((s, p) => s + p.valor, 0);
+  const linhas = K.parcelas.map((p, i) => `<tr><td><b>${i + 1}ª · ${e(ctrCfPct(p.pct))}%</b></td><td class="n"><b>${money(p.valor)}</b></td><td>${e(p.cond || '')}${p.sub ? `<span>${p.sub}</span>` : ''}</td><td>${e(p.venc || '')}</td></tr>`);
+  return `<table class="ep-ctr-pag">
+      <thead><tr><th style="width:17%">Parcela</th><th class="n" style="width:18%">Valor</th><th>Condição</th><th style="width:22%">Vencimento</th></tr></thead>
+      <tbody>${linhas.join('')}</tbody>
+      <tfoot><tr><td>Total</td><td class="n">${money(soma)}</td><td></td><td></td></tr></tfoot>
+    </table>`;
+}
+function ctrCfQuadroBanco() {
+  const b = CTR_CF_BANCO;
+  return `<table class="ep-ctr-pag">
+      <thead><tr><th>Titular</th><th>Banco</th><th>Agência</th><th>Conta corrente</th><th>Chave Pix (CNPJ)</th></tr></thead>
+      <tbody><tr><td><b>${b.titular}</b><span>CNPJ ${b.cnpj}</span></td><td><b>${b.banco}</b></td><td><b>${b.agencia}</b></td><td><b>${b.conta}</b></td><td><b>${b.pix}</b></td></tr></tbody>
+    </table>`;
+}
+// O Anexo I: cronograma. Sem dia zero os prazos são "dias N a M" (como no modelo); com dia zero (comprovante da 1ª parcela) as datas entram também.
+function ctrCfAnexo(d) {
+  const e = orcEsc, K = ctrCfNorm(d);
+  const { mat, mont, f1, f2, f3, cron } = K;
+  const dias = (a, b, cap) => (a === b ? 'dia ' + a : b === a + 1 ? `dias ${a} e ${b}` : `dias ${a} a ${b}`).replace(/^./, c => (cap ? c.toUpperCase() : c));
+  let ate = 0;
+  const fases = [[f1, 'f1', 1], [f2, 'f2', 2], [f3, 'f3', 3]].filter(f => f[0] > 0).map(([n, cls, num]) => { const a = ate + 1; ate += n; return { cls, num, a, b: ate, n }; });
+  const maiuscula = s => s.replace(/^./, c => c.toUpperCase());
+  const txt = {
+    1: [K.carport ? 'Bases do carport e do carregador' : 'Base do carregador', K.padrao && `padrão de entrada ${K.padrao} A e aterramento`, 'valas, eletrodutos e cabos'].filter(Boolean).join('; ') + '.',
+    2: maiuscula([K.carport && 'Estrutura do carport', K.fv && `${K.fvMod ? K.fvMod + ' ' : ''}módulos fotovoltaicos e inversor`, ctrCfMinus(K)].filter(Boolean).join('; ')) + '.',
+    3: maiuscula([K.padrao && `Ligação no padrão novo de ${K.padrao} A`, K.fv && 'teste do sistema fotovoltaico', 'teste de recarga do carregador', `orientação de uso para a equipe do ${K.estab || 'CONTRATANTE'}`, 'limpeza da área e termo de entrega'].filter(Boolean).join('; ')) + '.',
+  };
+  const material = [ctrCfMinus(K), K.fv && `kit fotovoltaico ${K.fvKwp} kWp`, K.carport && `cobertura carport para ${K.carport} módulos`, K.padrao && `padrão de entrada ${K.padrao} A`, K.trafo && 'transformador 220/380 V', 'material elétrico geral'].filter(Boolean);
+  const matTxt = material.slice(0, -1).join(', ') + ' e ' + material[material.length - 1];
+  const parc = n => (n ? `<span>Vencimento da ${n}ª parcela</span>` : '');
+  const dt = x => (cron ? `<span>${e(x)}</span>` : '');
+  const sub = [ctrCfNomeTitulo(d.contratante), d.contratanteDoc && ((String(d.contratanteDoc).replace(/\D/g, '').length === 11 ? 'CPF ' : 'CNPJ ') + d.contratanteDoc), String(K.local||'').replace(/,?\s*CEP\s*[\d.\-]+/i,'')].filter(Boolean).map(e).join(' · ');
+  const nomeFase = ['Obra civil e elétrica', 'Montagem', 'Testes e entrega'];
+  const linhaFase = f => `<tr><td><b>Fase ${f.num} · ${nomeFase[f.num - 1]}</b></td><td>Montagem, ${dias(f.a, f.b)}</td><td>${e(txt[f.num])}${f.num === 3 ? parc(K.idxFim) : ''}${f.num === fases[0].num ? dt('Montagem a partir de ' + ctrCfDataBR(cron && cron.montagem_de)) : ''}${f.num === 3 ? dt('Montagem até ' + ctrCfDataBR(cron && cron.montagem_ate) + ' · termo de entrega até ' + ctrCfDataBR(cron && cron.termo_ate)) : ''}</td></tr>`;
+  const legenda = [`<div style="width:${Math.round(mat / (mat + mont) * 100)}%"><b>DIAS ÚTEIS 1 A ${mat}</b>entrega do material</div>`]
+    .concat(fases.map(f => `<div style="width:${Math.round(f.n / (mat + mont) * 100)}%"><b>FASE ${f.num}</b>${dias(f.a, f.b)}</div>`)).join('');
+  const celulas = Array.from({ length: mat }, (_, i) => `<td class="e1">${i + 1}</td>`).join('')
+    + fases.map(f => Array.from({ length: f.n }, (_, i) => `<td class="${f.cls}">${mat + f.a + i}</td>`).join('')).join('');
+  return [
+    `${ctrCfTopo(`Contrato nº <b>${e(d.num || '')}</b> · Anexo I`)}
+      <div class="ep-ctr-tit">Anexo I · Cronograma de montagem</div>
+      <div class="ep-ctr-sub">${sub}</div>`,
+    `<table class="ep-ctr-pag">
+      <thead><tr><th style="width:30%">Etapa</th><th style="width:18%">Dias úteis</th><th>O que é feito</th></tr></thead>
+      <tbody>
+        <tr><td><b>Etapa 1 · Material e logística</b></td><td>${dias(1, mat, true)}</td><td>Organização de todo o material (${e(matTxt)}), transporte e entrega completa no local até o dia útil ${mat}.${parc(K.idxMat)}${dt('Material até ' + ctrCfDataBR(cron && cron.material_ate))}</td></tr>
+        ${fases.map(linhaFase).join('\n        ')}
+      </tbody>
+    </table>`,
+    `<div class="ep-ctr-cl">Linha do tempo · ${mat + mont} dias úteis</div>
+    <table class="ep-ctr-tempo">
+      <tr class="cab"><td colspan="${mat}">Etapa 1 · Material e logística</td><td colspan="${mont}">Etapa 2 · Montagem</td></tr>
+      <tr>${celulas}</tr>
+    </table>
+    <div class="ep-ctr-legenda">${legenda}</div>`,
+    `<div class="ep-ctr-cl">Como contamos os prazos</div><p class="ep-ctr-li">•&nbsp;&nbsp;Dia útil 1 é o primeiro dia útil depois da emissão do comprovante de pagamento da 1ª parcela${K.parcelas[0] ? ' (' + e(ctrCfPct(K.parcelas[0].pct)) + '%)' : ''}.</p>`,
+    '<p class="ep-ctr-li">•&nbsp;&nbsp;Dias úteis: de segunda a sexta-feira, exceto feriados.</p>',
+    `<p class="ep-ctr-li">•&nbsp;&nbsp;A viagem da equipe de Uberlândia até ${e(K.cidadeObra || 'o local da obra')} não entra nos ${mont} dias de montagem: o dia 1 da montagem é o primeiro dia de trabalho da equipe no ${e(K.estab || 'local')}.</p>`,
+    '<p class="ep-ctr-li">•&nbsp;&nbsp;Dia de chuva forte que impeça o trabalho fica suspenso e não conta no prazo. As outras suspensões estão no item 4.3 do contrato.</p>',
+    cron ? `<p class="ep-ctr-li">•&nbsp;&nbsp;Dia zero (comprovante da 1ª parcela): ${e(ctrCfDataBR(cron.dia_zero))}. Material até ${e(ctrCfDataBR(cron.material_ate))}; montagem de ${e(ctrCfDataBR(cron.montagem_de))} a ${e(ctrCfDataBR(cron.montagem_ate))}; termo de entrega até ${e(ctrCfDataBR(cron.termo_ate))}.</p>` : '',
+  ].filter(Boolean);
+}
+
 function ctrModeloObra(d) {
   const { e, money, vazio, lacuna, C, I } = ctrModeloPecas(d);
   const { nx, px, rx } = ctrPecasNum(e, money);
-  const P = d.obP;
-  // Regra 12: pessoa física é consumidor. Sem documento preenchido vale o lado que mais protege o cliente.
-  const dg = String(d.contratanteDoc || '').replace(/\D/g, '').length;
-  const pj = dg === 14, pf = !pj;
-  const L = h => (pf && h ? `<b>${h}</b>` : h);
-  // Regra 12: multa por atraso de pagamento do consumidor até 2% (CDC, art. 52, § 1º). A da CONTRATADA acompanha a do cliente.
-  const multaCli = pf ? Math.min(d.multa, 2) : d.multa;
-  const temOperacao = d.software;
-  const temRemun = d.software && d.mostraPct;
-  const pctSw = ctrPctLe(d.softwarePct);
-  const temCartao = d.pagLinhas.some(l => /cart[ãa]o/i.test(l.forma));
-  // Parte do preço parcelada direto com a CONTRATADA, sem banco e sem cartão: é o que pede reserva de domínio.
-  const parcDireto = d.pagLinhas.some(l => !l.conta.fin && !/cart[ãa]o/i.test(l.forma) && l.conta.parc > 1);
-  const v = d.vistoria;
+  const K = ctrCfNorm(d);
+  const P = d.obP || ctrObraPrazos(); // prazos aprovados do Completo (20/10/2026), usados só nas cláusulas condicionais
+  // Contrato sem execução iniciada (sem notas fiscais): valem a desistência antes da execução, o sinal e a declaração de dono, como no Completo antigo.
+  const exec = !!(d.cf && d.cf.exec);
   const naoDono = !!d.naoDono;
-  const objeto = loc => `A CONTRATADA fornece e instala, para o CONTRATANTE, uma estação de recarga de veículos elétricos com <b>${nx(d.qtd)} carregador${d.qtd > 1 ? 'es' : ''} ${e(d.equipTxt || 'de corrente contínua')}</b> e ${nx(d.plugs)} ponto${d.plugs > 1 ? 's' : ''} de carregamento, em <b>${loc}</b>.`;
-  const marcoObra = {
-    aprovacao: 'contados da <b>aprovação do projeto pela distribuidora</b>, e não da assinatura, porque o tempo de análise dela não depende das partes',
-    assinatura: 'contados da <b>assinatura deste contrato</b>',
-    entrada: 'contados da <b>compensação do primeiro pagamento</b> da {{i:preco.forma}}',
-    docs: 'contados da <b>entrega de todos os documentos</b> da {{i:contratante.docs}}',
-  }[d.marco] || '';
-
+  const parcDireto = (d.pagLinhas || []).some(l => !l.conta.fin && !/cart[ãa]o/i.test(l.forma) && l.conta.parc > 1);
+  const L = h => (pf && h ? `<b>${h}</b>` : h);
+  // Pessoa física é consumidor (CDC): o foro ressalva o domicílio, há arrependimento de 7 dias e o limite de responsabilidade não vale. Sem documento vale o lado que mais protege.
+  const pf = String(d.contratanteDoc || '').replace(/\D/g, '').length !== 14, pj = !pf;
+  const multaCli = pf ? Math.min(d.multa, 2) : d.multa;
+  // 1.1: o objeto montado pelo escopo. O que não houver sai da frase.
+  const partes = [`<b>${nx(K.qtd)} carregador${K.qtd > 1 ? 'es' : ''} de corrente ${K.ca ? 'alternada' : 'contínua'}${K.kw ? ' de ' + K.kw + ' kW' : ''}</b>`];
+  if (K.fv) partes.push(`alimentada por um <b>sistema fotovoltaico de ${K.fvKwp} kWp</b> com ${K.fvMod ? nx(K.fvMod) + ' ' : ''}módulos e inversor`);
+  if (K.carport) partes.push(`${K.fv ? 'montado sobre' : 'com'} <b>cobertura carport</b> para ${K.carport} módulos`);
+  if (K.padrao) partes.push(`com <b>padrão de entrada novo de ${K.padrao} A</b>`);
+  const objeto = `A CONTRATADA fornece e instala, para o CONTRATANTE, uma estação de recarga de veículos elétricos com ${partes.join(', ')}.${K.nexus ? ' A estação é operada pelo <b>Software de Gestão Nexus</b> ({{c:plataforma}}).' : ''}`;
+  const v = d.vistoria;
+  const divisao = K.notas && K.notas.equip > 0 && K.notas.mao > 0
+    ? `: ${money(K.notas.equip)} de equipamentos e materiais, na NF-e${K.notas.nfe ? ' nº ' + e(K.notas.nfe) : ''}, e ${money(K.notas.mao)} de mão de obra, na NFS-e${K.notas.nfse ? ' nº ' + e(K.notas.nfse) : ''}, as duas emitidas pela CONTRATADA${K.notas.data ? ' em ' + e(K.notas.data) : ''}` : '';
+  const nf = K.notas && (K.notas.nfe || K.notas.nfse)
+    ? `O preço já tem os tributos. ${K.notas.nfe ? `A NF-e nº ${e(K.notas.nfe)}${K.notas.serie ? ', série ' + e(K.notas.serie) : ''} (equipamentos e materiais)` : 'A NF-e (equipamentos e materiais)'}, e ${K.notas.nfse ? `a NFS-e nº ${e(K.notas.nfse)}` : 'a NFS-e'} (mão de obra), ${K.notas.data ? 'emitidas em ' + e(K.notas.data) + ', ' : ''}fazem parte deste contrato.`
+    : 'O preço já tem os tributos, e as notas fiscais emitidas pela CONTRATADA fazem parte deste contrato.';
+  const fora = K.ref ? `o projeto elétrico e a homologação, que são do contrato nº ${e(K.ref)}` : 'o projeto elétrico e a homologação, salvo se estiverem no quadro acima';
   return [
     C('objeto', 'Do objeto', [
-      // Tudo aqui vem de campos (equipamento, quantidade, pontos, local): travado. Para a IA vai sem o local, que costuma ser o endereço do cliente.
-      I('objeto.estacao', objeto(vazio(d.local)), { travado: true, iaTexto: objeto('[local da instalação]') }),
+      I('objeto.estacao', objeto, { travado: true }),
+      I('objeto.local', `Local da instalação: <b>${vazio(K.local)}</b>${K.parecer ? ', o mesmo endereço do parecer de acesso emitido pela Cemig' : ''}.`, { travado: true }),
+      I('objeto.antecedentes', K.antecedentes ? e(K.antecedentes) : ''),
     ]),
     C('escopo', 'Do escopo', [
       I('escopo.lista', 'O preço cobre o que está no quadro abaixo. Outro serviço, inclusive obra de conexão, reforço de rede ou participação financeira que a distribuidora de energia exigir para ligar a estação (REN ANEEL nº 1.000/2021), é custo do CONTRATANTE, orçado à parte e feito só com a aprovação escrita dele.', { bloco: 'escopo', travado: true }),
       I('vistoria.relatorio', v ? `A vistoria técnica do local está no Relatório de Vistoria Técnica${v.num ? ' nº ' + e(v.num) : ''}${v.data ? ', de ' + e(v.data) : ''}, assinado pelas partes, que faz parte deste contrato.${v.temAdeq ? ' ' + ({ incluidas: 'As adequações que ele aponta estão no preço.', parte: 'As adequações que ele aponta são orçadas à parte, em aditivo.', orcar: 'As adequações que ele aponta são orçadas e só são feitas depois da aprovação do CONTRATANTE.' }[v.preco] || '') : ''}` : ''),
       I('opc.vistoria', 'Condição do local que a vistoria não tinha como ver, como o aterramento, a distância até o quadro de energia ou a capacidade do padrão de entrada e da rede interna, é orçada em aditivo.'),
+      I('escopo.fora', `Não fazem parte deste contrato: ${fora}; taxas e licenças da prefeitura, se forem exigidas; e a energia consumida e a demanda contratada com a Cemig.`),
     ], true),
     C('preco', 'Do preço e do pagamento', [
-      I('preco.total', `O preço total do fornecimento e da instalação é de ${d.total > 0 ? rx(d.total) : lacuna}.`, { travado: true }),
-      I('preco.sinal', d.sinal > 0
-        ? (d.sinalDoRecibo
-          ? `O CONTRATANTE já pagou, pelo recibo de sinal firmado entre as partes, a quantia de ${rx(d.sinal)} como sinal e princípio de pagamento${d.sinalDestino ? ', destinada ' + e(d.sinalDestino) : ''}. Ela é abatida do preço, e falta pagar o saldo de ${rx(d.saldo)}. O sinal passa a seguir a {{i:rescisao.desistencia}}.`
-          : `O CONTRATANTE já pagou a quantia de ${rx(d.sinal)} como sinal e princípio de pagamento${d.sinalDestino ? ', destinada ' + e(d.sinalDestino) : ''}. Ela é abatida do preço, e falta pagar o saldo de ${rx(d.saldo)}.`)
-        : '', { travado: true }),
-      d.pagLinhas.length
-        ? I('preco.forma', `${d.sinal > 0 ? 'O saldo' : 'O preço'} é pago como no quadro abaixo.${d.pagObs ? ' ' + e(d.pagObs) : ''}${d.temAcr ? ' Nas formas parceladas com acréscimo, as parcelas já trazem o acréscimo, e a coluna Valor mostra a parte do preço paga por aquela forma.' : ''}`, { bloco: 'pagamento', travado: true })
-        : I('preco.forma', `${d.sinal > 0 ? 'O saldo' : 'O preço'} é pago assim: ${d.pagObs ? e(d.pagObs) : lacuna}`, { travado: true }),
-      I('preco.dados', d.pagDados ? `Os pagamentos são feitos à CONTRATADA por <b>${e(d.pagDados)}</b>. Pagamento a terceiro ou em outra conta não quita o preço.` : ''),
-      I('preco.cartao', temCartao ? L('No cartão, o pagamento conta como feito na autorização da compra, e contestação ou estorno pedido pelo CONTRATANTE sem motivo vale como falta de pagamento.') : ''),
-      I('preco.financiamento', d.temFin ? L(`Na parte financiada, o banco tem de aprovar e liberar o crédito em até ${nx(d.prazoCredito)} dias da assinatura. Se não liberar, as partes combinam outra forma de pagamento em até ${nx(P.acordoFin)} dias e, sem acordo, este contrato se encerra sem multa: ${d.sinal > 0 ? 'o sinal paga o projeto e os documentos, que são entregues ao CONTRATANTE' : 'o CONTRATANTE paga só os custos já feitos e comprovados e recebe o projeto e os documentos'}, e o mais que ele tiver pago volta em até ${nx(P.devolucaoDias)} dias. O prazo da {{i:prazo.obra}} conta do marco nele previsto ou da liberação do crédito, o que vier por último.`) : ''),
+      I('preco.total', `O preço total do fornecimento e da instalação é de ${d.total > 0 ? rx(d.total) : lacuna}${divisao}.`, { travado: true }),
+      I('preco.forma', 'O preço é pago como no quadro abaixo.', { bloco: 'cfpag', travado: true }),
+      I('preco.dados', `Os pagamentos são feitos só na conta da CONTRATADA abaixo, por Pix ou por transferência${K.fin ? ', inclusive a do banco financiador' : ''}. Pagamento a terceiro ou em outra conta não quita o preço.`, { bloco: 'cfbanco' }),
+      I('preco.financiamento', K.fin ? 'O financiamento do CONTRATANTE já foi aprovado pelo banco. A demora do banco em liberar uma parcela não gera multa, mas o prazo da {{c:prazos}} só começa, ou volta a correr, com o comprovante do pagamento. Se o banco não liberar uma parcela, o CONTRATANTE a paga direto à CONTRATADA.' : ''),
+      I('preco.entrega', 'A entrega completa dos materiais é registrada por comprovante assinado por alguém do CONTRATANTE. Se ninguém puder assinar, vale o registro com fotos enviado pela CONTRATADA por WhatsApp ou e-mail.'),
       I('preco.mora', `Parcela em atraso tem multa de ${px(multaCli)} e juros de ${px(d.juros)} ao mês. A CONTRATADA paga a mesma multa e os mesmos juros sobre devolução que fizer com atraso.`),
-      I('opc.suspensao', L(`Com mais de ${nx(P.suspensaoDias)} dias de atraso, a CONTRATADA pode parar a obra${temOperacao ? ' e o acesso à plataforma' : ''} até o pagamento, e os prazos da {{c:prazos}} se estendem pelo tempo parado.`)),
+      I('opc.suspensao', `Com mais de ${nx(10)} dias de atraso, a CONTRATADA pode parar a obra${K.nexus ? ' e o Software de Gestão Nexus pode suspender o acesso' : ''} até o pagamento, e os prazos da {{c:prazos}} se estendem pelo tempo parado.`),
     ]),
     C('prazos', 'Dos prazos e dos atrasos', [
-      I('prazo.projeto', `A CONTRATADA protocola o projeto elétrico na distribuidora em até <b>${nx(d.prazoProjeto)} ${d.unid}</b>, contados da assinatura ou da entrega dos documentos da {{i:contratante.docs}}, o que vier por último.`),
-      I('prazo.equipamento', `Os equipamentos chegam ao local em até <b>${nx(d.prazoEquip)} dias</b>, contados da compensação do primeiro pagamento da {{i:preco.forma}}${d.temFin ? ' ou da liberação do crédito, o que vier por último' : ''}.`),
-      I('prazo.obra', `A CONTRATADA entrega a obra em até <b>${nx(d.prazoObra)} ${d.unid}</b>, ${marcoObra}.`),
-      I('prazo.suspensao', L('Os prazos ficam suspensos pelo tempo que durarem exigência ou atraso da distribuidora, falta de energia ou de acesso ao local, embargo, caso fortuito ou força maior, aditivo à espera de aprovação e atraso do CONTRATANTE em pagamento ou documento.')),
-      I('prazo.atraso', `Passado o prazo da {{i:prazo.projeto}} ou da {{i:prazo.obra}}, sem contar as suspensões, a CONTRATADA paga ao CONTRATANTE multa de ${px(multaCli)}, uma vez só, e juros de ${px(d.juros)} ao mês enquanto durar o atraso, sobre o valor que ele já pagou. Esse valor é abatido do saldo ou, sem saldo a pagar, pago em até ${nx(P.devolucaoDias)} dias da entrega da obra.`),
-      I('prazo.devolucao', `Se o atraso da {{i:prazo.atraso}} chegar a <b>${nx(P.devolucaoAtraso)} dias</b>, o CONTRATANTE pode encerrar este contrato e recebe de volta, em até ${nx(P.devolucaoDias)} dias, tudo o que pagou${d.temAcr ? ', inclusive o acréscimo do parcelamento' : ''}, corrigido pelo IPCA e sem desconto, com a multa e os juros devidos${d.temFin ? ', e a parte paga pelo banco volta ao banco, se o financiamento exigir' : ''}. A CONTRATADA retira à sua custa os equipamentos e o material que levou ao local e recompõe a área.`),
-      I('opc.reajuste', L(`Se o início da execução ({{i:rescisao.execucao}}) atrasar mais de ${nx(P.reajusteDias)} dias por causa do CONTRATANTE, o saldo ainda não pago é corrigido pelo IPCA do período.${pj ? ' Se, nesse tempo, o preço dos equipamentos ainda não comprados subir mais que o IPCA, a diferença comprovada pela cotação do fornecedor entra no saldo.' : ''}`)),
+      I('prazo.equipamento', `Os equipamentos e materiais chegam ao local em até <b>${nx(K.mat)} dias úteis</b>, e a CONTRATADA entrega a obra em até <b>${nx(K.mat + K.mont)} dias úteis</b>, os dois contados da emissão do comprovante de pagamento da 1ª parcela. O dia útil 1 é o primeiro dia útil depois desse comprovante. As etapas estão no Anexo I.`),
+      I('prazo.dias', `Dias úteis são de segunda a sexta-feira, exceto feriados. A montagem leva ${nx(K.mont)} dias úteis, e o dia 1 da montagem é o primeiro dia de trabalho da equipe no local: a viagem da equipe de Uberlândia até ${e(K.cidadeObra || 'o local da obra')} não entra nessa conta.`),
+      I('prazo.suspensao', 'Os prazos ficam suspensos pelo tempo que durarem exigência ou atraso da distribuidora, chuva forte que impeça o trabalho, falta de energia ou de acesso ao local, embargo, caso fortuito ou força maior, aditivo à espera de aprovação e atraso do CONTRATANTE em pagamento ou documento.'),
+      I('prazo.atraso', `Passado o prazo do {{i:prazo.equipamento}}, sem contar as suspensões, a CONTRATADA paga ao CONTRATANTE multa de ${px(multaCli)}, uma vez só, e juros de ${px(d.juros)} ao mês enquanto durar o atraso, sobre o valor que ele já pagou. Esse valor é abatido do saldo ou, sem saldo a pagar, pago em até ${nx(30)} dias da entrega da obra.`),
+      I('prazo.devolucao', `Se o atraso do {{i:prazo.atraso}} chegar a <b>${nx(90)} dias</b>, o CONTRATANTE pode encerrar este contrato e recebe de volta, em até ${nx(30)} dias, tudo o que pagou, corrigido pelo IPCA e sem desconto, com a multa e os juros devidos${K.fin ? ', e a parte paga pelo banco volta ao banco, se o financiamento exigir' : ''}. A CONTRATADA retira à sua custa os equipamentos e o material que levou ao local e recompõe a área.`),
     ]),
     C('contratada', 'Das obrigações da CONTRATADA', [
-      I('contratada.projeto', 'A CONTRATADA faz o projeto de engenharia, recolhe a ART e pede a conexão à distribuidora em nome do titular da ligação ({{i:contratante.demanda}}).'),
-      I('contratada.instalacao', 'A CONTRATADA fornece os equipamentos e faz a instalação com equipe especializada, seguindo as normas técnicas, e conserta à sua custa dano que a equipe dela causar no local.'),
-      I('contratada.homologacao', 'A CONTRATADA acompanha a homologação na distribuidora e entrega a estação funcionando, com orientação de uso ao CONTRATANTE.'),
-      I('opc.aceite', L(`A obra está entregue no aviso escrito da CONTRATADA de que a estação funciona. O CONTRATANTE tem ${nx(P.aceiteDias)} dias úteis para apontar por escrito defeito aparente, e defeito que impeça o funcionamento adia a entrega até o conserto. Sem apontamento, ou começada a venda de recargas, a obra está recebida, sem prejuízo da garantia da {{c:garantia}}${pf ? ' e dos prazos de reclamação do Código de Defesa do Consumidor' : ''}.`)),
+      I('contratada.instalacao', 'A CONTRATADA fornece os equipamentos novos, como descritos nas notas fiscais, leva todo o material até o local e faz a instalação com equipe especializada, seguindo as normas técnicas (NBR 5410 e NR-10) e as normas da Cemig. Ela conserta à sua custa dano que a equipe dela causar no local.'),
+      I('contratada.homologacao', `A CONTRATADA recolhe a ART de execução da montagem e acompanha na Cemig a vistoria e a ligação ${K.padrao ? 'do padrão de entrada novo' : 'da estação'}${K.parecer ? ', com base no parecer de acesso já emitido' : ''}.`),
+      I('contratada.testes', `Ao fim da montagem, a CONTRATADA ${K.fv ? 'testa o sistema fotovoltaico e ' : ''}faz o teste de recarga do carregador, orienta a equipe do CONTRATANTE sobre o uso e os cuidados do sistema e deixa a área limpa, sem o entulho da obra.`),
+      I('opc.aceite', `A obra está entregue no termo de entrega que a CONTRATADA apresenta com a estação funcionando. O CONTRATANTE tem ${nx(5)} dias úteis para assinar o termo ou apontar por escrito defeito aparente, e defeito que impeça o funcionamento adia a entrega até o conserto. Sem apontamento, ou começada a venda de recargas, a obra está recebida, sem prejuízo da garantia da {{c:garantia}}.`),
+      I('contratada.cemig', `Se, com a montagem concluída, só faltar ato da Cemig (vistoria, troca de medidor ou ligação), a montagem é registrada no termo de entrega e a obra está finalizada para o pagamento da ${K.idxFim ? K.idxFim + 'ª' : 'última'} parcela. Depois da ligação, a CONTRATADA faz o teste de recarga e a orientação, no local ou por chamada de vídeo com a equipe do CONTRATANTE, sem custo.`),
     ]),
     C('contratante', 'Das obrigações do CONTRATANTE', [
-      I('contratante.local', 'O CONTRATANTE entrega o local da instalação livre, com acesso para a equipe, os veículos e os equipamentos durante a obra e, depois dela, para a garantia e a manutenção.'),
-      I('contratante.docs', `O CONTRATANTE entrega, em até <b>${nx(d.prazoDocs)} ${d.unid}</b> da assinatura, os documentos do projeto e da conexão: prova da posse do imóvel ou autorização do dono, conta de energia, autorização do titular da unidade consumidora, se for outra pessoa, e dados cadastrais.`),
+      I('contratante.local', 'O CONTRATANTE entrega o local da instalação livre, com acesso para a equipe, os veículos e os equipamentos durante a obra e, depois dela, para a garantia e a manutenção. Ele fornece a energia elétrica e a água para a obra e informa, antes da abertura das valas, onde passam canos, cabos e tubulações enterrados.'),
+      I('contratante.docs', `O CONTRATANTE entrega, em até ${nx(3)} dias úteis do pedido, os documentos e autorizações que a Cemig ainda pedir, inclusive os do titular da unidade consumidora, se for outra pessoa.`),
       I('contratante.demanda', 'A ligação da estação fica em nome do CONTRATANTE ou de quem vai operá-la, que assina os pedidos à distribuidora e dá à CONTRATADA procuração específica para o trâmite. O CONTRATANTE contrata a demanda de energia compatível com a potência instalada e paga a energia consumida, inclusive nos testes.'),
-      I('opc.risco', L('Depois que os equipamentos chegam ao local, a guarda deles e o risco de furto, roubo, vandalismo, batida e temporal passam ao CONTRATANTE, salvo dano causado pela equipe da CONTRATADA. Cabe a ele fazer o seguro dos equipamentos.')),
+      I('opc.risco', 'Depois que os equipamentos chegam ao local, a guarda deles e o risco de furto, roubo, vandalismo, batida e temporal passam ao CONTRATANTE, salvo dano causado pela equipe da CONTRATADA. Cabe a ele fazer o seguro dos equipamentos e oferecer local coberto e seguro para guardar o material até a montagem.'),
       I('opc.reserva', parcDireto ? L(`Até o pagamento total do preço, os equipamentos continuam da CONTRATADA (reserva de domínio, arts. 521 a 528 do Código Civil), e o CONTRATANTE não os vende, não os dá em garantia e não os tira do local. Se uma parcela atrasar mais de ${nx(P.reservaAtraso)} dias, a CONTRATADA pode, depois de notificar o CONTRATANTE, cobrar todo o saldo ou retomar os equipamentos, na forma dos arts. 526 e 527 do Código Civil.`) : ''),
-      I('local.bens', 'Os equipamentos são bens móveis, podem ser retirados e não se incorporam ao imóvel.'),
-      // Dono do imóvel: dado, não caixinha. O select "O imóvel é do cliente?" e a ficha do formulário decidem (ctrDados.naoDono).
-      I('opc.anuencia', naoDono ? L('O CONTRATANTE não é o dono do imóvel e entrega, com os documentos da {{i:contratante.docs}}, o termo de anuência do proprietário, que autoriza a instalação, a obra e a ligação de energia. Se o proprietário não autorizar, vale a desistência da {{i:rescisao.desistencia}} ou da {{i:rescisao.execucao}}, conforme a fase. Ordem do proprietário para retirar a estação depois de instalada não muda o que o CONTRATANTE deve.') : ''),
-      I('contratante.proprietario', naoDono ? '' : 'O CONTRATANTE declara ser o dono do imóvel onde fica a estação.'),
+      I('local.bens', 'Os equipamentos são bens móveis, podem ser retirados e não se incorporam ao imóvel. O CONTRATANTE declara que tem a posse do local e, se o imóvel for de outra pessoa, a autorização do dono para a instalação, a obra e a ligação de energia.'),
+      I('opc.anuencia', naoDono ? L(exec ? 'O CONTRATANTE não é o dono do imóvel e entrega, com os documentos da {{i:contratante.docs}}, o termo de anuência do proprietário, que autoriza a instalação, a obra e a ligação de energia. Se o proprietário não autorizar, vale a desistência da {{i:rescisao.desistencia}}. Ordem do proprietário para retirar a estação depois de instalada não muda o que o CONTRATANTE deve.' : 'O CONTRATANTE não é o dono do imóvel e entrega, com os documentos da {{i:contratante.docs}}, o termo de anuência do proprietário, que autoriza a instalação, a obra e a ligação de energia. Se o proprietário não autorizar, vale a desistência da {{i:rescisao.desistencia}} ou da {{i:rescisao.execucao}}, conforme a fase. Ordem do proprietário para retirar a estação depois de instalada não muda o que o CONTRATANTE deve.') : ''),
+      I('contratante.proprietario', naoDono || exec ? '' : 'O CONTRATANTE declara ser o dono do imóvel onde fica a estação.'),
     ]),
     C('garantia', 'Da garantia', [
-      I('garantia.instalacao', `A CONTRATADA garante a instalação (projeto, montagem, infraestrutura elétrica e comissionamento) por <b>${nx(d.garantia)} meses</b>, contados da entrega da {{i:opc.aceite}}, e corrige à sua custa todo defeito de execução que aparecer nesse prazo. As garantias desta cláusula se somam às que a lei dá.`),
-      I('garantia.equipamentos', `${L('Os equipamentos têm a garantia do fabricante, no prazo e nas condições do certificado entregue ao CONTRATANTE, e não a da {{i:garantia.instalacao}}.')} Durante o prazo da {{i:garantia.instalacao}}, a CONTRATADA aciona o fabricante pelo CONTRATANTE, sem cobrar mão de obra.`),
-      I('garantia.exclusoes', L('Dano causado por uso fora do manual, vandalismo, raio, oscilação da rede, intervenção de quem a CONTRATADA não autorizou ou falta de manutenção é consertado por orçamento à parte.')),
+      I('garantia.instalacao', `A CONTRATADA garante a instalação (montagem, infraestrutura elétrica${K.carport ? ', carport' : ''} e comissionamento) por <b>${nx(d.garantia)} meses, contados da entrega do {{i:opc.aceite}}</b>, e corrige à sua custa todo defeito de execução que aparecer nesse prazo. As garantias desta cláusula se somam às que a lei dá.`),
+      I('garantia.equipamentos', `Os equipamentos (carregador${K.fv ? ', módulos e inversor' : ''}) têm a garantia do fabricante, no prazo e nas condições do certificado entregue ao CONTRATANTE, e não a do {{i:garantia.instalacao}}. Durante o prazo do {{i:garantia.instalacao}}, a CONTRATADA aciona o fabricante pelo CONTRATANTE, sem cobrar mão de obra.`),
+      I('garantia.exclusoes', 'Dano causado por uso fora do manual, vandalismo, raio, oscilação da rede, intervenção de quem a CONTRATADA não autorizou ou falta de manutenção é consertado por orçamento à parte.'),
+      I('garantia.acionamento', `O pedido de garantia é feito pelo WhatsApp ${CTR_CF_EMPRESA.telefone} ou pelo e-mail ${CTR_CF_EMPRESA.email}.`),
     ]),
     C('projecoes', 'Das projeções de resultado', [
-      I('projecoes.natureza', L('Estudos, simulações e outros materiais que estimem faturamento, lucro, retorno, payback ou volume de recargas são <b>projeções</b>, feitas com as premissas que eles mostram, e <b>não são promessa nem garantia de resultado</b>. O resultado depende de fatores que a CONTRATADA não controla, como o movimento de veículos, a tarifa de energia, a concorrência, as regras do setor e a operação da estação, que é do CONTRATANTE. Ele declara que não decidiu com base em promessa de rentabilidade, de prazo de retorno ou de renda.')),
+      I('projecoes.natureza', 'Estudos, simulações e outros materiais que estimem faturamento, lucro, retorno, payback ou volume de recargas são projeções, feitas com as premissas que eles mostram, e não são promessa nem garantia de resultado. O resultado depende de fatores que a CONTRATADA não controla, como o movimento de veículos, a tarifa de energia, a concorrência, as regras do setor e as decisões do CONTRATANTE sobre a estação, como o preço da recarga. Ele declara que não decidiu com base em promessa de rentabilidade, de prazo de retorno ou de renda.'),
       I('opc.limite', pj ? 'A responsabilidade da CONTRATADA por perdas e danos deste contrato fica limitada ao valor que ela recebeu, e nenhuma das partes responde por lucro cessante, perda de faturamento ou perda de uma chance, salvo dolo.' : ''),
     ]),
-    C('tributos', 'Dos tributos e da nota fiscal', [
-      I('tributos.inclusos', 'O preço já tem os tributos, e a CONTRATADA emite a nota fiscal na forma da lei. Em venda para outro estado, o diferencial de alíquota do ICMS (DIFAL) é do CONTRATANTE: ele o recolhe se for contribuinte do imposto e, se não for, a CONTRATADA recolhe e ele a reembolsa.'),
+    C('tributos', 'Dos tributos e das notas fiscais', [
+      I('tributos.inclusos', nf),
     ]),
-    temOperacao ? C('plataforma', 'Da plataforma de gestão', [
-      I('plataforma.entrega', `A CONTRATADA implanta e mantém a plataforma de gestão e cobrança da estação (protocolo OCPP), com cadastro do ponto, preço da recarga definido pelo CONTRATANTE, controle de acesso, meio de pagamento e relatórios de recargas e de faturamento. O faturamento da estação é repassado ao CONTRATANTE até o dia ${nx(P.dia)} do mês seguinte. A plataforma é um serviço e não torna a CONTRATADA sócia do CONTRATANTE nem responsável pelo resultado da estação.`),
-      I('plataforma.remuneracao', temRemun ? `Pela operação da plataforma, a CONTRATADA recebe <b>${px(pctSw)} do faturamento bruto</b> da estação, apurado por mês e descontado do repasse da {{i:plataforma.entrega}}.` : ''),
-      I('plataforma.continuado', `Os equipamentos e a obra são do CONTRATANTE${parcDireto ? ', depois da quitação da {{i:opc.reserva}},' : ''} e não dependem da plataforma. A plataforma é serviço continuado, que dura enquanto as partes quiserem, e qualquer delas pode encerrá-la com aviso de ${nx(d.prazoAviso)} dias${temRemun ? ', quando acaba a remuneração da {{i:plataforma.remuneracao}}' : ''}.`),
+    K.nexus ? C('plataforma', 'Do Software de Gestão Nexus', [
+      I('plataforma.entrega', 'O <b>Software de Gestão Nexus</b> faz a gestão e a cobrança da estação (protocolo OCPP) e cuida de toda a administração das recargas: cadastro do ponto, preço da recarga definido pelo CONTRATANTE, controle de acesso, meio de pagamento, cobrança e relatórios de recargas e de faturamento. O Software de Gestão Nexus é um serviço: nem ele nem a CONTRATADA se tornam sócios do CONTRATANTE ou responsáveis pelo resultado da estação.'),
+      I('plataforma.remuneracao', `O Software de Gestão Nexus recebe <b>${px(K.pct)} do faturamento bruto</b> da estação, apurado em cada período de repasse e descontado dele.`),
+      I('plataforma.repasse', 'O faturamento, já descontado o {{i:plataforma.remuneracao}}, é repassado ao CONTRATANTE na periodicidade que ele escolher: <b>semanal, quinzenal ou mensal</b>. A escolha é feita por escrito na entrega da obra e pode ser mudada a qualquer tempo, por aviso escrito, valendo a partir do período seguinte. Sem escolha, o repasse é mensal. O repasse é feito em até 5 (cinco) dias úteis do fim de cada período e cobre o que o Software de Gestão Nexus já recebeu: recarga paga no cartão entra no repasse quando o meio de pagamento libera o valor.'),
+      I('plataforma.continuado', 'Os equipamentos e a obra são do CONTRATANTE e não dependem do Software de Gestão Nexus. O Software de Gestão Nexus é serviço continuado, que dura enquanto as partes quiserem, e qualquer delas pode encerrá-lo com aviso de 90 (noventa) dias, quando acaba a remuneração do {{i:plataforma.remuneracao}}.'),
     ]) : null,
     C('rescisao', 'Da desistência e do encerramento', [
-      I('rescisao.arrependimento', pf ? `Se este contrato foi fechado fora do estabelecimento da CONTRATADA, como pela internet, por telefone ou em visita, o CONTRATANTE pode desistir dele em até ${nx(P.arrependimento)} dias da assinatura e recebe de volta, de imediato e corrigido, o que pagou nesse prazo (art. 49 do Código de Defesa do Consumidor). ${L(`Nesse caso, o prazo da {{i:prazo.equipamento}} só começa depois desses ${nx(P.arrependimento)} dias.`)}` : ''),
-      I('rescisao.desistencia', d.sinal > 0
+      I('rescisao.desistencia', exec ? 'A execução deste contrato já começou com a emissão das notas fiscais e a compra dos equipamentos. Se o CONTRATANTE desistir, paga os custos comprovados e os equipamentos comprados, que ficam com ele, descontado o que já pagou. Se o que ele pagou passar desse total, a diferença volta a ele em até 30 (trinta) dias.' : (
+d.sinal > 0
         ? L(`O sinal vale como arras penitenciais (art. 420 do Código Civil). ${pf ? 'Passado o prazo da {{i:rescisao.arrependimento}} e antes' : 'Antes'} do início da execução, se o CONTRATANTE desistir, perde o sinal, que paga o projeto e os documentos entregues a ele; se a CONTRATADA desistir, devolve o sinal em dobro, corrigido pelo IPCA. Nos dois casos, o mais que o CONTRATANTE tiver pago volta a ele em até ${nx(P.devolucaoDias)} dias, sem outra indenização.`)
-        : L(`${pf ? 'Passado o prazo da {{i:rescisao.arrependimento}} e antes' : 'Antes'} do início da execução, se o CONTRATANTE desistir, paga só os custos já feitos e comprovados, recebe o projeto e os documentos e tem de volta o mais que tiver pago, em até ${nx(P.devolucaoDias)} dias. A desistência da CONTRATADA, em qualquer fase, é descumprimento ({{i:rescisao.descumprimento}}).`)),
-      I('rescisao.execucao', L(`A execução começa com a compra dos equipamentos, avisada por escrito ao CONTRATANTE, ou com o começo da obra, o que vier primeiro. Depois disso, o CONTRATANTE que desistir paga os custos comprovados e os equipamentos comprados, que ficam com ele, descontado o que já pagou${d.sinal > 0 ? ', e a desistência da CONTRATADA é descumprimento ({{i:rescisao.descumprimento}})' : ''}.`)),
-      I('opc.distribuidora', L(`Se a distribuidora negar a conexão, ou se o CONTRATANTE não aprovar em até ${nx(P.aprovaAditivo)} dias o custo da {{i:escopo.lista}} ou o aditivo da {{i:opc.vistoria}}, qualquer das partes pode encerrar este contrato sem multa. O CONTRATANTE fica com o projeto e os documentos, ${d.sinal > 0 ? 'que o sinal paga' : 'e paga só os custos já feitos e comprovados de projeto, ART, taxas da distribuidora e obra no local'}, e recebe de volta o mais que tiver pago em até ${nx(P.devolucaoDias)} dias. Os equipamentos já comprados ficam com a CONTRATADA.`)),
-      I('rescisao.descumprimento', `Se uma parte descumprir este contrato e não corrigir em ${nx(d.prazoCorrigir)} dias da notificação, a outra pode encerrá-lo, e quem deu causa responde por perdas e danos.`),
+        : L(`${pf ? 'Passado o prazo da {{i:rescisao.arrependimento}} e antes' : 'Antes'} do início da execução, se o CONTRATANTE desistir, paga só os custos já feitos e comprovados, recebe o projeto e os documentos e tem de volta o mais que tiver pago, em até ${nx(P.devolucaoDias)} dias. A desistência da CONTRATADA, em qualquer fase, é descumprimento ({{i:rescisao.descumprimento}}).`)
+      )),
+      I('rescisao.execucao', exec ? '' : (L(`A execução começa com a compra dos equipamentos, avisada por escrito ao CONTRATANTE, ou com o começo da obra, o que vier primeiro. Depois disso, o CONTRATANTE que desistir paga os custos comprovados e os equipamentos comprados, que ficam com ele, descontado o que já pagou${d.sinal > 0 ? ', e a desistência da CONTRATADA é descumprimento ({{i:rescisao.descumprimento}})' : ''}.`))),
+      I('rescisao.descumprimento', `Se uma parte descumprir este contrato e não corrigir em ${nx(10)} dias da notificação, a outra pode encerrá-lo, e quem deu causa responde por perdas e danos.`),
+      I('rescisao.arrependimento', pf ? `Se este contrato foi fechado fora do estabelecimento da CONTRATADA, como pela internet, por telefone ou em visita, o CONTRATANTE pode desistir dele em até ${nx(7)} dias da assinatura e recebe de volta, de imediato e corrigido, o que pagou nesse prazo (art. 49 do Código de Defesa do Consumidor). <b>Nesse caso, o prazo da {{i:prazo.equipamento}} só começa depois desses ${nx(7)} dias.</b>` : ''),
     ]),
-    // Fiança (19/10/2026): só com avalista, logo antes das disposições gerais. Sem avalista, não existe.
+    // Fiança: só com avalista, logo antes das disposições gerais. Sem avalista, não existe.
     ctrClausulaFianca(d, C, I, 'CONTRATADA', 'CONTRATANTE'),
     C('gerais', 'Das disposições gerais', [
-      I('gerais.aditivo', 'Este contrato substitui os entendimentos anteriores sobre o mesmo assunto e só muda por aditivo assinado pelas partes. Os avisos valem quando enviados por escrito, inclusive por e-mail, aos contatos das partes no início deste contrato. Tolerar descumprimento não é novação nem renúncia ao direito.'),
-      I('opc.lgpd', temOperacao
-        ? 'A CONTRATADA trata os dados de recarga e de usuários da estação só para operar a plataforma, na forma da Lei nº 13.709/2018 (LGPD). O projeto, o software e a marca são da CONTRATADA, e o CONTRATANTE pode usar o projeto nesta estação.'
+      I('gerais.aditivo', `Este contrato substitui os entendimentos anteriores sobre o mesmo assunto${K.substitui ? ', inclusive ' + e(K.substitui) + ',' : ''} e só muda por aditivo assinado pelas partes.${K.ref ? ' O contrato nº ' + e(K.ref) + ' continua valendo em separado.' : ''} Os avisos valem quando enviados por escrito, inclusive por e-mail ou WhatsApp, aos contatos das partes no início deste contrato. Tolerar descumprimento não é novação nem renúncia ao direito.`),
+      I('opc.lgpd', K.nexus
+        ? 'Os dados pessoais trocados entre as partes e os dados de recarga e de usuários da estação são usados só para este contrato e para operar o Software de Gestão Nexus, na forma da Lei nº 13.709/2018 (LGPD). O projeto e a marca NEXUS são da CONTRATADA, o Software de Gestão Nexus pertence à empresa que o fornece, e o CONTRATANTE pode usar o projeto nesta estação.'
         : 'Os dados pessoais trocados entre as partes são usados só para este contrato, na forma da Lei nº 13.709/2018 (LGPD). O projeto de engenharia é da CONTRATADA, e o CONTRATANTE pode usá-lo nesta estação.'),
+      I('gerais.imagem', `O CONTRATANTE autoriza a CONTRATADA a fotografar e filmar a obra e a estação pronta e a usar esse material na divulgação da marca Irmãos na Obra, sem mostrar documentos, dados de ${K.estab === 'hotel' ? 'hóspedes' : 'clientes'} ou pessoas que não autorizarem. Ele pode retirar essa autorização por escrito a qualquer momento.`),
       I('opc.eletronica', 'As partes aceitam a assinatura eletrônica deste contrato, por meio que comprove autoria e integridade, com o mesmo efeito da assinatura à mão (MP nº 2.200-2/2001, art. 10, § 2º). Assinado em plataforma de assinatura eletrônica, ele dispensa testemunhas para ser cobrado diretamente (CPC, art. 784, § 4º).'),
-      ...d.extras.map((x, i) => I('extra.' + (i + 1), e(x))),
+      ...(d.extras || []).map((x, i) => I('extra.' + (i + 1), e(x))),
     ]),
     C('foro', 'Do foro', [
       I('foro.comarca', pf
         ? `Fica eleito o foro da comarca de <b>${vazio(d.foro)}</b>, ressalvado ao CONTRATANTE o foro do seu domicílio.`
         : `Fica eleito o foro da comarca de <b>${vazio(d.foro)}</b>, com renúncia a qualquer outro.`),
     ]),
-  ].filter(Boolean);
+  ].filter(Boolean).map(c => Object.assign(c, { itemRot: 'item' }));
 }
+
+// Os dados do contrato CF montados a partir de uma venda da jornada do eletroposto (obra.venda), SEM ler a tela do assistente.
+// o = { venda, numero, data (YYYY-MM-DD ou Date), cidade (de emissão), cronograma (obra.cronograma) }. `venda.notas`, `contratante.cpf_representante`
+// `venda.tipo_estabelecimento`, `contratante.representante_cpf` e `representante_rg` são opcionais: faltando, a frase fica sem eles.
+function ctrDadosCf(o) {
+  const v = o.venda || {}, c = v.contratante || {}, es = v.escopo || {}, val = v.valores || {};
+  const reais = x => (Number(x) || 0) / 100;
+  const data = o.data instanceof Date ? o.data : new Date(String(o.data || '').slice(0, 10) + 'T00:00:00');
+  const total = reais(val.total_centavos);
+  const nt = v.notas ? { nfe: v.notas.nfe_numero, serie: v.notas.nfe_serie, nfse: v.notas.nfse_numero, data: v.notas.data } : null;
+  const cron = o.cronograma || null;
+  const nexusAtivo = !!(es.nexus && es.nexus.ativo);
+  const parcelas = (v.parcelas || []).map(p => {
+    const g = CTR_CF_GATILHOS[p.gatilho] || { cond: '', sub: '', venc: '' };
+    return { pct: p.pct, valor: reais(p.valor_centavos), gatilho: p.gatilho, cond: g.cond, sub: g.sub, venc: p.gatilho === 'emissao_nf' && nt && nt.data ? ctrCfDataBR(nt.data) : g.venc };
+  });
+  const cf = {
+    rep: { cargo: c.cargo || '', cpf: c.representante_cpf || '', rg: c.representante_rg || '' },
+    co: v.co_contratante || null,
+    esc: {
+      carregador: { modelo: es.carregador_modelo || '', kw: es.carregador_kw, qtd: es.carregador_qtd || 1 },
+      fvKwp: es.fv_kwp, fvModulos: es.fv_modulos, carportModulos: es.carport_modulos, padraoA: es.padrao_a, trafo: !!es.trafo,
+      nexus: { ativo: nexusAtivo, pct: es.nexus && es.nexus.pct },
+    },
+    localObra: v.local_obra || '', antecedentes: v.antecedentes || '', substitui: v.substitui || '',
+    notas: nt ? { nfe: nt.nfe, nfse: nt.nfse, serie: nt.serie, data: nt.data, equip: reais(val.equipamento_centavos), mao: reais(val.mao_obra_centavos) }
+      : (val.equipamento_centavos && val.mao_obra_centavos ? { equip: reais(val.equipamento_centavos), mao: reais(val.mao_obra_centavos) } : null),
+    parcelas, fin: !!(v.financiamento && v.financiamento.banco),
+    prazos: v.prazos ? { material: v.prazos.material_du, montagem: v.prazos.montagem_du } : { material: 15, montagem: 10 },
+    cron, cidadeObra: v.cidade || '', estab: v.tipo_estabelecimento || '', exec: true,
+  };
+  const foro = [v.cidade, v.uf].filter(Boolean).join('/');
+  const d = {
+    tipo: 'completo', cf, soc: null, socP: null, obP: null, arr: null, arrCli: false, ced: null, aval: null, nomes: ctrNomes('completo'), ta: null, ti: null, interv: null, eqv: null, eqAtraso: 30,
+    qualif: '', num: o.numero || '', data, cliente: c.razao_social || '', cidade: o.cidade || 'Uberlândia', equip: '', equipTxt: '',
+    contratante: c.razao_social || '', contratanteDoc: c.cnpj || '', contratanteEnd: c.sede || '', ie: c.ie || '', rep: c.representante || '', repDoc: c.representante_cpf || '',
+    qtd: es.carregador_qtd || 1, plugs: 1, doc: '', end: '', cep: '', tel: c.telefone || '', email: c.email || '', local: v.local_obra || '', empresa: {},
+    total, sinal: 0, saldo: total, depReserva: 0, sinalDestino: '', sinalDoTermo: false, origemRef: '', socDados: '', socRef: '', vistoria: null, sinalDoRecibo: false,
+    pagLinhas: [], pagSoma: 0, pagObs: '', pagDados: '', temFin: cf.fin, temAcr: false, unid: 'dias úteis', marco: 'assinatura',
+    prazoProjeto: 30, prazoObra: 60, prazoEquip: 25, prazoDocs: 5, prazoCredito: 30, prazoCorrigir: 10, prazoAviso: 30, garantia: 24, multa: 2, juros: 1, foro,
+    extras: [], testemunhas: false, opc: { eletronica: true }, socNaoDono: false, naoDono: false, fora: [], software: nexusAtivo, softwarePct: String((es.nexus && es.nexus.pct) || 10), mostraPct: true,
+    vendedor: { nome: '', contato: '' },
+  };
+  d.incluso = ctrCfIncluso(ctrCfNorm(d));
+  return d;
+}
+// O mesmo `cf`, lido dos campos do assistente de contrato (tela de Contratos, tipo Completo). Pagamento: as formas que o assistente já tem viram as
+// parcelas do item 3.2 (o sinal já pago entra como a 1ª linha); sem forma montada, vale o padrão 70/15/15 pelos marcos do modelo.
+function ctrCfDoForm(d) {
+  const v = id => orcVal(id), n = id => orcNum(orcVal(id)) || 0;
+  const nt = { nfe: v('ctr-cf-nfe'), nfse: v('ctr-cf-nfse'), serie: v('ctr-cf-nfserie'), data: v('ctr-cf-nfdata'), equip: n('ctr-cf-nfeval'), mao: n('ctr-cf-nfseval') };
+  const temNotas = !!(nt.nfe || nt.nfse || nt.data || nt.equip > 0 || nt.mao > 0);
+  const pct = x => (d.total > 0 ? Math.round(x / d.total * 10000) / 100 : 0);
+  let parcelas = [];
+  if (d.sinal > 0) parcelas.push({ pct: pct(d.sinal), valor: d.sinal, cond: 'Sinal já pago', sub: '', venc: 'Já pago' });
+  d.pagLinhas.forEach(l => parcelas.push({ pct: pct(l.conta.valor), valor: l.conta.valor, cond: [l.forma, l.obs].filter(Boolean).join(' · '), sub: l.cond ? orcEsc(l.cond) : '', venc: l.quando || '' }));
+  if (!parcelas.length && d.total > 0) {
+    const p1 = Math.round(d.total * 70) / 100, p2 = Math.round(d.total * 15) / 100;
+    parcelas = [['emissao_nf', 70, p1], ['entrega_material', 15, p2], ['fim_obra', 15, Math.round((d.total - p1 - p2) * 100) / 100]].map(([g, p, val]) => {
+      const x = CTR_CF_GATILHOS[g];
+      return { pct: p, valor: val, gatilho: g, cond: x.cond, sub: x.sub, venc: g === 'emissao_nf' && nt.data ? ctrCfDataBR(nt.data) : x.venc };
+    });
+  }
+  return {
+    rep: { cargo: v('ctr-cf-repcargo'), cpf: d.repDoc, rg: v('ctr-cf-reprg') }, co: null,
+    esc: {
+      carregador: { modelo: d.equipTxt, qtd: d.qtd },
+      fvKwp: v('ctr-cf-fv'), fvModulos: v('ctr-cf-fvmod'), carportModulos: v('ctr-cf-carport'), padraoA: v('ctr-cf-padrao'), trafo: v('ctr-cf-trafo') === 'sim',
+      nexus: { ativo: !!d.software, pct: ctrPctLe(d.softwarePct) },
+    },
+    localObra: d.local, antecedentes: v('ctr-cf-antec'), substitui: v('ctr-cf-subst'),
+    notas: temNotas ? nt : null, parcelas, fin: !!v('ctr-cf-banco') || !!d.temFin,
+    prazos: { material: ctrInt('ctr-cf-pmat', 15), montagem: ctrInt('ctr-cf-pmont', 10) },
+    cron: null, estab: v('ctr-cf-estab'), exec: temNotas,
+  };
+}
+// O número do contrato CF vem do SERVIDOR (uma sequência por tipo e ano, que não se repete entre aparelhos; dono, 13/12/2026: "cria uma sequência").
+// Com `chave` de jornada que já tem número, a API devolve o mesmo. Sem rede, devolve '' e quem chama usa o número local, com aviso.
+async function ctrCfPedirNumero(chave) {
+  const corpo = { prefixo: 'CF', inicial: (epIniciais(orcVal('el-autor')) || 'T').charAt(0), ano: new Date().getFullYear() };
+  if (chave) corpo.chave = String(chave);
+  try {
+    const r = await vdcFetch('/gerador/contratos/numero', 'POST', corpo, 15000);
+    if (r && r.status === 200 && r.json && r.json.ok && r.json.numero) return String(r.json.numero);
+  } catch (err) {}
+  return '';
+}
+// Fluxo manual (tela de Contratos, tipo Completo): pede o número ao gerar. Número digitado à mão ou já pedido para este papel não muda.
+async function ctrCfNumeroManual() {
+  const el = document.getElementById('ctr-num');
+  if (!el) return;
+  if (!el.value) delete el.dataset.srv;
+  if (el.dataset.tocado === '1' || el.dataset.srv === '1') return;
+  if (el.value && el.dataset.auto !== '1') return;
+  const num = await ctrCfPedirNumero(null);
+  if (num) { el.value = num; delete el.dataset.auto; el.dataset.srv = '1'; return; }
+  if (!el.value) { el.value = epProxNum('CF'); el.dataset.auto = '1'; }
+  alert('Número provisório (' + el.value + '): não consegui o número do servidor agora. Confira se ele não repete outro contrato antes de enviar ao cliente.');
+}
+// O botão "Gerar contrato" da tela Obra (jornada do eletroposto, jornada-ep.js): número do servidor, dados da venda e a MESMA prévia editável do assistente.
+// Gravar a versão no card (contratos-versoes) é o que a saída da prévia já faz (epPrevSaida): o card vai no snapshot, ligado a obra.card_id.
+window.epContratoDaJornada = async function epContratoDaJornada(obra) {
+  if (!obra || !obra.venda || !obra.venda.contratante || !obra.venda.contratante.razao_social) { showToast('Esta obra ainda não tem os dados do contratante.'); return; }
+  if (!((obra.venda.valores || {}).total_centavos > 0)) { showToast('Esta obra ainda não tem o valor total.'); return; }
+  let numero = await ctrCfPedirNumero(obra.chave);
+  if (!numero) {
+    numero = obra.numero_contrato || epProxNum('CF');
+    alert('Número provisório (' + numero + '): não consegui o número do servidor agora. Confira antes de enviar ao cliente.');
+  }
+  const h = new Date(), hojeISO = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
+  const d = ctrDadosCf({ venda: obra.venda, numero, data: hojeISO, cidade: 'Uberlândia', cronograma: obra.cronograma || null });
+  const limpa = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '');
+  const snap = orcSnapTake();
+  if (obra.card_id) snap.ctrCard = { linha: 'eletroposto', codigo: String(obra.card_id), nome: d.contratante };
+  epPreview({
+    html: ctrHTML(d),
+    arquivo: ['Contrato', limpa(d.contratante) || 'Cliente', 'N' + limpa(numero)].join('_'),
+    titulo: 'Contrato · ' + d.contratante,
+    opts: null,
+    hist: { id: epId(), tipo: 'Contrato', rotulo: 'Contrato', modelo: 'completo', num: numero, cliente: d.contratante, valor: d.total, data: new Date().toLocaleDateString('pt-BR'), snap },
+  });
+};
 
 // O contrato de cada modelo. Mesma forma do ctrModeloObra: cláusulas com chave
 // estável, itens com chave, referência cruzada por marcador, travado = número de
@@ -26310,12 +26685,14 @@ function ctrNumerar(modelo) {
       if (!p || (t === 'i' && !p.m)) quebradas.push(k);
     }
   }));
+  // O contrato CF (modelo CF-T-004) chama o item de "item 4.1", não de "Cláusula 4.1": o rótulo vem da própria cláusula (itemRot).
+  const rotItem = modelo.some(c => c.itemRot) ? modelo.find(c => c.itemRot).itemRot : 'Cláusula';
   const resolver = html => String(html).replace(RE_MARCA, (_, t, k) => {
     const p = pos[k];
     if (!p || (t === 'i' && !p.m)) return '<span class="ep-rec-vazio"></span>';
     if (t === 'n') return `${p.n}ª`;
     if (t === 'c') return `Cláusula ${p.n}ª`;
-    return `Cláusula ${p.n}.${p.m}`;
+    return `${rotItem} ${p.n}.${p.m}`;
   });
   return { pos, resolver, quebradas };
 }
@@ -26488,6 +26865,7 @@ function ctrCabecalho(d) {
       rodape: (d.tipo === 'cotas' ? 'Sociedade em cotas' : 'Sociedade ' + socRotulo(d.soc.cota)) + ' · Eletroposto',
       curto: 'Contrato de sociedade (' + rot + ')' };
   }
+  if (d.cf) return Object.assign(ctrCfTitulo(ctrCfNorm(d)), { rodape: 'Contrato de Fornecimento e Instalação · Eletroposto', curto: 'Contrato de fornecimento e instalação' });
   return {
     titulo: 'Contrato de Fornecimento e Instalação<br>de Estação de Recarga de Veículos Elétricos',
     sub: `Fornecimento e instalação${d.software ? ', plataforma de gestão' : ''}`,
@@ -26559,7 +26937,7 @@ function ctrQuadros(d) {
   return {
     // Sociedade: lista em 2 colunas e, sem item na lista, sem caixa (o texto do capital não manda olhar "abaixo").
     escopo: ctrEhSoc(d.tipo) && !(d.incluso || []).some(x => String(x).trim()) ? '' : `<div class="ep-ctr-esc${(ctrEhSoc(d.tipo) || d.tipo === 'completo') ? ' duas' : ''}">
-        <div><h4>Incluído</h4><ul>${(d.incluso || []).map(i => `<li>${e(d.tipo === 'completo' && /^software de gest[aã]o$/i.test(String(i).trim()) ? 'Implantação e configuração da plataforma de gestão (a operação é remunerada na forma da cláusula da plataforma)' : i)}</li>`).join('') || '<li><span class="ep-rec-vazio"></span></li>'}</ul></div>
+        <div><h4>Incluído</h4><ul>${(d.incluso || []).map(i => `<li>${d.cf && /^software de gest[aã]o$/i.test(String(i).trim()) ? 'Software de Gestão Nexus, com a cobrança das recargas ({{c:plataforma}})' : e(d.tipo === 'completo' && /^software de gest[aã]o$/i.test(String(i).trim()) ? 'Implantação e configuração da plataforma de gestão (a operação é remunerada na forma da cláusula da plataforma)' : i)}</li>`).join('') || '<li><span class="ep-rec-vazio"></span></li>'}</ul></div>
       </div>`,
     pagamento: !d.pagLinhas.length ? '' : `<table class="ep-ctr-pag">
       <thead><tr><th>Forma</th><th class="n">Valor</th><th>Condição</th><th>Vencimento</th></tr></thead>
@@ -26567,6 +26945,8 @@ function ctrQuadros(d) {
       <tfoot><tr><td>Total</td><td class="n">${money(d.pagSoma)}</td><td colspan="2"></td></tr></tfoot>
     </table>`,
     cotas: d.soc ? ctrQuadroCotas(d) : '',
+    cfpag: d.cf ? ctrCfQuadroParcelas(d) : '',
+    cfbanco: d.cf ? ctrCfQuadroBanco() : '',
     itens: d.eqv ? ctrQuadroEquip(d) : '',
     faixas: d.arr && d.arr.modo === 'fixo' ? ctrQuadroFaixas(d.arr) : '',
   };
@@ -26597,21 +26977,23 @@ function ctrBlocosDoc(d, opts) {
   const blocosClausulas = [];
   modelo.forEach((c, ci) => {
     const n = ci + 1;
-    const itens = c.itens.map((it, ii) => `<p class="ep-ctr-li">${n}.${ii + 1} ${resolver(it.html)}</p>${it.bloco ? (quadros[it.bloco] || '') : ''}`);
+    const itens = c.itens.map((it, ii) => `<p class="ep-ctr-li">${n}.${ii + 1} ${resolver(it.html)}</p>${it.bloco ? (d.cf ? resolver(quadros[it.bloco] || '') : (quadros[it.bloco] || '')) : ''}`);
     const tit = `<div class="ep-ctr-cl">Cláusula ${n}ª. ${e(c.titulo)}</div>`;
     blocosClausulas.push(tit + itens[0], ...itens.slice(1));
   });
 
+  const identTxt = `${d.num ? (cab.numRot || 'Contrato') + ' nº <b>' + e(d.num) + '</b> · ' : ''}${e(dataTxt)}${d.cidade ? ' · ' + e(d.cidade) : ''}`;
   const blocos = [
-    `<div class="ep-ctr-topo">
+    `${d.cf ? ctrCfTopo(identTxt) : `<div class="ep-ctr-topo">
         ${d.arrCli ? '' : '<div class="ep-brand"><img class="ep-brand-img" src="/gerador/nexus-logo-papel.png" alt="NEXUS Eletroposto"></div>'}
-        <div class="ep-ctr-ident">${d.num ? (cab.numRot || 'Contrato') + ' nº <b>' + e(d.num) + '</b> · ' : ''}${e(dataTxt)}${d.cidade ? ' · ' + e(d.cidade) : ''}</div>
-      </div>
+        <div class="ep-ctr-ident">${identTxt}</div>
+      </div>`}
       <div class="ep-ctr-tit">${cab.titulo}</div>
       <div class="ep-ctr-sub">${cab.sub}</div>`,
+    // Contrato CF: a CONTRATADA é fixa (AIOROS LTDA) e a parte do cliente sai do modelo CF-T-004.
     // Cessionário = o cliente: o 1º parágrafo é o do CEDENTE de fora, e a NEXUS não é parte (só redige).
-    (d.arrCli && d.ced) ? ctrPreambuloCedente(d, vazio) : `<p class="ep-ctr-p"><b>${N.nossa}:</b> ${epParteQualif(d.empresa, vazio)}${endEmp ? ', com sede em ' + e(endEmp) : ''}${d.empresa.tel ? ', telefone ' + e(epFoneBR(d.empresa.tel)) : ''}${d.empresa.email ? ', e-mail ' + e(d.empresa.email) : ''}${d.empresa.socio ? `, representada por <b>${e(d.empresa.socio)}</b>${d.empresa.socioCpf ? ', CPF nº ' + e(d.empresa.socioCpf) : ''}` : ', representada na forma do seu contrato social'}.</p>`,
-    `<p class="ep-ctr-p"><b>${N.deles}:</b> ${vazio(d.contratante)}${d.qualif ? ', ' + e(d.qualif) : ''}, inscrito(a) no CPF/CNPJ sob o nº ${vazio(d.contratanteDoc)}${d.ie ? ', inscrição estadual nº ' + e(d.ie) : ''}${endCli ? ', com endereço em ' + e(endCli) : ''}${d.tel ? ', telefone ' + e(epFoneBR(d.tel)) : ''}${d.email ? ', e-mail ' + e(d.email) : ''}${d.rep ? `, representado(a) por <b>${e(d.rep)}</b>${d.repDoc ? ', CPF nº ' + e(d.repDoc) : ''}` : ''}.</p>`,
+    d.cf ? `<p class="ep-ctr-p">${CTR_CF_CONTRATADA}</p>` : (d.arrCli && d.ced) ? ctrPreambuloCedente(d, vazio) : `<p class="ep-ctr-p"><b>${N.nossa}:</b> ${epParteQualif(d.empresa, vazio)}${endEmp ? ', com sede em ' + e(endEmp) : ''}${d.empresa.tel ? ', telefone ' + e(epFoneBR(d.empresa.tel)) : ''}${d.empresa.email ? ', e-mail ' + e(d.empresa.email) : ''}${d.empresa.socio ? `, representada por <b>${e(d.empresa.socio)}</b>${d.empresa.socioCpf ? ', CPF nº ' + e(d.empresa.socioCpf) : ''}` : ', representada na forma do seu contrato social'}.</p>`,
+    d.cf ? ctrCfContratante(d, ctrCfNorm(d), vazio) : `<p class="ep-ctr-p"><b>${N.deles}:</b> ${vazio(d.contratante)}${d.qualif ? ', ' + e(d.qualif) : ''}, inscrito(a) no CPF/CNPJ sob o nº ${vazio(d.contratanteDoc)}${d.ie ? ', inscrição estadual nº ' + e(d.ie) : ''}${endCli ? ', com endereço em ' + e(endCli) : ''}${d.tel ? ', telefone ' + e(epFoneBR(d.tel)) : ''}${d.email ? ', e-mail ' + e(d.email) : ''}${d.rep ? `, representado(a) por <b>${e(d.rep)}</b>${d.repDoc ? ', CPF nº ' + e(d.repDoc) : ''}` : ''}.</p>`,
     iv ? `<p class="ep-ctr-p"><b>INTERVENIENTE ANUENTE:</b> ${e(iv.nome)}, inscrito(a) no CPF/CNPJ sob o nº ${vazio(iv.doc)}${iv.end ? ', com endereço em ' + e(iv.end) : ''}${iv.rep ? `, representado(a) por <b>${e(iv.rep)}</b>${iv.repDoc ? ', CPF nº ' + e(iv.repDoc) : ''}` : ''}, na qualidade de ${e(iv.qualidade)}, que assina este instrumento para anuir à cessão e às obras.</p>` : '',
     // Avalista (fiador): só no Completo e na Compra e venda, com a caixa ligada. Sem ele, nada entra aqui.
     ...(d.aval ? [ctrPreambuloAvalista(d, N, resolver)] : []),
@@ -26660,10 +27042,11 @@ function ctrClausulaFianca(d, C, I, cred, dev) {
 function ctrFecho(d, iv, rotNossa, rotDeles) {
   const e = orcEsc;
   const vazio = v => v ? e(v) : '<span class="ep-rec-vazio"></span>';
-  const dataTxt = d.data.toLocaleDateString('pt-BR');
+  // Contrato CF: a data por extenso ("10 de dezembro de 2026"), como no modelo.
+  const dataTxt = d.cf ? d.data.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) : d.data.toLocaleDateString('pt-BR');
   const av = d.aval || null;
   // Cedente de fora no lugar da NEXUS: a assinatura da esquerda é dele.
-  const assinNossa = d.arrCli && d.ced
+  const assinNossa = d.cf ? `<b>${CTR_CF_EMPRESA.razao}</b><span>CNPJ ${CTR_CF_EMPRESA.cnpj}</span>${rotNossa}` : d.arrCli && d.ced
     ? `<b>${vazio(d.ced.nome)}</b>${d.ced.doc ? `<span>CPF/CNPJ ${e(d.ced.doc)}</span>` : ''}${d.ced.rep ? e(d.ced.rep) + '<br>' : ''}${rotNossa}`
     : `<b>${vazio(d.empresa.razao || d.empresa.nome)}</b>${d.empresa.cnpj ? `<span>CNPJ ${e(d.empresa.cnpj)}</span>` : ''}${rotNossa}`;
   // Três assinantes (interveniente ou fiador sem cônjuge) ficam na mesma linha, em três colunas. Com dois, nada muda.
@@ -26674,7 +27057,7 @@ function ctrFecho(d, iv, rotNossa, rotDeles) {
       <p class="ep-ctr-p" style="margin-top:14px">E por estarem de acordo, as partes assinam este contrato em ${['duas', 'três', 'quatro', 'cinco'][(iv ? 1 : 0) + (av ? 1 : 0) + (av && av.conjNome ? 1 : 0)]} vias de igual teor${d.opc && d.opc.eletronica ? ' ou, eletronicamente, em via única' : ''}${d.testemunhas ? ', na presença das testemunhas abaixo' : ''}${d.cidade ? `, em ${e(d.cidade)}` : ''}, ${e(dataTxt)}.</p>
       <div class="ep-ctr-assin${tres ? ' tres' : ''}">
         <div class="a">${assinNossa}</div>
-        <div class="a"><b>${vazio(d.contratante)}</b>${d.contratanteDoc ? `<span>CPF/CNPJ ${e(d.contratanteDoc)}</span>` : ''}${d.rep ? e(d.rep) + '<br>' : ''}${rotDeles}</div>${tres ? `
+        <div class="a"><b>${vazio(d.contratante)}</b>${d.cf ? `<span>${d.contratanteDoc ? (String(d.contratanteDoc).replace(/\D/g, '').length === 11 ? 'CPF ' : 'CNPJ ') + e(d.contratanteDoc) : ''}${d.rep ? ' · ' + e(d.rep) : ''}</span>` : `${d.contratanteDoc ? `<span>CPF/CNPJ ${e(d.contratanteDoc)}</span>` : ''}${d.rep ? e(d.rep) + '<br>' : ''}`}${rotDeles}</div>${tres ? `
         <div class="a">${iv ? aIv : aFi}</div>` : ''}
       </div>${iv && !tres ? `
       <div class="ep-ctr-assin" style="justify-content:center">
@@ -26700,6 +27083,8 @@ function ctrFecho(d, iv, rotNossa, rotDeles) {
 function ctrAnexos(d) {
   const op = id => !!(d.opc && d.opc[id]);
   const out = [];
+  // Contrato CF: o Anexo I (cronograma de montagem) vem junto, em folha nova.
+  if (d.cf && d.tipo === 'completo') out.push(ctrCfAnexo(d));
   if (d.tipo === 'termo_arr' && d.ta.nivel === 'promessa') {
     // A minuta é o contrato de arrendamento com os MESMOS campos, sem número e
     // sem assinatura. O dossiê aqui é anexo do termo, não da minuta.
@@ -26749,7 +27134,7 @@ function ctrRodapeHTML(d, n, tot) {
   const quem = d.contratante;   // apagou a parte? o rodapé fica sem nome. Apagar é apagar.
   const cab = ctrCabecalho(d);
   const nRub = 2 + (d.interv && d.interv.nome ? 1 : 0) + (d.aval ? 1 : 0) + (d.aval && d.aval.conjNome ? 1 : 0);
-  return `<div class="ep-pagefoot"><span class="ep-foot-esq">${d.arrCli ? '' : EP_FOOT_LOGO}<span>${cab.rodape}${quem ? ' · ' + e(quem) : ''}</span></span>${tot > 1 ? `<span class="ep-rubr">Rubricas ${'<i></i>'.repeat(nRub)}</span>` : ''}<span>Página ${n} de ${tot}</span></div>`;
+  return `<div class="ep-pagefoot"><span class="ep-foot-esq">${d.arrCli || d.cf ? '' : EP_FOOT_LOGO}<span>${cab.rodape}${quem ? ' · ' + e(quem) : ''}</span></span>${tot > 1 ? `<span class="ep-rubr">Rubricas ${'<i></i>'.repeat(nRub)}</span>` : ''}<span>Página ${n} de ${tot}</span></div>`;
 }
 
 // ─── A tela do assistente ────────────────────────────────────────────────────
@@ -28302,6 +28687,8 @@ async function ctrImprimir() {
   { const gm = ctrAgGateMotivo(); if (gm) { alert(gm); return; } }
   // Híbrido (19/10/2026): caminho próprio, com o plano da IA. Os outros modelos seguem abaixo, sem mudança.
   if (ctrEhHibrido()) return ctrImprimirHibrido();
+  // Contrato CF: o número vem do servidor (sem repetir entre aparelhos). Sem rede, fica o provisório do aparelho, com aviso.
+  if (ctrTipo() === 'completo') await ctrCfNumeroManual();
   // As fotos do dossiê vêm do aparelho antes de montar o papel.
   if (ctrDos.id) await ctrDosCarregar();
   const d = ctrDados();

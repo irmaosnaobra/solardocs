@@ -1,0 +1,64 @@
+{
+  "card": 740,
+  "venda": {
+    "contratante": {
+      "razao_social": "JEQUITIARA HOTEL E SERVIÇOS LTDA",
+      "cnpj": "09.688.744/0001-15",
+      "ie": "0010774960078",
+      "sede": "Av. Rio Bahia, 444, Amândio Ventura, Itaobim/MG, CEP 39.625-000",
+      "telefone": "(33) 3734-1401",
+      "email": "bruno@jequitiarahotel.com.br",
+      "representante": "Bruno Martins Lages",
+      "cargo": "sócio administrador"
+    },
+    "local_obra": "Av. Rio Bahia, 430, Itaobim/MG, CEP 39.625-000",
+    "cidade": "Itaobim",
+    "uf": "MG",
+    "escopo": {
+      "carregador_modelo": "Carregador DC 80 kW",
+      "carregador_kw": 80,
+      "carregador_qtd": 1,
+      "fv_kwp": 9.3,
+      "carport_modulos": 15,
+      "padrao_a": 200,
+      "trafo": true,
+      "nexus": {
+        "ativo": true,
+        "pct": 10,
+        "repasse": null
+      }
+    },
+    "valores": {
+      "total_centavos": 18629500,
+      "equipamento_centavos": 15835075,
+      "mao_obra_centavos": 2794425
+    },
+    "parcelas": [
+      {
+        "pct": 70,
+        "valor_centavos": 13040650,
+        "gatilho": "emissao_nf"
+      },
+      {
+        "pct": 15,
+        "valor_centavos": 2794425,
+        "gatilho": "entrega_material"
+      },
+      {
+        "pct": 15,
+        "valor_centavos": 2794425,
+        "gatilho": "fim_obra"
+      }
+    ],
+    "financiamento": {
+      "banco": "a confirmar (aprovado em outro banco, não o Banco do Nordeste)"
+    },
+    "prazos": {
+      "material_du": 15,
+      "montagem_du": 10
+    },
+    "antecedentes": "Contrato 0001-H (projeto elétrico e homologação Cemig, R$ 7.700, à parte); parecer de acesso emitido e padrão de 200 A liberado, conforme cláusula 1.3 do CF-T-004.",
+    "substitui": "Minuta nº 0001 de 13/08/2026 (nunca assinada)",
+    "proposta_id": null
+  }
+}
