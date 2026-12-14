@@ -347,7 +347,7 @@ describe('módulo puro', () => {
       'documento_titular', 'comprovante_endereco_comprador', 'documento_cedente', 'comprovante_endereco_cedente', 'documento_avalista',
       'comprovante_endereco_avalista', 'documento_outra_pessoa', 'documento_imovel', 'conta_luz', 'conta_luz_geradora', 'conta_luz_beneficiaria',
       'foto_local', 'padrao', 'quadro_eletrico', 'contrato_assinado', 'procuracao', 'anuencia', 'vistoria', 'art', 'projeto', 'parecer_acesso',
-      'instalacao', 'nfe', 'nfse', 'comprovante_parcela1', 'pedido_compra', 'fotos_material', 'teste_recarga', 'termo_entrega', 'outros']);   // os 7 do meio são da jornada do eletroposto (13/12/2026)
+      'instalacao', 'nfe', 'nfse', 'comprovante_parcela1', 'pedido_compra', 'fotos_material', 'teste_recarga', 'termo_entrega', 'outros', 'a_conferir']);   // a_conferir: fila do Anexador (14/12/2026); os 7 do meio são da jornada do eletroposto (13/12/2026)
   });
 });
 
@@ -1233,9 +1233,18 @@ describe('envio de anexo pela jornada do eletroposto (13/12/2026: qualquer pesso
     h.linhas.set(chaveJornadaEp('101'), { ...l, value: { ...(l.value as object), sig: '0'.repeat(64) } });
     expect((await post(urlEnvio, corpoEnvio, GIOVANNA)).status).toBe(404);
   });
-  it('a liberação é só do ENVIO: ler a lista e remover continuam exigindo ser sócio ou vendedor; outras linhas e outros cards não mudam', async () => {
-    abrir();
+  it('a liberação vale para enviar, ver a lista, classificar e mover-lote (ordem do dono: "pode ser tudo feito por todos"); remover continua exigindo ser sócio ou vendedor; outras linhas e outros cards não mudam', async () => {
+    const classificar = '/clientes/eletroposto/101/docs/classificar';
+    const moverLote = '/clientes/eletroposto/101/docs/mover-lote';
+    // Sem jornada: a posse barra os quatro (404 antes de olhar o corpo).
     expect((await get('/clientes/eletroposto/101/docs', GIOVANNA)).status).toBe(404);
+    expect((await post(classificar, { ids: [] }, GIOVANNA)).status).toBe(404);
+    expect((await post(moverLote, { itens: [] }, GIOVANNA)).status).toBe(404);
+    abrir();
+    expect((await get('/clientes/eletroposto/101/docs', GIOVANNA)).status).toBe(200);
+    // Corpo vazio: passou da posse e parou na validação do pedido (400, não 404).
+    expect((await post(classificar, { ids: [] }, GIOVANNA)).status).toBe(400);
+    expect((await post(moverLote, { itens: [] }, GIOVANNA)).status).toBe(400);
     expect((await del(`/clientes/eletroposto/101/docs/${UUID}`, GIOVANNA)).status).toBe(404);
     expect((await post('/clientes/eletroposto/103/docs/upload-url', corpoEnvio, GIOVANNA)).status).toBe(404);   // card solar, sem jornada
     expect((await post('/clientes/solar/57/docs/upload-url', { slot: 'documento', mime: 'application/pdf', bytes: 5 }, GIOVANNA)).status).toBe(404);   // solar segue como era

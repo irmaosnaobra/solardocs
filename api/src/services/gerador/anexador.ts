@@ -72,7 +72,8 @@ export function montarCandidatos(o: { veDinheiro: boolean; mime?: string; linha?
     .filter((i) => i.chave !== SLOT_A_CONFERIR)
     .filter((i) => o.veDinheiro || !SLOTS_COM_DINHEIRO.includes(i.chave))
     .filter((i) => !o.mime || mimeServeAoItem(i, o.mime))
-    .map((i) => ({ chave: i.chave, rotulo: i.rotulo, descricao: DESCRICAO_DOS_ITENS_SOLAR[i.chave] ?? DESCRICAO_DOS_ITENS[i.chave] ?? '' }));
+    // Eletroposto: só o vocabulário do eletroposto (a descrição solar de `contrato_assinado` ou `art`, por exemplo, descreve outra coisa).
+    .map((i) => ({ chave: i.chave, rotulo: i.rotulo, descricao: (linha === 'eletroposto' ? DESCRICAO_DOS_ITENS_EP[i.chave] : DESCRICAO_DOS_ITENS_SOLAR[i.chave]) ?? DESCRICAO_DOS_ITENS[i.chave] ?? '' }));
   const proprios: Candidato[] = (['caixa', 'compra'] as const)
     .filter((d) => o.veDinheiro && o.destinos?.[d] === true && (!o.mime || destinoAceitaMime(d, o.mime)))
     .map((d) => ({ chave: d, ...DESCRICAO_DESTINOS[d] }));
@@ -81,13 +82,37 @@ export function montarCandidatos(o: { veDinheiro: boolean; mime?: string; linha?
 
 const linhaDoCandidato = (c: Candidato): string => `- "${c.chave}": ${c.rotulo}${c.descricao ? ` (${c.descricao})` : ''}`;
 
-export function sistemaDoAnexador(candidatos: readonly Candidato[]): string {
-  return `Você olha UM arquivo (foto, digitalização ou PDF) anexado à venda de um sistema de energia solar fotovoltaica no Brasil e diz em qual item ele deve ser guardado.
+/**
+ * O que os itens da JORNADA do eletroposto são (14/12/2026). As descrições gerais do eletroposto dizem "não é lido" (a leitura por IA do cadastro não os toca);
+ * para o anexador, que só escolhe o tipo, a IA precisa saber o que é cada um e como separar o documento do dono do documento da obra.
+ */
+export const DESCRICAO_DOS_ITENS_EP: Readonly<Record<string, string>> = {
+  nfe: 'nota fiscal (DANFE) do EQUIPAMENTO: carregador, módulos, cabos, quadro; tem chave de acesso de 44 dígitos',
+  nfse: 'nota fiscal de SERVIÇO da mão de obra da instalação',
+  comprovante_parcela1: 'comprovante de pagamento (Pix, transferência, boleto pago) da PRIMEIRA parcela da venda do carregador, feito pelo cliente',
+  pedido_compra: 'pedido de compra ou comprovante de compra de material feito a um fornecedor pela empresa',
+  fotos_material: 'foto do material entregue no local da obra: caixas, carregador, cabos, eletrodutos, ainda não instalados',
+  teste_recarga: 'foto ou print do teste de recarga: carregador ligado carregando um veículo, ou o painel do carregador',
+  termo_entrega: 'termo de entrega da obra assinado pelo cliente',
+  contrato_assinado: 'contrato da venda do carregador (arrendamento ou venda), com as assinaturas, mesmo que fotografado',
+  outros: 'qualquer documento que não se encaixe em nenhum dos outros itens',
+};
+
+/** O texto de abertura da IA: muda com a linha (a venda solar e o eletroposto não compartilham o mesmo vocabulário). */
+const ABERTURA_POR_LINHA: Readonly<Record<Linha, string>> = {
+  vendasolar: 'anexado à venda de um sistema de energia solar fotovoltaica no Brasil',
+  eletroposto: 'anexado à venda de um carregador de veículo elétrico (eletroposto) no Brasil',
+  solar: 'anexado à venda de um sistema de energia solar fotovoltaica no Brasil',
+};
+
+export function sistemaDoAnexador(candidatos: readonly Candidato[], linha: Linha = 'vendasolar'): string {
+  return `Você olha UM arquivo (foto, digitalização ou PDF) ${ABERTURA_POR_LINHA[linha]} e diz em qual item ele deve ser guardado.
 Os itens possíveis são:
 ${candidatos.map(linhaDoCandidato).join('\n')}
 Regras:
 - "slot" é a chave de UM dos itens acima, ou "${NAO_SEI}" quando não der para ter certeza. Na dúvida, "${NAO_SEI}": é melhor a pessoa escolher do que o arquivo ir para o lugar errado.
-- Decida pelo CONTEÚDO do arquivo. Documento pessoal de uma pessoa (RG, CNH) e o comprovante de endereço dela são itens diferentes; a conta de luz da unidade geradora e a da unidade beneficiária também.
+- Decida pelo CONTEÚDO do arquivo. Documento pessoal de uma pessoa (RG, CNH) e o comprovante de endereço dela são itens diferentes; a conta de luz da unidade geradora e a da unidade beneficiária também.${linha === 'eletroposto' ? `
+- Documento da OBRA (nota fiscal, comprovante de parcela, termo de entrega, teste de recarga) não é documento pessoal: use o item da obra, nunca "outros", quando o conteúdo deixar claro. Use "outros" só para o que é claramente um documento, mas de nenhum item acima.` : ''}
 ${candidatos.some((c) => ehDestinoProprio(c.chave)) ? `- "orcamento" é a proposta da Irmãos na Obra PARA O CLIENTE (preço do sistema que a empresa vende). "compra" é o contrário: documento DE UM FORNECEDOR para a empresa (orçamento, pedido ou nota fiscal de painéis, inversor, cabos, estrutura, material).
 - "art_comprovante" e "projeto_comprovante" são só o comprovante da taxa da ART e o do pagamento do engenheiro do projeto. Qualquer outro comprovante de pagamento ou de recebimento da obra (Pix, transferência, boleto pago, recibo) é "caixa".
 ` : ''}- "confianca": "alta" só quando o conteúdo deixa claro; "media" quando é provável; "baixa" quando é um palpite.
@@ -133,6 +158,8 @@ export interface EntradaClassificar {
   baixar?: (caminho: string) => Promise<Buffer>;
   arquivo: Pick<ArquivoDoc, 'caminho' | 'mime' | 'bytes'>;
   candidatos: readonly Candidato[];
+  /** A linha da venda (muda o texto da IA). Sem ela, `vendasolar`. */
+  linha?: Linha;
 }
 
 /**
@@ -156,7 +183,7 @@ export async function classificarArquivo(e: EntradaClassificar): Promise<Classif
     const ia: ClienteLeitura = e.cliente ?? (novoAnthropic() as unknown as ClienteLeitura);
     const zodFormato = zodOutputFormat(esquemaDoAnexador(candidatos));
     const formato = { type: zodFormato.type, schema: zodFormato.schema };
-    const sistema = sistemaDoAnexador(candidatos);
+    const sistema = sistemaDoAnexador(candidatos, e.linha);
     const modelos = [modeloPadrao(), MODELO_PLANO_B].filter((m, i, l) => m && l.indexOf(m) === i);
     for (let i = 0; i < modelos.length; i++) {
       try {

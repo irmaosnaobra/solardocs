@@ -126,6 +126,8 @@ const TENTATIVAS = 4;
 /** Anexador: quantos arquivos a IA classifica por chamada e quantos itens o lote move por chamada. */
 const MAX_IDS_CLASSIFICAR = 10;
 const MAX_ITENS_MOVER_LOTE = 50;
+/** As linhas que têm o Anexador (`classificar` e `mover-lote`): a venda solar pelo card (05/12/2026) e o eletroposto (14/12/2026). */
+const LINHAS_DO_ANEXADOR: readonly string[] = ['vendasolar', 'eletroposto'];
 interface ItemClassificado { id: string; slot: string | null; confianca: 'alta' | 'media' | 'baixa'; motivo: string }
 
 /** Roda `fn` para cada item, no máximo `n` ao mesmo tempo. Nunca lança por causa de um item (quem chama cuida do próprio erro). */
@@ -498,7 +500,8 @@ export function mountClientesDocs(router: Router): void {
 
   // ── Lista ──────────────────────────────────────────────────────────────────
   router.get('/clientes/:linha/:codigo/docs', ...base, async (req: Request, res: Response) => {
-    const ctx = await contexto(req, res);
+    // Eletroposto (ordem do dono, 14/12/2026: "pode ser tudo feito por todos"): ver a lista segue a regra do envio (jornada aberta). Fora do eletroposto nada muda.
+    const ctx = await contexto(req, res, undefined, { envioPelaJornada: true });
     if (!ctx) return;
     try {
       await garantirBucketDocs();
@@ -886,9 +889,10 @@ export function mountClientesDocs(router: Router): void {
   // é classificado com até 3 chamadas ao mesmo tempo, na cota própria (60 por hora por venda); passou da cota, o item volta `slot: null, motivo: 'cota'`
   // e a resposta segue 200. A `sugestao` é gravada com UMA escrita CAS no fim, sob a trava da venda. Só a venda solar pelo card.
   router.post('/clientes/:linha/:codigo/docs/classificar', ...envio, async (req: Request, res: Response) => {
-    if (req.params.linha !== 'vendasolar') { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
-    const ctx = await contexto(req, res);
+    if (!LINHAS_DO_ANEXADOR.includes(String(req.params.linha))) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
+    const ctx = await contexto(req, res, undefined, { envioPelaJornada: true });   // a mesma regra do envio (jornada aberta), só no eletroposto
     if (!ctx) return;
+    const ehEp = ctx.linha === 'eletroposto';   // eletroposto (14/12/2026): sem obra solar, sem caixa e sem compra; só os itens do catálogo dele
     const b = corpoDe(req);
     const ids = b && Array.isArray(b.ids) ? b.ids : null;
     if (!ids || ids.length < 1 || ids.length > MAX_IDS_CLASSIFICAR || !ids.every((x) => typeof x === 'string' && /^[0-9a-f-]{36}$/.test(x))) {
@@ -900,14 +904,14 @@ export function mountClientesDocs(router: Router): void {
       const veDinheiro = await veDinheiroDaVenda(ctx);
       const { reg } = await lerDocs(ctx);
       // Obra finalizada, cancelada ou com a conta fechada: nem gasta a IA nem grava nada (a mesma regra da leitura automática).
-      if (ctx.card && !(await obraAbertaParaIa(ctx.card.id))) {
+      if (!ehEp && ctx.card && !(await obraAbertaParaIa(ctx.card.id))) {
         res.json({ ok: true, itens: pedidos.map((id) => ({ id, slot: null, confianca: 'baixa', motivo: 'obra_fechada' } as ItemClassificado)) });
         return;
       }
       // Os destinos `caixa` e `compra` (fora de `docs_cliente`) entram nos candidatos só se a pessoa pode usá-los; as permissões são lidas UMA vez, e só quando há o que decidir.
       let destinosLidos: DestinosPermitidos | null = null;
       const destinosDaPessoa = async (): Promise<DestinosPermitidos> => {
-        if (!destinosLidos) destinosLidos = veDinheiro ? await (await import('./geradorClientesDocsDestinos')).destinosPermitidos(ctx, veDinheiro) : {};
+        if (!destinosLidos) destinosLidos = veDinheiro && !ehEp ? await (await import('./geradorClientesDocsDestinos')).destinosPermitidos(ctx, veDinheiro) : {};
         return destinosLidos;
       };
       const saida = new Map<string, ItemClassificado>();
@@ -948,8 +952,8 @@ export function mountClientesDocs(router: Router): void {
       const novas = new Map<string, SugestaoDoc>();
       const destinos = reservados.length ? await destinosDaPessoa() : {};
       await emParalelo(reservados, 3, async ({ a, shas }) => {
-        const candidatos = montarCandidatos({ veDinheiro, mime: a.mime, destinos });
-        const r = await classificarArquivo({ arquivo: a, candidatos });
+        const candidatos = montarCandidatos({ veDinheiro, mime: a.mime, destinos, linha: ctx.linha });
+        const r = await classificarArquivo({ arquivo: a, candidatos, linha: ctx.linha });
         saida.set(a.id, { id: a.id, slot: r.slot, confianca: r.confianca, motivo: r.motivo });
         if (r.motivo === 'falha') { for (const sha of shas) await devolver(cota, ctx.nome, sha); return; }   // não chegou a uma resposta: devolve a cota e não grava (a próxima chamada tenta de novo)
         // XML sem a Compra entre os candidatos (a pessoa não pode usá-la): responde `nao_sei` mas NÃO grava, para quem pode usar a Compra ainda receber a sugestão.
@@ -988,19 +992,28 @@ export function mountClientesDocs(router: Router): void {
   // Corpo { itens: [{ id, slot, trocar? }] } (1 a 50). A mesma posse do upload (tirar de `a_conferir` equivale a anexar no lugar certo). UMA escrita CAS,
   // sob a trava da venda, com novas tentativas como no PATCH. Depois da gravação, os ganchos do anexo direto (`depoisDeRegistrar`) rodam para cada movido.
   router.post('/clientes/:linha/:codigo/docs/mover-lote', ...envio, async (req: Request, res: Response) => {
-    if (req.params.linha !== 'vendasolar') { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
-    const ctx = await contexto(req, res);
+    if (!LINHAS_DO_ANEXADOR.includes(String(req.params.linha))) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
+    const ctx = await contexto(req, res, undefined, { envioPelaJornada: true });   // a mesma regra do envio (jornada aberta), só no eletroposto
     if (!ctx) return;
     const b = corpoDe(req);
     const lista = b && Array.isArray(b.itens) ? b.itens : null;
     if (!lista || lista.length < 1 || lista.length > MAX_ITENS_MOVER_LOTE) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
     const itens: ItemMoverLote[] = [];
+    // Eletroposto (14/12/2026): quem escolhe "Outros documentos" digita o que é; o texto vira o rótulo manual do arquivo (o mesmo do PATCH). Só vale em `outros`.
+    const nomes = new Map<string, string>();
     for (const x of lista) {
       const o = x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : null;
       if (!o || typeof o.id !== 'string' || !/^[0-9a-f-]{36}$/.test(o.id) || typeof o.slot !== 'string' || !o.slot || o.slot.length > 60 || (o.trocar !== undefined && typeof o.trocar !== 'boolean')) {
         res.status(400).json({ ok: false, error: MSG_PEDIDO });
         return;
       }
+      if (o.rotulo !== undefined) {
+        const r = rotuloManual(o.rotulo);
+        if (!r.ok) { res.status(400).json({ ok: false, error: r.erro }); return; }
+        if (r.valor && o.slot === 'outros') nomes.set(o.id, r.valor);
+      }
+      // No eletroposto "Outros documentos" exige o nome digitado (a tela já pede): sem nome é 400, no servidor também.
+      if (ctx.linha === 'eletroposto' && o.slot === 'outros' && !nomes.has(o.id)) { res.status(400).json({ ok: false, error: 'Diga o que é o documento de "Outros".' }); return; }
       itens.push({ id: o.id, slot: o.slot, ...(o.trocar === true ? { trocar: true } : {}) });
     }
     try {
@@ -1010,10 +1023,20 @@ export function mountClientesDocs(router: Router): void {
         for (let t = 0; t < TENTATIVAS; t++) {
           const { reg, versao } = await lerDocs(ctx);
           const agora = new Date().toISOString();
-          const plano = planejarMoverLote({ reg, itens, semDinheiro, podeTrocar: podeRemover(ctx), por: ctx.nome, agora });
-          if (!plano.movidos.length) return { plano, reg: plano.reg };   // nada a gravar: só recusas
+          const plano = planejarMoverLote({ reg, itens, semDinheiro, podeTrocar: podeRemover(ctx), por: ctx.nome, agora, linha: ctx.linha });
+          if (!plano.movidos.length) return { plano, reg: plano.reg, nomesFalhou: false };   // nada a gravar: só recusas
           if (!(await gravarDocs(ctx.linha, ctx.codigo, plano.reg, versao, agora))) continue;   // perdeu a corrida: planeja de novo com o registro novo
-          return { plano, reg: plano.reg };
+          // Os nomes digitados, depois do movimento e ainda dentro da trava. Se o bucket dos rótulos falhar, o arquivo já está no lugar: a tela avisa e o nome se põe pelo renomear.
+          const comNome = plano.movidos.filter((m) => nomes.has(m.id));
+          let nomesFalhou = false;
+          if (comNome.length) {
+            try {
+              const rot = await lerRotulos(ctx.linha, ctx.codigo);
+              for (const m of comNome) rot.rotulos[m.id] = { rotulo: nomes.get(m.id) as string, fonte: 'manual', por: ctx.nome, em: agora };
+              await gravarRotulos(ctx.linha, ctx.codigo, rot, agora);
+            } catch (e) { logErro('gravar nomes do lote falhou', e); nomesFalhou = true; }
+          }
+          return { plano, reg: plano.reg, nomesFalhou };
         }
         return null;
       });
@@ -1024,15 +1047,20 @@ export function mountClientesDocs(router: Router): void {
       const { plano } = feito;
       const inicio = Date.now();
       const lote = novoLote();
-      for (const m of plano.movidos) {
+      // Só a venda solar tem ganchos (leitura, número da obra, Trello, portão). O eletroposto não chama NADA daqui: o item da jornada fecha pela leitura do registro.
+      const comGanchos = ctx.linha === 'vendasolar';
+      for (const m of comGanchos ? plano.movidos : []) {
         const arq = feito.reg.arquivos.find((x) => x.id === m.id);
         if (!arq) continue;
         try { await depoisDeRegistrar(ctx, arq, { inicio, lote }); } catch (e) { logErro('ganchos do lote', e); }
       }
       // O número da obra: UMA tentativa no fim (e só se algum movido é contrato ou procuração), não uma por arquivo.
-      const numero = plano.movidos.some((m) => GERA_NUMERO.includes(m.slot)) ? await tentarNumero(ctx, inicio) : undefined;
-      await fecharGanchosDoLote(ctx, lote);
-      res.json({ ok: true, movidos: plano.movidos, devolvidos: plano.devolvidos, recusados: plano.recusados, ...(numero ? { numero } : {}) });
+      const numero = comGanchos && plano.movidos.some((m) => GERA_NUMERO.includes(m.slot)) ? await tentarNumero(ctx, inicio) : undefined;
+      if (comGanchos) await fecharGanchosDoLote(ctx, lote);
+      res.json({
+        ok: true, movidos: plano.movidos, devolvidos: plano.devolvidos, recusados: plano.recusados, ...(numero ? { numero } : {}),
+        ...(feito.nomesFalhou ? { nomes_indisponivel: true } : {}),
+      });
     } catch (err) {
       if (err instanceof ErroCadastro && err.codigo === 'ocupado') {
         res.status(409).json({ ok: false, conflito: true, tentarDeNovo: true, error: 'Outra pessoa estava gravando esta ficha agora. Tente de novo.' });

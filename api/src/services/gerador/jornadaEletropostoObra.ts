@@ -5,6 +5,7 @@ import {
   cronograma, etapaAtual, faltamDoPortao, garantia, itensDaEtapa, parcelasStatus, prazoDaEtapa, situacaoDaObra, totalACobrar,
   type ItemPortao,
 } from './jornadaEletroposto';
+import { semRecebimento, totaisDaVenda } from './jornadaEletropostoRecebimento';
 import { ETAPAS_EP, nomeDaEtapa, type EstadoEp, type VendaEp } from './jornadaEletropostoTipos';
 
 export interface EntradaVisao { estado: EstadoEp; venda: VendaEp; slots: ReadonlySet<string>; hoje: string; adm: boolean }
@@ -32,13 +33,14 @@ export function etapasDaVisao(estado: EstadoEp, venda: VendaEp, slots: ReadonlyS
 }
 
 /**
- * Tudo o que a tela da obra precisa. `dinheiro` (total e a cobrar) só para o ADM. Os valores da `venda` e das `parcelas` vão para qualquer pessoa logada, POR
- * DECISÃO: quem preenche e conclui a etapa 1 (qualquer um da equipe) precisa ver os valores.
+ * Tudo o que a tela da obra precisa. `dinheiro` (total, a cobrar, recebido e a receber) só para o ADM. Os valores da `venda` e das `parcelas` vão para qualquer pessoa logada, POR
+ * DECISÃO: quem preenche e conclui a etapa 1 (qualquer um da equipe) precisa ver os valores. O RECEBIMENTO (quando e quanto) é só do ADM: os outros veem só a situação "recebida".
  */
 export function visaoDaObra(p: EntradaVisao): Record<string, unknown> {
   const { estado, venda, slots, hoje, adm } = p;
   const n = etapaAtual(estado);
   const parcelas = parcelasStatus(venda, estado);
+  const parcelasVistas = adm ? parcelas : parcelas.map(({ recebida_em: _r, valor_recebido_centavos: _v, ...resto }) => resto);
   const cron = cronograma(venda, estado);
   return {
     chave: estado.chave, card_id: estado.card_id, ficha_id: estado.ficha_id, origem: estado.origem,
@@ -52,11 +54,11 @@ export function visaoDaObra(p: EntradaVisao): Record<string, unknown> {
     cronograma: cron,
     /** Contrato antigo em dias corridos (`venda.prazos` nulo): a tela mostra "prazo conforme contrato". */
     prazo_conforme_contrato: venda.prazos === null,
-    parcelas,
+    parcelas: parcelasVistas,
     garantia: garantia(estado),
     historico: estado.historico,
-    venda,
-    pode: { concluir: !estado.cancelada && n !== null, esperar: !estado.cancelada && n !== null, cancelar: adm && !estado.cancelada, descancelar: adm && !!estado.cancelada },
-    ...(adm ? { dinheiro: { total_centavos: venda.valores.total_centavos, a_cobrar_centavos: totalACobrar(parcelas) } } : {}),
+    venda: adm ? venda : semRecebimento(venda),
+    pode: { concluir: !estado.cancelada && n !== null, esperar: !estado.cancelada && n !== null, cancelar: adm && !estado.cancelada, descancelar: adm && !!estado.cancelada, receber: adm && !estado.cancelada },
+    ...(adm ? { dinheiro: { ...totaisDaVenda(venda), a_cobrar_centavos: totalACobrar(parcelas) } } : {}),
   };
 }

@@ -35,7 +35,7 @@ const LOG = 'cadastro-venda';
  * Slots do catálogo do eletroposto que a leitura enxerga: todos que são DOCUMENTO (aceitam pdf). Ficam de fora os que são
  * só foto (`aceita: 'imagem'`): foto do local, do padrão de entrada, do quadro elétrico e fotos da instalação.
  */
-export const SLOTS_LIDOS: readonly string[] = CATALOGO.eletroposto.filter((i) => i.aceita !== 'imagem' && !SLOTS_JORNADA_EP.includes(i.chave)).map((i) => i.chave);
+export const SLOTS_LIDOS: readonly string[] = CATALOGO.eletroposto.filter((i) => i.aceita !== 'imagem' && i.chave !== SLOT_A_CONFERIR && !SLOTS_JORNADA_EP.includes(i.chave)).map((i) => i.chave);
 /** Idem para a venda solar pelo card: ficam de fora as 4 fotos de homologação (fachada, padrão, disjuntor, medidor). */
 /** Datasheet é ficha do fabricante, não documento de pessoa: a IA não lê e não gasta vaga do teto de arquivos lidos. */
 const SLOTS_NAO_LIDOS_SOLAR: ReadonlySet<string> = new Set([
@@ -159,7 +159,7 @@ const formatoDa = (linha: LinhaLeitura) => (linha === 'vendasolar' ? FORMATO_CAD
 const camposPedidosDa = (linha: LinhaLeitura): readonly string[] => (linha === 'vendasolar' ? CAMPOS_PEDIDOS_SOLAR : CAMPOS_PEDIDOS);
 
 /** As chaves do catálogo que valem como "tipo" de um arquivo (todas menos `outros`), com o nome de cada uma. */
-const TIPOS_DO_CATALOGO = CATALOGO.eletroposto.filter((i) => i.chave !== 'outros' && !SLOTS_JORNADA_EP.includes(i.chave));
+const TIPOS_DO_CATALOGO = CATALOGO.eletroposto.filter((i) => i.chave !== 'outros' && i.chave !== SLOT_A_CONFERIR && !SLOTS_JORNADA_EP.includes(i.chave));
 const TIPOS_DO_CATALOGO_SOLAR = CATALOGO.vendasolar.filter((i) => i.chave !== 'outros' && i.chave !== 'contrato_externo' && i.chave !== SLOT_A_CONFERIR);
 const tiposDa = (linha: LinhaLeitura) => (linha === 'vendasolar' ? TIPOS_DO_CATALOGO_SOLAR : TIPOS_DO_CATALOGO);
 const TIPOS_PARA_O_PROMPT = TIPOS_DO_CATALOGO.map((i) => `"${i.chave}" (${i.rotulo})`).join(', ');

@@ -2,11 +2,12 @@ import { Router, Request, Response, RequestHandler } from 'express';
 import { soAdmLogado } from './geradorAdm';
 import { diaDeBrasilia } from '../services/agenda/viradaDoDia';
 import { MOTIVOS_ESPERA } from '../services/gerador/jornadaSolar';
-import { ehRecusaEp, lerVendaEp, mudarEstadoEp, type RecusaEp } from '../services/gerador/jornadaEletropostoBanco';
+import { ehRecusaEp, lerVendaEp, mudarEstadoEp, mudarVendaEp, type RecusaEp } from '../services/gerador/jornadaEletropostoBanco';
+import { desfazerRecebimento, receberParcela, type ResultadoRecebimento } from '../services/gerador/jornadaEletropostoRecebimento';
 import { etapaAtual, faltamDoPortao, itensDaEtapa } from '../services/gerador/jornadaEletroposto';
 import { MAX_HISTORICO, vendaVazia, type AcaoHistoricoEp, type EstadoEp, type MotivoEspera } from '../services/gerador/jornadaEletropostoTipos';
 import {
-  MSG_PEDIDO, chaveDaRota, corpoDe, falhouEp, hojeEp, quemEp, semCache, slotsDaObra, visaoCompleta,
+  MSG_PEDIDO, chaveDaRota, corpoDe, estadoOu404, falhouEp, hojeEp, logErroEp, quemEp, semCache, slotsDaObra, visaoCompleta,
 } from './geradorJornadaEletropostoBase';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -119,10 +120,60 @@ const rotaCancelar = (desfazer: boolean): RequestHandler => async (req, res) => 
   }
 };
 
+// ── Recebimento da parcela (só ADM) ──────────────────────────────────────────────────────────────────────────────
+
+const MSG_RECEBIMENTO: Record<string, string> = {
+  parcela_nao_existe: 'Essa parcela não existe.', ja_recebida: 'Essa parcela já está recebida.', nao_recebida: 'Essa parcela não está recebida.',
+  valor_invalido: 'Confira o valor recebido (em centavos, zero ou mais).',
+};
+
+/** `POST .../parcela/:i/receber` `{ data?: AAAA-MM-DD (padrão hoje), valor_centavos?: inteiro (padrão o valor da parcela) }` e `.../desfazer`. O valor mora na venda; o estado assinado só ganha a linha do histórico. */
+const rotaRecebimento = (desfazer: boolean): RequestHandler => async (req, res) => {
+  const chave = chaveDaRota(req, res);
+  if (!chave) return;
+  const { nome, adm } = quemEp(req);
+  const b = corpoDe(req);
+  const raw = String(req.params.i ?? '');
+  const i = /^\d$/.test(raw) ? Number(raw) : -1;
+  const hoje = hojeEp();
+  const data = !b || b.data === undefined || b.data === null ? hoje : b.data;
+  const valor = !b || b.valor_centavos === undefined || b.valor_centavos === null ? null : b.valor_centavos;
+  if (!b || i < 0 || (!desfazer && (!dataReal(data) || data > hoje || (valor !== null && typeof valor !== 'number')))) {
+    res.status(400).json({ ok: false, error: !b || i < 0 ? MSG_PEDIDO : 'Confira a data (AAAA-MM-DD, até hoje) e o valor.' }); return;
+  }
+  try {
+    const estado = await estadoOu404(chave, res);
+    if (!estado) return;
+    if (estado.cancelada && !desfazer) { res.status(409).json({ ok: false, recusa: 'cancelada', error: 'A jornada está cancelada.' }); return; }
+    let falhou: Extract<ResultadoRecebimento, { ok: false }> | null = null;
+    const r = await mudarVendaEp<null>(chave, nome, (atual) => {
+      const venda = atual ?? vendaVazia();
+      const x = desfazer ? desfazerRecebimento(venda, i) : receberParcela(venda, i, data as string, valor as number | null);
+      if (!x.ok) { falhou = x; return null; }
+      return { venda: x.venda, extra: null };
+    });
+    if (!r) {
+      const recusa = (falhou as Extract<ResultadoRecebimento, { ok: false }> | null)?.recusa ?? 'valor_invalido';
+      res.status(recusa === 'parcela_nao_existe' ? 404 : recusa === 'valor_invalido' ? 400 : 409).json({ ok: false, recusa, error: MSG_RECEBIMENTO[recusa] }); return;
+    }
+    // A venda já está gravada: se o histórico falhar, a tela segue com o estado antigo (o recebimento não se perde).
+    let atualizado = estado;
+    try {
+      const h = await mudarEstadoEp(chave, null, (e) => ({ ...e, historico: historico(e, nome, desfazer ? 'desfez_recebimento' : 'recebeu', null, new Date().toISOString()) }));
+      if (!ehRecusaEp(h)) atualizado = h.estado;
+    } catch (err) { logErroEp('historico do recebimento', err); }
+    res.json({ ok: true, obra: await visaoCompleta(atualizado, adm, r.venda) });
+  } catch (err) {
+    falhouEp(res, desfazer ? 'desfazer recebimento' : 'receber', err);
+  }
+};
+
 export function mountJornadaEletropostoAcoes(router: Router, base: RequestHandler[]): void {
   router.post('/jornada-ep/obra/:chave/etapa', ...base, rotaEtapa);
   router.post('/jornada-ep/obra/:chave/espera', ...base, rotaEspera);
   // `soAdmLogado` = login de consultor + ADM.
   router.post('/jornada-ep/obra/:chave/cancelar', semCache, ...soAdmLogado, rotaCancelar(false));
   router.post('/jornada-ep/obra/:chave/descancelar', semCache, ...soAdmLogado, rotaCancelar(true));
+  router.post('/jornada-ep/obra/:chave/parcela/:i/receber', semCache, ...soAdmLogado, rotaRecebimento(false));
+  router.post('/jornada-ep/obra/:chave/parcela/:i/desfazer', semCache, ...soAdmLogado, rotaRecebimento(true));
 }

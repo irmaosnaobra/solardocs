@@ -8,7 +8,7 @@ export type ResultadoVenda = { ok: true; venda: VendaEp } | { ok: false; erro: s
 
 const MAX_CURTO = 200;
 const MAX_LONGO = 600;
-const MAX_CENTAVOS = 100_000_000_000;
+export const MAX_CENTAVOS = 100_000_000_000;
 const MAX_PARCELAS = 6;
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null);
 const limpar = (s: string): string => s.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
@@ -71,17 +71,35 @@ function escopo(atual: EscopoEp, v: unknown): EscopoEp {
   return n;
 }
 
-function notas(v: unknown): NotasEp | null {
+function notas(v: unknown, atual: NotasEp | null | undefined): NotasEp | null {
   if (v === null) return null;
   const o = obj(v);
   if (!o) return falha('notas', 'precisa ser objeto ou nulo');
-  const t = (k: keyof NotasEp, max: number): string => (o[k] === undefined || o[k] === null ? '' : texto(o[k], `notas.${k}`, max));
+  const t = (k: 'nfe_numero' | 'nfe_serie' | 'nfse_numero' | 'data', max: number): string => (o[k] === undefined || o[k] === null ? '' : texto(o[k], `notas.${k}`, max));
   const n: NotasEp = { nfe_numero: t('nfe_numero', 30), nfe_serie: t('nfe_serie', 10), nfse_numero: t('nfse_numero', 30), data: t('data', 10) };
   if (n.data && !/^\d{4}-\d{2}-\d{2}$/.test(n.data)) falha('notas.data', 'AAAA-MM-DD');
+  // O valor de cada nota é opcional: ausente no corpo mantém o que já estava; null apaga.
+  for (const k of ['nfe_valor_centavos', 'nfse_valor_centavos'] as const) {
+    const x = o[k] === undefined ? atual?.[k] ?? null : centavosOuNulo(o[k], `notas.${k}`);
+    if (x !== null) n[k] = x;
+  }
   return n;
 }
 
-function parcelas(v: unknown, total: number): ParcelaEp[] {
+/** AAAA-MM-DD que existe no calendário e é de 2020 em diante. */
+const dataValida = (s: unknown): s is string => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s) || s < '2020-01-01') return false;
+  const d = new Date(`${s}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+};
+const dataOuNulo = (v: unknown, campo: string): string | null => (v === null ? null : dataValida(v) ? v : falha(campo, 'AAAA-MM-DD'));
+
+/**
+ * `aceitaRecebimento` (leitura do bucket e carga do ADM): o corpo traz `recebida_em` e `valor_recebido_centavos`. No PUT da obra (qualquer pessoa) é `false`:
+ * o recebimento que já está gravado na mesma posição é mantido e o que vier no corpo é ignorado (só a rota do ADM marca e desfaz). A posição só é confiável porque
+ * `conferirRecebidas` (em `aplicarNaVenda`) recusa mexer numa parcela recebida.
+ */
+function parcelas(v: unknown, total: number, atuais: readonly ParcelaEp[], aceitaRecebimento: boolean): ParcelaEp[] {
   if (!Array.isArray(v) || v.length > MAX_PARCELAS) return falha('parcelas', `lista de até ${MAX_PARCELAS}`);
   return v.map((p, i) => {
     const o = obj(p);
@@ -90,12 +108,32 @@ function parcelas(v: unknown, total: number): ParcelaEp[] {
     if (typeof pct !== 'number' || !Number.isFinite(pct) || pct <= 0 || pct > 100) return falha(`parcelas[${i}].pct`, 'percentual de 0 a 100');
     if (!GATILHOS.includes(o.gatilho as Gatilho)) return falha(`parcelas[${i}].gatilho`, GATILHOS.join(', '));
     const valor = o.valor_centavos === undefined || o.valor_centavos === null ? Math.round((total * pct) / 100) : centavos(o.valor_centavos, `parcelas[${i}].valor_centavos`);
-    return { pct, valor_centavos: valor, gatilho: o.gatilho as Gatilho };
+    const nova: ParcelaEp = { pct, valor_centavos: valor, gatilho: o.gatilho as Gatilho };
+    const previsto = o.previsto_em === undefined ? atuais[i]?.previsto_em ?? null : dataOuNulo(o.previsto_em, `parcelas[${i}].previsto_em`);
+    if (previsto) nova.previsto_em = previsto;
+    const fonte = aceitaRecebimento ? o : atuais[i];
+    const recebida = fonte ? dataOuNulo(fonte.recebida_em ?? null, `parcelas[${i}].recebida_em`) : null;
+    if (recebida) {
+      const rec = fonte?.valor_recebido_centavos;
+      nova.recebida_em = recebida;
+      nova.valor_recebido_centavos = rec === undefined || rec === null ? valor : centavos(rec, `parcelas[${i}].valor_recebido_centavos`);
+    }
+    return nova;
+  });
+}
+
+/** Parcela já recebida não muda de pct, gatilho nem valor, não sai do lugar e não some: senão a marca de recebimento (presa à posição) cairia em outra parcela. */
+function conferirRecebidas(atuais: readonly ParcelaEp[], novas: readonly ParcelaEp[]): void {
+  atuais.forEach((a, i) => {
+    const n = novas[i];
+    if (a.recebida_em && (!n || n.pct !== a.pct || n.gatilho !== a.gatilho || n.valor_centavos !== a.valor_centavos)) {
+      falha(`parcelas[${i}]`, 'desfaça o recebimento antes de mudar esta parcela');
+    }
   });
 }
 
 /** Aplica o corpo sobre a venda atual (ou vazia). Erro de tipo devolve a mensagem para a tela; nada é gravado aqui. */
-export function aplicarNaVenda(atual: VendaEp | null, corpo: unknown): ResultadoVenda {
+export function aplicarNaVenda(atual: VendaEp | null, corpo: unknown, aceitaRecebimento = false): ResultadoVenda {
   const o = obj(corpo);
   if (!o) return { ok: false, erro: 'Pedido inválido.' };
   try {
@@ -117,8 +155,9 @@ export function aplicarNaVenda(atual: VendaEp | null, corpo: unknown): Resultado
       if (x.mao_obra_centavos !== undefined) n.mao_obra_centavos = centavosOuNulo(x.mao_obra_centavos, 'valores.mao_obra_centavos');
       v.valores = n;
     }
-    if (o.parcelas !== undefined) v.parcelas = parcelas(o.parcelas, v.valores.total_centavos);
+    if (o.parcelas !== undefined) v.parcelas = parcelas(o.parcelas, v.valores.total_centavos, atual?.parcelas ?? [], aceitaRecebimento);
     else if (o.valores !== undefined) v.parcelas = v.parcelas.map((p) => ({ ...p, valor_centavos: Math.round((v.valores.total_centavos * p.pct) / 100) }));
+    if (!aceitaRecebimento && atual) conferirRecebidas(atual.parcelas, v.parcelas);
     if (o.financiamento !== undefined) {
       const f = o.financiamento === null ? null : obj(o.financiamento);
       if (o.financiamento !== null && !f) falha('financiamento', 'precisa ser objeto ou nulo');
@@ -135,7 +174,7 @@ export function aplicarNaVenda(atual: VendaEp | null, corpo: unknown): Resultado
     if (o.antecedentes !== undefined) v.antecedentes = textoOuNulo(o.antecedentes, 'antecedentes', 2000);
     if (o.substitui !== undefined) v.substitui = textoOuNulo(o.substitui, 'substitui');
     if (o.tipo_estabelecimento !== undefined) v.tipo_estabelecimento = textoOuNulo(o.tipo_estabelecimento, 'tipo_estabelecimento', 60);
-    if (o.notas !== undefined) v.notas = notas(o.notas);
+    if (o.notas !== undefined) v.notas = notas(o.notas, atual?.notas);
     if (o.proposta_id !== undefined) v.proposta_id = textoOuNulo(o.proposta_id, 'proposta_id', 60);
     if (o.cidade !== undefined) v.cidade = texto(o.cidade, 'cidade', 80);
     if (o.uf !== undefined) { v.uf = texto(o.uf, 'uf', 2).toUpperCase(); if (v.uf && !/^[A-Z]{2}$/.test(v.uf)) falha('uf', 'duas letras'); }
@@ -148,6 +187,6 @@ export function aplicarNaVenda(atual: VendaEp | null, corpo: unknown): Resultado
 
 /** O JSON lido do bucket: o que não passar na validação vira a venda vazia (nunca lança). */
 export function normalizarVenda(value: unknown): VendaEp {
-  const r = aplicarNaVenda(null, value);
+  const r = aplicarNaVenda(null, value, true);
   return r.ok ? r.venda : vendaVazia();
 }

@@ -36001,13 +36001,24 @@ function vdcPintar(st) {
 /** As seções da linha. No solar, item do catálogo que a tela não conhece cai em "Outros" (o servidor pode ganhar item sem a tela saber). */
 function vdcSecoesDe(st) {
   const cfg = st.cfg;
-  if (!cfg.outrosPorPadrao || !st.docs) return cfg.secoes;
+  // Jornada do eletroposto (14/12/2026): quem abre o quadro por um item de etapa passa `op.secoesExtra` ([{ t, chaves }]), os itens do catálogo que a jornada usa
+  // e que as seções do card do eletroposto não trazem (contrato assinado, NF-e, comprovante da parcela...). Entram antes de "Outros"; sem a opção, nada muda.
+  let base = cfg.secoes;
+  const extras = st.op && Array.isArray(st.op.secoesExtra) ? st.op.secoesExtra.filter(x => x && typeof x.t === 'string' && Array.isArray(x.chaves) && x.chaves.length) : [];
+  if (extras.length) {
+    const ja = new Set();
+    base.forEach(s => s.chaves.forEach(c => ja.add(c)));
+    const novas = extras.map(x => ({ t: x.t, chaves: x.chaves.filter(c => !ja.has(c)) })).filter(x => x.chaves.length);
+    const iOutros = base.findIndex(s => s.t === 'Outros');
+    base = iOutros < 0 ? base.concat(novas) : base.slice(0, iOutros).concat(novas, base.slice(iOutros));
+  }
+  if (!cfg.outrosPorPadrao || !st.docs) return base;
   const usadas = new Set();
-  cfg.secoes.forEach(s => s.chaves.forEach(c => usadas.add(c)));
+  base.forEach(s => s.chaves.forEach(c => usadas.add(c)));
   // `a_conferir` (Anexador) é fila de espera: quem confere é a Jornada, não o quadro.
   const extra = st.docs.slots.filter(s => s && typeof s.chave === 'string' && s.chave !== 'a_conferir' && !usadas.has(s.chave)).map(s => s.chave);
-  if (!extra.length) return cfg.secoes;
-  return cfg.secoes.map(s => s.t === 'Outros' ? { t: s.t, chaves: s.chaves.concat(extra) } : s);
+  if (!extra.length) return base;
+  return base.map(s => s.t === 'Outros' ? { t: s.t, chaves: s.chaves.concat(extra) } : s);
 }
 /** Arquivos do dossiê da proposta que pertencem a esta seção (slot igual). O que não casa com nenhuma seção vai para "Outros". */
 function vdcDossieDaSecao(st, sc, secoes) {

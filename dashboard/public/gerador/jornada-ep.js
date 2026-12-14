@@ -8,7 +8,7 @@
   'use strict';
 
   var L = { dados: null, aba: 'ativas', filtro: 'todas', busca: '', consultor: '', painel: false, carregando: false, erro: '' };
-  var O = { chave: null, obra: null, erro: '', carregando: false, abertas: {}, pn: {}, msg: '', faltam: null, ocupado: false, seq: 0, mudouDossie: false, focoAchar: 0 };
+  var O = { chave: null, obra: null, erro: '', carregando: false, abertas: {}, pn: {}, msg: '', faltam: null, ocupado: false, seq: 0, mudouDossie: false, focoAchar: 0, anexando: false };
   var SEQ_LISTA = 0;
 
   // ── Rede ───────────────────────────────────────────────────────────────────
@@ -94,7 +94,8 @@
   var ROT_MOTIVO = {}; MOTIVOS.forEach(function (m) { ROT_MOTIVO[m[0]] = m[1]; });
   var ROT_ACAO = {
     vendido: 'Venda aberta', carga: 'Venda antiga carregada', concluir: 'Concluiu a etapa', marca: 'Mexeu num item da etapa', espera: 'Pôs em espera',
-    retomar: 'Retomou', cancelar: 'Cancelou', descancelar: 'Desfez o cancelamento', numero: 'Gerou o número do contrato'
+    retomar: 'Retomou', cancelar: 'Cancelou', descancelar: 'Desfez o cancelamento', numero: 'Gerou o número do contrato',
+    recebeu: 'Marcou uma parcela como recebida', desfez_recebimento: 'Desfez o recebimento de uma parcela'
   };
   /** Itens `dado` que não se preenchem no formulário da venda: têm o próprio caminho. */
   var DADO_PROPRIO = { contrato_numero: 'Sai pelo botão Gerar contrato.', dia_zero: 'Você informa ao concluir a etapa.', termo_data: 'Você informa ao concluir a etapa.' };
@@ -200,7 +201,7 @@
       '.jep-linha{cursor:pointer}',
       '.jep-linha:hover td{background:var(--n-sf2)}',
       '.jep-linha.atrasada td:first-child{box-shadow:inset 3px 0 0 var(--io-er-tx)}',
-      '.jep-c-n{width:138px}.jep-c-et{width:178px}.jep-c-sit{width:166px}.jep-c-din{width:156px;white-space:nowrap}.jep-c-cl{min-width:170px}',
+      '.jep-c-n{width:138px}.jep-c-et{width:178px}.jep-c-sit{width:166px}.jep-c-din{width:164px}.jep-nw{white-space:nowrap}.jep-c-cl{min-width:170px}',
       'th.jep-c-ac,td.jep-c-ac{width:84px;white-space:nowrap}',
       '.jep-meta{display:none}',
       '.jep-linha-nome{display:block;border:0;background:none;padding:0;font:inherit;font-size:14px;font-weight:600;line-height:1.35;color:var(--io-titulo);text-align:left;cursor:pointer;min-height:24px}',
@@ -215,8 +216,15 @@
       '.jep-trena i.v{background:repeating-linear-gradient(135deg,var(--io-amarelo) 0,var(--io-amarelo) 3px,var(--n-sf) 3px,var(--n-sf) 6px);box-shadow:inset 0 0 0 1px var(--io-amarelo-forte)}',
       '.jep-sitw .jep-sub{margin-top:4px}',
       '.jep-din b{display:block;font-size:14px;font-weight:600}',
+      '.jep-resumo{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 12px;padding:12px 16px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf);color:var(--n-tx2);font-size:13px}',
+      '.jep-resumo b{display:block;font-size:16px;font-weight:700;color:var(--n-tx)}',
+      '.jep-l-ac{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
+      '.jep-pg-b{padding:0 0 12px;border-bottom:1px solid var(--n-bd)}.jep-pg-b:last-child{padding-bottom:0;border-bottom:0}.jep-pg-b+.jep-pg-b{padding-top:10px}',
+      '.jep-pg-prev{margin:-2px 0 0}',
+      '@media (min-width:701px){.jep-pg-prev .jep-in{max-width:220px}.jep-pg-b{padding-bottom:8px}}',
       '.jep-abrir{min-height:36px;padding:4px 14px;font-size:13px}',
-      '@media (max-width:860px){.jep-c-n{width:104px}.jep-c-et{width:170px}.jep-c-sit{width:124px}.jep-c-din{width:112px}th.jep-c-ac,td.jep-c-ac{width:80px}}',
+      '@media (max-width:860px){.jep-c-n{width:104px}.jep-c-et{width:170px}.jep-c-sit{width:124px}.jep-c-din{width:136px}th.jep-c-ac,td.jep-c-ac{width:80px}}',
+      '@media (max-width:700px){.jep-resumo{flex-direction:column;gap:6px;padding:10px 14px}.jep-resumo span{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.jep-resumo b{display:inline;font-size:15px}}',
       '@media (max-width:700px){html:not(.io2) .jep{padding:10px}',
       '.jep-fil{gap:8px}.jep-busca{flex:1 1 0;min-width:0;width:auto;margin-left:0;order:1;font-size:16px}.jep-filtros-bt{display:inline-flex;order:2;flex:0 0 auto}',
       // Filtros: uma linha de chips com rolagem para o lado, sem caixa. O que está ligado aparece como chip com ×.
@@ -230,13 +238,13 @@
       '.jep-wrap{border:0;background:transparent}',
       '.jep-tab thead{display:none}.jep-tab,.jep-tab tbody{display:block}.jep-tab tbody{display:flex;flex-direction:column;gap:10px}',
       // O cartão inteiro é a área de toque do nome (botão esticado). Sem "Abrir" repetido: só a seta.
-      '.jep-linha{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-areas:"cl cl cl cl cl cl cl ac" "et et et et et et et et" "sit sit sit sit din din din din";gap:10px 12px;padding:14px 14px 14px 16px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
+      '.jep-linha{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-areas:"cl cl cl cl cl cl cl ac" "et et et et et et et et" "sit sit sit sit sit sit sit sit";gap:10px 12px;padding:14px 14px 14px 16px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
       '.jep-linha:hover td{background:transparent}',
       '.jep-linha.atrasada{border-color:var(--io-er-bd)}.jep-linha.atrasada td:first-child{box-shadow:none}',
       '.jep-tab td,.jep-tab tbody tr:last-child td{display:block;width:auto;padding:0;border:0;border-radius:0}',
       '.jep-tab td.jep-c-n,.jep-tab tbody tr:last-child td.jep-c-n,.jep-so-pc{display:none}',
       '.jep-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 6px;font-size:12px;color:var(--n-tx2)}',
-      'td.jep-c-cl{grid-area:cl;align-self:center}td.jep-c-ac{grid-area:ac;align-self:center;justify-self:end;width:auto}td.jep-c-et{grid-area:et;width:auto}td.jep-c-sit{grid-area:sit;width:auto;align-self:center}td.jep-c-din{grid-area:din;width:auto;text-align:right;align-self:center}',
+      'td.jep-c-cl{grid-area:cl;align-self:center}td.jep-c-ac{grid-area:ac;align-self:center;justify-self:end;width:auto}td.jep-c-et{grid-area:et;width:auto}td.jep-c-sit{grid-area:sit;width:auto;align-self:center}.jep-tab tbody tr td.jep-c-din{grid-column:1/-1;width:auto;text-align:left;white-space:normal;padding-top:8px;border-top:1px solid var(--n-bd)}',
       'td.jep-c-ac .jep-abrir{display:none}td.jep-c-ac::after{content:"";display:block;width:10px;height:10px;margin-right:4px;border:solid var(--n-tx2);border-width:2px 2px 0 0;transform:rotate(45deg)}',
       '.jep-trena{max-width:none}td.jep-c-cl .jep-sub{margin-top:2px}.jep-linha-nome{display:block;min-height:0;padding:0;overflow-wrap:anywhere}',
       '.jep-linha-nome::after{content:"";position:absolute;inset:0;border-radius:12px}',
@@ -252,8 +260,9 @@
       '.jep-cab-t h2{display:block;font-size:22px;font-weight:700;line-height:1.25;color:var(--io-titulo);overflow-wrap:anywhere}',
       '.jep-cab-t .jep-cod{margin:0 0 6px;font-size:14px}',
       '.jep-cab-t span.jep-meta-l{display:block;margin-top:4px;color:var(--n-tx2);font-size:14px}',
-      '.jep-cab-din{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:4px 24px;margin:0;padding:12px 0 0;border-top:1px solid var(--n-bd);color:var(--n-tx2);font-size:13px}',
+      '.jep-cab-din{flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0;padding:12px 0 0;border-top:1px solid var(--n-bd);color:var(--n-tx2);font-size:13px}',
       '.jep-cab-din b{display:block;font-size:16px;font-weight:700;color:var(--n-tx)}',
+      '@media (min-width:701px){.jep-cab-din{grid-template-columns:repeat(4,max-content);gap:4px 32px}}',
       '.jep-acoes{display:flex;flex-wrap:wrap;gap:8px;flex:1 0 100%}',
       // Menu "Mais ações": o que é raro ou grave fica aqui; o cancelar por último, separado.
       '.jep-mais{position:relative}',
@@ -342,6 +351,8 @@
       '.jep-dlg *{box-sizing:border-box}',
       '.jep-dlg>div>.jep-btn{align-self:flex-start}',
       '.jep-dlg-bt{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:-18px;background:var(--n-sf);padding:10px 0 0}',
+      // O anexador do jornada.js cola a barra "Confirmar e mover" no pé do diálogo: aqui ela fica logo acima do Fechar, em vez de cobri-lo (o diálogo já está acima da navegação).
+      '@media (max-width:760px){.jep-anx .jor-anx-pe{bottom:36px;border-radius:0}}',
       '.jep-dlg label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:500;color:var(--n-tx2)}',
       '.jep-dlg label.ck{flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--n-tx);font-size:14px;cursor:pointer}',
       '.jep-campos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}',
@@ -365,6 +376,8 @@
     var d = document.querySelector('.jep-dlg'); if (!d) return;
     var vdc = d.querySelector('.jep-vdcx');
     if (vdc && typeof vdcFechar === 'function') { try { vdcFechar(vdc); } catch (e) { /* já fechado */ } }
+    // O anexador geral mexe no estado da jornada solar enquanto está aberto: devolve tudo como estava.
+    if (O.anexando) { O.anexando = false; try { window.Jornada.anexador.soltar(); } catch (e0) { /* já solto */ } }
     if (O.focoAchar) { clearInterval(O.focoAchar); O.focoAchar = 0; }
     d.remove(); document.removeEventListener('keydown', escDlg);
     if (O.mudouDossie) { O.mudouDossie = false; recarregarObra(); }
@@ -486,6 +499,12 @@
       raiz.appendChild(er); c.replaceChildren(raiz); return;
     }
     if (!L.dados) { c.replaceChildren(raiz); return; }
+    var rs = L.dados.resumo;   // só o ADM recebe (Vendido, Recebido e A receber das obras ativas e em pós-venda)
+    if (rs) {
+      var rz = el('p', 'jep-resumo');
+      [['Vendido', rs.vendido_centavos], ['Recebido', rs.recebido_centavos], ['A receber', rs.a_receber_centavos]].forEach(function (x) { var sp = el('span', '', x[0]); sp.appendChild(el('b', '', reais(x[1]))); rz.appendChild(sp); });
+      raiz.appendChild(rz);
+    }
     var linhas = L.dados.linhas;
     var cont = { ativas: 0, posvenda: 0, canceladas: 0 }, atrasadas = 0;
     linhas.forEach(function (l) { cont[grupoDe(l)]++; if (ehAtrasada(l)) atrasadas++; });
@@ -600,7 +619,7 @@
       td('sit', sw);
       if (comDinheiro) {
         var din = el('span', 'jep-din');
-        if (l.dinheiro) { din.appendChild(el('b', '', reais(l.dinheiro.total_centavos))); din.appendChild(el('span', 'jep-sub', 'A cobrar ' + reais(l.dinheiro.a_cobrar_centavos))); } else din.textContent = '—';
+        if (l.dinheiro) { var vb = el('b'); add(vb, el('span', 'jep-nw', reais(l.dinheiro.recebido_centavos)), document.createTextNode(' / '), el('span', 'jep-nw', reais(l.dinheiro.total_centavos))); din.appendChild(vb); din.appendChild(el('span', 'jep-sub', 'A cobrar ' + reais(l.dinheiro.a_cobrar_centavos))); } else din.textContent = '—';
         td('din', din);
       }
       var ab = btn('Abrir', 'jep-abrir', function (e) { e.stopPropagation(); abrirObra(l.chave); }); ab.setAttribute('aria-label', 'Abrir ' + (l.cliente || 'cliente'));
@@ -682,7 +701,9 @@
       var dn = el('p', 'jep-cab-din');
       var d1 = el('span', '', 'Total'); d1.appendChild(el('b', '', reais(o.dinheiro.total_centavos)));
       var d2 = el('span', '', 'A cobrar agora'); d2.appendChild(el('b', '', reais(o.dinheiro.a_cobrar_centavos)));
-      add(dn, d1, d2); cab.appendChild(dn);
+      var d3 = el('span', '', 'Recebido'); d3.appendChild(el('b', '', reais(o.dinheiro.recebido_centavos)));
+      var d4 = el('span', '', 'A receber'); d4.appendChild(el('b', '', reais(o.dinheiro.a_receber_centavos)));
+      add(dn, d1, d3, d4, d2); cab.appendChild(dn);
     }
     // Visíveis: Gerar contrato e Editar (secundários). Esperar e Cancelar a venda ficam no menu "Mais ações", com o cancelar por último.
     var ac = el('div', 'jep-acoes');
@@ -694,9 +715,11 @@
       ac.appendChild(btn('Retomar', '', retomar));
       if (mostraContrato(o)) mais.push(['Gerar contrato', gerarContrato, false]);
       mais.push([rotEditar, abrirVenda, false]);
+      mais.push(['Anexar documento', abrirAnexador, false]);
     } else {
       if (mostraContrato(o)) ac.appendChild(btn('Gerar contrato', '', gerarContrato));
       ac.appendChild(btn(rotEditar, '', abrirVenda));
+      if (!o.cancelada) ac.appendChild(btn('Anexar documento', '', abrirAnexador));
     }
     if (eAdm() && pode.descancelar) ac.appendChild(btn('Desfazer o cancelamento', '', descancelarDialogo));
     if (!emEspera && pode.esperar) mais.push(['Esperar', esperarDialogo, false]);
@@ -974,6 +997,46 @@
   }
 
   // ── O dossiê do card, aberto no slot ───────────────────────────────────────
+  /**
+   * Os itens do dossiê que a jornada pede (os `anexo` de todas as etapas): o quadro do card do eletroposto só desenha as chaves das seções dele, então sem isto
+   * o "Anexar" de um item da jornada (contrato assinado, NF-e, comprovante da parcela...) não achava a linha e o item nunca fechava pela tela.
+   */
+  function secoesDaJornada() {
+    var chaves = [];
+    ((O.obra && O.obra.etapas) || []).forEach(function (e) {
+      (e.itens || []).forEach(function (it) { if (it.tipo === 'anexo' && it.slot && chaves.indexOf(it.slot) < 0) chaves.push(it.slot); });
+    });
+    return chaves.length ? [{ t: 'Documentos da obra', chaves: chaves }] : [];
+  }
+  // ── O anexador geral (14/12/2026): anexa, o sistema sugere o tipo, o dono confirma ou digita o que é. Sem Trello. ──
+  function abrirAnexador() {
+    var o = O.obra; if (!o) return;
+    var J = window.Jornada;
+    if (typeof vdcDetalhe !== 'function' || !J || !J.anexador || typeof J.anexador.montar !== 'function') { O.msg = 'O anexador não abriu. Atualize a página.'; desenharObra(); return; }
+    var codigo = Number(o.card_id || o.ficha_id);
+    if (!codigo) { O.msg = 'Esta venda não tem card nem ficha ligados.'; desenharObra(); return; }
+    O.mudouDossie = false;
+    var corpoAnx = el('div', 'jep-anx');
+    // O quadro dos documentos fica escondido: o anexador usa a lista e o envio dele. Fechar o diálogo fecha o quadro (`.jep-vdcx`).
+    var quadro = el('div', 'jep-vdcx');
+    var oculto = el('div'); oculto.hidden = true; oculto.appendChild(quadro);   // o quadro desfaz o `hidden` do próprio nó: quem some é o pai dele
+    dialogo('Anexar documento', function (c) {
+      add(c, el('p', 'jep-nota', 'Anexe os arquivos que o cliente mandou. A tela sugere o que é cada um; você confirma ou digita.'), corpoAnx, oculto);
+      return {};
+    }, null, null, true);
+    var v = o.venda || {};
+    try {
+      vdcDetalhe({ id: codigo, status: 'fechou', created_by: 'eletroposto', cliente_nome: nomeCliente(o), cliente_telefone: '', cidade: v.cidade || '', vendedor_nome: '' },
+        { alvo: quadro, semFechamento: true, semTrello: true, secoesExtra: secoesDaJornada(), aoMudar: function () { O.mudouDossie = true; } });
+      O.anexando = true;
+      var bloco = J.anexador.montar({
+        linha: 'eletroposto', card: codigo,
+        // Depois de confirmar: a jornada relê a obra e os itens refletem os arquivos novos (ex.: NF-e fecha o item da NF-e). O diálogo continua aberto.
+        aoMover: function () { O.mudouDossie = false; recarregarObra(); }
+      });
+      if (bloco) corpoAnx.appendChild(bloco); else corpoAnx.appendChild(el('p', 'jep-erro', 'Não consegui abrir o anexador agora.'));
+    } catch (err) { corpoAnx.appendChild(el('p', 'jep-erro', 'Não consegui abrir o anexador agora.')); }
+  }
   function abrirDossie(slot, rotulo) {
     var o = O.obra; if (!o) return;
     if (typeof vdcDetalhe !== 'function') { O.msg = 'Os documentos não abriram. Atualize a página.'; desenharObra(); return; }
@@ -988,7 +1051,7 @@
     var v = o.venda || {};
     try {
       vdcDetalhe({ id: codigo, status: 'fechou', created_by: 'eletroposto', cliente_nome: nomeCliente(o), cliente_telefone: '', cidade: v.cidade || '', vendedor_nome: '' },
-        { alvo: alvo, semFechamento: true, semTrello: true, aoMudar: function () { O.mudouDossie = true; } });
+        { alvo: alvo, semFechamento: true, semTrello: true, secoesExtra: secoesDaJornada(), aoMudar: function () { O.mudouDossie = true; } });
     } catch (err) { alvo.appendChild(el('p', 'jep-erro', 'Não consegui abrir os documentos agora.')); }
     // O bloco monta os itens depois que a API responde: procura a linha do slot por alguns segundos e leva a tela até ela.
     var tent = 0;
@@ -1032,15 +1095,26 @@
     if (e.nexus && e.nexus.ativo) p.push('NEXUS ' + (e.nexus.pct ? numBr(e.nexus.pct) + '%' : '') + (e.nexus.repasse ? ', repasse ' + e.nexus.repasse : ''));
     return p.join(' · ');
   }
+  /** NF-e e NFS-e: número, série e valor lado a lado, e a data de emissão. */
+  function notasPares(n) {
+    if (!n) return [];
+    function um(rot, num, serie, valor) {
+      var temValor = typeof valor === 'number';
+      if (!num && !temValor) return null;
+      return [rot, [num ? 'nº ' + num : '', serie ? 'série ' + serie : '', temValor ? reais(valor).replace(' ', '\u00a0') : ''].filter(Boolean).join(' · ')];
+    }
+    return [um('NF-e', n.nfe_numero, n.nfe_serie, n.nfe_valor_centavos), um('NFS-e', n.nfse_numero, '', n.nfse_valor_centavos), n.data ? ['Notas emitidas em', dataBr(n.data)] : null].filter(Boolean);
+  }
   function painelVenda(o) {
     var v = o.venda || {}; var c = v.contratante || {};
     var p = painel('venda', 'Dados da venda', c.razao_social ? (v.cidade ? v.cidade + (v.uf ? '-' + v.uf : '') : '') : 'Nada preenchido');
     p.appendChild(dl([
       ['Contratante', c.razao_social], ['CNPJ ou CPF', c.cnpj], ['Representante', c.representante ? c.representante + (c.cargo ? ', ' + c.cargo : '') : ''],
       ['Local da obra', v.local_obra], ['Escopo', escopoTexto(v.escopo || {})],
-      ['Total', v.valores && v.valores.total_centavos ? reais(v.valores.total_centavos) : ''],
+      ['Total', v.valores && v.valores.total_centavos ? reais(v.valores.total_centavos) : '']
+    ].concat(notasPares(v.notas), [
       ['Pagamento', v.financiamento ? 'Financiamento: ' + v.financiamento.banco : (v.parcelas && v.parcelas.length ? 'Pagamento direto' : '')]
-    ]));
+    ])));
     if (!c.razao_social && !(v.local_obra)) p.appendChild(el('p', 'jep-nota', 'Nada preenchido ainda.'));
     return p;
   }
@@ -1056,16 +1130,59 @@
     return p;
   }
   function painelParcelas(o) {
-    var ps = o.parcelas || [];
-    var p = painel('parcelas', 'Parcelas', ps.length ? plural(ps.length, 'parcela', 'parcelas') : 'Nenhuma');
+    var ps = o.parcelas || []; var pode = o.pode || {}; var adm = eAdm();
+    var nRec = ps.filter(function (x) { return x.situacao === 'recebida'; }).length;
+    var p = painel('parcelas', 'Parcelas', ps.length ? plural(ps.length, 'parcela', 'parcelas') + (nRec ? ' · ' + plural(nRec, 'recebida', 'recebidas') : '') : 'Nenhuma');
     if (!ps.length) { p.appendChild(el('p', 'jep-nota', 'Nenhuma parcela definida.')); return p; }
     var ul = el('ul', 'jep-lista');
-    ps.forEach(function (x) {
-      var li = el('li'); var a = el('span', 'jep-l-t'); add(a, el('b', '', numBr(x.pct) + '% · ' + reais(x.valor_centavos)), el('small', '', ROT_GATILHO[x.gatilho] || x.gatilho));
-      add(li, a, el('span', 'jep-etq ' + (x.situacao === 'a_cobrar' ? 'jep-etq-av' : ''), x.situacao === 'a_cobrar' ? 'A cobrar' : 'Futura'));
+    ps.forEach(function (x, i) {
+      var rec = x.situacao === 'recebida';
+      var sub = [ROT_GATILHO[x.gatilho] || x.gatilho];
+      if (x.previsto_em && !rec) sub.push('previsto ' + ddmm(x.previsto_em));
+      if (rec && typeof x.valor_recebido_centavos === 'number' && x.valor_recebido_centavos !== x.valor_centavos) sub.push('recebido ' + reais(x.valor_recebido_centavos));
+      var li = el('li'); var a = el('span', 'jep-l-t'); add(a, el('b', '', numBr(x.pct) + '% · ' + reais(x.valor_centavos)), el('small', '', sub.join(' · ')));
+      var lado = el('span', 'jep-l-ac');
+      lado.appendChild(el('span', 'jep-etq ' + (rec ? 'jep-etq-ok' : x.situacao === 'a_cobrar' ? 'jep-etq-av' : ''), rec ? (x.recebida_em ? 'Recebida em ' + ddmm(x.recebida_em) : 'Recebida') : x.situacao === 'a_cobrar' ? 'A cobrar' : 'Futura'));
+      if (adm && !rec && pode.receber) { var bm = btn('Marcar como recebida', 'jep-btn-peq', function () { receberDialogo(i, x); }); bm.setAttribute('aria-label', 'Marcar como recebida, parcela ' + (i + 1)); lado.appendChild(bm); }
+      if (adm && rec) { var bd = btn('Desfazer', 'jep-btn-peq', function () { desfazerDialogo(i); }); bd.setAttribute('aria-label', 'Desfazer, parcela ' + (i + 1)); lado.appendChild(bd); }
+      add(li, a, lado);
       ul.appendChild(li);
     });
     p.appendChild(ul); return p;
+  }
+  function urlParcela(i, acao) { return '/gerador/jornada-ep/obra/' + encodeURIComponent(O.chave) + '/parcela/' + i + '/' + acao; }
+  /** Só o ADM: marca a parcela como recebida, com a data e o valor (o valor começa igual ao da parcela). */
+  function receberDialogo(i, x) {
+    dialogo('Marcar parcela como recebida', function (c) {
+      var l1 = el('label', '', 'Data do recebimento'); var dt = el('input', 'jep-in'); dt.type = 'date'; dt.max = hoje(); dt.value = hoje(); dt.name = 'rec_data'; l1.appendChild(dt);
+      var l2 = el('label', '', 'Valor recebido (em reais)'); var vl = el('input', 'jep-in'); vl.type = 'text'; vl.inputMode = 'decimal'; vl.name = 'rec_valor'; vl.autocomplete = 'off'; vl.value = centavosParaTexto(x.valor_centavos); l2.appendChild(vl);
+      var info = el('p', 'jep-erro'); info.setAttribute('role', 'alert');
+      add(c, l1, l2, el('p', 'jep-nota', 'Parcela de ' + reais(x.valor_centavos) + '. Mude o valor só se entrou diferente.'), info);
+      return { foco: dt };
+    }, 'Marcar como recebida', function (b, c) {
+      var info = c.querySelector('.jep-erro'); info.textContent = '';
+      var data = c.querySelector('[name=rec_data]').value; var v = centavosDe(c.querySelector('[name=rec_valor]').value);
+      if (!data || data > hoje()) { info.textContent = 'Escolha a data do recebimento (até hoje).'; return; }
+      if (v === null || (typeof v === 'number' && isNaN(v))) { info.textContent = 'Informe o valor recebido. Use 1234,56.'; return; }
+      b.disabled = true;
+      api(urlParcela(i, 'receber'), 'POST', { data: data, valor_centavos: v }, 30000).then(function (r) {
+        if (deuCerto(r)) { fecharDlg(); toast('Recebimento marcado.'); aceitar(r); return; }
+        b.disabled = false; info.textContent = msgDe(r, 'Não consegui marcar agora. Tente de novo.');
+      });
+    });
+  }
+  function desfazerDialogo(i) {
+    dialogo('Desfazer o recebimento', function (c) {
+      var info = el('p', 'jep-erro'); info.setAttribute('role', 'alert');
+      add(c, el('p', 'jep-nota', 'A parcela volta a aparecer como a cobrar ou futura. Fica registrado no histórico.'), info);
+      return {};
+    }, 'Desfazer', function (b, c) {
+      b.disabled = true;
+      api(urlParcela(i, 'desfazer'), 'POST', {}, 30000).then(function (r) {
+        if (deuCerto(r)) { fecharDlg(); toast('Recebimento desfeito.'); aceitar(r); return; }
+        b.disabled = false; c.querySelector('.jep-erro').textContent = msgDe(r, 'Não consegui desfazer agora. Tente de novo.');
+      });
+    });
   }
   function painelGarantia(o) {
     var g = o.garantia || {};
@@ -1106,7 +1223,7 @@
       add(l, x, document.createTextNode(rot)); return l;
     }
     var estado = {
-      parcelas: (v.parcelas && v.parcelas.length ? v.parcelas : [{ pct: 70, gatilho: 'emissao_nf' }, { pct: 15, gatilho: 'entrega_material' }, { pct: 15, gatilho: 'fim_obra' }]).map(function (p) { return { pct: String(p.pct).replace('.', ','), gatilho: p.gatilho }; })
+      parcelas: (v.parcelas && v.parcelas.length ? v.parcelas : [{ pct: 70, gatilho: 'emissao_nf' }, { pct: 15, gatilho: 'entrega_material' }, { pct: 15, gatilho: 'fim_obra' }]).map(function (p) { return { pct: String(p.pct).replace('.', ','), gatilho: p.gatilho, previsto: p.previsto_em || '' }; })
     };
     var somaEl, valoresEl, parcelasEl;
 
@@ -1137,7 +1254,7 @@
     function desenharParcelas() {
       parcelasEl.replaceChildren();
       estado.parcelas.forEach(function (p, i) {
-        var linha = el('div', 'jep-pg');
+        var bloco = el('div', 'jep-pg-b'); var linha = el('div', 'jep-pg');
         var pct = el('input', 'jep-in'); pct.type = 'text'; pct.inputMode = 'decimal'; pct.value = p.pct; pct.setAttribute('aria-label', 'Percentual da parcela ' + (i + 1));
         pct.addEventListener('input', function () { p.pct = pct.value; atualizarParcelas(); });
         var g = el('select', 'jep-sel'); g.setAttribute('aria-label', 'Gatilho da parcela ' + (i + 1)); g.style.width = '100%';
@@ -1145,7 +1262,10 @@
         g.addEventListener('change', function () { p.gatilho = g.value; });
         var rm = btn('×', 'jep-btn-peq', function () { estado.parcelas.splice(i, 1); desenharParcelas(); atualizarParcelas(); });
         rm.setAttribute('aria-label', 'Tirar a parcela ' + (i + 1)); rm.disabled = estado.parcelas.length <= 1;
-        add(linha, pct, g, el('span', 'jep-pg-v', ''), rm); parcelasEl.appendChild(linha);
+        add(linha, pct, g, el('span', 'jep-pg-v', ''), rm);
+        var lp = el('label', 'jep-pg-prev', 'Previsto para receber (opcional)'); var pv = el('input', 'jep-in'); pv.type = 'date'; pv.value = p.previsto || ''; pv.setAttribute('aria-label', 'Data prevista da parcela ' + (i + 1));
+        pv.addEventListener('change', function () { p.previsto = pv.value; }); lp.appendChild(pv);
+        add(bloco, linha, lp); parcelasEl.appendChild(bloco);
       });
     }
 
@@ -1167,7 +1287,10 @@
       cx.appendChild(el('h4', '', 'Notas fiscais e estabelecimento (opcionais)'));
       var gnt = el('div', 'jep-campos'); var nt = v.notas || {};
       add(gnt, lab('NF-e (equipamentos): número', inp('nfe_n', nt.nfe_numero, { max: 30, modo: 'numeric' })), lab('Série da NF-e', inp('nfe_s', nt.nfe_serie, { max: 10 })),
-        lab('NFS-e (mão de obra): número', inp('nfse_n', nt.nfse_numero, { max: 30, modo: 'numeric' })), lab('Data de emissão das notas', inp('nf_data', nt.data, { tipo: 'date' })),
+        lab('Valor da NF-e (em reais)', inp('nfe_v', typeof nt.nfe_valor_centavos === 'number' ? centavosParaTexto(nt.nfe_valor_centavos) : '', { modo: 'decimal', ph: '0,00' })),
+        lab('NFS-e (mão de obra): número', inp('nfse_n', nt.nfse_numero, { max: 30, modo: 'numeric' })),
+        lab('Valor da NFS-e (em reais)', inp('nfse_v', typeof nt.nfse_valor_centavos === 'number' ? centavosParaTexto(nt.nfse_valor_centavos) : '', { modo: 'decimal', ph: '0,00' })),
+        lab('Data de emissão das notas', inp('nf_data', nt.data, { tipo: 'date' })),
         lab('Tipo de estabelecimento (hotel, posto, loja...)', inp('estab', v.tipo_estabelecimento, { max: 60 }), 'larga'));
       cx.appendChild(gnt);
       // Local
@@ -1259,7 +1382,7 @@
       estado.parcelas.forEach(function (p, i) {
         var n = numeroDe(p.pct);
         if (n === null || isNaN(n) || n <= 0 || n > 100) throw new Error('A parcela ' + (i + 1) + ' precisa de um percentual entre 0 e 100.');
-        soma += n; parcelas.push({ pct: n, gatilho: p.gatilho });
+        soma += n; parcelas.push({ pct: n, gatilho: p.gatilho, previsto_em: p.previsto || null });
       });
       soma = Math.round(soma * 1000) / 1000;
       var totalC = total === null ? 0 : total;
@@ -1283,7 +1406,8 @@
         prazos: F.conforme.checked ? null : { material_du: inteiro('p_mat', 'Prazo do material'), montagem_du: inteiro('p_mon', 'Prazo da montagem') },
         antecedentes: txt('antec') || null, substitui: txt('subst') || null,
         tipo_estabelecimento: txt('estab') || null,
-        notas: (txt('nfe_n') || txt('nfe_s') || txt('nfse_n') || txt('nf_data')) ? { nfe_numero: txt('nfe_n'), nfe_serie: txt('nfe_s'), nfse_numero: txt('nfse_n'), data: txt('nf_data') } : null
+        notas: (txt('nfe_n') || txt('nfe_s') || txt('nfse_n') || txt('nf_data') || txt('nfe_v') || txt('nfse_v'))
+          ? { nfe_numero: txt('nfe_n'), nfe_serie: txt('nfe_s'), nfse_numero: txt('nfse_n'), data: txt('nf_data'), nfe_valor_centavos: din('nfe_v', 'Valor da NF-e'), nfse_valor_centavos: din('nfse_v', 'Valor da NFS-e') } : null
       };
       if (!F.conforme.checked && (!corpoPedido.prazos.material_du || !corpoPedido.prazos.montagem_du)) throw new Error('Os prazos em dias úteis precisam ser de 1 a 120.');
       if (F.fin.checked && !corpoPedido.financiamento.banco) throw new Error('Diga o banco do financiamento, ou desmarque.');

@@ -42,7 +42,11 @@ export interface ContratanteEp { razao_social: string; cnpj: string; ie: string;
   /** Opcionais: saem no parágrafo das partes do contrato CF (CPF e RG de quem assina pelo contratante). */
   representante_cpf?: string; representante_rg?: string }
 /** Opcional: as notas fiscais já emitidas (item 3.1 e 3.2 do contrato CF).  em AAAA-MM-DD. */
-export interface NotasEp { nfe_numero: string; nfe_serie: string; nfse_numero: string; data: string }
+export interface NotasEp {
+  nfe_numero: string; nfe_serie: string; nfse_numero: string; data: string;
+  /** Opcionais: o valor de cada nota, em centavos (a contabilidade das vendas). Ausente = não informado. */
+  nfe_valor_centavos?: number; nfse_valor_centavos?: number;
+}
 export interface EscopoEp {
   carregador_modelo: string; carregador_kw: number | null; carregador_qtd: number | null;
   /** `null` = ainda não respondido; `0` = "sem FV" (o mesmo vale para o carport). */
@@ -50,7 +54,13 @@ export interface EscopoEp {
   padrao_a: number | null; trafo: boolean;
   nexus: { ativo: boolean; pct: number | null; repasse: Repasse | null };
 }
-export interface ParcelaEp { pct: number; valor_centavos: number; gatilho: Gatilho }
+export interface ParcelaEp {
+  pct: number; valor_centavos: number; gatilho: Gatilho;
+  /** Opcional: data prevista do recebimento (AAAA-MM-DD). Qualquer pessoa edita. */
+  previsto_em?: string | null;
+  /** Recebimento: só o ADM marca e desfaz (rota própria). Ausente = não recebida. */
+  recebida_em?: string | null; valor_recebido_centavos?: number | null;
+}
 export interface VendaEp {
   v: 1;
   contratante: ContratanteEp;
@@ -92,7 +102,7 @@ export const vendaVazia = (): VendaEp => ({
 
 // ── O estado (system_state) ─────────────────────────────────────────────────────────────────────────────────────
 
-export const ACOES_HISTORICO_EP = ['vendido', 'carga', 'concluir', 'marca', 'espera', 'retomar', 'cancelar', 'descancelar', 'numero'] as const;
+export const ACOES_HISTORICO_EP = ['vendido', 'carga', 'concluir', 'marca', 'espera', 'retomar', 'cancelar', 'descancelar', 'numero', 'recebeu', 'desfez_recebimento'] as const;
 export type AcaoHistoricoEp = typeof ACOES_HISTORICO_EP[number];
 
 export interface EtapaFeitaEp { concluida_em: string; por: string }
