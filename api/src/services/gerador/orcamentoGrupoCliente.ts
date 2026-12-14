@@ -45,12 +45,12 @@ function nomeFraco(nome: string, cidade: string): boolean {
 }
 
 /** A chave do claim do cliente, ou null (sem nome ou nome fraco: não deduplica). */
-export function chaveCliente(l: PropostaLinha): string | null {
+export function chaveCliente(l: Pick<PropostaLinha, 'cliente_nome' | 'cliente_cidade'>, prefixo: string = PREFIXO_CLAIM_CLIENTE): string | null {
   const nome = normalizar(l.cliente_nome);
   const cidade = normalizarCidade(l.cliente_cidade);
   if (!nome || nomeFraco(nome, cidade)) return null;
   const hash = createHash('sha256').update(cidade ? `${nome}|${cidade}` : nome).digest('hex').slice(0, 24);
-  return `${PREFIXO_CLAIM_CLIENTE}${hash}`;
+  return `${prefixo}${hash}`;
 }
 
 interface LinhaReserva { key: string; value?: { codigo?: string; tipo?: string | null; em?: string } | null }
@@ -121,11 +121,11 @@ export async function liberarCliente(chave: string | null, codigo: string): Prom
  *    há 10 min é a de `tomar`), `falhou`/`expirado` liberam a reserva e a janela de 24 h expira o que parar;
  *  - erro: leitura falhou (trata como espera).
  */
-export async function decidirCliente(chave: string, codigo: string): Promise<{ decisao: 'livre' | 'duplicado' | 'espera' | 'erro'; de?: string }> {
+export async function decidirCliente(chave: string, codigo: string, chaveClaimDe: (codigo: string) => string = chaveDe): Promise<{ decisao: 'livre' | 'duplicado' | 'espera' | 'erro'; de?: string }> {
   const s = await verReserva(chave, codigo);
   if (s.situacao === 'erro') return { decisao: 'erro' };
   if (s.situacao !== 'ocupada') return { decisao: 'livre' };
-  const { data, error } = await supabase.from('system_state').select('value').eq('key', chaveDe(s.de)).maybeSingle();
+  const { data, error } = await supabase.from('system_state').select('value').eq('key', chaveClaimDe(s.de)).maybeSingle();
   if (error) return { decisao: 'erro' };
   const estado = (data as { value?: { estado?: string } } | null)?.value?.estado;
   if (estado === 'enviado') return { decisao: 'duplicado', de: s.de };
