@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var L = { dados: null, aba: 'ativas', filtro: 'todas', busca: '', consultor: '', carregando: false, erro: '' };
+  var L = { dados: null, aba: 'ativas', filtro: 'todas', busca: '', consultor: '', painel: false, carregando: false, erro: '' };
   var O = { chave: null, obra: null, erro: '', carregando: false, abertas: {}, msg: '', faltam: null, ocupado: false, seq: 0, mudouDossie: false, focoAchar: 0 };
   var SEQ_LISTA = 0;
 
@@ -172,6 +172,7 @@
       '.jep-aba.on .jep-ct{background:var(--io-amarelo);color:var(--io-tinta)}',
       '.jep-ct.er{background:var(--io-er-sf);color:var(--io-er-tx)}',
       '.jep-fil{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}',
+      '.jep-fil-painel{display:contents}.jep-filtros-bt{display:none}',
       '.jep-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--n-bd2);border-radius:12px;background:var(--n-sf)}',
       '.jep-segb{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--n-tx2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}',
       '.jep-segb:hover:not(.on){background:var(--n-sf3);color:var(--n-tx)}',
@@ -207,7 +208,8 @@
       '.jep-abrir{min-height:36px;padding:4px 14px;font-size:13px}',
       '@media (max-width:860px){.jep-c-et{width:160px}.jep-c-sit{width:140px}.jep-c-din{width:136px}}',
       '@media (max-width:700px){html:not(.io2) .jep{padding:10px}',
-      '.jep-busca{width:100%;margin-left:0;order:-1;font-size:16px}.jep-sel{flex:1 1 auto;font-size:16px}',
+      '.jep-fil{gap:8px}.jep-busca{flex:1 1 0;min-width:0;width:auto;margin-left:0;order:1;font-size:16px}.jep-filtros-bt{display:inline-flex;order:2;flex:0 0 auto}',
+      '.jep-fil-painel{display:none;order:3;flex:1 0 100%;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}.jep-fil-painel.aberto{display:flex}.jep-sel{flex:1 1 auto;width:100%;font-size:16px}',
       '.jep-seg{display:flex;width:100%}.jep-segb{flex:1 1 0;justify-content:center;padding:0 8px}',
       '.jep-wrap{border:0;background:transparent}',
       '.jep-tab thead{display:none}.jep-tab,.jep-tab tbody{display:block}.jep-tab tbody{display:flex;flex-direction:column;gap:10px}',
@@ -439,6 +441,7 @@
     raiz.appendChild(abas);
 
     var filtros = el('div', 'jep-fil');
+    var painelF = el('div', 'jep-fil-painel' + (L.painel ? ' aberto' : '')); painelF.id = 'jep-fil-painel';
     if (L.aba === 'ativas') {
       var seg = el('div', 'jep-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Filtro');
       [['todas', 'Todas', null], ['atrasadas', 'Atrasadas', atrasadas]].forEach(function (f) {
@@ -449,7 +452,7 @@
         b.addEventListener('click', function () { L.filtro = f[0]; desenharLista(); });
         seg.appendChild(b);
       });
-      filtros.appendChild(seg);
+      painelF.appendChild(seg);
     }
     var consultores = []; linhas.forEach(function (l) { if (l.consultor && consultores.indexOf(l.consultor) < 0) consultores.push(l.consultor); });
     consultores.sort();
@@ -458,14 +461,23 @@
       var o0 = el('option', '', 'Todos os consultores'); o0.value = ''; sel.appendChild(o0);
       consultores.forEach(function (n) { var o = el('option', '', nomeBonito(n)); o.value = n; if (n === L.consultor) o.selected = true; sel.appendChild(o); });
       sel.addEventListener('change', function () { L.consultor = sel.value; desenharLista(); });
-      filtros.appendChild(sel);
+      painelF.appendChild(sel);
     }
-    var busca = el('input', 'jep-in jep-busca'); busca.type = 'search'; busca.placeholder = 'Buscar cliente, cidade ou contrato'; busca.setAttribute('aria-label', 'Buscar cliente, cidade ou contrato'); busca.value = L.busca; busca.autocomplete = 'off'; busca.spellcheck = false;
+    var busca = el('input', 'jep-in jep-busca'); busca.type = 'search'; busca.placeholder = 'Buscar cliente ou cidade'; busca.setAttribute('aria-label', 'Buscar cliente, cidade ou contrato'); busca.value = L.busca; busca.autocomplete = 'off'; busca.spellcheck = false;
     busca.addEventListener('input', function () {
       L.busca = busca.value; var pos = busca.selectionStart;
       desenharLista(); var nova = document.querySelector('#jep-corpo .jep-busca'); if (nova) { nova.focus(); try { nova.setSelectionRange(pos, pos); } catch (e) { /* tipo search */ } }
     });
+    filtros.appendChild(painelF);
     filtros.appendChild(busca);
+    if (painelF.childNodes.length) {
+      var nF = (L.aba === 'ativas' && L.filtro === 'atrasadas' ? 1 : 0) + (L.consultor ? 1 : 0);
+      var bF = el('button', 'jep-btn jep-filtros-bt'); bF.type = 'button'; bF.setAttribute('aria-expanded', L.painel ? 'true' : 'false'); bF.setAttribute('aria-controls', 'jep-fil-painel');
+      bF.appendChild(el('span', '', 'Filtros'));
+      if (nF) { var ctF = el('span', 'jep-ct', nF); ctF.setAttribute('aria-label', nF + (nF === 1 ? ' filtro ligado' : ' filtros ligados')); bF.appendChild(ctF); }
+      bF.addEventListener('click', function () { L.painel = !L.painel; desenharLista(); });
+      filtros.appendChild(bF);
+    }
     raiz.appendChild(filtros);
 
     var vis = linhasVisiveis();
@@ -650,7 +662,6 @@
     var cab = el('button', 'jep-et-cab'); cab.type = 'button'; cab.setAttribute('aria-expanded', aberta ? 'true' : 'false');
     var tt = el('span', 'jep-et-t');
     var quem = 'Costuma fazer: ' + e.quem_costuma;
-    if (e.atual && !o.cancelada) { var f = faltaDa(e); quem = (f ? (f === 1 ? 'Falta 1 item' : 'Faltam ' + f + ' itens') : 'Nada falta') + ' · ' + quem; }
     add(tt, el('b', '', e.nome), el('small', '', quem));
     var st;
     if (e.concluida) st = el('span', 'jep-etq jep-etq-ok', 'Concluída ' + ddmm(dia(e.concluida_em)) + (e.concluida_por ? ' por ' + nomeBonito(e.concluida_por) : ''));
