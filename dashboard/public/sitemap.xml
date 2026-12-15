@@ -101,6 +101,12 @@
   </url>
 
   <url>
+    <loc>https://solardoc.app/nexus/privacidade</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.2</priority>
+  </url>
+  <url>
     <loc>https://solardoc.app/privacidade</loc>
     <lastmod>2026-08-04</lastmod>
     <changefreq>yearly</changefreq>

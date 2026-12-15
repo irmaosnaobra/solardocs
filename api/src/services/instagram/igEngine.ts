@@ -271,6 +271,40 @@ function escolher(autos: Automation[], gatilho: Gatilho, texto: string, mediaId?
 }
 
 /**
+ * OUTRA CONTA (NEXUS), comentário (14/12/2026): post com linha fixada nele responde SÓ pelas linhas fixadas nele.
+ * Sem isso, um "quero ver" no Reels do kit de mergulho casava a linha geral dos minicarros (lista de interesse,
+ * sem mídia) e a pessoa recebia o card dos carros. Post sem linha fixada segue com todas as linhas.
+ */
+export function soLinhasDaMidia(autos: Automation[], gatilho: Gatilho, mediaId?: string | null, adId?: string | null): Automation[] {
+  const fixadas = autos.filter(a => a.gatilhos?.[gatilho]
+    && [a.post_id, ...(a.midias || [])].some(x => !!x && (x === mediaId || x === adId)));
+  return fixadas.length ? fixadas : autos;
+}
+
+/** Linha fixada num post de PRODUTO: tem `produto` e mídia, e serve ao comentário. */
+const linhaDeProdutoFixada = (a: Automation): boolean =>
+  !!a.produto && !!a.gatilhos?.comment && (!!a.post_id || (a.midias || []).length > 0);
+
+/**
+ * OUTRA CONTA (NEXUS), DM (14/12/2026): quem recebeu, nos últimos 7 dias, a resposta de uma linha fixada num post de
+ * PRODUTO só ganha linha de DM desse mesmo produto. O card dos carros e as respostas sobre carro (rua, quando chega)
+ * não saem para quem veio do kit de mergulho. Sem linha de DM do produto, silêncio: a equipe responde à mão.
+ * Lê a reserva por pessoa da própria linha (ig_auto:<linha>:<pessoa>, 7 dias), sem gravar nada.
+ */
+export async function produtosDaConversa(autos: Automation[], pessoaId: string): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const a of autos) {
+    if (!linhaDeProdutoFixada(a) || out.has(a.produto!)) continue;
+    if (await reservaViva(a, pessoaId, DEDUP_PESSOA_MS)) out.add(a.produto!);
+  }
+  return out;
+}
+export function linhasDoProduto(autos: Automation[], produtos: Set<string>): Automation[] {
+  if (!produtos.size) return autos;
+  return autos.filter(a => !!a.produto && produtos.has(a.produto));
+}
+
+/**
  * Decisão completa pra um comentário: qual automação responde (ou nenhuma).
  * Exportada pra ter teste — é a regra que faz lead virar ou não atendimento.
  */
@@ -840,9 +874,11 @@ export async function handleComment(value: any, contaOuId?: IgConta | string): P
     a = rc.a;
   } else {
     // Ordem: linha direta (palavras) → interesse por IA → rede de segurança (só a conta padrão).
-    a = escolher(autos, 'comment', text, mediaId, adId)
-      || await automacaoPorInteresse(autos, 'comment', text, { mediaId, adId, pessoa: String(fromId), conta, origem: 'comentario' })
-      || decidirComentario(autos, { texto: text, mediaId, adId, ehAnuncio, semRede: !conta.padrao });
+    // Outra conta: post com linha fixada só responde por ela (soLinhasDaMidia). Conta padrão: como sempre.
+    const autosCom = conta.padrao ? autos : soLinhasDaMidia(autos, 'comment', mediaId, adId);
+    a = escolher(autosCom, 'comment', text, mediaId, adId)
+      || await automacaoPorInteresse(autosCom, 'comment', text, { mediaId, adId, pessoa: String(fromId), conta, origem: 'comentario' })
+      || decidirComentario(autosCom, { texto: text, mediaId, adId, ehAnuncio, semRede: !conta.padrao });
   }
   if (!a) return;
 
@@ -970,8 +1006,10 @@ export async function handleMessage(m: any, contaOuId: IgConta | string): Promis
     // O toque de botão (quick_reply com payload) segue o fluxo de sempre, mesmo que o rótulo seja "Sim".
     if (!m?.message?.quick_reply?.payload && soConfirmacao(text)) { await logEvent('dm_confirmacao', mid || null, { conta: conta.ig_user_id, pessoa: String(senderId) }); return; }
     const gatC: Gatilho = isStory ? 'story' : 'dm';
-    const aC = automacaoDoToque(autosC, m) || escolher(autosC, gatC, text)
-      || await automacaoPorInteresse(autosC, gatC, text, { pessoa: String(senderId), conta, origem: 'dm' });
+    // Veio de post de produto fixado (7 dias)? Só as linhas desse produto (linhasDoProduto).
+    const autosD = linhasDoProduto(autosC, await produtosDaConversa(autosC, String(senderId)));
+    const aC = automacaoDoToque(autosD, m) || escolher(autosD, gatC, text)
+      || await automacaoPorInteresse(autosD, gatC, text, { pessoa: String(senderId), conta, origem: 'dm' });
     if (!aC) return;
     const reservaC = await reservarPorIntervalo(aC, senderId);
     if (reservaC === false) { await logEvent('dedup_pessoa', mid || null, { automation_id: aC.id, pessoa: String(senderId), intervalo_h: aC.intervalo_dm_horas }); return; }

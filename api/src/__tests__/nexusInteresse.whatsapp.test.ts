@@ -59,7 +59,12 @@ vi.mock('../utils/supabase', () => ({
           select: () => ({
             eq: (coluna: string, valor: string) => {
               h.lookups.push({ tabela: t, coluna, valor });
-              return { maybeSingle: () => Promise.resolve({ data: h.linha, error: null }) };
+              // filtro .not('whatsapp_ok','is',null) + .limit(1): volta lista (vazia quando ainda não conferido)
+              return {
+                not: () => ({
+                  limit: () => Promise.resolve({ data: h.linha && h.linha.whatsapp_ok !== null ? [h.linha] : [], error: null }),
+                }),
+              };
             },
           }),
         };

@@ -103,8 +103,11 @@ export async function verificarWhatsapp(telefone: string, opcoes: { tabela?: str
 async function decidir(telefone: string, tabela?: string): Promise<boolean | null> {
   try {
     if (tabela) {
-      const { data: linha } = await supabase.from(tabela).select('whatsapp_ok').eq('telefone', telefone).maybeSingle();
-      const ja = (linha as { whatsapp_ok?: boolean | null } | null)?.whatsapp_ok;
+      // .limit(1), não .maybeSingle(): na tabela de produtos o mesmo telefone tem uma linha por produto,
+      // e com duas linhas o maybeSingle volta erro e a conferência gastava uma consulta à toa.
+      const { data: linhas } = await supabase.from(tabela).select('whatsapp_ok')
+        .eq('telefone', telefone).not('whatsapp_ok', 'is', null).limit(1);
+      const ja = (linhas as { whatsapp_ok?: boolean | null }[] | null)?.[0]?.whatsapp_ok;
       if (typeof ja === 'boolean') return ja;
     }
 

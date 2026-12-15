@@ -15,6 +15,7 @@ import { useDashboard } from '@/contexts/DashboardContext';
 import { baixarCsv, calcularResumo, filtrarLinhas, rot, FILTROS_VAZIOS, type Filtros, type Row } from './nexusInstagramDados';
 import { CAMINHO, MOB, OBJ, INV, INV_ATUAIS, REC, type Whats } from './nexusInstagramRotulos';
 import NexusInstagramLinha from './NexusInstagramLinha';
+import NexusProdutosSecao from './NexusProdutosSecao';
 import styles from './NexusInstagramPanel.module.css';
 
 // `agora` é a hora da resposta: os "últimos 7 dias" contam a partir dela, não do render.
@@ -85,6 +86,11 @@ export default function NexusInstagramPanel() {
       </div>
 
       {res.erro && <div className={styles.erro} role="alert">{res.erro}</div>}
+
+      {/* Porta Produtos (14/12/2026): pedidos de preço por peça, lista própria. */}
+      <NexusProdutosSecao mostrarTeste={mostrarTeste} tick={tick} />
+
+      <h3 className={styles.produtosTit}>Minicarros e eletroposto</h3>
 
       <div className={styles.numeros}>
         <Numero rotulo="Na lista" valor={rows.length} />

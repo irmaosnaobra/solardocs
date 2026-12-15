@@ -83,6 +83,12 @@ button.numeroEp:hover { border-color: var(--nx); }
 .conta { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--color-text-muted); }
 .conta button { padding: 6px 4px; border: 0; background: none; font: inherit; font-weight: 600; color: var(--nx); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
+/* porta Produtos (pedidos de preço) */
+.produtos { margin-bottom: 28px; }
+.produtosTit { margin: 0 0 12px; font-size: 15px; font-weight: 700; color: var(--color-text); }
+.produtos .numero { gap: 6px; }
+.produtos .respCurta { margin-top: 4px; font-size: 12.5px; }
+
 /* tabela */
 .tabelaWrap { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; overflow-x: auto; }
 .tabela { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 13px; }
