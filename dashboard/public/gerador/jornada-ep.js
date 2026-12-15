@@ -191,39 +191,28 @@
       '.jep-segb.on .jep-ct{background:var(--n-sf);color:var(--io-titulo)}',
       '.jep-segb.on .jep-ct.er{background:var(--io-er-sf);color:var(--io-er-tx)}',
       '.jep-segb:focus-visible,.jep-btn:focus-visible,.jep-et-cab:focus-visible,.jep-linha-nome:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
-      '.jep-wrap{border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
-      '.jep-tab{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:14px}',
-      '.jep-tab th{padding:10px 12px;background:var(--n-sf2);color:var(--n-tx2);font-size:12px;font-weight:600;text-align:left;white-space:nowrap;border-bottom:1px solid var(--n-bd)}',
-      '.jep-tab th:first-child{border-top-left-radius:11px}.jep-tab th:last-child{border-top-right-radius:11px}',
-      '.jep-tab td{padding:12px;border-bottom:1px solid var(--n-bd);vertical-align:middle;text-align:left;background:transparent}',
-      '.jep-tab tbody tr:last-child td{border-bottom:0}',
-      '.jep-tab tbody tr:last-child td:first-child{border-bottom-left-radius:11px}.jep-tab tbody tr:last-child td:last-child{border-bottom-right-radius:11px}',
-      '.jep-linha{cursor:pointer}',
-      '.jep-linha:hover td{background:var(--n-sf2)}',
-      '.jep-linha.atrasada td:first-child{box-shadow:inset 3px 0 0 var(--io-er-tx)}',
-      '.jep-c-n{width:138px}.jep-c-et{width:178px}.jep-c-sit{width:166px}.jep-c-din{width:164px}.jep-nw{white-space:nowrap}.jep-c-cl{min-width:170px}',
-      'th.jep-c-ac,td.jep-c-ac{width:84px;white-space:nowrap}',
-      '.jep-meta{display:none}',
       '.jep-linha-nome{display:block;border:0;background:none;padding:0;font:inherit;font-size:14px;font-weight:600;line-height:1.35;color:var(--io-titulo);text-align:left;cursor:pointer;min-height:24px}',
       '.jep-cod{display:inline-block;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:13px;font-weight:600;color:var(--io-titulo);background:var(--n-sf3);border-radius:6px;padding:2px 8px;white-space:nowrap}',
       '.jep-cod.vazio{font-family:inherit;font-weight:500;font-size:12px;color:var(--n-tx3);background:transparent;padding:2px 0}',
-      '.jep-sub{display:block;font-size:12px;color:var(--n-tx2);margin-top:2px}',
-      '.jep-fase{display:block;font-size:13px;font-weight:600;color:var(--n-tx);line-height:1.25;margin:0 0 6px}',
-      '.jep-fase.apagada{font-weight:500;color:var(--n-tx3);margin:0}',
-      '.jep-trena{display:flex;gap:3px;height:10px;max-width:220px}',
-      '.jep-trena i{flex:1 1 0;min-width:0;border-radius:3px;background:var(--n-sf3);box-shadow:inset 0 0 0 1px var(--n-bd2)}',
-      '.jep-trena i.f{background:var(--io-amarelo);box-shadow:inset 0 0 0 1px var(--io-amarelo-forte)}',
-      '.jep-trena i.v{background:repeating-linear-gradient(135deg,var(--io-amarelo) 0,var(--io-amarelo) 3px,var(--n-sf) 3px,var(--n-sf) 6px);box-shadow:inset 0 0 0 1px var(--io-amarelo-forte)}',
-      '.jep-sitw .jep-sub{margin-top:4px}',
-      '.jep-din b{display:block;font-size:14px;font-weight:600}',
+      '.jep-cards{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}',
+      '.jep-card{position:relative;overflow:hidden;padding:12px 16px 14px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf);cursor:pointer}',
+      '.jep-card:hover{background:var(--n-sf2)}',
+      '.jep-card.atrasada{border-color:var(--io-er-bd);box-shadow:inset 3px 0 0 var(--io-er-tx)}',
+      '.jep-card-t{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:4px 12px}',
+      '.jep-card-t .jep-linha-nome{flex:1 1 180px;min-width:0}.jep-card-t .jep-etq{flex:0 0 auto}',
+      '.jep-card-et{margin:4px 0 0;font-size:13px;color:var(--n-tx2)}.jep-card-et b{color:var(--n-tx);font-weight:600}',
+      '.jep-card-m{margin:2px 0 0;font-size:12px;color:var(--n-tx2)}',
+      '.jep-card-din{margin:8px 0 0;font-size:13px;color:var(--n-tx2);font-variant-numeric:tabular-nums}.jep-card-din b{color:var(--n-tx);font-weight:700;white-space:nowrap}.jep-card-sep{color:var(--n-tx3)}',
+      '.jep-prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--n-sf3)}.jep-prog i{display:block;height:100%;background:var(--io-ok-fg)}',
+      '.jep-linha-nome::after{content:"";position:absolute;inset:0}',
+      '.jep-linha-nome:focus-visible{outline:none}.jep-linha-nome:focus-visible::after{outline:2px solid var(--io-azul-tx);outline-offset:-2px;border-radius:12px}',
+      '@media (min-width:861px){.jep-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}',
       '.jep-resumo{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 12px;padding:12px 16px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf);color:var(--n-tx2);font-size:13px}',
       '.jep-resumo b{display:block;font-size:16px;font-weight:700;color:var(--n-tx)}',
-      '.jep-l-ac{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
+      '.jep-l-ac{display:flex;flex-wrap:nowrap;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:8px}',
       '.jep-pg-b{padding:0 0 12px;border-bottom:1px solid var(--n-bd)}.jep-pg-b:last-child{padding-bottom:0;border-bottom:0}.jep-pg-b+.jep-pg-b{padding-top:10px}',
       '.jep-pg-prev{margin:-2px 0 0}',
       '@media (min-width:701px){.jep-pg-prev .jep-in{max-width:220px}.jep-pg-b{padding-bottom:8px}}',
-      '.jep-abrir{min-height:36px;padding:4px 14px;font-size:13px}',
-      '@media (max-width:860px){.jep-c-n{width:104px}.jep-c-et{width:170px}.jep-c-sit{width:124px}.jep-c-din{width:136px}th.jep-c-ac,td.jep-c-ac{width:80px}}',
       '@media (max-width:700px){.jep-resumo{flex-direction:column;gap:6px;padding:10px 14px}.jep-resumo span{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.jep-resumo b{display:inline;font-size:15px}}',
       '@media (max-width:700px){html:not(.io2) .jep{padding:10px}',
       '.jep-fil{gap:8px}.jep-busca{flex:1 1 0;min-width:0;width:auto;margin-left:0;order:1;font-size:16px}.jep-filtros-bt{display:inline-flex;order:2;flex:0 0 auto}',
@@ -235,34 +224,34 @@
       '.jep-chip{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px 0 12px;border:1px solid var(--io-azul-tx);border-radius:999px;background:var(--io-azul-sf);color:var(--io-azul-tx);font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}',
       '.jep-chip::before{content:"";position:absolute;inset:-5px 0}.jep-chip i{font-style:normal;font-size:18px;line-height:1}',
       '.jep-chip:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
-      '.jep-wrap{border:0;background:transparent}',
-      '.jep-tab thead{display:none}.jep-tab,.jep-tab tbody{display:block}.jep-tab tbody{display:flex;flex-direction:column;gap:10px}',
-      // O cartão inteiro é a área de toque do nome (botão esticado). Sem "Abrir" repetido: só a seta.
-      '.jep-linha{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-areas:"cl cl cl cl cl cl cl ac" "et et et et et et et et" "sit sit sit sit sit sit sit sit";gap:10px 12px;padding:14px 14px 14px 16px;border:1px solid var(--n-bd);border-radius:12px;background:var(--n-sf)}',
-      '.jep-linha:hover td{background:transparent}',
-      '.jep-linha.atrasada{border-color:var(--io-er-bd)}.jep-linha.atrasada td:first-child{box-shadow:none}',
-      '.jep-tab td,.jep-tab tbody tr:last-child td{display:block;width:auto;padding:0;border:0;border-radius:0}',
-      '.jep-tab td.jep-c-n,.jep-tab tbody tr:last-child td.jep-c-n,.jep-so-pc{display:none}',
-      '.jep-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 6px;font-size:12px;color:var(--n-tx2)}',
-      'td.jep-c-cl{grid-area:cl;align-self:center}td.jep-c-ac{grid-area:ac;align-self:center;justify-self:end;width:auto}td.jep-c-et{grid-area:et;width:auto}td.jep-c-sit{grid-area:sit;width:auto;align-self:center}.jep-tab tbody tr td.jep-c-din{grid-column:1/-1;width:auto;text-align:left;white-space:normal;padding-top:8px;border-top:1px solid var(--n-bd)}',
-      'td.jep-c-ac .jep-abrir{display:none}td.jep-c-ac::after{content:"";display:block;width:10px;height:10px;margin-right:4px;border:solid var(--n-tx2);border-width:2px 2px 0 0;transform:rotate(45deg)}',
-      '.jep-trena{max-width:none}td.jep-c-cl .jep-sub{margin-top:2px}.jep-linha-nome{display:block;min-height:0;padding:0;overflow-wrap:anywhere}',
-      '.jep-linha-nome::after{content:"";position:absolute;inset:0;border-radius:12px}',
-      '.jep-linha-nome:focus-visible{outline:none}.jep-linha-nome:focus-visible::after{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
       '.jep-vazio-p{padding:24px 12px}',
       '}',
       // (o !important do checkbox vence a regra do io2 que o fixa em 24 px com ids; aqui a área de toque é de 44 px)
       // Obra
       '.jep-voltar{margin:0 0 10px}',
-      '.jep-passo-txt{display:none;margin:0 0 12px;font-size:13px;font-weight:600;color:var(--io-titulo)}',
       '.jep-cab{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 16px;padding:16px 20px;margin:0 0 12px}',
       '.jep-cab-t{flex:1 1 260px;min-width:0}',
       '.jep-cab-t h2{display:block;font-size:22px;font-weight:700;line-height:1.25;color:var(--io-titulo);overflow-wrap:anywhere}',
       '.jep-cab-t .jep-cod{margin:0 0 6px;font-size:14px}',
       '.jep-cab-t span.jep-meta-l{display:block;margin-top:4px;color:var(--n-tx2);font-size:14px}',
-      '.jep-cab-din{flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0;padding:12px 0 0;border-top:1px solid var(--n-bd);color:var(--n-tx2);font-size:13px}',
-      '.jep-cab-din b{display:block;font-size:16px;font-weight:700;color:var(--n-tx)}',
-      '@media (min-width:701px){.jep-cab-din{grid-template-columns:repeat(4,max-content);gap:4px 32px}}',
+      '.jep-btn-sec{background:transparent;border-color:var(--n-bd);color:var(--n-tx2);font-weight:500}',
+      '.jep-btn-m{min-height:44px;padding:8px 14px;font-size:14px}',
+      '.jep-painel{scroll-margin-top:12px}',
+      '.jep-sec{border-top:1px solid var(--n-bd)}',
+      '.jep-sec>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;list-style:none;font-size:14px;font-weight:700;color:var(--io-titulo)}',
+      '.jep-sec>summary::-webkit-details-marker{display:none}',
+      '.jep-sec>summary::after{content:"";flex:0 0 auto;width:8px;height:8px;margin-right:4px;border:solid var(--n-tx2);border-width:0 2px 2px 0;transform:rotate(45deg)}',
+      '.jep-sec[open]>summary::after{transform:rotate(-135deg)}',
+      '.jep-sec>summary:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jep-sec-c{display:flex;flex-direction:column;gap:10px;padding:0 0 12px}',
+      '.jep-ta.fixo{resize:none}',
+      '.jep-anx-dup{margin:0 0 6px;padding:6px 10px;border:1px solid var(--io-ambar-bd);border-radius:8px;background:var(--io-av-sf);color:var(--io-ambar-tx);font-size:13px;font-weight:600;line-height:1.4}',
+      '.jep-anx .jor-anx-dep,.jep-anx .jor-anx-nao,.jep-anx .jor-btn-link.jor-anx-outro{color:var(--n-tx)}',
+      '@media (max-width:760px){.jep-anx .jor-anx-i{padding:10px 12px;gap:6px 10px}.jep-anx .jor-anx-qb .jor-btn-link.jor-anx-outro{border-color:transparent;background:transparent;padding:4px 8px;font-size:13px;text-decoration:underline;text-decoration-color:var(--n-tx2);text-underline-offset:3px}.jep-anx .jor-anx-dep{margin:-8px -8px -6px 0;font-size:13px}}',
+      '.jep-cab-et{flex:1 0 100%;margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;padding-top:10px;border-top:1px solid var(--n-bd);font-size:14px;color:var(--n-tx)}',
+      '.jep-cab-et b{font-weight:600}.jep-cab-falta{font-weight:700;color:var(--io-ambar-tx)}.jep-cab-falta.ok{font-weight:500;color:var(--n-tx2)}',
+      '.jep-docs{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 16px;margin:12px 0 0}',
+      '.jep-docs-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;min-width:0}.jep-docs-t h3{margin:0;font-size:16px;color:var(--io-titulo)}.jep-docs .jep-sum-r{color:var(--n-tx2);font-size:13px}',
       '.jep-acoes{display:flex;flex-wrap:wrap;gap:8px;flex:1 0 100%}',
       // Menu "Mais ações": o que é raro ou grave fica aqui; o cancelar por último, separado.
       '.jep-mais{position:relative}',
@@ -308,15 +297,13 @@
       '.jep-item-c.larga{flex:1 0 100%;padding:0 0 10px 34px}.jep-item-c.larga .jep-in{width:100%;max-width:360px}',
       '.jep-item-c .jep-btn-peq{min-height:44px;padding:4px 14px;border-color:var(--io-borda-campo)}',
       '.jep-barra-concluir{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px;padding:12px;border-radius:10px;background:var(--n-sf2)}',
-      '.jep-barra-concluir p{flex:1 1 220px;margin:0;color:var(--n-tx);font-size:13px;font-weight:600}.jep-barra-concluir p small{display:block;font-size:12px;font-weight:400;color:var(--n-tx2)}',
+      '.jep-barra-concluir p{flex:1 1 220px;margin:0;color:var(--n-tx2);font-size:13px}',
       '.jep-concl{margin:8px 0 0}',
       // Barra fixa no rodapé, só abaixo de 900 px. Fica acima da navegação inferior do app (--io-bot), como a faixa do simulador.
       '.jep-fixa{display:none}',
       '@media (max-width:899px){.jep.tem-fixa{padding-bottom:84px}.jep-fixa{display:flex;align-items:center;gap:12px;position:fixed;left:0;right:0;bottom:var(--io-bot,0px);z-index:905;padding:10px calc(12px + env(safe-area-inset-right,0px)) 10px calc(12px + env(safe-area-inset-left,0px));background:var(--n-sf);border-top:1px solid var(--n-bd2);box-shadow:0 -4px 12px rgba(10,36,80,.12)}',
-      '.jep-fixa p{flex:1 1 auto;min-width:0;margin:0;font-size:13px;font-weight:700;color:var(--n-tx);line-height:1.3}.jep-fixa p small{display:block;font-size:12px;font-weight:400;color:var(--n-tx2)}',
-      '.jep-fixa .jep-btn{flex:0 0 auto}.jep-barra-concluir .jep-btn-pri{display:none}}',
-      '.jep-paineis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;align-items:start}',
-      '.jep-paineis .jep-p-larga{grid-column:1/-1}',
+      '.jep-fixa .jep-btn{flex:1 1 auto}.jep-barra-concluir .jep-btn-pri{display:none}}',
+      '.jep-paineis{display:flex;flex-direction:column;gap:12px;margin-top:12px}',
       // Painéis: <details>. Fechados no celular, abertos no computador (o JS define o open na hora de desenhar).
       '.jep-painel{padding:0}',
       '.jep-sum{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 16px;list-style:none;cursor:pointer}.jep-sum::-webkit-details-marker{display:none}',
@@ -333,22 +320,25 @@
       '.jep-lista li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:8px 0;border-top:1px solid var(--n-bd)}',
       '.jep-lista li:first-child{border-top:0;padding-top:0}',
       '.jep-lista li small{color:var(--n-tx2);font-size:12px}',
-      '.jep-lista li .jep-l-t{display:block;min-width:0}',
+      '.jep-lista li .jep-l-t{display:block;min-width:0;flex:1 1 140px}',
       '.jep-lista li .jep-l-t small{display:block}',
       '.jep-so-lg{display:inline;margin-left:.3em}',
-      '@media (max-width:760px){.jep-paineis{grid-template-columns:minmax(0,1fr);gap:4px;margin-top:8px}.jep-cab{padding:14px}.jep-cab-t h2{font-size:20px}.jep-et-corpo{padding:0 12px 12px}',
+      '@media (max-width:760px){.jep-dl{grid-template-columns:minmax(0,1fr);gap:0}.jep-dl dt{margin-top:10px}.jep-dl dt:first-child{margin-top:0}.jep-docs .jep-btn{flex:1 0 100%}.jep-sum-l{flex-wrap:wrap;row-gap:0;padding-top:10px;padding-bottom:10px}.jep-sum-l h3{flex:1 1 auto}.jep-sum-l .jep-sum-r{order:3;flex:1 0 100%;text-align:left;white-space:normal}.jep-cab{padding:14px}.jep-cab-t h2{font-size:20px}.jep-et-corpo{padding:0 12px 12px}',
       '.jep-acoes{gap:6px}.jep-acoes>.jep-btn,.jep-mais-s{flex:1 1 auto;padding-inline:8px;font-size:13.5px;white-space:nowrap}.jep-mais{flex:0 0 auto}',
       '.jep-mais[open]{flex:1 0 100%}.jep-mais[open]>.jep-mais-s{width:100%}.jep-mais-l{position:static;min-width:0;margin-top:6px;box-shadow:none}',
-      '.jep-et-cab{min-height:44px;padding:4px 12px}.jep-et{margin-bottom:4px}.jep-sum{min-height:44px;padding:4px 14px}.jep-voltar{margin-bottom:8px}.jep-cab{gap:8px 12px}.jep-cab-din{padding-top:8px}.jep-passos{margin-bottom:8px}.jep-item{min-height:44px}.jep-item-t{padding:6px 0}',
-      '.jep-passos{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;overflow:visible;margin-bottom:6px;padding:0 6px 4px}.jep-passo{flex:none;min-width:0}.jep-passo span{display:none}.jep-passo i{width:100%;max-width:38px;height:32px;border-radius:16px}.jep-passo-txt{display:block;margin:0 0 10px;padding:0 6px;text-align:center}',
+      '.jep-et-cab{min-height:44px;padding:4px 12px}.jep-et{margin-bottom:4px}.jep-sum{min-height:44px;padding:4px 14px}.jep-voltar{margin-bottom:8px}.jep-cab{gap:8px 12px}.jep-passos{margin-bottom:8px}.jep-item{min-height:44px}.jep-item-t{padding:6px 0}',
+      '.jep-passos{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;overflow:visible;margin-bottom:6px;padding:0 6px 4px}.jep-passo{flex:none;min-width:0}.jep-passo span{display:none}.jep-passo i{width:100%;max-width:38px;height:32px;border-radius:16px}',
       '.jep-so-lg{display:none}.jep-btn-peq{min-height:44px}}',
       // Diálogos
       '.jep-dlg{position:fixed;inset:0;z-index:1300;background:rgba(3,10,24,.72);display:flex;align-items:center;justify-content:center;padding:16px;font-family:var(--io-fonte)}',
       '.jep-dlg>div{background:var(--n-sf);color:var(--n-tx);border:1px solid var(--n-bd);border-radius:12px;padding:18px;width:min(460px,100%);display:flex;flex-direction:column;gap:10px;max-height:92vh;overflow:auto;font-size:14px;line-height:1.5}',
       '.jep-dlg.grande>div{width:min(940px,100%)}',
       '.jep-dlg h3{margin:0;color:var(--io-titulo);font-size:17px}',
-      '.jep-dlg h4{margin:12px 0 4px;color:var(--io-titulo);font-size:14px;font-weight:700}',
+      '.jep-dlg h4{margin:6px 0 0;color:var(--io-titulo);font-size:14px;font-weight:700}',
       '.jep-dlg *{box-sizing:border-box}',
+      '.jep-dlg .jep-erro:empty{display:none}',
+      '.jep-dlg>div{scroll-padding-bottom:84px}',
+      '.jep-dlg h3.jep-bloco{margin:10px 0 0;padding-top:12px;border-top:1px solid var(--n-bd);font-size:16px}.jep-dlg h3.jep-bloco.um{margin-top:4px;padding-top:0;border-top:0}',
       '.jep-dlg>div>.jep-btn{align-self:flex-start}',
       '.jep-dlg-bt{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:-18px;background:var(--n-sf);padding:10px 0 0}',
       // O anexador do jornada.js cola a barra "Confirmar e mover" no pé do diálogo: aqui ela fica logo acima do Fechar, em vez de cobri-lo (o diálogo já está acima da navegação).
@@ -365,7 +355,7 @@
       '.jep-vdcx .vdc-tit{display:none}',
       '.jep-vdcx [data-vdc-doc].jep-foco{outline:2px solid var(--io-azul-tx);outline-offset:2px;border-radius:8px}',
       '@media (max-width:700px){.jep-dlg{padding:0;align-items:flex-end}.jep-dlg>div{width:100%;max-height:92vh;border-radius:16px 16px 0 0}.jep-dlg.grande{align-items:stretch}.jep-dlg.grande>div{width:100%;max-height:100vh;height:100%;border-radius:0}',
-      '.jep-campos{grid-template-columns:repeat(2,minmax(0,1fr))}.jep-campos>*{grid-column:1/-1}.jep-campos>.curta{grid-column:auto}.jep-pg{grid-template-columns:70px minmax(0,1fr) 44px}.jep-pg-v{grid-column:1/3;text-align:left}}',
+      '.jep-campos{grid-template-columns:repeat(2,minmax(0,1fr))}.jep-campos>*{grid-column:1/-1}.jep-campos>.curta{grid-column:auto}.jep-pg{grid-template-columns:70px minmax(0,1fr) 44px}.jep-pg>:nth-child(1){grid-column:1;grid-row:1}.jep-pg>:nth-child(2){grid-column:2;grid-row:1}.jep-pg>.jep-pg-x{grid-column:3;grid-row:1}.jep-pg-v{grid-column:1/-1;grid-row:2;text-align:left}}',
       '@media (prefers-reduced-motion:reduce){.jep *{transition:none!important;animation:none!important}}'
     ].join('\n');
     var st = document.createElement('style'); st.id = 'jep-css'; st.textContent = comReserva(css); document.head.appendChild(st);
@@ -391,7 +381,7 @@
     var ret = montar(c) || {};
     var bt = el('div', 'jep-dlg-bt');
     if (rotuloOk) {
-      var salvar = btn(rotuloOk, 'jep-btn-pri', function () { if (!salvar.disabled) ok(salvar, c); });
+      var salvar = btn(rotuloOk, ret.neutro ? 'jep-btn-er' : 'jep-btn-pri', function () { if (!salvar.disabled) ok(salvar, c); });
       ret.salvar = salvar; add(bt, btn('Cancelar', '', fecharDlg), salvar);
     } else add(bt, btn('Fechar', '', fecharDlg));
     c.appendChild(bt); d.appendChild(c);
@@ -473,12 +463,6 @@
     var t = el('span', 'jep-etq jep-etq-ok', 'Em dia'); if (l.vence) t.title = 'Vence em ' + dataBr(l.vence); return t;
   }
 
-  /** A trena: 8 segmentos. O que já passou cheio, a etapa da vez mais clara. `n` é a etapa da vez; `tudo` pinta as 8 (pós-venda). */
-  function trena(n, tudo) {
-    var t = el('span', 'jep-trena'); t.setAttribute('aria-hidden', 'true');
-    for (var i = 1; i <= 8; i++) t.appendChild(el('i', tudo || i < n ? 'f' : i === n ? 'v' : ''));
-    return t;
-  }
   function vendaCurta(iso) {
     var d = dia(iso); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
     return d.slice(0, 4) === hoje().slice(0, 4) ? ddmm(d) : ddmm(d) + '/' + d.slice(2, 4);
@@ -580,54 +564,40 @@
         : cartaoVazio('Nenhum cliente ainda', 'A venda de eletroposto chave na mão aparece aqui quando o card é marcado como vendido.'));
       c.replaceChildren(raiz); return;
     }
-    var comDinheiro = vis.some(function (l) { return !!l.dinheiro; });
-    var wrap = el('div', 'jep-wrap');
-    var tab = el('table', 'jep-tab');
-    var cab = el('tr');
-    [['Contrato', 'n'], ['Cliente', 'cl'], ['Andamento', 'et'], ['Situação', 'sit']].concat(comDinheiro ? [['Dinheiro', 'din']] : []).concat([['', 'ac']]).forEach(function (h) {
-      var th = el('th', 'jep-c-' + h[1], h[0]); th.scope = 'col';
-      if (!h[0]) { var sr = el('span', '', 'Ações'); sr.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)'; th.appendChild(sr); }
-      cab.appendChild(th);
-    });
-    tab.appendChild(add(el('thead'), cab));
-    var tb = el('tbody');
+    // Cada cliente é um cartão: nome, a etapa da vez, a situação e UMA linha de dinheiro (só o ADM recebe o dinheiro da API).
+    var ul = el('ul', 'jep-cards');
     vis.forEach(function (l) {
-      var tr = el('tr', 'jep-linha' + (ehAtrasada(l) ? ' atrasada' : ''));
-      function td(cls, filho) { var t = el('td', 'jep-c-' + cls); if (filho) t.appendChild(filho); tr.appendChild(t); return t; }
-      var cod = l.numero_contrato ? el('span', 'jep-cod', l.numero_contrato) : el('span', 'jep-cod vazio', 'Sem número');
-      td('n', cod);
-      var tc = td('cl');
-      var vd = vendaCurta(l.vendida_em);
-      var meta = el('span', 'jep-meta'); meta.setAttribute('aria-hidden', 'true');
-      meta.appendChild(l.numero_contrato ? el('span', 'jep-cod', l.numero_contrato) : el('span', '', 'Sem número'));
-      if (vd) meta.appendChild(el('span', '', 'Venda ' + vd));
-      tc.appendChild(meta);
+      var gr = grupoDe(l);
+      var li = el('li', 'jep-card' + (ehAtrasada(l) ? ' atrasada' : ''));
+      var topo = el('div', 'jep-card-t');
       var nome = btn(l.cliente || ('Cliente sem nome (' + l.chave + ')'), 'jep-linha-nome', function (e) { e.stopPropagation(); abrirObra(l.chave); });
       nome.className = 'jep-linha-nome';
-      tc.appendChild(nome);
-      var sb = el('span', 'jep-sub', l.cidade || ''); if (vd) sb.appendChild(el('span', 'jep-so-pc', (l.cidade ? ' · ' : '') + 'venda ' + vd)); if (l.cidade || vd) tc.appendChild(sb);
-      // Andamento: a fase da vez e a trena das 8 etapas.
-      var andam = el('span');
-      var gr = grupoDe(l);
-      if (gr === 'canceladas') andam.appendChild(el('span', 'jep-fase apagada', 'Parou em ' + String(l.etapa.nome).toLowerCase()));
-      else if (gr === 'posvenda') { andam.appendChild(el('span', 'jep-fase', 'Pós-venda')); andam.appendChild(trena(8, true)); }
-      else { andam.appendChild(el('span', 'jep-fase', l.etapa.n + '. ' + l.etapa.nome)); andam.appendChild(trena(l.etapa.n, false)); var sr2 = el('span', '', 'Etapa ' + l.etapa.n + ' de 8'); sr2.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)'; andam.appendChild(sr2); }
-      td('et', andam);
-      var sw = el('span', 'jep-sitw'); sw.appendChild(situacaoDe(l));
-      if (gr === 'ativas' && l.situacao === 'esperando') sw.appendChild(el('span', 'jep-sub', 'Atraso suspenso'));
-      else if (gr === 'ativas' && l.vence) sw.appendChild(el('span', 'jep-sub', (l.situacao === 'atrasada' ? 'Venceu ' : 'Vence ') + ddmm(l.vence)));
-      td('sit', sw);
-      if (comDinheiro) {
-        var din = el('span', 'jep-din');
-        if (l.dinheiro) { var vb = el('b'); add(vb, el('span', 'jep-nw', reais(l.dinheiro.recebido_centavos)), document.createTextNode(' / '), el('span', 'jep-nw', reais(l.dinheiro.total_centavos))); din.appendChild(vb); din.appendChild(el('span', 'jep-sub', 'A cobrar ' + reais(l.dinheiro.a_cobrar_centavos))); } else din.textContent = '—';
-        td('din', din);
+      nome.setAttribute('aria-label', 'Abrir ' + (l.cliente || 'cliente sem nome'));
+      add(topo, nome, situacaoDe(l));
+      li.appendChild(topo);
+      var vd = vendaCurta(l.vendida_em);
+      var fase;
+      if (gr === 'canceladas') fase = 'Parou em ' + String(l.etapa.nome).toLowerCase();
+      else if (gr === 'posvenda') fase = 'Pós-venda';
+      else fase = l.etapa.n + '. ' + l.etapa.nome;
+      var linhaE = el('p', 'jep-card-et'); add(linhaE, el('b', '', fase));
+      if (gr === 'ativas' && l.situacao === 'esperando') linhaE.appendChild(document.createTextNode(' · atraso suspenso'));
+      else if (gr === 'ativas' && l.vence) linhaE.appendChild(document.createTextNode(' · ' + (l.situacao === 'atrasada' ? 'venceu ' : 'vence ') + ddmm(l.vence)));
+      li.appendChild(linhaE);
+      var onde = [l.numero_contrato || 'Sem número', l.cidade || '', vd ? 'venda ' + vd : ''].filter(Boolean).join(' · ');
+      li.appendChild(el('p', 'jep-card-m', onde));
+      if (l.dinheiro) {
+        var dd = l.dinheiro; var tot = dd.total_centavos || 0; var rec = dd.recebido_centavos || 0;
+        var din = el('p', 'jep-card-din');
+        add(din, el('span', '', 'Recebido '), el('b', '', reais(rec)), el('span', 'jep-card-sep', ' · '), el('span', '', 'A receber '), el('b', '', reais(Math.max(0, tot - rec))));
+        li.appendChild(din);
+        var br = el('span', 'jep-prog'); br.setAttribute('aria-hidden', 'true'); var bi = el('i'); bi.style.width = (tot > 0 ? Math.max(0, Math.min(100, Math.round(rec * 100 / tot))) : 0) + '%'; br.appendChild(bi);
+        li.appendChild(br);
       }
-      var ab = btn('Abrir', 'jep-abrir', function (e) { e.stopPropagation(); abrirObra(l.chave); }); ab.setAttribute('aria-label', 'Abrir ' + (l.cliente || 'cliente'));
-      td('ac', ab);
-      tr.addEventListener('click', function () { abrirObra(l.chave); });
-      tb.appendChild(tr);
+      li.addEventListener('click', function () { abrirObra(l.chave); });
+      ul.appendChild(li);
     });
-    tab.appendChild(tb); wrap.appendChild(tab); raiz.appendChild(wrap);
+    raiz.appendChild(ul);
     c.replaceChildren(raiz);
   }
 
@@ -697,15 +667,14 @@
     cab.appendChild(t);
     // A faixa (cancelada) ou o aviso (em espera) já dizem a situação: o selo do topo só aparece quando não há faixa.
     if (!o.cancelada && !o.espera) cab.appendChild(situacaoObra(o));
-    if (o.dinheiro) {
-      var dn = el('p', 'jep-cab-din');
-      var d1 = el('span', '', 'Total'); d1.appendChild(el('b', '', reais(o.dinheiro.total_centavos)));
-      var d2 = el('span', '', 'A cobrar agora'); d2.appendChild(el('b', '', reais(o.dinheiro.a_cobrar_centavos)));
-      var d3 = el('span', '', 'Recebido'); d3.appendChild(el('b', '', reais(o.dinheiro.recebido_centavos)));
-      var d4 = el('span', '', 'A receber'); d4.appendChild(el('b', '', reais(o.dinheiro.a_receber_centavos)));
-      add(dn, d1, d3, d4, d2); cab.appendChild(dn);
+    var vezCab = (o.etapas || []).filter(function (x) { return x.atual; })[0];
+    if (vezCab && !o.cancelada) {
+      var nfc = faltaDa(vezCab);
+      var le = el('p', 'jep-cab-et'); le.appendChild(el('b', '', 'Etapa ' + vezCab.n + ' de 8 · ' + vezCab.nome));
+      le.appendChild(el('span', nfc ? 'jep-cab-falta' : 'jep-cab-falta ok', nfc ? (nfc === 1 ? 'Falta 1 item' : 'Faltam ' + nfc + ' itens') : 'Tudo certo para concluir'));
+      cab.appendChild(le);
     }
-    // Visíveis: Gerar contrato e Editar (secundários). Esperar e Cancelar a venda ficam no menu "Mais ações", com o cancelar por último.
+    // Visíveis: Gerar contrato e Editar. O "Anexar documento" mora no bloco Documentos, logo abaixo das etapas. Esperar e Cancelar a venda ficam no menu "Mais ações", com o cancelar por último.
     var ac = el('div', 'jep-acoes');
     var emEspera = !o.cancelada && !!o.espera;
     var rotEditar = ((o.venda || {}).contratante || {}).razao_social ? 'Editar' : 'Preencher';
@@ -719,7 +688,6 @@
     } else {
       if (mostraContrato(o)) ac.appendChild(btn('Gerar contrato', '', gerarContrato));
       ac.appendChild(btn(rotEditar, '', abrirVenda));
-      if (!o.cancelada) ac.appendChild(btn('Anexar documento', '', abrirAnexador));
     }
     if (eAdm() && pode.descancelar) ac.appendChild(btn('Desfazer o cancelamento', '', descancelarDialogo));
     if (!emEspera && pode.esperar) mais.push(['Esperar', esperarDialogo, false]);
@@ -740,7 +708,6 @@
       add(li, el('i', '', e.concluida ? '✓' : e.n), el('span', '', e.curto)); passos.appendChild(li);
     });
     raiz.appendChild(passos);
-    if (vez) raiz.appendChild(el('p', 'jep-passo-txt', 'Etapa ' + vez.n + ' de 8 · ' + vez.nome));
 
     // Etapas
     (o.etapas || []).forEach(function (e) { raiz.appendChild(blocoEtapa(o, e)); });
@@ -749,19 +716,30 @@
     var vezEt = (o.etapas || []).filter(function (x) { return x.atual; })[0];
     if (vezEt && !o.cancelada) {
       var fx = el('div', 'jep-fixa'); fx.setAttribute('role', 'region'); fx.setAttribute('aria-label', 'Concluir a etapa da vez');
-      var nf = faltaDa(vezEt);
-      var pf = el('p', '', nf ? (nf === 1 ? 'Falta 1' : 'Faltam ' + nf) : 'Tudo certo'); pf.appendChild(el('small', '', 'Etapa ' + vezEt.n + ' de 8'));
       var bf = btn('Concluir etapa ' + vezEt.n, 'jep-btn-pri', function () { concluirClique(o, vezEt, bf); });
       bf.disabled = O.ocupado || !(o.pode && o.pode.concluir);
-      add(fx, pf, bf); raiz.appendChild(fx); raiz.className += ' tem-fixa';
+      add(fx, bf); raiz.appendChild(fx); raiz.className += ' tem-fixa';
     }
 
-    // Painéis: a venda inteira em cima, o resto em pares
+    // Depois das etapas: Documentos, Dinheiro (recolhido), Dados da venda e o Histórico (recolhido). Uma coluna só.
+    var docs = blocoDocumentos(o, emEspera); if (docs) raiz.appendChild(docs);
     var pn = el('div', 'jep-paineis');
-    var pv = painelVenda(o); pv.raiz.className += ' jep-p-larga';
-    add(pn, pv.raiz, painelCronograma(o).raiz, painelParcelas(o).raiz, painelGarantia(o).raiz, painelHistorico(o).raiz);
+    add(pn, painelParcelas(o).raiz, painelVenda(o).raiz, painelHistorico(o).raiz);
     raiz.appendChild(pn);
     c.replaceChildren(raiz);
+  }
+
+  /** Documentos: quantos já estão anexados e a porta de entrada do anexador (a IA sugere, a pessoa confirma). Cancelada não mostra; em espera mostra só a conta. */
+  function blocoDocumentos(o, emEspera) {
+    if (o.cancelada) return null;
+    var tot = 0, feitos = 0;
+    (o.etapas || []).forEach(function (e) { (e.itens || []).forEach(function (it) { if (it.tipo === 'anexo' && !it.opcional) { tot++; if (it.feito) feitos++; } }); });
+    var b = el('section', 'jep-cartao jep-docs');
+    var t = el('div', 'jep-docs-t');
+    add(t, el('h3', '', 'Documentos'), el('span', 'jep-sum-r', tot ? feitos + ' de ' + tot + ' anexados' : 'Nenhum previsto'));
+    b.appendChild(t);
+    if (!emEspera) { var ba = btn('Anexar documento', '', abrirAnexador); ba.className += ' jep-btn-pri'; b.appendChild(ba); }
+    return b;
   }
 
   var MENU_LIGADO = false;
@@ -887,10 +865,8 @@
 
   function barraConcluir(o, e) {
     var barra = el('div', 'jep-barra-concluir');
-    var faltaTxt = faltaDa(e);
-    var p = el('p', '', faltaTxt ? (faltaTxt === 1 ? 'Falta 1 item para concluir.' : 'Faltam ' + faltaTxt + ' itens para concluir.') : 'Tudo certo nesta etapa.');
-    // Dica leve: quem costuma fazer não é o responsável. Qualquer pessoa conclui.
-    p.appendChild(el('small', '', (e.quem_costuma ? 'Geralmente quem faz: ' + e.quem_costuma + '. ' : '') + 'Qualquer pessoa da equipe pode concluir.'));
+    // O que falta já está no cabeçalho: aqui só a dica leve (quem costuma fazer não é o responsável; qualquer pessoa conclui).
+    var p = el('p', '', (e.quem_costuma ? 'Geralmente quem faz: ' + e.quem_costuma + '. ' : '') + 'Qualquer pessoa da equipe pode concluir.');
     barra.appendChild(p);
     var b = btn('Concluir etapa ' + e.n, 'jep-btn-pri', function () { concluirClique(o, e, b); });
     b.disabled = O.ocupado || !(o.pode && o.pode.concluir);
@@ -1009,6 +985,27 @@
     return chaves.length ? [{ t: 'Documentos da obra', chaves: chaves }] : [];
   }
   // ── O anexador geral (14/12/2026): anexa, o sistema sugere o tipo, o dono confirma ou digita o que é. Sem Trello. ──
+  /** No anexador: se dois arquivos da lista são sugeridos para o MESMO tipo, o segundo ganha um aviso. Lê a pergunta ("Parece X. É isto?") que o anexador já desenha; não mexe no comportamento dele. */
+  function avisarRepetidos(raiz) {
+    if (typeof MutationObserver !== 'function') return;
+    var fila = 0;
+    var obs = new MutationObserver(function () {
+      if (fila) return;
+      fila = setTimeout(function () {
+        fila = 0; obs.disconnect();
+        Array.prototype.forEach.call(raiz.querySelectorAll('.jep-anx-dup'), function (x) { x.remove(); });
+        var vistos = {};
+        Array.prototype.forEach.call(raiz.querySelectorAll('.jor-anx-q'), function (q) {
+          var tipo = (q.textContent || '').replace(/^\s*Parece\s+/i, '').replace(/[.\s]*\S+\s+isto\?\s*$/i, '').trim();
+          if (!tipo) return;
+          if (vistos[tipo]) q.parentNode.insertBefore(el('p', 'jep-anx-dup', 'Já tem um arquivo sugerido como ' + tipo + '. Confira qual é o certo.'), q);
+          else vistos[tipo] = 1;
+        });
+        obs.observe(raiz, { childList: true, subtree: true });
+      }, 0);
+    });
+    obs.observe(raiz, { childList: true, subtree: true });
+  }
   function abrirAnexador() {
     var o = O.obra; if (!o) return;
     var J = window.Jornada;
@@ -1017,6 +1014,7 @@
     if (!codigo) { O.msg = 'Esta venda não tem card nem ficha ligados.'; desenharObra(); return; }
     O.mudouDossie = false;
     var corpoAnx = el('div', 'jep-anx');
+    avisarRepetidos(corpoAnx);
     // O quadro dos documentos fica escondido: o anexador usa a lista e o envio dele. Fechar o diálogo fecha o quadro (`.jep-vdcx`).
     var quadro = el('div', 'jep-vdcx');
     var oculto = el('div'); oculto.hidden = true; oculto.appendChild(quadro);   // o quadro desfaz o `hidden` do próprio nó: quem some é o pai dele
@@ -1065,12 +1063,12 @@
   }
 
   // ── Painéis ────────────────────────────────────────────────────────────────
-  /** Painel recolhível. Devolve o corpo (onde se põe o conteúdo); `.raiz` é o <details>. Aberto no computador (>= 900 px), fechado no celular, a menos que a pessoa já tenha mexido. */
-  function painel(id, titulo, resumo) {
-    var d = el('details', 'jep-cartao jep-painel');
+  /** Painel recolhível. Devolve o corpo (onde se põe o conteúdo); `.raiz` é o <details>. Aberto no computador (>= 900 px), fechado no celular, a menos que a pessoa já tenha mexido; com `fechado`, recolhido em qualquer largura. */
+  function painel(id, titulo, resumo, fechado) {
+    var d = el('details', 'jep-cartao jep-painel'); d.id = 'jep-pn-' + id;
     var grande = !!(window.matchMedia && window.matchMedia('(min-width: 900px)').matches);
-    d.open = O.pn[id] !== undefined ? O.pn[id] : grande;
-    var sm = el('summary', 'jep-sum'); sm.appendChild(el('h3', '', titulo));
+    d.open = O.pn[id] !== undefined ? O.pn[id] : (grande && !fechado);
+    var sm = el('summary', 'jep-sum' + (id === 'parcelas' ? ' jep-sum-l' : '')); sm.appendChild(el('h3', '', titulo));
     if (resumo) sm.appendChild(el('span', 'jep-sum-r', resumo));
     sm.addEventListener('click', function () { setTimeout(function () { O.pn[id] = d.open; }, 0); });
     var corpoP = el('div', 'jep-painel-c');
@@ -1114,25 +1112,28 @@
       ['Total', v.valores && v.valores.total_centavos ? reais(v.valores.total_centavos) : '']
     ].concat(notasPares(v.notas), [
       ['Pagamento', v.financiamento ? 'Financiamento: ' + v.financiamento.banco : (v.parcelas && v.parcelas.length ? 'Pagamento direto' : '')]
-    ])));
+    ], prazosPares(o))));
     if (!c.razao_social && !(v.local_obra)) p.appendChild(el('p', 'jep-nota', 'Nada preenchido ainda.'));
     return p;
   }
-  function painelCronograma(o) {
-    var p = painel('cronograma', 'Cronograma', o.prazo_conforme_contrato || !o.cronograma ? 'Conforme contrato' : o.cronograma.com_datas ? 'Termo até ' + dataOuTexto(o.cronograma.termo_ate) : 'Em dias úteis');
-    if (o.prazo_conforme_contrato || !o.cronograma) { p.appendChild(el('p', 'jep-nota', 'Prazo conforme contrato. Sem datas calculadas.')); return p; }
+  /** Prazos e garantia como linhas de "Dados da venda" (antes eram dois painéis). */
+  function prazosPares(o) {
+    var g = o.garantia || {}; var meses = (g.meses || 24) + ' meses';
+    var gar = ['Garantia', g.vence_em ? meses + ', até ' + dataBr(g.vence_em) : meses + ' a partir da entrega (etapa 7)'];
+    if (o.prazo_conforme_contrato || !o.cronograma) return [['Prazos', 'Conforme contrato'], gar];
     var cr = o.cronograma;
-    p.appendChild(dl([
+    return [
       ['Dia zero', cr.com_datas ? dataBr(cr.dia_zero) : 'Ao concluir a etapa 2 (data do comprovante da 1ª parcela)'],
-      ['Material até', dataOuTexto(cr.material_ate)], ['Montagem', dataOuTexto(cr.montagem_de) + ' a ' + dataOuTexto(cr.montagem_ate)], ['Termo de entrega até', dataOuTexto(cr.termo_ate)]
-    ]));
-    if (!cr.com_datas) p.appendChild(el('p', 'jep-nota', 'Antes do dia zero, os prazos aparecem em dias úteis.'));
-    return p;
+      ['Material até', dataOuTexto(cr.material_ate)], ['Montagem', dataOuTexto(cr.montagem_de) + ' a ' + dataOuTexto(cr.montagem_ate)], ['Termo de entrega até', dataOuTexto(cr.termo_ate)], gar
+    ];
   }
   function painelParcelas(o) {
     var ps = o.parcelas || []; var pode = o.pode || {}; var adm = eAdm();
     var nRec = ps.filter(function (x) { return x.situacao === 'recebida'; }).length;
-    var p = painel('parcelas', 'Parcelas', ps.length ? plural(ps.length, 'parcela', 'parcelas') + (nRec ? ' · ' + plural(nRec, 'recebida', 'recebidas') : '') : 'Nenhuma');
+    var resP = !ps.length ? 'Nenhuma'
+      : (adm && o.dinheiro) ? 'Recebido ' + reais(o.dinheiro.recebido_centavos) + ' · A receber ' + reais(o.dinheiro.a_receber_centavos) + (o.dinheiro.a_cobrar_centavos > 0 ? ' · A cobrar agora ' + reais(o.dinheiro.a_cobrar_centavos) : '')
+      : plural(ps.length, 'parcela', 'parcelas') + (nRec ? ' · ' + plural(nRec, 'recebida', 'recebidas') : '');
+    var p = painel('parcelas', 'Dinheiro', resP, true);
     if (!ps.length) { p.appendChild(el('p', 'jep-nota', 'Nenhuma parcela definida.')); return p; }
     var ul = el('ul', 'jep-lista');
     ps.forEach(function (x, i) {
@@ -1143,7 +1144,7 @@
       var li = el('li'); var a = el('span', 'jep-l-t'); add(a, el('b', '', numBr(x.pct) + '% · ' + reais(x.valor_centavos)), el('small', '', sub.join(' · ')));
       var lado = el('span', 'jep-l-ac');
       lado.appendChild(el('span', 'jep-etq ' + (rec ? 'jep-etq-ok' : x.situacao === 'a_cobrar' ? 'jep-etq-av' : ''), rec ? (x.recebida_em ? 'Recebida em ' + ddmm(x.recebida_em) : 'Recebida') : x.situacao === 'a_cobrar' ? 'A cobrar' : 'Futura'));
-      if (adm && !rec && pode.receber) { var bm = btn('Marcar como recebida', 'jep-btn-peq', function () { receberDialogo(i, x); }); bm.setAttribute('aria-label', 'Marcar como recebida, parcela ' + (i + 1)); lado.appendChild(bm); }
+      if (adm && !rec && pode.receber) { var bm = btn('Marcar como recebida', x.situacao === 'a_cobrar' ? 'jep-btn-m' : 'jep-btn-peq jep-btn-sec', function () { receberDialogo(i, x); }); bm.setAttribute('aria-label', 'Marcar como recebida, parcela ' + (i + 1)); lado.appendChild(bm); }
       if (adm && rec) { var bd = btn('Desfazer', 'jep-btn-peq', function () { desfazerDialogo(i); }); bd.setAttribute('aria-label', 'Desfazer, parcela ' + (i + 1)); lado.appendChild(bd); }
       add(li, a, lado);
       ul.appendChild(li);
@@ -1175,7 +1176,7 @@
     dialogo('Desfazer o recebimento', function (c) {
       var info = el('p', 'jep-erro'); info.setAttribute('role', 'alert');
       add(c, el('p', 'jep-nota', 'A parcela volta a aparecer como a cobrar ou futura. Fica registrado no histórico.'), info);
-      return {};
+      return { neutro: true };
     }, 'Desfazer', function (b, c) {
       b.disabled = true;
       api(urlParcela(i, 'desfazer'), 'POST', {}, 30000).then(function (r) {
@@ -1184,16 +1185,9 @@
       });
     });
   }
-  function painelGarantia(o) {
-    var g = o.garantia || {};
-    var p = painel('garantia', 'Garantia', g.vence_em ? 'Vence em ' + dataBr(g.vence_em) : 'Começa na entrega');
-    if (g.vence_em) p.appendChild(dl([['Começou em', dataBr(g.inicio)], ['Vence em', dataBr(g.vence_em)], ['Prazo', (g.meses || 24) + ' meses']]));
-    else p.appendChild(el('p', 'jep-nota', 'A garantia de ' + (g.meses || 24) + ' meses começa na data do termo de entrega (etapa 7).'));
-    return p;
-  }
   function painelHistorico(o) {
     var h = (o.historico || []).slice(-10).reverse();
-    var p = painel('historico', 'Histórico', h.length ? plural(h.length, 'registro', 'registros') : 'Sem registros');
+    var p = painel('historico', 'Histórico', h.length ? plural(h.length, 'registro', 'registros') : 'Sem registros', true);
     if (!h.length) { p.appendChild(el('p', 'jep-nota', 'Sem registros.')); return p; }
     var ul = el('ul', 'jep-lista');
     h.forEach(function (x) {
@@ -1215,15 +1209,22 @@
       F[nome] = i; return i;
     }
     /** No celular os campos curtos dividem a linha de dois em dois. */
-    var CURTOS = ['UF', 'Cidade', 'Potência (kW)', 'Quantidade de carregadores', 'Equipamento (NF-e)', 'Mão de obra (NFS-e)', 'Entrega do material (dias úteis)', 'Montagem (dias úteis)', 'FV (kWp)', 'Carport (módulos)', 'Padrão de entrada (A)', 'Série da NF-e', 'Cargo', 'Telefone'];
+    var CURTOS = ['UF', 'Cidade', 'Potência (kW)', 'Quantidade de carregadores', 'Equipamento (NF-e)', 'Mão de obra (NFS-e)', 'Entrega do material (dias úteis)', 'Montagem (dias úteis)', 'FV (kWp)', 'Carport (módulos)', 'Padrão de entrada (A)', 'Série da NF-e', 'Valor da NF-e (em reais)', 'Valor da NFS-e (em reais)', 'Data de emissão das notas'];
     function lab(rot, ctl, cls) { var l = el('label', (cls || '') + (CURTOS.indexOf(rot) >= 0 ? ' curta' : ''), rot); l.appendChild(ctl); return l; }
+    /** Seção recolhida do formulário: abre sozinha quando já tem dado (ou quando o erro é dela). */
+    function secao(titulo, aberta) {
+      var d = el('details', 'jep-sec'); d.open = !!aberta;
+      d.appendChild(el('summary', '', titulo));
+      var c = el('div', 'jep-sec-c'); d.appendChild(c); d.corpo = c; return d;
+    }
     function ck(nome, rot, marcado, aoMudar) {
       var l = el('label', 'ck'); var x = el('input'); x.type = 'checkbox'; x.checked = !!marcado; F[nome] = x;
       if (aoMudar) x.addEventListener('change', aoMudar);
       add(l, x, document.createTextNode(rot)); return l;
     }
     var estado = {
-      parcelas: (v.parcelas && v.parcelas.length ? v.parcelas : [{ pct: 70, gatilho: 'emissao_nf' }, { pct: 15, gatilho: 'entrega_material' }, { pct: 15, gatilho: 'fim_obra' }]).map(function (p) { return { pct: String(p.pct).replace('.', ','), gatilho: p.gatilho, previsto: p.previsto_em || '' }; })
+      total0: v.valores && typeof v.valores.total_centavos === 'number' ? v.valores.total_centavos : null,
+      parcelas: (v.parcelas && v.parcelas.length ? v.parcelas : [{ pct: 70, gatilho: 'emissao_nf' }, { pct: 15, gatilho: 'entrega_material' }, { pct: 15, gatilho: 'fim_obra' }]).map(function (p) { return { pct: String(p.pct).replace('.', ','), gatilho: p.gatilho, previsto: p.previsto_em || '', pct0: p.pct, valor0: typeof p.valor_centavos === 'number' ? p.valor_centavos : null }; })
     };
     var somaEl, valoresEl, parcelasEl;
 
@@ -1260,7 +1261,7 @@
         var g = el('select', 'jep-sel'); g.setAttribute('aria-label', 'Gatilho da parcela ' + (i + 1)); g.style.width = '100%';
         GATILHOS.forEach(function (x) { var op = el('option', '', x[1]); op.value = x[0]; if (x[0] === p.gatilho) op.selected = true; g.appendChild(op); });
         g.addEventListener('change', function () { p.gatilho = g.value; });
-        var rm = btn('×', 'jep-btn-peq', function () { estado.parcelas.splice(i, 1); desenharParcelas(); atualizarParcelas(); });
+        var rm = btn('×', 'jep-btn-peq jep-pg-x', function () { estado.parcelas.splice(i, 1); desenharParcelas(); atualizarParcelas(); });
         rm.setAttribute('aria-label', 'Tirar a parcela ' + (i + 1)); rm.disabled = estado.parcelas.length <= 1;
         add(linha, pct, g, el('span', 'jep-pg-v', ''), rm);
         var lp = el('label', 'jep-pg-prev', 'Previsto para receber (opcional)'); var pv = el('input', 'jep-in'); pv.type = 'date'; pv.value = p.previsto || ''; pv.setAttribute('aria-label', 'Data prevista da parcela ' + (i + 1));
@@ -1269,9 +1270,10 @@
       });
     }
 
+    var secF, secN;
     dialogo('Dados da venda', function (cx) {
+      cx.appendChild(el('h3', 'jep-bloco um', 'Dados para contrato'));
       // Contratante
-      cx.appendChild(el('h4', '', 'Contratante'));
       var g1 = el('div', 'jep-campos');
       add(g1, lab('Razão social', inp('razao', c.razao_social, { max: 200 }), 'meia'), lab('CNPJ ou CPF', inp('cnpj', c.cnpj, { max: 30, modo: 'numeric' })),
         lab('Inscrição estadual (ou "isento")', inp('ie', c.ie, { max: 40 })), lab('Telefone', inp('tel', c.telefone, { max: 30, modo: 'tel' })), lab('E-mail', inp('email', c.email, { max: 120, tipo: 'email' })),
@@ -1283,16 +1285,6 @@
       add(gco, lab('Co-contratante: nome', inp('co_nome', co ? co.nome : '', { max: 200 }), 'meia'), lab('CPF', inp('co_cpf', co ? co.cpf : '', { max: 30, modo: 'numeric' })));
       cx.appendChild(ck('co', 'Tem co-contratante', !!co, function () { gco.hidden = !F.co.checked; }));
       cx.appendChild(gco);
-      // Notas fiscais e tipo de estabelecimento (opcionais: o contrato sai sem eles, com a frase ajustada)
-      cx.appendChild(el('h4', '', 'Notas fiscais e estabelecimento (opcionais)'));
-      var gnt = el('div', 'jep-campos'); var nt = v.notas || {};
-      add(gnt, lab('NF-e (equipamentos): número', inp('nfe_n', nt.nfe_numero, { max: 30, modo: 'numeric' })), lab('Série da NF-e', inp('nfe_s', nt.nfe_serie, { max: 10 })),
-        lab('Valor da NF-e (em reais)', inp('nfe_v', typeof nt.nfe_valor_centavos === 'number' ? centavosParaTexto(nt.nfe_valor_centavos) : '', { modo: 'decimal', ph: '0,00' })),
-        lab('NFS-e (mão de obra): número', inp('nfse_n', nt.nfse_numero, { max: 30, modo: 'numeric' })),
-        lab('Valor da NFS-e (em reais)', inp('nfse_v', typeof nt.nfse_valor_centavos === 'number' ? centavosParaTexto(nt.nfse_valor_centavos) : '', { modo: 'decimal', ph: '0,00' })),
-        lab('Data de emissão das notas', inp('nf_data', nt.data, { tipo: 'date' })),
-        lab('Tipo de estabelecimento (hotel, posto, loja...)', inp('estab', v.tipo_estabelecimento, { max: 60 }), 'larga'));
-      cx.appendChild(gnt);
       // Local
       cx.appendChild(el('h4', '', 'Local da obra'));
       var g2 = el('div', 'jep-campos');
@@ -1321,27 +1313,6 @@
       add(g5, lab('NEXUS: % do faturamento bruto', inp('nx_pct', nx.pct === null || nx.pct === undefined ? '' : numBr(nx.pct), { modo: 'decimal' })), lab('Repasse', rep));
       cx.appendChild(ck('nx', 'Plataforma NEXUS contratada', !!nx.ativo, function () { g5.hidden = !F.nx.checked; }));
       cx.appendChild(g5);
-      // Valores
-      cx.appendChild(el('h4', '', 'Valores (em reais)'));
-      var vl = v.valores || {};
-      var g6 = el('div', 'jep-campos');
-      add(g6, lab('Total', inp('total', vl.total_centavos ? centavosParaTexto(vl.total_centavos) : '', { modo: 'decimal', ph: '0,00' })),
-        lab('Equipamento (NF-e)', inp('equip', centavosParaTexto(vl.equipamento_centavos), { modo: 'decimal', ph: '0,00' })), lab('Mão de obra (NFS-e)', inp('mao', centavosParaTexto(vl.mao_obra_centavos), { modo: 'decimal', ph: '0,00' })));
-      cx.appendChild(g6);
-      valoresEl = el('p', 'jep-soma'); cx.appendChild(valoresEl);
-      [F.total, F.equip, F.mao].forEach(function (i) { i.addEventListener('input', function () { atualizarValores(); atualizarParcelas(); }); });
-      // Parcelas
-      cx.appendChild(el('h4', '', 'Parcelas'));
-      parcelasEl = el('div'); cx.appendChild(parcelasEl);
-      somaEl = el('p', 'jep-soma'); somaEl.setAttribute('role', 'status'); cx.appendChild(somaEl);
-      var add1 = btn('Adicionar parcela', 'jep-btn-peq', function () { if (estado.parcelas.length >= 6) return; estado.parcelas.push({ pct: '', gatilho: 'fim_obra' }); desenharParcelas(); atualizarParcelas(); });
-      cx.appendChild(add1);
-      // Financiamento
-      cx.appendChild(el('h4', '', 'Financiamento'));
-      var gf = el('div', 'jep-campos'); gf.hidden = !v.financiamento;
-      add(gf, lab('Banco', inp('banco', v.financiamento ? v.financiamento.banco : '', { max: 200 }), 'meia'));
-      cx.appendChild(ck('fin', 'Será financiado por banco (se não marcar, é pagamento direto)', !!v.financiamento, function () { gf.hidden = !F.fin.checked; }));
-      cx.appendChild(gf);
       // Prazos
       cx.appendChild(el('h4', '', 'Prazos (dias úteis)'));
       var g7 = el('div', 'jep-campos'); g7.hidden = v.prazos === null;
@@ -1354,13 +1325,50 @@
       var ta1 = el('textarea', 'jep-ta'); ta1.maxLength = 2000; ta1.value = v.antecedentes || ''; F.antec = ta1;
       var ta2 = el('input', 'jep-in'); ta2.maxLength = 600; ta2.value = v.substitui || ''; F.subst = ta2;
       add(cx, lab('Antecedentes (cláusula 1.3; vazio = a cláusula some)', ta1), lab('Substitui a minuta anterior (referência)', ta2));
+      cx.appendChild(el('h3', 'jep-bloco', 'Valores e notas'));
+      // Valores
+      var vl = v.valores || {};
+      var g6 = el('div', 'jep-campos');
+      add(g6, lab('Total (R$)', inp('total', vl.total_centavos ? centavosParaTexto(vl.total_centavos) : '', { modo: 'decimal', ph: '0,00' })),
+        lab('Equipamento (NF-e)', inp('equip', centavosParaTexto(vl.equipamento_centavos), { modo: 'decimal', ph: '0,00' })), lab('Mão de obra (NFS-e)', inp('mao', centavosParaTexto(vl.mao_obra_centavos), { modo: 'decimal', ph: '0,00' })));
+      cx.appendChild(g6);
+      valoresEl = el('p', 'jep-soma'); cx.appendChild(valoresEl);
+      [F.total, F.equip, F.mao].forEach(function (i) { i.addEventListener('input', function () { atualizarValores(); atualizarParcelas(); }); });
+      // Parcelas
+      cx.appendChild(el('h4', '', 'Parcelas'));
+      parcelasEl = el('div'); cx.appendChild(parcelasEl);
+      somaEl = el('p', 'jep-soma'); somaEl.setAttribute('role', 'status'); cx.appendChild(somaEl);
+      var add1 = btn('Adicionar parcela', 'jep-btn-peq', function () { if (estado.parcelas.length >= 6) return; estado.parcelas.push({ pct: '', gatilho: 'fim_obra' }); desenharParcelas(); atualizarParcelas(); });
+      cx.appendChild(add1);
+      // Financiamento
+      secF = secao('Financiamento', !!v.financiamento);
+      var gf = el('div', 'jep-campos'); gf.hidden = !v.financiamento;
+      // O banco pode vir com uma observação comprida: campo de duas linhas, para o texto não ficar cortado.
+      var bco = el('textarea', 'jep-ta fixo'); bco.rows = 2; bco.maxLength = 200; bco.name = 'banco'; bco.autocomplete = 'off'; bco.spellcheck = false; bco.setAttribute('data-f', 'banco');
+      bco.value = v.financiamento ? v.financiamento.banco : ''; F.banco = bco;
+      bco.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+      bco.addEventListener('input', function () { if (/[\r\n]/.test(bco.value)) bco.value = bco.value.replace(/[\r\n]+/g, ' '); });
+      add(gf, lab('Banco', bco, 'larga'));
+      add(secF.corpo, ck('fin', 'Será financiado por banco (se não marcar, é pagamento direto)', !!v.financiamento, function () { gf.hidden = !F.fin.checked; }), gf);
+      cx.appendChild(secF);
+      // Notas fiscais e tipo de estabelecimento (opcionais: o contrato sai sem eles, com a frase ajustada)
+      var gnt = el('div', 'jep-campos'); var nt = v.notas || {};
+      secN = secao('Notas fiscais e estabelecimento (opcionais)', !!(v.tipo_estabelecimento || Object.keys(nt).some(function (k) { return nt[k] !== null && nt[k] !== undefined && nt[k] !== ''; })));
+      add(gnt, lab('NF-e (equipamentos): número', inp('nfe_n', nt.nfe_numero, { max: 30, modo: 'numeric' })),
+        lab('Série da NF-e', inp('nfe_s', nt.nfe_serie, { max: 10 })),
+        lab('Valor da NF-e (em reais)', inp('nfe_v', typeof nt.nfe_valor_centavos === 'number' ? centavosParaTexto(nt.nfe_valor_centavos) : '', { modo: 'decimal', ph: '0,00' })),
+        lab('NFS-e (mão de obra): número', inp('nfse_n', nt.nfse_numero, { max: 30, modo: 'numeric' })),
+        lab('Valor da NFS-e (em reais)', inp('nfse_v', typeof nt.nfse_valor_centavos === 'number' ? centavosParaTexto(nt.nfse_valor_centavos) : '', { modo: 'decimal', ph: '0,00' })),
+        lab('Data de emissão das notas', inp('nf_data', nt.data, { tipo: 'date' })),
+        lab('Tipo de estabelecimento (hotel, posto, loja...)', inp('estab', v.tipo_estabelecimento, { max: 60 }), 'larga'));
+      secN.corpo.appendChild(gnt); cx.appendChild(secN);
       var info = el('p', 'jep-erro'); info.setAttribute('role', 'alert'); info.id = 'jep-venda-erro'; cx.appendChild(info);
       desenharParcelas(); atualizarParcelas(); atualizarValores();
       return { foco: F.razao };
     }, 'Salvar dados', function (b, cx) {
       var info = cx.querySelector('#jep-venda-erro'); info.textContent = '';
       var r = montarCorpo(F, estado);
-      if (r.erro) { info.textContent = r.erro; return; }
+      if (r.erro) { info.textContent = r.erro; if (/NF-?e|NFS-?e/i.test(r.erro)) secN.open = true; if (/banco/i.test(r.erro)) secF.open = true; return; }
       b.disabled = true;
       api('/gerador/jornada-ep/obra/' + encodeURIComponent(O.chave) + '/venda', 'PUT', r.corpo, 30000).then(function (res) {
         if (deuCerto(res)) { fecharDlg(); toast('Dados da venda salvos.'); O.faltam = null; recarregarObra(); return; }
@@ -1388,6 +1396,9 @@
       var totalC = total === null ? 0 : total;
       parcelas.forEach(function (p) { p.valor_centavos = Math.round(totalC * p.pct / 100); });
       if (soma === 100 && parcelas.length) { var s = 0; for (var i = 0; i < parcelas.length - 1; i++) s += parcelas[i].valor_centavos; parcelas[parcelas.length - 1].valor_centavos = totalC - s; }
+      // Parcela que não mudou (mesmo percentual, mesmo total) mantém o valor já gravado: venda antiga, que entrou pela carga com valor diferente da conta, continua editável.
+      var total0 = estado.total0;
+      parcelas.forEach(function (p, i) { var o = estado.parcelas[i]; if (o && o.valor0 !== null && total0 === totalC && Number(o.pct0) === p.pct) p.valor_centavos = o.valor0; });
       var pct = num('nx_pct', 'Percentual da NEXUS');
       if (pct !== null && pct > 100) throw new Error('O percentual da NEXUS vai de 0 a 100.');
       var corpoPedido = {

@@ -232,7 +232,7 @@ export async function contexto(req: Request, res: Response, linhaFixa?: Linha, o
     }
     const card = await lerCardVendido(Number(codigo));
     // Jornada do eletroposto (13/12/2026; ordem do dono: qualquer pessoa logada conclui qualquer etapa): quem não é sócio nem vendedor do card ENVIA anexo
-    // quando o card tem jornada aberta e não cancelada. Só nos dois POSTs de envio (`opcoes.envioPelaJornada`), só na linha eletroposto; ler, remover e o resto seguem como eram.
+    // quando o card tem jornada aberta e não cancelada. Vale nas rotas marcadas com `opcoes.envioPelaJornada` (envio, lista, classificar e mover-lote), só na linha eletroposto; remover e trocar seguem só para sócio ou vendedor.
     const pelaJornada = !!card && !!opcoes?.envioPelaJornada && !(socio || podeVer(nome, String(card.vendedor_nome ?? ''))) && await jornadaEpAbertaDoCard(card.id);
     if (!card || !(socio || podeVer(nome, String(card.vendedor_nome ?? '')) || pelaJornada)) {
       res.status(404).json({ ok: false, error: MSG_NAO_ACHEI });
