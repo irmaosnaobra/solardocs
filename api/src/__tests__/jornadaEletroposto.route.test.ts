@@ -216,6 +216,7 @@ describe('assinatura inválida (HMAC): nunca recria nem sobrescreve', () => {
     expect(JSON.stringify(h.linhas.get('jornada_ep:740'))).toBe(antes);
     const lista = await get('/jornada-ep/lista');
     expect(lista.body.linhas).toEqual([]);
+    expect(lista.body.total_etapas).toBe(7);
     expect(lista.body.invalidas).toEqual(['740']);
   });
 });
@@ -232,9 +233,12 @@ describe('venda e obra', () => {
     expect(JSON.parse(h.priv.get('eletroposto/740.venda.json')!).contratante.razao_social).toBe('Posto Exemplo Ltda');
     expect(JSON.stringify(h.linhas.get('jornada_ep:740'))).not.toContain('Posto Exemplo');   // nome e dinheiro nunca vão para o system_state
     const o = await obra('740');
-    expect(o.etapa_atual).toEqual({ n: 1, nome: 'Venda' });
-    expect(o.etapas).toHaveLength(8);
+    expect(o.etapa_atual).toEqual({ n: 1, nome: 'Venda e documentos' });
+    expect(o.etapas).toHaveLength(7);
+    expect(o.etapas.map((x: any) => x.nome)).toEqual(['Venda e documentos', 'Contrato e recibo', 'Projeto e homologação', 'Compra e materiais', 'Montagem', 'Entrega da obra', 'Ativação e pós-venda']);
     expect(o.etapas[0]).toMatchObject({ n: 1, atual: true, completo: true, faltam: [] });
+    // documento do contratante e conta de luz aparecem como anexos opcionais e NÃO entram no que falta
+    expect(o.etapas[0].itens.filter((i: any) => i.tipo === 'anexo').map((i: any) => [i.id, i.slot, i.opcional])).toEqual([['documento_titular', 'documento_titular', true], ['conta_luz', 'conta_luz', true]]);
     expect(o.etapas[1].faltam).toEqual(['contrato_numero', 'contrato_assinado', 'nfe', 'nfse', 'comprovante_parcela1', 'dia_zero']);
     expect(o.cronograma).toMatchObject({ com_datas: false, material_ate: 'dia útil 15' });
     expect(o.parcelas.map((p: any) => [p.pct, p.valor_centavos, p.situacao])).toEqual([[70, 7_000_000, 'futura'], [15, 1_500_000, 'futura'], [15, 1_500_000, 'futura']]);
@@ -314,37 +318,47 @@ describe('concluir etapas (qualquer pessoa logada, com o portão completo)', () 
     expect(ok.body.obra.cronograma).toMatchObject({ com_datas: true, dia_zero: '2026-12-14', material_ate: '2027-01-06', montagem_ate: '2027-01-20' });
     expect(estadoGravado('740')!.dia_zero).toBe('2026-12-14');
   });
-  it('percorre as 8 etapas: parcelas a cobrar nos marcos, garantia de 24 meses e pós-venda no fim', async () => {
+  it('percorre as 7 etapas: a 4 cobra compra e materiais; parcelas a cobrar nos marcos (4 e 6), garantia de 24 meses e pós-venda no fim', async () => {
     await ate1();
     await post('/contratos/numero', { prefixo: 'CF', inicial: 'T', ano: 2026, chave: '740' });
-    anexos(740, ['contrato_assinado', 'nfe', 'nfse', 'comprovante_parcela1', 'parecer_acesso', 'pedido_compra', 'fotos_material', 'instalacao', 'teste_recarga', 'termo_entrega']);
+    anexos(740, ['contrato_assinado', 'nfe', 'nfse', 'comprovante_parcela1', 'parecer_acesso', 'pedido_compra', 'instalacao', 'teste_recarga', 'termo_entrega']);   // ainda sem as fotos do material
     const passo = async (corpo: object = {}) => { const x = await post('/jornada-ep/obra/740/etapa', corpo, NILCE); expect(x.status, JSON.stringify(x.body)).toBe(200); return x.body.obra; };
     const marcar = async (id: string, texto?: string) => expect((await post('/jornada-ep/obra/740/checklist', { id, feito: true, ...(texto ? { texto } : {}) })).status).toBe(200);
-    await passo({ dia_zero: '2026-12-14' });   // 2
-    await passo();                              // 3 (parecer anexado)
+    const faltam = async (corpo: object = {}) => { const x = await post('/jornada-ep/obra/740/etapa', corpo); expect(x.status).toBe(409); return x.body.faltam.map((f: any) => f.id); };
+    await passo({ dia_zero: '2026-12-14' });   // 2 (contrato e recibo)
+    await passo();                              // 3 (parecer anexado; projeto e ART não travam)
+    // 4 (compra e materiais): com SÓ o lado "compra" pronto, o lado "materiais" ainda trava
     await marcar('compra_carregador'); await marcar('compra_padrao');
-    await passo();                              // 4
+    expect(await faltam()).toEqual(['fotos_material', 'registro_entrega_material']);
+    anexos(740, ['contrato_assinado', 'nfe', 'nfse', 'comprovante_parcela1', 'parecer_acesso', 'pedido_compra', 'fotos_material', 'instalacao', 'teste_recarga', 'termo_entrega']);
+    expect(await faltam()).toEqual(['registro_entrega_material']);
     await marcar('registro_entrega_material');
-    const o5 = await passo();                   // 5
-    expect(o5.parcelas.map((p: any) => p.situacao)).toEqual(['a_cobrar', 'a_cobrar', 'futura']);
+    const o4 = await passo();                   // 4
+    expect(o4.parcelas.map((p: any) => p.situacao)).toEqual(['a_cobrar', 'a_cobrar', 'futura']);   // a entrega do material dispara AQUI
     await marcar('carregador_instalado');
-    await passo();                              // 6
-    const o7 = await passo({ termo_entrega_em: '2026-12-14' });   // 7
-    expect(o7.parcelas.map((p: any) => p.situacao)).toEqual(['a_cobrar', 'a_cobrar', 'a_cobrar']);
-    expect(o7.garantia).toEqual({ inicio: '2026-12-14', vence_em: '2028-12-14', meses: 24 });
-    const falta8 = await post('/jornada-ep/obra/740/etapa', {});
-    expect(falta8.body.faltam.map((f: any) => f.id)).toEqual(['conta_zerada']);
+    const o5 = await passo();                   // 5 (montagem)
+    expect(o5.parcelas.map((p: any) => p.situacao)).toEqual(['a_cobrar', 'a_cobrar', 'futura']);   // montagem pronta ainda não é o fim da obra
+    // 6 (entrega da obra): o teste e o termo estão anexados; falta a data do termo
+    expect(await faltam()).toEqual(['termo_data']);
+    const o6 = await passo({ termo_entrega_em: '2026-12-14' });   // 6
+    expect(o6.parcelas.map((p: any) => p.situacao)).toEqual(['a_cobrar', 'a_cobrar', 'a_cobrar']);   // o fim da obra dispara na 6, SEM precisar da 7
+    expect(o6.garantia).toEqual({ inicio: '2026-12-14', vence_em: '2028-12-14', meses: 24 });
+    expect(o6.etapa_atual).toMatchObject({ n: 7, nome: 'Ativação e pós-venda' });
+    expect(o6.situacao.tipo).not.toBe('pos_venda');
+    // 7 (ativação e pós-venda): a conta zerada trava
+    expect(await faltam()).toEqual(['conta_zerada']);
     await marcar('conta_zerada');
-    const fim = await passo();
+    const fim = await passo();                  // 7
     expect(fim.situacao.tipo).toBe('pos_venda');
     expect(fim.etapa_atual).toBeNull();
     expect((await post('/jornada-ep/obra/740/etapa', {})).body.recusa).toBe('ja_concluida');
+    expect((await post('/jornada-ep/obra/740/etapa', { n: 8 })).status).toBe(409);   // não existe etapa 8
   });
-  it('etapa 7 pela marca "só falta a Cemig ligar": a data do termo é a da conclusão e a 8 pede a ligação', async () => {
+  it('etapa 6 pela marca "só falta a Cemig ligar": a data do termo é a da conclusão, a parcela do fim da obra vira a cobrar e a 7 pede a ligação', async () => {
     await ate1();
-    // semeia o estado assinado com as etapas 2 a 6 já concluídas (o caminho até aqui é provado no teste das 8 etapas)
+    // semeia o estado assinado com as etapas 2 a 5 já concluídas (o caminho até aqui é provado no teste das 7 etapas)
     const e = estadoGravado('740')!;
-    for (let n = 2; n <= 6; n++) e.etapas[String(n)] = { concluida_em: AGORA, por: 'carga' };
+    for (let n = 2; n <= 5; n++) e.etapas[String(n)] = { concluida_em: AGORA, por: 'carga' };
     const n = normalizarEstadoEp('740', e)!;
     h.linhas.set('jornada_ep:740', { updated_at: 'j1', value: jsonb({ ...n, sig: assinarEstadoEp('740', n) }) as any });
     anexos(740, ['teste_recarga']);
@@ -353,7 +367,18 @@ describe('concluir etapas (qualquer pessoa logada, com o portão completo)', () 
     const ok = await post('/jornada-ep/obra/740/etapa', {});
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     expect(ok.body.obra.garantia).toMatchObject({ inicio: '2026-12-14', vence_em: '2028-12-14' });
+    expect(ok.body.obra.parcelas.map((p: any) => p.situacao)).toEqual(['a_cobrar', 'a_cobrar', 'a_cobrar']);
     expect((await post('/jornada-ep/obra/740/etapa', {})).body.faltam.map((f: any) => f.id)).toEqual(['cemig_ligada', 'conta_zerada']);
+  });
+  it('os anexos opcionais (documento do contratante, conta de luz, projeto e ART) nunca travam o Concluir, com ou sem arquivo', async () => {
+    await ate1();   // a etapa 1 fechou sem documento_titular nem conta_luz
+    const o = await obra('740');
+    expect(o.etapas[0].concluida).toBe(true);
+    expect(o.etapas[2].itens.filter((i: any) => i.opcional && i.tipo === 'anexo').map((i: any) => i.id)).toEqual(['projeto', 'art']);
+    anexos(740, ['documento_titular', 'conta_luz', 'projeto', 'art']);
+    const o2 = await obra('740');
+    expect(o2.etapas[2].itens.filter((i: any) => i.tipo === 'anexo').map((i: any) => [i.id, i.feito])).toEqual([['parecer_acesso', false], ['projeto', true], ['art', true]]);
+    expect(o2.etapas[2].faltam).toEqual(['parecer_acesso']);
   });
 });
 
@@ -408,7 +433,7 @@ describe('a lista', () => {
     expect(JSON.stringify(naoAdm.body)).not.toContain('10000000');
     const adm = await get('/jornada-ep/lista', THIAGO);
     const l740 = adm.body.linhas.find((l: any) => l.chave === '740');
-    expect(l740).toMatchObject({ cliente: 'Posto Exemplo Ltda', cidade: 'Uberlândia', etapa: { n: 2, nome: 'Contrato e 1ª parcela' }, situacao: 'em_dia', consultor: 'Thiago' });
+    expect(l740).toMatchObject({ cliente: 'Posto Exemplo Ltda', cidade: 'Uberlândia', etapa: { n: 2, nome: 'Contrato e recibo' }, situacao: 'em_dia', consultor: 'Thiago' });
     expect(l740.dinheiro).toEqual({ total_centavos: 10_000_000, a_cobrar_centavos: 7_000_000, recebido_centavos: 0, a_receber_centavos: 10_000_000 });
     const l1321 = adm.body.linhas.find((l: any) => l.chave === '1321');
     expect(l1321).toMatchObject({ cliente: 'Cliente Inventado', etapa: { n: 1 }, consultor: 'Diego' });
@@ -452,7 +477,7 @@ describe('carga de venda antiga (só ADM, só por card)', () => {
     expect(o.cronograma).toBeNull();
     expect(o.parcelas.map((p: any) => [p.gatilho, p.situacao])).toEqual([['assinatura', 'a_cobrar'], ['emissao_nf', 'a_cobrar'], ['fim_obra', 'futura']]);
     expect(o.venda.co_contratante).toEqual({ nome: 'Maria', cpf: '529.982.247-25' });
-    expect(o.situacao.tipo).toBe('em_dia');   // contrato em dias corridos: etapas 5 e 6 sem prazo automático
+    expect(o.situacao.tipo).toBe('em_dia');   // contrato em dias corridos: etapas 4 e 5 sem prazo automático
   });
   it('carga por ficha está DESLIGADA (400): a jornada E-<n> leria o dossiê do card <n>', async () => {
     const x = await post('/jornada-ep/carga', { ...corpo, card: undefined, ficha: 6 }, THIAGO);

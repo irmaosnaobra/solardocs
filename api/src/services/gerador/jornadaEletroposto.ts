@@ -33,8 +33,8 @@ const positivo = (n: number | null | undefined): boolean => typeof n === 'number
 export const documentoValido = (s: string): boolean => [11, 14].includes(soDigitos(s).length);
 
 const dado = (id: string, texto: string, feito: boolean): ItemPortao => ({ id, tipo: 'dado', texto, feito });
-const anexo = (id: string, texto: string, slot: string, c: ContextoItens, tambem = false): ItemPortao =>
-  ({ id, tipo: 'anexo', texto, slot, feito: c.slots.has(slot) || tambem });
+const anexo = (id: string, texto: string, slot: string, c: ContextoItens, tambem = false, opcional = false): ItemPortao =>
+  ({ id, tipo: 'anexo', texto, slot, feito: c.slots.has(slot) || tambem, ...(opcional ? { opcional: true } : {}) });
 const marcaOk = (c: ContextoItens, id: string, exigeTexto = false): boolean => {
   const m = c.estado.checklist[id];
   return !!m && (!exigeTexto || preenchido(m.texto));
@@ -65,7 +65,11 @@ const valoresOk = (v: VendaEp): boolean => {
   return t > 0 && e !== null && m !== null && e > 0 && m > 0 && e + m === t;
 };
 
-/** O que cada etapa pede para concluir. Item que depende do escopo só existe quando o escopo o tem (FV, carport, padrão, trafo, NEXUS). */
+/**
+ * O que cada etapa pede para concluir (7 etapas desde 15/12/2026). Item que depende do escopo só existe quando o escopo o tem (FV, carport, padrão, trafo, NEXUS).
+ * Os anexos `opcional` (documento do contratante e conta de luz na 1; projeto e ART na 3) só mostram o que já foi enviado: nunca travam o Concluir.
+ * A etapa 4 (compra e materiais) junta os itens de duas etapas antigas: o portão cobra os dois grupos.
+ */
 export function itensDaEtapa(n: number, c: ContextoItens): ItemPortao[] {
   const v = c.venda;
   const e = v.escopo;
@@ -86,6 +90,8 @@ export function itensDaEtapa(n: number, c: ContextoItens): ItemPortao[] {
         ...(e.nexus.ativo ? [dado('escopo_nexus', 'NEXUS: percentual do faturamento', positivo(e.nexus.pct))] : []),
         dado('valores', 'Total = equipamento (NF-e) + mão de obra (NFS-e)', valoresOk(v)),
         dado('parcelas', 'Parcelas somando 100%', parcelasOk(v)),
+        anexo('documento_titular', 'Documento do contratante (CNH ou RG)', 'documento_titular', c, false, true),
+        anexo('conta_luz', 'Conta de luz do local', 'conta_luz', c, false, true),
         marca('sem_fv', 'Sem FV neste projeto', c, { opcional: true }),
         marca('sem_carport', 'Sem carport neste projeto', c, { opcional: true }),
       ];
@@ -96,13 +102,15 @@ export function itensDaEtapa(n: number, c: ContextoItens): ItemPortao[] {
         anexo('contrato_assinado', 'Contrato assinado', 'contrato_assinado', c),
         anexo('nfe', 'NF-e do equipamento', 'nfe', c),
         anexo('nfse', 'NFS-e da mão de obra', 'nfse', c),
-        anexo('comprovante_parcela1', 'Comprovante da 1ª parcela', 'comprovante_parcela1', c),
+        anexo('comprovante_parcela1', 'Recibo ou comprovante da 1ª parcela', 'comprovante_parcela1', c),
         dado('dia_zero', 'Data do comprovante da 1ª parcela (dia zero)', preenchido(c.estado.dia_zero)),
       ];
     case 3:
       return [
         anexo('parecer_acesso', 'Parecer de acesso anexado, ou "Cemig já liberada antes"', 'parecer_acesso', c, marcaOk(c, 'cemig_ja_liberada', true)),
         marca('cemig_ja_liberada', 'Cemig já liberada antes (informe a referência)', c, { opcional: true, exigeTexto: true }),
+        anexo('projeto', 'Projeto de engenharia', 'projeto', c, false, true),
+        anexo('art', 'ART', 'art', c, false, true),
       ];
     case 4:
       return [
@@ -112,28 +120,25 @@ export function itensDaEtapa(n: number, c: ContextoItens): ItemPortao[] {
         ...(comCarport ? [marca('compra_carport', 'Estrutura do carport comprada', c)] : []),
         ...(positivo(e.padrao_a) ? [marca('compra_padrao', 'Padrão de entrada comprado', c)] : []),
         ...(e.trafo ? [marca('compra_trafo', 'Trafo comprado', c)] : []),
-      ];
-    case 5:
-      return [
         anexo('fotos_material', 'Fotos do material no local', 'fotos_material', c),
         marca('registro_entrega_material', 'Termo ou registro de entrega dos materiais (cláusula 3.5)', c),
       ];
-    case 6:
+    case 5:
       return [
         anexo('diario_obra', 'Diário da obra com fotos', 'instalacao', c),
         marca('carregador_instalado', 'Carregador instalado', c),
         ...(comFv ? [marca('fv_ligado', 'FV ligado', c)] : []),
       ];
-    case 7:
+    case 6:
       return [
         anexo('teste_recarga', 'Teste de recarga com foto', 'teste_recarga', c),
         anexo('termo_entrega', 'Termo de entrega assinado, ou "só falta a Cemig ligar"', 'termo_entrega', c, soFaltaCemig),
         dado('termo_data', 'Data do termo de entrega', preenchido(c.estado.termo_entrega_em) || soFaltaCemig),
         marca('so_falta_cemig', 'Só falta a Cemig ligar (cláusula 5.5)', c, { opcional: true }),
       ];
-    case 8:
+    case 7:
       return [
-        ...(marcaOk(c, 'so_falta_cemig') ? [marca('cemig_ligada', 'Cemig ligou ou vistoriou', c)] : []),
+        ...(soFaltaCemig ? [marca('cemig_ligada', 'Cemig ligou ou vistoriou', c)] : []),
         ...(e.nexus.ativo ? [
           marca('nexus_ativa', 'Estação ativa na NEXUS', c),
           dado('repasse', 'Repasse escolhido (semanal, quinzenal ou mensal)', e.nexus.repasse !== null && REPASSES.includes(e.nexus.repasse)),
@@ -162,7 +167,7 @@ export function marcasDoCatalogo(): Map<string, { etapa: number; exige_texto: bo
 // ── Etapa atual ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const etapaFeita = (e: EstadoEp, n: number): boolean => !!e.etapas[String(n)];
-/** A primeira etapa não concluída (1 a 8), ou null quando as 8 estão concluídas (pós-venda). */
+/** A primeira etapa não concluída (1 a 7), ou null quando as 7 estão concluídas (pós-venda). */
 export function etapaAtual(e: EstadoEp): number | null {
   for (let n = 1; n <= TOTAL_ETAPAS; n++) if (!etapaFeita(e, n)) return n;
   return null;
@@ -174,16 +179,16 @@ const diaDe = (iso: string): string => diaDeBrasilia(iso);
 const concluidaEm = (e: EstadoEp, n: number): string | null => { const x = e.etapas[String(n)]; return x ? diaDe(x.concluida_em) : null; };
 
 /**
- * Quando a etapa `n` vence (YYYY-MM-DD), ou null quando não há prazo (etapa 3; etapas 5 e 6 sem dia zero ou em contrato de dias corridos; etapa
- * anterior ainda aberta). 1: 2 dias úteis do vendido. 2: 5 desde a 1. 4: 3 desde a 3. 5: dia zero + material. 6: dia zero + material + montagem.
- * 7: 5 desde a 6. 8: 10 desde a 7.
+ * Quando a etapa `n` vence (YYYY-MM-DD), ou null quando não há prazo (etapa 3; etapas 4 e 5 sem dia zero ou em contrato de dias corridos; etapa
+ * anterior ainda aberta). 1: 2 dias úteis do vendido. 2: 5 desde a 1. 3: sem prazo. 4 (compra e materiais): dia zero + material. 5 (montagem):
+ * dia zero + material + montagem. 6 (entrega da obra): 5 desde a 5. 7 (ativação e pós-venda): 10 desde a 6.
  */
 export function prazoDaEtapa(n: number, venda: VendaEp, e: EstadoEp): string | null {
   if (n === 1) return somarDiasUteis(diaDe(e.vendido_em), DU_APOS_ANTERIOR[1]);
   if (n === 3) return null;
-  if (n === 5 || n === 6) {
+  if (n === 4 || n === 5) {
     if (!e.dia_zero || !venda.prazos) return null;
-    return somarDiasUteis(e.dia_zero, venda.prazos.material_du + (n === 6 ? venda.prazos.montagem_du : 0));
+    return somarDiasUteis(e.dia_zero, venda.prazos.material_du + (n === 5 ? venda.prazos.montagem_du : 0));
   }
   const base = concluidaEm(e, n - 1);
   return base ? somarDiasUteis(base, DU_APOS_ANTERIOR[n]) : null;
@@ -191,7 +196,7 @@ export function prazoDaEtapa(n: number, venda: VendaEp, e: EstadoEp): string | n
 
 export type SituacaoEp = 'em_dia' | 'atrasada' | 'esperando' | 'cancelada' | 'pos_venda';
 export interface SituacaoDaObra { tipo: SituacaoEp; vence: string | null; dias_atraso: number }
-/** Cancelada vence tudo; depois pós-venda (8 etapas feitas), espera (não atrasa) e atraso (hoje depois do vencimento da etapa atual). */
+/** Cancelada vence tudo; depois pós-venda (7 etapas feitas), espera (não atrasa) e atraso (hoje depois do vencimento da etapa atual). */
 export function situacaoDaObra(venda: VendaEp, e: EstadoEp, hoje: string): SituacaoDaObra {
   if (e.cancelada) return { tipo: 'cancelada', vence: null, dias_atraso: 0 };
   const n = etapaAtual(e);
@@ -234,10 +239,10 @@ export interface ParcelaStatus {
   /** Só quando existem: a data prevista e o recebimento (o ADM é quem os vê; ver `visaoDaObra`). */
   previsto_em?: string; recebida_em?: string; valor_recebido_centavos?: number;
 }
-/** `assinatura` e `emissao_nf`: a cobrar a partir do início da etapa 2 (etapa 1 concluída). `entrega_material`: etapa 5 concluída. `fim_obra`: etapa 7. Parcela com `recebida_em` fica `recebida`. */
+/** `assinatura` e `emissao_nf`: a cobrar a partir do início da etapa 2 (etapa 1 concluída). `entrega_material`: etapa 4 (compra e materiais) concluída. `fim_obra`: etapa 6 (entrega da obra) concluída, sem depender da 7. Parcela com `recebida_em` fica `recebida`. */
 export function parcelasStatus(venda: VendaEp, e: EstadoEp): ParcelaStatus[] {
   const aCobrar = (g: Gatilho): boolean =>
-    g === 'assinatura' || g === 'emissao_nf' ? etapaFeita(e, 1) : g === 'entrega_material' ? etapaFeita(e, 5) : etapaFeita(e, 7);
+    g === 'assinatura' || g === 'emissao_nf' ? etapaFeita(e, 1) : g === 'entrega_material' ? etapaFeita(e, 4) : etapaFeita(e, 6);
   return venda.parcelas.map((p) => ({
     pct: p.pct, valor_centavos: p.valor_centavos, gatilho: p.gatilho,
     situacao: p.recebida_em ? 'recebida' : aCobrar(p.gatilho) ? 'a_cobrar' : 'futura',
@@ -258,8 +263,8 @@ export function somarMeses(ymd: string, meses: number): string {
   return alvo.toISOString().slice(0, 10);
 }
 export interface Garantia { inicio: string | null; vence_em: string | null; meses: number }
-/** 24 meses depois do termo de entrega. Etapa 7 concluída sem data do termo (marca "só falta a Cemig ligar"): vale o dia da conclusão. */
+/** 24 meses depois do termo de entrega. Etapa 6 (entrega da obra) concluída sem data do termo (marca "só falta a Cemig ligar"): vale o dia da conclusão. */
 export function garantia(e: EstadoEp): Garantia {
-  const inicio = e.termo_entrega_em ?? concluidaEm(e, 7);
+  const inicio = e.termo_entrega_em ?? concluidaEm(e, 6);
   return { inicio, vence_em: inicio ? somarMeses(inicio, GARANTIA_MESES) : null, meses: GARANTIA_MESES };
 }

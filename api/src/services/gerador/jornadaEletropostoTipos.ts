@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// JORNADA DO ELETROPOSTO "CHAVE NA MÃO" (13/12/2026): tipos e constantes. Sem banco, sem relógio, sem rota.
+// JORNADA DO ELETROPOSTO "CHAVE NA MÃO" (13/12/2026; 7 etapas desde 15/12/2026, no padrão da Solar): tipos e constantes. Sem banco, sem relógio, sem rota.
 // Copia o padrão da jornada SOLAR sem tocar nela: o motor solar tem dinheiro e obras vivas. Plano: docs/plano-eletroposto-gerador/PLANO.md.
 // O estado das etapas mora em `system_state` (`jornada_ep:<chave>`, assinado) e NÃO leva nome de cliente nem dinheiro; a venda (contratante,
 // escopo, valores e parcelas) mora no JSON privado do bucket `cadastros-venda` (`eletroposto/<chave>.venda.json`).
@@ -18,22 +18,21 @@ export type Repasse = typeof REPASSES[number];
 
 export interface DefEtapaEp { n: number; nome: string; curto: string; /** Só informativo: NÃO trava nada (ordem do dono, 10/12/2026). */ quem_costuma: string }
 export const ETAPAS_EP: readonly DefEtapaEp[] = [
-  { n: 1, nome: 'Venda', curto: 'Venda', quem_costuma: 'Vendedor' },
-  { n: 2, nome: 'Contrato e 1ª parcela', curto: 'Contrato', quem_costuma: 'Giovanna' },
-  { n: 3, nome: 'Projeto e Cemig', curto: 'Cemig', quem_costuma: 'Thiago' },
-  { n: 4, nome: 'Compra', curto: 'Compra', quem_costuma: 'Thiago' },
-  { n: 5, nome: 'Entrega dos materiais', curto: 'Materiais', quem_costuma: 'Diego' },
-  { n: 6, nome: 'Montagem', curto: 'Montagem', quem_costuma: 'Diego' },
-  { n: 7, nome: 'Entrega da obra', curto: 'Entrega', quem_costuma: 'Diego' },
-  { n: 8, nome: 'Ativação e pós-venda', curto: 'Pós-venda', quem_costuma: 'Thiago' },
+  { n: 1, nome: 'Venda e documentos', curto: 'Venda', quem_costuma: 'Vendedor' },
+  { n: 2, nome: 'Contrato e recibo', curto: 'Contrato', quem_costuma: 'Giovanna' },
+  { n: 3, nome: 'Projeto e homologação', curto: 'Projeto', quem_costuma: 'Thiago' },
+  { n: 4, nome: 'Compra e materiais', curto: 'Materiais', quem_costuma: 'Thiago' },
+  { n: 5, nome: 'Montagem', curto: 'Montagem', quem_costuma: 'Diego' },
+  { n: 6, nome: 'Entrega da obra', curto: 'Entrega', quem_costuma: 'Diego' },
+  { n: 7, nome: 'Ativação e pós-venda', curto: 'Pós-venda', quem_costuma: 'Thiago' },
 ];
 export const TOTAL_ETAPAS = ETAPAS_EP.length;
 export const nomeDaEtapa = (n: number): string => ETAPAS_EP.find((e) => e.n === n)?.nome ?? '';
 
 export const PRAZOS_PADRAO = { material_du: 15, montagem_du: 10 } as const;
 export const GARANTIA_MESES = 24;
-/** Prazos de atraso por etapa, em dias úteis desde a conclusão da etapa anterior (1: desde o vendido). Etapas 3, 5 e 6 seguem outra regra (ver `prazoDaEtapa`). */
-export const DU_APOS_ANTERIOR: Readonly<Record<number, number>> = { 1: 2, 2: 5, 4: 3, 7: 5, 8: 10 };
+/** Prazos de atraso por etapa, em dias úteis desde a conclusão da etapa anterior (1: desde o vendido). Etapas 3, 4 e 5 seguem outra regra (ver `prazoDaEtapa`). */
+export const DU_APOS_ANTERIOR: Readonly<Record<number, number>> = { 1: 2, 2: 5, 6: 5, 7: 10 };
 
 // ── A venda (JSON privado) ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -72,7 +71,7 @@ export interface VendaEp {
   valores: { total_centavos: number; equipamento_centavos: number | null; mao_obra_centavos: number | null };
   parcelas: ParcelaEp[];
   financiamento: { banco: string } | null;
-  /** `null` = contrato antigo em dias corridos: etapas 5 e 6 sem prazo automático e sem cronograma ("prazo conforme contrato"). */
+  /** `null` = contrato antigo em dias corridos: etapas 4 e 5 sem prazo automático e sem cronograma ("prazo conforme contrato"). */
   prazos: { material_du: number; montagem_du: number } | null;
   antecedentes: string | null;
   substitui: string | null;
@@ -116,13 +115,13 @@ export interface EstadoEp {
   origem: 'vendido' | 'carga';
   vendido_em: string;
   vendido_por: string;
-  /** Etapas concluídas, por número ("1" a "8"). Ausente = não concluída. */
+  /** Etapas concluídas, por número ("1" a "7"). Ausente = não concluída. */
   etapas: Record<string, EtapaFeitaEp>;
   /** Itens `marca` do portão, por id. */
   checklist: Record<string, MarcaEp>;
   /** Data (YYYY-MM-DD) do comprovante da 1ª parcela, informada ao concluir a etapa 2. */
   dia_zero: string | null;
-  /** Data (YYYY-MM-DD) do termo de entrega, informada ao concluir a etapa 7. */
+  /** Data (YYYY-MM-DD) do termo de entrega, informada ao concluir a etapa 6. */
   termo_entrega_em: string | null;
   espera: { motivo: MotivoEspera; desde: string; por: string } | null;
   cancelada: { em: string; por: string; motivo: string } | null;

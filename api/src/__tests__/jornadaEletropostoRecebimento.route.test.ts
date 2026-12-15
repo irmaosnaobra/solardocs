@@ -342,8 +342,8 @@ describe('quem não é ADM não vê dinheiro de recebimento', () => {
 
 describe('lista de Clientes: resumo e coluna Dinheiro', () => {
   const abrirOutra = async (): Promise<void> => {
-    // O card 1321 entra pela carga já em pós-venda (8 etapas), com uma parcela recebida.
-    const etapas = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ n, em: '2026-12-05' }));
+    // O card 1321 entra pela carga já em pós-venda (7 etapas), com uma parcela recebida.
+    const etapas = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ n, em: '2026-12-05' }));
     const r = await post('/jornada-ep/carga', {
       card: 1321, vendido_em: '2026-12-01', etapas,
       venda: { valores: { total_centavos: 5_000_000 }, parcelas: [{ pct: 60, gatilho: 'assinatura', recebida_em: '2026-12-02' }, { pct: 40, gatilho: 'fim_obra' }] },

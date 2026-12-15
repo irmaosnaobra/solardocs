@@ -7673,7 +7673,7 @@ html.io2[data-mode="app"]:not(#_):not(#_) #eletroSection .orc-fin-outro label{co
     </div>
 
     <!-- ===== PANE: CLIENTES (jornada chave na mão, 13/12/2026) =====
-         A lista e a obra de 8 etapas. Quem desenha é /gerador/jornada-ep.js (window.JornadaEp), pela API /gerador/jornada-ep/*. -->
+         A lista e a obra (Resumo + uma aba por etapa, igual à Solar). Quem desenha é /gerador/jornada-ep.js (window.JornadaEp), pela API /gerador/jornada-ep/*. -->
     <div id="eletro-pane-clientes" style="display:none;">
       <div id="jep-corpo" class="jep"></div>
     </div>
@@ -31564,6 +31564,8 @@ function navClientesSolar(card) {
   marcarNavAtivo('nav-clientes-solar');
   fecharSidebarMobile();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  // O anexador é um só: se a jornada do eletroposto estava com ele, devolve antes de a solar abrir.
+  if (window.JornadaEp && typeof JornadaEp.sair === 'function') { try { JornadaEp.sair(); } catch (e) {} }
   if (window.Jornada) { if (card) Jornada.abrirObra(card); else Jornada.abrirLista(); }
   else { const c = document.getElementById('jor-corpo'); if (c) c.textContent = 'Não consegui abrir a lista agora. Atualize a página.'; }
 }

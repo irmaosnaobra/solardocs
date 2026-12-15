@@ -9,7 +9,7 @@ import { marcasDoCatalogo, etapaAtual, etapaFeita, parcelasStatus, situacaoDaObr
 import { aplicarNaVenda } from '../services/gerador/jornadaEletropostoVenda';
 import { etapasDaVisao } from '../services/gerador/jornadaEletropostoObra';
 import { semRecebimento, totaisDaVenda } from '../services/gerador/jornadaEletropostoRecebimento';
-import { nomeDaEtapa, vendaVazia, MAX_HISTORICO, type EstadoEp, type VendaEp } from '../services/gerador/jornadaEletropostoTipos';
+import { nomeDaEtapa, vendaVazia, MAX_HISTORICO, TOTAL_ETAPAS, type EstadoEp, type VendaEp } from '../services/gerador/jornadaEletropostoTipos';
 import { mountJornadaEletropostoAcoes } from './geradorJornadaEletropostoAcoes';
 import { mountJornadaEletropostoCarga } from './geradorJornadaEletropostoCarga';
 import {
@@ -81,7 +81,7 @@ async function rotaLista(req: Request, res: Response): Promise<void> {
     const linhas = estados.map((e) => {
       const venda = vendas.get(e.chave) ?? vendaVazia();
       const card = e.card_id ? cards.get(e.card_id) : undefined;
-      const n = etapaAtual(e) ?? 8;
+      const n = etapaAtual(e) ?? TOTAL_ETAPAS;
       const sit = situacaoDaObra(venda, e, hoje);
       const parcelas = parcelasStatus(venda, e);
       return {
@@ -98,7 +98,7 @@ async function rotaLista(req: Request, res: Response): Promise<void> {
     }).sort((a, b) => (a.vendida_em < b.vendida_em ? 1 : -1));
     // O resumo (só ADM) soma as obras ativas e em pós-venda; a cancelada fica de fora.
     const resumo = adm ? resumoDaLista(estados.filter((e) => !e.cancelada).map((e) => totaisDaVenda(vendas.get(e.chave) ?? vendaVazia()))) : undefined;
-    res.json({ ok: true, linhas, invalidas: todos.invalidas, ...(resumo ? { resumo } : {}) });
+    res.json({ ok: true, total_etapas: TOTAL_ETAPAS, linhas, invalidas: todos.invalidas, ...(resumo ? { resumo } : {}) });
   } catch (err) {
     falhouEp(res, 'lista', err, true);
   }
