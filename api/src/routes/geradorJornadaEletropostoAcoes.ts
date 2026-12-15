@@ -51,13 +51,13 @@ async function rotaEtapa(req: Request, res: Response): Promise<void> {
       const atual = etapaAtual(e);
       if (atual === null) return { recusa: 'ja_concluida', http: 409 };
       if (n !== null && n !== atual) return { recusa: 'nao_e_a_atual', http: 409, extra: { etapa_atual: atual } };
-      if ((diaZero !== null && atual !== 2) || (termo !== null && atual !== 7)) return { recusa: 'data_fora_da_etapa', http: 400, extra: { error: 'Esta data não é desta etapa.' } };
+      if ((diaZero !== null && atual !== 2) || (termo !== null && atual !== 6)) return { recusa: 'data_fora_da_etapa', http: 400, extra: { error: 'Esta data não é desta etapa.' } };
       const vendaDia = diaDeBrasilia(e.vendido_em);
       if (diaZero !== null && (diaZero as string) < vendaDia) return { recusa: 'dia_zero_antes_da_venda', http: 400, extra: { error: `O dia zero não pode ser antes da venda (${vendaDia}).` } };
       const agora = new Date().toISOString();
       const cand: EstadoEp = {
         ...e, dia_zero: (diaZero as string | null) ?? e.dia_zero,
-        termo_entrega_em: (termo as string | null) ?? e.termo_entrega_em ?? (atual === 7 && e.checklist.so_falta_cemig ? hoje : null),
+        termo_entrega_em: (termo as string | null) ?? e.termo_entrega_em ?? (atual === 6 && e.checklist.so_falta_cemig ? hoje : null),
       };
       const faltam = faltamDoPortao(itensDaEtapa(atual, { venda, estado: cand, slots }));
       if (faltam.length) {

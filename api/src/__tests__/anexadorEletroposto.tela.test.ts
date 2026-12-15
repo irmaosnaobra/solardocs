@@ -100,18 +100,20 @@ describe('anexador do eletroposto: fiação do front', () => {
     // O XML de nota só entra na Compra da venda solar: no eletroposto a tela recusa antes de subir.
     expect(FONTE).toContain("(fmt === 'xml' && O.anxLinha === 'eletroposto')");
   });
-  it('jornada-ep.js: botão "Anexar documento" na obra, o anexador no diálogo, seções da jornada no quadro e nenhum innerHTML', () => {
-    expect(EP).toContain("btn('Anexar documento', '', abrirAnexador)");
-    expect(EP).toContain("mais.push(['Anexar documento', abrirAnexador, false])");
-    expect(EP).toContain("J.anexador.montar({");
-    expect(EP).toContain("linha: 'eletroposto', card: codigo");
+  it('jornada-ep.js: "Anexar arquivos" no topo da página (como na solar), seções da jornada no quadro e nenhum innerHTML', () => {
+    // Sem o diálogo antigo nem os botões repetidos: o anexador da solar fica montado no topo, uma vez por cliente.
+    expect(EP).not.toContain('abrirAnexador');
+    expect(EP).not.toContain('abrirDossie');
+    expect(EP).toContain("J.anexador.montar({ linha: 'eletroposto', card: codigo, aoMover: function () { agendarReler(); } })");
     expect(EP).toContain('secoesExtra: secoesDaJornada()');
-    expect(EP).toContain("window.Jornada.anexador.soltar()");
+    // Só solta se a solar ainda aponta para este cliente; a solar chama JornadaEp.sair() antes de abrir a dela.
+    expect(EP).toContain("if (!so || (so.anxLinha === 'eletroposto' && String(so.card) === O.anxCard)) J.anexador.soltar();");
+    expect(INDEX).toContain("if (window.JornadaEp && typeof JornadaEp.sair === 'function') { try { JornadaEp.sair(); } catch (e) {} }");
     expect(EP).not.toContain('innerHTML');
     // O quadro escondido mora num pai escondido (o quadro desfaz o `hidden` do próprio nó).
-    expect(EP).toContain('oculto.hidden = true; oculto.appendChild(quadro)');
-    // Depois de confirmar, a jornada relê a obra.
-    expect(EP).toMatch(/aoMover: function \(\) \{ O\.mudouDossie = false; recarregarObra\(\); \}/);
+    expect(EP).toContain('var oculto = el(\'div\'); oculto.hidden = true; oculto.appendChild(quadroNo);');
+    // Cada item de anexo sobe direto para o seu lugar (o mesmo envio do quadro).
+    expect(EP).toContain('window.vdcAnexar(st, { chave: slot }, arqs)');
   });
   it('index.html: o quadro soma as seções da jornada antes de "Outros" (só quando vêm na opção)', () => {
     expect(INDEX).toContain('st.op.secoesExtra');
@@ -119,7 +121,7 @@ describe('anexador do eletroposto: fiação do front', () => {
     expect(INDEX).toContain('if (!cfg.outrosPorPadrao || !st.docs) return base;');
   });
   it('sw.js: cache novo e o jornada-ep.js continua no precache', () => {
-    expect(SW).toContain("const CACHE = 'gerador-propostas-v504'");
+    expect(SW).toContain("const CACHE = 'gerador-propostas-v505'");
     expect(SW).toContain("'/gerador/jornada-ep.js'");
     expect(SW).toContain("'/gerador/jornada.js'");
   });

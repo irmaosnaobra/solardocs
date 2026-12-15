@@ -41,7 +41,7 @@ function lerPedido(b: Record<string, unknown>, hoje: string): PedidoCarga | stri
   for (const x of Array.isArray(b.etapas) ? b.etapas : []) {
     const o = x && typeof x === 'object' ? x as Record<string, unknown> : null;
     const em = o ? instante(o.em) : null;
-    if (!o || !em || typeof o.n !== 'number' || !Number.isInteger(o.n) || o.n < 1 || o.n > TOTAL_ETAPAS) return 'Confira as etapas concluídas (n de 1 a 8 e a data).';
+    if (!o || !em || typeof o.n !== 'number' || !Number.isInteger(o.n) || o.n < 1 || o.n > TOTAL_ETAPAS) return `Confira as etapas concluídas (n de 1 a ${TOTAL_ETAPAS} e a data).`;
     etapas.push({ n: o.n, em });
   }
   etapas.sort((p, q) => p.n - q.n);
