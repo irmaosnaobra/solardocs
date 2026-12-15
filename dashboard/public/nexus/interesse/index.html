@@ -13,6 +13,11 @@
      aparece: a API ainda devolve `posicao` e a página ignora.
      Página fixa: nada de "lista", "fila", data ou campanha com prazo.
 
+     DUAS PORTAS (14/12/2026): abas "Minicarros" (padrão, fluxo acima sem mudança) e "Produtos"
+     (pedido de preço por peça; segundo script, lista PRODUTOS). ?p=<produto> abre o produto direto
+     (link do robô do Instagram) e ?ver=produtos abre a porta. Cada porta tem o próprio rascunho,
+     histórico e evento; a de Produtos posta em /io/eletroposto/nexus-produto.
+
      PARA TROCAR: os modelos estão em MODELOS e as faixas de investimento por
      perfil em PERFIS, os dois no começo do script. Uma edição só.
 
@@ -43,8 +48,8 @@
 <meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="NEXUS">
 <meta property="og:url" content="https://solardoc.app/nexus/interesse">
-<meta property="og:title" content="Minicarros elétricos NEXUS: escolha o seu modelo">
-<meta property="og:description" content="Seis modelos: Beetle, EV5, Yoyo, EV2, ZHI e o triciclo GTS. Escolha os que quer conhecer.">
+<meta property="og:title" content="NEXUS: minicarros elétricos e kit de mergulho">
+<meta property="og:description" content="Escolha o que você quer conhecer. A equipe responde pelo WhatsApp.">
 <meta property="og:image" content="https://solardoc.app/nexus/interesse/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -339,8 +344,73 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
 .rodape{padding:6px 0 18px;font-size:12px;color:var(--fraco);display:flex;gap:6px;justify-content:center}
 .rodape a{color:var(--suave);text-underline-offset:3px}
 
+/* ---------- portas: Minicarros | Produtos ----------
+   body[data-porta] diz qual porta está aberta; cada porta só aparece na dela.
+   As abas ficam só na primeira tela de cada porta e na tela final. */
+body[data-porta=produtos] .so-carros{display:none!important}
+body:not([data-porta=produtos]) .so-prod{display:none!important}
+.porta{flex:1;display:flex;flex-direction:column}
+.portas{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0 2px;padding:4px;border-radius:12px;background:var(--tinta-2);box-shadow:inset 0 0 0 1px var(--linha)}
+.porta-b{height:44px;border-radius:9px;font-size:14.5px;font-weight:700;color:var(--suave);transition:color .15s,background-color .15s,box-shadow .15s}
+.porta-b:hover{color:var(--texto)}
+.porta-b[aria-pressed=true]{color:var(--texto);background:var(--azul-fundo);box-shadow:inset 0 0 0 1.5px var(--azul)}
+body:not([data-porta=produtos])[data-ctela]:not([data-ctela=modelos]):not([data-ctela=fim]) .portas{display:none}
+body[data-porta=produtos][data-ptela=dados] .portas{display:none}
+
+/* ---------- porta Produtos ---------- */
+.pgrade{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:20px}
+.pcard{display:flex;flex-direction:column;width:100%;text-align:left;border-radius:12px;overflow:hidden;background:var(--tinta-2);box-shadow:0 0 0 1px var(--linha);transition:box-shadow .18s,transform .18s var(--ease)}
+.pcard:hover{box-shadow:0 0 0 1px var(--linha-2),0 6px 18px rgba(0,0,0,.25)}
+.pcard:active{transform:scale(.985)}
+.pcard:focus-visible{outline:2px solid var(--texto);outline-offset:3px}
+.pcard-foto{display:block;aspect-ratio:4/3;background:#D9DEE4}
+.pcard-foto img{width:100%;height:100%;object-fit:cover}
+.pcard-corpo{display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px}
+.pcard-ir{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;color:var(--azul-texto)}
+.selo{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 10px;border-radius:999px;background:var(--azul-fundo);color:var(--azul-texto);font-size:12.5px;font-weight:700}
+.selo svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.linha-txt{font-size:14px;line-height:1.45;color:#C9D5E2}
+
+.pecas-tit{margin-top:22px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
+.pecas{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.peca{display:grid;grid-template-columns:112px minmax(0,1fr);column-gap:12px;padding:10px;border-radius:12px;background:var(--tinta-2);box-shadow:0 0 0 1px var(--linha);transition:box-shadow .18s}
+.peca.on{box-shadow:0 0 0 2px var(--azul),0 6px 18px rgba(0,60,140,.25)}
+.peca-foto{grid-row:1 / span 2;width:112px;height:84px;border-radius:8px;object-fit:cover;background:#D9DEE4}
+.peca-nome{font-size:15px;font-weight:700;line-height:1.25;text-wrap:balance}
+.peca-linha{margin-top:3px;font-size:13px;line-height:1.4;color:var(--suave);text-wrap:pretty}
+.peca-preco{margin-top:4px;font-size:14px;font-weight:800;color:var(--texto)}
+.qtd{grid-column:2;justify-self:start;display:flex;align-items:center;margin-top:10px;border:1px solid var(--linha-2);border-radius:10px;overflow:hidden}
+.qtd-b{width:48px;height:44px;display:grid;place-items:center;color:var(--texto);transition:background-color .15s}
+.qtd-b svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.qtd-b:hover:not(:disabled){background:rgba(255,255,255,.07)}
+.qtd-b:disabled{color:#5A6E86;cursor:default}
+.qtd-b:focus-visible{outline:2px solid var(--azul);outline-offset:-2px;border-radius:0}
+.qtd-n{width:52px;height:44px;padding:0;text-align:center;background:transparent;border:0;border-left:1px solid var(--linha);border-right:1px solid var(--linha);font-size:17px;font-weight:800;-webkit-appearance:none;appearance:none}
+.qtd-n:focus-visible{outline:2px solid var(--azul);outline-offset:-2px}
+.seguranca{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid var(--alerta-borda);background:var(--alerta-fundo);font-size:13.5px;line-height:1.45;color:var(--texto)}
+.seguranca svg{width:20px;height:20px;flex:none;margin-top:1px;fill:none;stroke:var(--alerta);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn .tot{display:inline-flex;align-items:center;gap:10px;font-size:14.5px;font-weight:600}
+.btn .tot::before{content:"";width:1px;height:18px;background:currentColor;opacity:.35}
+.btn-acao.vazio{background:transparent;color:var(--texto);box-shadow:inset 0 0 0 1.5px var(--linha-2)}
+.btn-acao.vazio:hover{background:rgba(255,255,255,.05)}
+.btn-acao.vazio .tot{display:none}
+/* no passo das peças o pé fica no fluxo, depois do aviso de segurança: nunca tampa contador nem aviso */
+.pe-fluxo{position:static;margin-top:0;padding:18px 0 calc(18px + env(safe-area-inset-bottom));background:none}
+.preco-zap{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:14.5px;font-weight:600;line-height:1.4;color:var(--texto)}
+.preco-zap svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--acao);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pedido{list-style:none;display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.pedido li{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;color:var(--texto);line-height:1.3}
+.pedido img{width:44px;height:33px;flex:none;border-radius:5px;object-fit:cover;background:#D9DEE4}
+.pedido b{font-weight:800}
+.resp-box .pedido{padding:12px 14px}
+.resumo .pedido{margin:0}
+
 /* ---------- computador ---------- */
 @media (min-width:960px){
+  .portas{margin-top:30px}
+  .pgrade{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .painel-foto.prod{flex:1 1 auto;aspect-ratio:auto}
+  .painel-foto.prod img{object-position:50% 50%}
   :root{--pad:56px;--col:600px}
   .casca{grid-template-columns:minmax(0,1fr) minmax(640px,720px)}
   .painel{
@@ -395,11 +465,21 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
   <!-- Painel do computador: UMA foto real grande (a escolha fica só na grade ao lado).
        EV2 branco e preto no galpão, mesmo galpão da foto do cartão do EV2. -->
   <aside class="painel" aria-label="Minicarros elétricos NEXUS">
-    <figure class="painel-foto">
+    <figure class="painel-foto so-carros">
       <img src="/nexus/interesse/galpao-ev2-800.webp" srcset="/nexus/interesse/galpao-ev2-800.webp 800w, /nexus/interesse/galpao-ev2-1400.webp 1400w" sizes="(min-width:960px) calc(100vw - 720px), 1px" width="800" height="640" loading="lazy" alt="Dois minicarros EV2, um branco e um preto, lado a lado num galpão" decoding="async">
       <figcaption translate="no">EV2</figcaption>
     </figure>
-    <div class="painel-pe">
+    <!-- Painel da porta Produtos: foto e nome do produto aberto (o script troca). -->
+    <figure class="painel-foto prod so-prod">
+      <img id="painelFotoP" src="/nexus/interesse/produtos/mergulho-kit-800.webp" srcset="/nexus/interesse/produtos/mergulho-kit-800.webp 800w, /nexus/interesse/produtos/mergulho-kit-1280.webp 1280w" sizes="(min-width:960px) calc(100vw - 720px), 1px" width="800" height="800" loading="lazy" alt="Scooter subaquático, compressor flutuante com o regulador e máscara de snorkel" decoding="async">
+      <figcaption id="painelCapP">Kit de mergulho</figcaption>
+    </figure>
+    <div class="painel-pe so-prod">
+      <img class="marca" src="/nexus/interesse/logo-nexus.webp" width="320" height="48" alt="NEXUS">
+      <p class="painel-h" id="painelHP">Kit de mergulho</p>
+      <p class="painel-leg" id="painelLegP">Scooter, compressor flutuante e máscara de snorkel</p>
+    </div>
+    <div class="painel-pe so-carros">
       <img class="marca" src="/nexus/interesse/logo-nexus.webp" width="320" height="48" alt="NEXUS">
       <p class="painel-h">Minicarros elétricos NEXUS</p>
       <ul class="painel-fatos" aria-label="Sobre os modelos">
@@ -414,6 +494,13 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
       <img class="marca" src="/nexus/interesse/logo-nexus.webp" width="320" height="48" alt="NEXUS">
     </header>
 
+    <!-- As duas portas. Carros é a padrão; ?p=<produto> ou ?ver=produtos abrem Produtos. -->
+    <div class="portas" role="group" aria-label="O que você procura">
+      <button type="button" class="porta-b" id="abaCarros" aria-pressed="true" aria-controls="portaCarros">Minicarros</button>
+      <button type="button" class="porta-b" id="abaProd" aria-pressed="false" aria-controls="portaProd">Produtos</button>
+    </div>
+
+    <div class="porta so-carros" id="portaCarros">
     <div class="trilho" id="trilho">
       <div class="barras" id="barras" aria-hidden="true"></div>
       <div class="trilho-linha">
@@ -594,7 +681,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
         <div class="pe">
           <p class="erroEnvio" id="erroEnvio" role="alert"></p>
           <button type="submit" class="btn btn-acao" id="entrar"><span>Enviar</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-          <p class="aceite">Ao enviar, você aceita receber contato da NEXUS por WhatsApp e e-mail. <a href="/privacidade">Privacidade</a></p>
+          <p class="aceite">Ao enviar, você aceita receber contato da NEXUS por WhatsApp e e-mail. <a href="/nexus/privacidade">Privacidade</a></p>
         </div>
       </section>
     </form>
@@ -639,8 +726,120 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
       </div>
       <p class="copiado" id="copiado" aria-live="polite"></p>
     </section>
+    </div><!-- /portaCarros -->
 
-    <footer class="rodape"><span translate="no">NEXUS</span><span aria-hidden="true">·</span><a href="/privacidade">Privacidade</a></footer>
+    <!-- ================= PORTA PRODUTOS =================
+         Fase 1 (14/12/2026): pedido de PREÇO. Quantidade por peça, nome e WhatsApp; a equipe manda o preço.
+         Telas: catálogo (só com 2 ou mais produtos ativos), produto (passo 1), dados (passo 2) e final.
+         Conteúdo em PRODUTOS, no segundo script. -->
+    <div class="porta so-prod" id="portaProd">
+      <div class="trilho" id="trilhoP" hidden>
+        <div class="barras" id="barrasP" aria-hidden="true"><span></span><span></span></div>
+        <div class="trilho-linha">
+          <p class="trilho-rot" id="trilhoRotP"></p>
+          <button type="button" class="voltar" id="voltarP" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Voltar
+          </button>
+          <p class="passoN num" id="passoNP">Passo 1 de 2</p>
+        </div>
+      </div>
+
+      <form id="fp" novalidate autocomplete="on">
+        <div class="mel" aria-hidden="true">
+          <label for="siteP">Site</label>
+          <input id="siteP" name="site" type="text" tabindex="-1" autocomplete="off" value="">
+        </div>
+
+        <section class="passo" data-ptela="catalogo" aria-labelledby="pt-catalogo" hidden>
+          <h2 class="tit" id="pt-catalogo" tabindex="-1">Produtos</h2>
+          <p class="sub">Toque no produto e peça o preço.</p>
+          <div class="pgrade" id="pgrade"></div>
+        </section>
+
+        <section class="passo" data-ptela="produto" aria-labelledby="pt-produto" hidden>
+          <h2 class="tit" id="pt-produto" tabindex="-1"></h2>
+          <p class="sub" id="psub"></p>
+          <p class="pecas-tit" id="pt-pecas">Quantas de cada peça?</p>
+          <div class="pecas" id="pecas" role="group" aria-labelledby="pt-pecas"></div>
+          <div class="seguranca" role="note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19Z"/><path d="M12 10v4.5M12 17.2v.01"/></svg>
+            <p id="pseg"></p>
+          </div>
+          <div class="pe pe-fluxo">
+            <p class="erroEnvio" id="erroQtd" role="alert"></p>
+            <p class="preco-zap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8Z"/></svg>A equipe envia o preço pelo WhatsApp.</p>
+            <button type="button" class="btn btn-acao vazio" id="continuarP" aria-describedby="totP"><span id="contRot">Escolha uma peça</span><span class="tot num" id="totP" aria-live="polite">0 unidades</span></button>
+          </div>
+        </section>
+
+        <section class="passo" data-ptela="dados" aria-labelledby="pt-dados" hidden>
+          <h2 class="tit" id="pt-dados" tabindex="-1">Para onde enviamos o preço?</h2>
+          <p class="sub">A equipe envia o preço pelo WhatsApp que você colocar aqui.</p>
+          <div class="resumo">
+            <ul class="pedido" id="pedidoP" aria-label="O que você escolheu"></ul>
+            <button type="button" id="alterarP">Alterar</button>
+          </div>
+          <div class="campos">
+            <div class="campo" id="w-nomeP">
+              <label for="nomeP">Nome</label>
+              <input id="nomeP" name="nome" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Seu nome" maxlength="80" aria-describedby="m-nomeP">
+              <p class="msg" id="m-nomeP" role="alert"></p>
+            </div>
+            <div class="campo" id="w-telP">
+              <label for="telP">WhatsApp com DDD</label>
+              <input id="telP" name="telefone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="(34) 99999-9999" maxlength="22" spellcheck="false" aria-describedby="m-telP">
+              <p class="msg" id="m-telP" role="alert"></p>
+            </div>
+            <div class="campo">
+              <label for="notaP">Alguma dúvida sobre as peças? Escreve aqui. <small>(opcional)</small></label>
+              <textarea id="notaP" name="nota" maxlength="250" rows="3" autocomplete="off" aria-describedby="contaNotaP"></textarea>
+              <span class="conta num" id="contaNotaP" aria-live="polite">0 de 250</span>
+            </div>
+          </div>
+          <div class="pe">
+            <p class="erroEnvio" id="erroEnvioP" role="alert"></p>
+            <button type="submit" class="btn btn-acao" id="pedirP"><span>Pedir o preço</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+            <p class="aceite">Ao enviar, você aceita receber contato da NEXUS por WhatsApp. <a href="/nexus/privacidade">Privacidade</a></p>
+          </div>
+        </section>
+      </form>
+
+      <section class="fim" id="fimP" aria-labelledby="tFimP" hidden>
+        <div class="fim-selo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <h2 class="fim-tit" id="tFimP" tabindex="-1">Recebemos.</h2>
+        <p class="fim-txt">A equipe envia o preço das peças que você escolheu <b>pelo WhatsApp</b>.</p>
+
+        <div class="aviso" id="avisoP" hidden>
+          <p class="aviso-tit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19Z"/><path d="M12 10v4.5M12 17.2v.01"/></svg><span id="avisoTitTxtP">Esse número não aparece no WhatsApp. Confere?</span></p>
+          <p class="aviso-sub">A equipe envia o preço por lá.</p>
+          <div class="campo" id="w-telFixP">
+            <label for="telFixP">WhatsApp com DDD</label>
+            <input id="telFixP" type="tel" inputmode="tel" autocomplete="tel" placeholder="(34) 99999-9999" maxlength="22" spellcheck="false" aria-describedby="m-telFixP">
+            <p class="msg" id="m-telFixP" role="alert"></p>
+          </div>
+          <div class="aviso-acoes">
+            <button type="button" class="btn-claro" id="corrigirP">Corrigir</button>
+            <button type="button" class="btn-fant" id="numCertoP">O número está certo</button>
+          </div>
+        </div>
+
+        <p class="fim-ok" id="fimOkP" role="status"></p>
+
+        <div class="seguir">
+          <a class="btn btn-acao btn-seguir" id="seguirP" href="https://www.instagram.com/nexusimportacoes_/" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.2"/><circle cx="12" cy="12" r="4.2"/><path d="M17.4 6.6v.01"/></svg><span>Seguir no Instagram</span></a>
+          <p class="seguir-txt">Siga <span translate="no">@nexusimportacoes_</span> e veja as novidades</p>
+        </div>
+
+        <p class="resp-tit" id="respTitP">O que você pediu</p>
+        <div class="resp-box"><ul class="pedido" id="fimPedidoP" aria-labelledby="respTitP"></ul></div>
+        <div class="fim-links">
+          <button type="button" class="fim-link" id="mudarP">Mudar as quantidades</button>
+          <button type="button" class="fim-link" id="outrosP" hidden>Ver outros produtos</button>
+        </div>
+      </section>
+    </div><!-- /portaProd -->
+
+    <footer class="rodape"><span translate="no">NEXUS</span><span aria-hidden="true">·</span><a href="/nexus/privacidade">Privacidade</a></footer>
   </main>
 </div>
 
@@ -649,6 +848,9 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
   'use strict';
 
   var LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  /* Porta aberta já na chegada (sem piscar os carros): ?p=<produto> ou ?ver=produtos. O segundo script decide o resto. */
+  document.body.setAttribute('data-porta', /[?&](p=[a-z0-9_]|ver=produtos)/.test(location.search) ? 'produtos' : 'carros');
+  function naPortaCarros() { return document.body.getAttribute('data-porta') !== 'produtos'; }
   var SIMULA_SEM_WHATS = LOCAL && /[?&]simular=semwhats\b/.test(location.search);
   var SIMULA_JA_ESTAVA = LOCAL && /[?&]simular=jaestava\b/.test(location.search);
   var ENDPOINT = '/_api/io/eletroposto/nexus-interesse';
@@ -802,7 +1004,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
   }
 
   /* ---------- navegação ---------- */
-  var secoes = todos('.passo');
+  var secoes = todos('#f .passo');
   /* Volta para o primeiro passo que falta. Faixa que não é do perfil atual
      (trocou o perfil, rascunho velho) conta como não respondida. */
   function respondeu(campo) {
@@ -822,6 +1024,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
     opts = opts || {};
     t = valida(t);
     tela = t;
+    document.body.setAttribute('data-ctela', t);
     $('f').hidden = false; $('fim').hidden = true; $('trilho').hidden = false;
     secoes.forEach(function (s) {
       var eu = s.getAttribute('data-tela') === t;
@@ -844,7 +1047,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
       if (tit) tit.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
-    evt('interesse_passo', { passo: n, tela: t, porta: 'mobilidade', caminho: '' });
+    if (naPortaCarros()) evt('interesse_passo', { passo: n, tela: t, porta: 'mobilidade', caminho: '' });
   }
   function ir(t) {
     try { history.pushState({ tela: t }, '', location.search ? location.pathname + location.search : location.pathname); } catch (e) {}
@@ -853,6 +1056,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
   function seguir() { var S = seq(); ir(S[S.indexOf(tela) + 1] || 'contato'); }
   function depoisDoToque(fn) { setTimeout(fn, MOVE ? 220 : 0); }
   window.addEventListener('popstate', function (e) {
+    if (e.state && e.state.porta === 'produtos') return; // estado da porta Produtos: o segundo script cuida
     if (!$('fim').hidden) return;
     mostrar(e.state && typeof e.state.tela === 'string' ? e.state.tela : 'modelos');
   });
@@ -1247,6 +1451,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
      a tela mostra só a confirmação, sem repetir o "Somamos...". */
   function final(feito, agora) {
     $('f').hidden = true; $('trilho').hidden = true;
+    document.body.setAttribute('data-ctela', 'fim');
     var fim = $('fim'); fim.hidden = false;
     fim.classList.remove('entra'); if (agora && MOVE) { void fim.offsetWidth; fim.classList.add('entra'); }
     $('aviso').hidden = true; $('fimOk').textContent = '';
@@ -1334,6 +1539,552 @@ h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.12;text-wrap:balan
     lerModelos();
     if (naoSei && !estado.modelos.length) { estado.naoSei = true; marcar(); }
     mostrar('modelos', { semAnim: true, semFoco: true });
+  }
+
+  /* o que a porta Produtos (segundo script) usa daqui */
+  window.__nx = {
+    LOCAL: LOCAL, MOVE: MOVE, SIMULA_SEM_WHATS: SIMULA_SEM_WHATS,
+    evt: evt, telefoneBR: telefoneBR, fmtTel: fmtTel, utm: utm,
+    telaCarros: function () { return $('fim').hidden ? tela : 'fim'; }
+  };
+})();
+</script>
+
+<script>
+/* ================= PORTA PRODUTOS =================
+   Pedido de PREÇO de produto da NEXUS (fase 1, dono, 14/12/2026): a pessoa escolhe a quantidade de cada
+   peça, deixa nome e WhatsApp e a equipe manda o preço. Nada é cobrado aqui.
+   CONTRATO: POST /_api/io/eletroposto/nexus-produto (api/src/routes/nexusProduto.ts) com
+   { produto, itens: { <peça>: qtd }, nome, telefone, nota, origem, utm, site }. Resposta { ok, aviso? }.
+   Em localhost a resposta é simulada (?simular=semwhats vale aqui também) e o pixel não carrega.
+   Link direto: ?p=<produto> abre o produto (é o que o robô do Instagram manda); ?ver=produtos abre a porta. */
+(function () {
+  'use strict';
+  var NX = window.__nx;
+  if (!NX) return;
+
+  /* ================= DADOS QUE O DONO TROCA (uma edição por produto) =================
+     k        slug do produto (vai no link ?p= e na API); fotos em /nexus/interesse/produtos/:
+              <k>-<peça>-360.webp e -640.webp (4:3) e <k>-kit-800.webp e -1280.webp (1:1, colagem do painel do computador)
+     ativo    false tira o produto da tela sem apagar nada
+     pecas    uma linha com contador por peça; k da peça vai na API (só letras minúsculas, número e _)
+     PREÇO E PAGAMENTO (previstos, DESLIGADOS na fase 1): preco em centavos por peça (null = sem preço) e
+     mostrarPreco. Com mostrarPreco:true e preco preenchido, o preço aparece em cada peça. A pergunta de
+     pagamento (pagamento: pix, debito, credito) ainda não tem tela; a API já aceita e grava o campo. */
+  var PRODUTOS = [
+    {
+      k: 'mergulho', ativo: true,
+      nome: 'Kit de mergulho',
+      cartao: 'Scooter, compressor flutuante e máscara de snorkel',
+      selo: 'Preço pelo WhatsApp',
+      titulo: 'Kit de mergulho sem cilindro nas costas',
+      sub: 'O scooter puxa você dentro da água. O compressor fica boiando na superfície e manda ar comum pela mangueira até o regulador na boca.',
+      seguranca: "Ar comprimido debaixo d'água só com orientação de instrutor. Nunca suba prendendo a respiração.",
+      painelAlt: 'Scooter subaquático, compressor flutuante com o regulador e máscara de snorkel',
+      pecas: [
+        { k: 'scooter', nome: 'Scooter subaquático', linha: 'Puxa você dentro da água e dá para manobrar', alt: 'Scooter subaquático branco seguro com as duas mãos na piscina', preco: null },
+        { k: 'compressor', nome: 'Compressor flutuante com mangueira e regulador', linha: 'Boia na superfície e manda ar comum até o regulador', alt: 'Compressor azul sobre boia laranja na água, com o regulador em destaque no canto', preco: null },
+        { k: 'mascara', nome: 'Máscara de snorkel', linha: 'Só para snorkel na superfície. Não use com o compressor nem para mergulhar.', alt: 'Máscara de snorkel de rosto inteiro com o tubo, segura pela mão', preco: null }
+      ],
+      mostrarPreco: false,
+      pagamento: ['pix', 'debito', 'credito']
+    }
+  ];
+  /* ===================================================================================== */
+
+  var ENDPOINT = '/_api/io/eletroposto/nexus-produto';
+  var CH_RASC = 'nexus_produto_rascunho_v1';
+  var CH_FEITO = 'nexus_produto_feito_v1';
+  var BASE = '/nexus/interesse/produtos/';
+  var MAX = 99;
+  var body = document.body;
+  function $(id) { return document.getElementById(id); }
+  function todos(sel, raiz) { return [].slice.call((raiz || document).querySelectorAll(sel)); }
+
+  var ativos = PRODUTOS.filter(function (p) { return p.ativo && /^[a-z0-9_]{2,30}$/.test(p.k); });
+  if (!ativos.length) { $('abaProd').hidden = true; body.setAttribute('data-porta', 'carros'); return; }
+  var POR = {};
+  ativos.forEach(function (p) { POR[p.k] = p; });
+  var umSo = ativos.length === 1;
+
+  function foto(p, peca, w) { return BASE + p.k + '-' + peca + '-' + w + '.webp'; }
+  function brl(c) { return (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+  function un(n) { return n === 1 ? '1 unidade' : n + ' unidades'; }
+
+  /* ---------- estado ---------- */
+  var est = { produto: '', itens: {}, nota: '' };
+  var ptela = '';
+  var feitos = {};
+  try { feitos = JSON.parse(localStorage.getItem(CH_FEITO) || '{}') || {}; } catch (e) { feitos = {}; }
+  function prod() { return POR[est.produto] || null; }
+  function total() {
+    var p = prod(), t = 0;
+    if (!p) return 0;
+    p.pecas.forEach(function (pc) { t += est.itens[pc.k] || 0; });
+    return t;
+  }
+  function guardar() {
+    try {
+      sessionStorage.setItem(CH_RASC, JSON.stringify({ e: est, nome: $('nomeP').value, tel: $('telP').value }));
+    } catch (e) {}
+  }
+
+  /* ---------- portas ---------- */
+  function setPorta(qual) {
+    body.setAttribute('data-porta', qual);
+    $('abaCarros').setAttribute('aria-pressed', qual === 'carros' ? 'true' : 'false');
+    $('abaProd').setAttribute('aria-pressed', qual === 'produtos' ? 'true' : 'false');
+  }
+  function busca(ajuste) {
+    var q = new URLSearchParams(location.search);
+    q.delete('p'); q.delete('ver');
+    if (ajuste) ajuste(q);
+    var s = q.toString();
+    return location.pathname + (s ? '?' + s : '');
+  }
+  function urlP(t) {
+    return busca(function (q) { if (t === 'catalogo') q.set('ver', 'produtos'); else if (est.produto) q.set('p', est.produto); });
+  }
+
+  /* ---------- catálogo (só aparece com 2 ou mais produtos ativos) ---------- */
+  (function () {
+    var g = $('pgrade');
+    ativos.forEach(function (p, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'pcard'; b.setAttribute('data-k', p.k);
+      var ft = document.createElement('span'); ft.className = 'pcard-foto';
+      var im = document.createElement('img');
+      im.src = foto(p, p.pecas[0].k, 360);
+      im.srcset = foto(p, p.pecas[0].k, 360) + ' 360w, ' + foto(p, p.pecas[0].k, 640) + ' 640w';
+      im.sizes = '(min-width:960px) 300px, calc(100vw - 40px)';
+      im.width = 360; im.height = 270; im.alt = ''; im.decoding = 'async'; im.loading = i < 2 ? 'eager' : 'lazy';
+      ft.appendChild(im);
+      var pl = document.createElement('span'); pl.className = 'mod-placa';
+      var nm = document.createElement('span'); nm.className = 'mod-nome'; nm.textContent = p.nome; pl.appendChild(nm);
+      var cp = document.createElement('span'); cp.className = 'pcard-corpo';
+      var sl = document.createElement('span'); sl.className = 'selo'; sl.textContent = p.selo;
+      var ln = document.createElement('span'); ln.className = 'linha-txt'; ln.textContent = p.cartao;
+      var ir = document.createElement('span'); ir.className = 'pcard-ir';
+      ir.innerHTML = '<span>Escolher as peças</span><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+      cp.appendChild(sl); cp.appendChild(ln); cp.appendChild(ir);
+      b.appendChild(ft); b.appendChild(pl); b.appendChild(cp);
+      b.addEventListener('click', function () { abrirProduto(p.k, true); });
+      g.appendChild(b);
+    });
+  })();
+
+  /* ---------- tela do produto ---------- */
+  var MENOS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>';
+  var MAIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>';
+  function pintaProduto() {
+    var p = prod(), box = $('pecas');
+    if (!p || box.getAttribute('data-k') === p.k) { atualizaTotal(); return; }
+    box.setAttribute('data-k', p.k);
+    $('pt-produto').textContent = p.titulo;
+    $('psub').textContent = p.sub;
+    $('pseg').textContent = p.seguranca;
+    $('trilhoRotP').textContent = p.nome;
+    box.textContent = '';
+    p.pecas.forEach(function (pc, i) {
+      var d = document.createElement('div'); d.className = 'peca'; d.setAttribute('data-peca', pc.k);
+      var im = document.createElement('img'); im.className = 'peca-foto';
+      im.src = foto(p, pc.k, 360); im.srcset = foto(p, pc.k, 360) + ' 1x, ' + foto(p, pc.k, 640) + ' 2x';
+      im.width = 96; im.height = 72; im.alt = pc.alt || pc.nome; im.decoding = 'async';
+      if (i > 1) im.loading = 'lazy';
+      var tx = document.createElement('div');
+      var nm = document.createElement('p'); nm.className = 'peca-nome'; nm.id = 'pn-' + pc.k; nm.textContent = pc.nome;
+      var ln = document.createElement('p'); ln.className = 'peca-linha'; ln.textContent = pc.linha;
+      tx.appendChild(nm); tx.appendChild(ln);
+      if (p.mostrarPreco && typeof pc.preco === 'number' && pc.preco > 0) {
+        var pr = document.createElement('p'); pr.className = 'peca-preco num'; pr.textContent = brl(pc.preco); tx.appendChild(pr);
+      }
+      var q = document.createElement('div'); q.className = 'qtd'; q.setAttribute('role', 'group'); q.setAttribute('aria-labelledby', 'pn-' + pc.k);
+      var bm = document.createElement('button'); bm.type = 'button'; bm.className = 'qtd-b'; bm.setAttribute('data-d', '-1');
+      bm.setAttribute('aria-label', 'Menos 1: ' + pc.nome); bm.innerHTML = MENOS;
+      var inp = document.createElement('input'); inp.className = 'qtd-n num'; inp.type = 'text';
+      inp.inputMode = 'numeric'; inp.setAttribute('pattern', '[0-9]*'); inp.maxLength = 2; inp.autocomplete = 'off';
+      inp.setAttribute('aria-label', 'Quantidade: ' + pc.nome); inp.setAttribute('data-peca', pc.k); inp.name = 'qtd_' + pc.k;
+      var bp = document.createElement('button'); bp.type = 'button'; bp.className = 'qtd-b'; bp.setAttribute('data-d', '1');
+      bp.setAttribute('aria-label', 'Mais 1: ' + pc.nome); bp.innerHTML = MAIS;
+      q.appendChild(bm); q.appendChild(inp); q.appendChild(bp);
+      d.appendChild(im); d.appendChild(tx); d.appendChild(q);
+      box.appendChild(d);
+    });
+    atualizaTotal();
+  }
+  function setQtd(peca, n) {
+    n = Math.max(0, Math.min(MAX, Math.floor(Number(n) || 0)));
+    est.itens[peca] = n;
+    atualizaTotal();
+    guardar();
+  }
+  function atualizaTotal() {
+    var p = prod();
+    if (!p) return;
+    todos('.peca', $('pecas')).forEach(function (d) {
+      var k = d.getAttribute('data-peca'), n = est.itens[k] || 0, inp = d.querySelector('.qtd-n');
+      if (document.activeElement !== inp || inp.value !== '') inp.value = String(n);
+      d.classList.toggle('on', n > 0);
+      d.querySelector('[data-d="-1"]').disabled = n <= 0;
+      d.querySelector('[data-d="1"]').disabled = n >= MAX;
+    });
+    var t = total();
+    $('totP').textContent = un(t);
+    $('continuarP').classList.toggle('vazio', t < 1); // sem quantidade o toque mostra o aviso, não trava
+    $('contRot').textContent = t < 1 ? 'Escolha uma peça' : 'Continuar';
+    if (t > 0) $('erroQtd').classList.remove('on');
+  }
+  $('pecas').addEventListener('click', function (ev) {
+    var b = ev.target.closest('.qtd-b');
+    if (!b || b.disabled) return;
+    var k = b.closest('.peca').getAttribute('data-peca');
+    setQtd(k, (est.itens[k] || 0) + Number(b.getAttribute('data-d')));
+  });
+  $('pecas').addEventListener('input', function (ev) {
+    var inp = ev.target;
+    if (!inp.classList.contains('qtd-n')) return;
+    var v = inp.value.replace(/\D/g, '').slice(0, 2);
+    if (inp.value !== v) inp.value = v;
+    setQtd(inp.getAttribute('data-peca'), v === '' ? 0 : v);
+  });
+  $('pecas').addEventListener('focusout', function (ev) {
+    if (ev.target.classList && ev.target.classList.contains('qtd-n')) atualizaTotal();
+  });
+  $('pecas').addEventListener('focusin', function (ev) {
+    var inp = ev.target;
+    if (inp.classList && inp.classList.contains('qtd-n')) { try { inp.select(); } catch (e) {} }
+  });
+  $('continuarP').addEventListener('click', function () {
+    var t = total();
+    if (t < 1) {
+      var c = $('erroQtd');
+      c.textContent = 'Escolha a quantidade de pelo menos 1 peça.';
+      c.classList.add('on');
+      var b = $('pecas').querySelector('[data-d="1"]');
+      if (b) b.focus();
+      return;
+    }
+    NX.evt('produto_continuar', { produto: est.produto, unidades: t });
+    irP('dados');
+  });
+
+  /* ---------- navegação ---------- */
+  var secoes = todos('#fp .passo');
+  function valida(t) {
+    if (t === 'catalogo') return umSo ? 'produto' : 'catalogo';
+    if (!prod()) return 'catalogo';
+    if (t === 'dados' && total() < 1) return 'produto';
+    if (t === 'fim' && !feitos[est.produto]) return 'produto';
+    return t;
+  }
+  function mostrarP(t, opts) {
+    opts = opts || {};
+    if (umSo && !prod()) est.produto = ativos[0].k;
+    t = valida(t);
+    ptela = t;
+    body.setAttribute('data-ptela', t);
+    var p = prod();
+    if (p) pintaPainel(p);
+    if (t === 'fim') { finalP(!!opts.agora); return; }
+    $('fp').hidden = false; $('fimP').hidden = true;
+    secoes.forEach(function (s) {
+      var eu = s.getAttribute('data-ptela') === t;
+      s.hidden = !eu;
+      s.classList.remove('entra');
+      if (eu && NX.MOVE && !opts.semAnim) { void s.offsetWidth; s.classList.add('entra'); }
+    });
+    var noFluxo = t === 'produto' || t === 'dados';
+    $('trilhoP').hidden = !noFluxo;
+    if (noFluxo) {
+      var n = t === 'produto' ? 1 : 2;
+      todos('span', $('barrasP')).forEach(function (b, i) { b.classList.toggle('on', i < n); });
+      $('passoNP').textContent = 'Passo ' + n + ' de 2';
+      var voltar = t === 'dados' || !umSo;
+      $('voltarP').hidden = !voltar;
+      $('trilhoRotP').hidden = voltar;
+    }
+    if (t === 'produto') pintaProduto();
+    if (t === 'dados') pintaPedido($('pedidoP'));
+    if (!opts.semFoco) {
+      var tit = $('pt-' + t);
+      if (tit) tit.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+    NX.evt(t === 'produto' ? 'produto_visto' : 'produto_passo', { produto: est.produto, tela: t });
+  }
+  function irP(t) {
+    var n = (history.state && history.state.porta === 'produtos' && history.state.n) || 0;
+    try { history.pushState({ porta: 'produtos', ptela: t, k: est.produto, n: n + 1 }, '', urlP(t)); } catch (e) {}
+    mostrarP(t);
+  }
+  function abrirProduto(k, empilha) {
+    if (est.produto !== k) { est.produto = k; est.itens = {}; }
+    guardar();
+    var t = feitos[k] ? 'fim' : 'produto';
+    if (empilha) irP(t); else mostrarP(t);
+  }
+  /* Voltar: com histórico da porta, volta nele; sem (entrou direto pelo link), vai à tela anterior. */
+  $('voltarP').addEventListener('click', function () {
+    var s = history.state;
+    if (s && s.porta === 'produtos' && s.n > 0) { history.back(); return; }
+    var antes = ptela === 'dados' ? 'produto' : 'catalogo';
+    try { history.replaceState({ porta: 'produtos', ptela: antes, k: est.produto, n: 0 }, '', urlP(antes)); } catch (e) {}
+    mostrarP(antes);
+  });
+  $('alterarP').addEventListener('click', function () { $('voltarP').click(); });
+  window.addEventListener('popstate', function (e) {
+    var s = e.state;
+    if (s && s.porta === 'produtos') {
+      setPorta('produtos');
+      if (s.k && POR[s.k]) est.produto = s.k;
+      mostrarP(s.ptela || 'catalogo');
+    } else if (body.getAttribute('data-porta') === 'produtos') {
+      setPorta('carros'); // o primeiro script já mostrou a tela dos carros deste estado
+    }
+  });
+
+  /* abas */
+  $('abaProd').addEventListener('click', function () {
+    if (body.getAttribute('data-porta') === 'produtos') return;
+    setPorta('produtos');
+    NX.evt('produtos_aberto', {});
+    if (umSo) abrirProduto(ativos[0].k, true);
+    else irP(prod() && feitos[est.produto] ? 'fim' : 'catalogo');
+  });
+  $('abaCarros').addEventListener('click', function () {
+    if (body.getAttribute('data-porta') !== 'produtos') return;
+    setPorta('carros');
+    try { history.pushState({ tela: NX.telaCarros() }, '', busca()); } catch (e) {}
+    window.scrollTo(0, 0);
+    NX.evt('carros_aberto', {});
+  });
+
+  function pintaPainel(p) {
+    if ($('painelFotoP').getAttribute('data-k') === p.k) return;
+    var im = $('painelFotoP');
+    im.setAttribute('data-k', p.k);
+    im.src = BASE + p.k + '-kit-800.webp';
+    im.srcset = BASE + p.k + '-kit-800.webp 800w, ' + BASE + p.k + '-kit-1280.webp 1280w';
+    im.alt = p.painelAlt || p.nome;
+    $('painelCapP').textContent = p.nome;
+    $('painelHP').textContent = p.nome;
+    $('painelLegP').textContent = p.cartao;
+  }
+
+  /* lista do pedido (tela de dados e tela final) */
+  function pintaPedido(ul) {
+    var p = prod();
+    ul.textContent = '';
+    if (!p) return;
+    p.pecas.forEach(function (pc) {
+      var n = est.itens[pc.k] || 0;
+      if (!n) return;
+      var li = document.createElement('li');
+      var im = document.createElement('img'); im.src = foto(p, pc.k, 360); im.width = 44; im.height = 33; im.alt = ''; im.decoding = 'async';
+      var tx = document.createElement('span');
+      var b = document.createElement('b'); b.className = 'num'; b.textContent = n + ' × ';
+      tx.appendChild(b); tx.appendChild(document.createTextNode(pc.nome));
+      li.appendChild(im); li.appendChild(tx); ul.appendChild(li);
+    });
+  }
+
+  /* ---------- tela de dados ---------- */
+  function limpar(id) {
+    var w = $('w-' + id); if (w) w.classList.remove('ruim');
+    var el = $(id); if (el) el.removeAttribute('aria-invalid');
+    var m = $('m-' + id); if (m) m.textContent = '';
+  }
+  function ruim(id, msg) {
+    $('w-' + id).classList.add('ruim');
+    $(id).setAttribute('aria-invalid', 'true');
+    $('m-' + id).textContent = msg;
+    return id;
+  }
+  ['nomeP', 'telP'].forEach(function (id) { $(id).addEventListener('input', function () { limpar(id); guardar(); }); });
+  $('notaP').addEventListener('input', function () {
+    est.nota = this.value;
+    $('contaNotaP').textContent = this.value.length + ' de 250';
+    guardar();
+  });
+  $('fp').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.id === 'nomeP') { e.preventDefault(); $('telP').focus(); }
+    if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('qtd-n')) e.preventDefault();
+  });
+  /* o pé fixo nunca tampa o campo com foco */
+  $('fp').addEventListener('focusin', function (ev) {
+    var el = ev.target;
+    if (!el.matches || !el.matches('input:not([type=hidden]),textarea,.qtd-b') || el.id === 'siteP') return;
+    var sec = el.closest('.passo'), pe = sec && sec.querySelector('.pe');
+    if (!pe || pe.classList.contains('pe-fluxo')) return;
+    setTimeout(function () {
+      var r = el.getBoundingClientRect(), topoPe = pe.getBoundingClientRect().top;
+      var extra = el.id === 'notaP' ? 24 : 12;
+      if (r.bottom + extra > topoPe) window.scrollBy({ top: r.bottom + extra - topoPe, behavior: NX.MOVE ? 'smooth' : 'auto' });
+    }, 60);
+  });
+
+  var simulados = 0;
+  function enviar(corpo) {
+    if (NX.LOCAL) {
+      simulados++;
+      var r = { ok: true };
+      if (NX.SIMULA_SEM_WHATS && simulados === 1) r.aviso = 'sem_whatsapp';
+      try { window.__ultimoCorpoP = JSON.parse(JSON.stringify(corpo)); } catch (e) {}
+      return new Promise(function (ok) { setTimeout(function () { ok(r); }, 700); });
+    }
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var relogio = setTimeout(function () { if (ctrl) ctrl.abort(); }, 10000);
+    return fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { clearTimeout(relogio); return r.json().catch(function () { return { ok: false }; }); },
+        function (e) { clearTimeout(relogio); var x = new Error('rede'); x.demorou = !!(e && e.name === 'AbortError'); throw x; })
+      .then(function (j) {
+        if (!j || !j.ok) { var x = new Error('api'); x.erro = (j && j.erro) || ''; throw x; }
+        return j;
+      });
+  }
+  var GIRA = '<span class="gira" aria-hidden="true"></span>';
+  var SETA_BTN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  var enviando = false, ultimoCorpo = null;
+  function carregando(sim) {
+    enviando = sim;
+    var b = $('pedirP');
+    b.disabled = sim;
+    b.setAttribute('aria-busy', sim ? 'true' : 'false');
+    b.innerHTML = sim ? GIRA + '<span>Enviando…</span>' : '<span>Pedir o preço</span>' + SETA_BTN;
+  }
+  $('fp').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (enviando || ptela !== 'dados') return;
+    if (total() < 1) { irP('produto'); return; }
+    $('erroEnvioP').classList.remove('on');
+    limpar('nomeP'); limpar('telP');
+    var nome = $('nomeP').value.trim().replace(/\s+/g, ' ');
+    var tel = NX.telefoneBR($('telP').value);
+    var primeiro = null;
+    if (nome.length < 2) primeiro = primeiro || ruim('nomeP', 'Escreva o seu nome.');
+    if (!tel) primeiro = primeiro || ruim('telP', 'Confira o número: DDD e mais 8 ou 9 dígitos.');
+    if (primeiro) { $(primeiro).focus(); return; }
+
+    var p = prod(), itens = {};
+    p.pecas.forEach(function (pc) { itens[pc.k] = est.itens[pc.k] || 0; });
+    var u = NX.utm();
+    var corpo = {
+      produto: p.k, itens: itens, nome: nome, telefone: tel,
+      origem: u.utm_source || 'link_direto',
+      utm: { source: u.utm_source || '', medium: u.utm_medium || '', campaign: u.utm_campaign || '', content: u.utm_content || '', term: u.utm_term || '' },
+      site: $('siteP').value
+    };
+    var nota = $('notaP').value.trim().replace(/\s+/g, ' ');
+    if (nota) corpo.nota = nota.slice(0, 250);
+
+    carregando(true);
+    enviar(corpo).then(function (j) {
+      ultimoCorpo = corpo;
+      var t = total();
+      feitos[p.k] = { itens: itens, quando: Date.now() };
+      try { localStorage.setItem(CH_FEITO, JSON.stringify(feitos)); } catch (e) {}
+      var px = { produto: p.k, unidades: t };
+      if (window.fbq) window.fbq('trackCustom', 'NexusProdutoPedido', px);
+      NX.evt('produto_pedido', { produto: p.k, itens: itens, unidades: t, sem_whatsapp: j.aviso === 'sem_whatsapp' });
+      carregando(false);
+      try { history.replaceState({ porta: 'produtos', ptela: 'fim', k: p.k, n: 0 }, '', urlP('fim')); } catch (e) {}
+      mostrarP('fim', { agora: true });
+      if (j.aviso === 'sem_whatsapp') abrirAviso(tel, false);
+    }).catch(function (e) {
+      carregando(false);
+      var msg = e && typeof e.erro === 'string' ? e.erro : '';
+      var caixa = $('erroEnvioP');
+      caixa.textContent = e && e.demorou ? 'A conexão demorou demais. Tente de novo.' : (msg || 'Não consegui enviar agora. Confira a internet e tente de novo.');
+      caixa.classList.add('on');
+    });
+  });
+
+  /* ---------- tela final ---------- */
+  function finalP(agora) {
+    var f = feitos[est.produto];
+    if (f && f.itens) est.itens = JSON.parse(JSON.stringify(f.itens));
+    $('fp').hidden = true; $('trilhoP').hidden = true;
+    var fim = $('fimP'); fim.hidden = false;
+    fim.classList.remove('entra'); if (agora && NX.MOVE) { void fim.offsetWidth; fim.classList.add('entra'); }
+    $('avisoP').hidden = true; $('fimOkP').textContent = '';
+    pintaPedido($('fimPedidoP'));
+    $('outrosP').hidden = umSo;
+    window.scrollTo(0, 0);
+    $('tFimP').focus({ preventScroll: true });
+  }
+  function abrirAviso(tel, denovo) {
+    $('avisoTitTxtP').textContent = denovo ? 'Esse também não aparece no WhatsApp. Confere de novo?' : 'Esse número não aparece no WhatsApp. Confere?';
+    $('telFixP').value = NX.fmtTel(tel);
+    limpar('telFixP');
+    $('avisoP').hidden = false;
+    $('fimOkP').textContent = '';
+  }
+  $('telFixP').addEventListener('input', function () { limpar('telFixP'); });
+  $('telFixP').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('corrigirP').click(); } });
+  $('numCertoP').addEventListener('click', function () {
+    $('avisoP').hidden = true;
+    NX.evt('produto_whats_confirmado', {});
+    $('seguirP').focus();
+  });
+  var corrigindo = false;
+  $('corrigirP').addEventListener('click', function () {
+    if (corrigindo || !ultimoCorpo) return;
+    limpar('telFixP');
+    var tel = NX.telefoneBR($('telFixP').value);
+    if (!tel) { ruim('telFixP', 'Confira o número: DDD e mais 8 ou 9 dígitos.'); $('telFixP').focus(); return; }
+    if (tel === ultimoCorpo.telefone) { ruim('telFixP', 'É o mesmo número. Se ele está certo, toque em “O número está certo”.'); return; }
+    var corpo = JSON.parse(JSON.stringify(ultimoCorpo));
+    corpo.telefone = tel;
+    var b = this;
+    corrigindo = true; b.disabled = true; b.setAttribute('aria-busy', 'true'); b.innerHTML = GIRA + 'Corrigindo…';
+    enviar(corpo).then(function (j) {
+      ultimoCorpo = corpo;
+      NX.evt('produto_whats_corrigido', { sem_whatsapp: j.aviso === 'sem_whatsapp' });
+      if (j.aviso === 'sem_whatsapp') abrirAviso(tel, true);
+      else { $('avisoP').hidden = true; $('fimOkP').textContent = 'Número corrigido. A equipe envia o preço nele.'; }
+      $('telP').value = NX.fmtTel(tel);
+    }).catch(function () {
+      ruim('telFixP', 'Não consegui enviar agora. Tente de novo.');
+    }).then(function () {
+      corrigindo = false; b.disabled = false; b.removeAttribute('aria-busy'); b.textContent = 'Corrigir';
+    });
+  });
+  $('seguirP').addEventListener('click', function () { NX.evt('produto_seguir', { produto: est.produto }); });
+  /* "Mudar as quantidades": volta ao produto com as quantidades enviadas; o backend atualiza o mesmo pedido. */
+  $('mudarP').addEventListener('click', function () {
+    delete feitos[est.produto];
+    try { localStorage.setItem(CH_FEITO, JSON.stringify(feitos)); } catch (e) {}
+    ultimoCorpo = null;
+    try { history.replaceState({ porta: 'produtos', ptela: 'produto', k: est.produto, n: 0 }, '', urlP('produto')); } catch (e) {}
+    mostrarP('produto');
+  });
+  $('outrosP').addEventListener('click', function () { irP('catalogo'); });
+
+  /* ---------- chegada ---------- */
+  try {
+    var r = JSON.parse(sessionStorage.getItem(CH_RASC) || 'null');
+    if (r && r.e && POR[r.e.produto]) {
+      est.produto = r.e.produto;
+      est.itens = {};
+      POR[est.produto].pecas.forEach(function (pc) {
+        var n = Number(r.e.itens && r.e.itens[pc.k]) || 0;
+        if (n > 0 && n <= MAX) est.itens[pc.k] = Math.floor(n);
+      });
+      est.nota = typeof r.e.nota === 'string' ? r.e.nota.slice(0, 250) : '';
+      if (typeof r.nome === 'string') $('nomeP').value = r.nome;
+      if (typeof r.tel === 'string') $('telP').value = r.tel;
+      $('notaP').value = est.nota; $('contaNotaP').textContent = est.nota.length + ' de 250';
+    }
+  } catch (e) {}
+  var q = new URLSearchParams(location.search), pk = q.get('p'), ver = q.get('ver');
+  if (pk || ver === 'produtos') {
+    setPorta('produtos');
+    if (pk && POR[pk] && est.produto !== pk) { est.produto = pk; est.itens = {}; }
+    var t0 = pk && POR[pk] ? (feitos[pk] ? 'fim' : 'produto') : 'catalogo';
+    try { history.replaceState({ porta: 'produtos', ptela: t0, k: est.produto, n: 0 }, '', location.pathname + location.search); } catch (e) {}
+    mostrarP(t0, { semAnim: true, semFoco: true });
+  } else {
+    setPorta('carros');
   }
 })();
 </script>

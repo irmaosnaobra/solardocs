@@ -29,6 +29,7 @@ import { registrarSchedulePagina } from '../services/meta/capiPagina';
 import { cidadeParaGravar } from '../services/io/cidadeCanonica';
 import { rastreioDaRequisicao } from '../services/rastreio/gravarRastreioCard';
 import { cadastrarInteresse, listarInteressesAdmin, nexusInteresseLimiter } from './nexusInteresse';
+import { cadastrarPedidoProduto, listarProdutosAdmin, nexusProdutoLimiter } from './nexusProduto';
 import { authMiddleware } from '../middleware/auth';
 import { adminMiddleware } from '../middleware/adminAuth';
 import { DONOS_EP, ORIGEM_LP_EP, ORIGEM_AGENTE_EP, consultaDoRodizio, donoDaVez, gravarCardEletroposto } from '../services/io/eletropostoCard';
@@ -1539,5 +1540,8 @@ router.post('/parceria', async (req: Request, res: Response): Promise<void> => {
 router.post('/nexus-interesse', nexusInteresseLimiter, cadastrarInteresse);
 // Leitura da lista no /admin (hub NEXUS Instagram): GET /io/eletroposto/nexus-instagram/admin.
 router.get('/nexus-instagram/admin', authMiddleware, adminMiddleware, listarInteressesAdmin);
+// Pedido de preço de produto da NEXUS (porta Produtos do link da bio): só grava. Handler em ./nexusProduto.
+router.post('/nexus-produto', nexusProdutoLimiter, cadastrarPedidoProduto);
+router.get('/nexus-produtos/admin', authMiddleware, adminMiddleware, listarProdutosAdmin);
 
 export default router;
