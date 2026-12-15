@@ -79,8 +79,10 @@ async function rotaCarga(req: Request, res: Response): Promise<void> {
   if (diaZero !== null && dataReal(diaZero) && (diaZero > hojeEp() || (diaVenda !== null && diaZero < diaVenda))) { erro400(res, `O dia zero não pode ser antes da venda${diaVenda ? ` (${diaVenda})` : ''} nem depois de hoje.`); return; }
   if ((diaZero !== null && !dataReal(diaZero)) || (termo !== null && !dataReal(termo)) || (numero !== null && !(typeof numero === 'string' && RE_NUMERO.test(numero)))
     ) { erro400(res, 'Confira as datas (AAAA-MM-DD) e o número do contrato.'); return; }
-  const venda = aplicarNaVenda(null, b.venda === undefined ? {} : b.venda);
+  // A carga é do ADM: aceita o valor das notas e os recebimentos (opcionais, nada vem preenchido por padrão); recebimento no futuro não existe.
+  const venda = aplicarNaVenda(null, b.venda === undefined ? {} : b.venda, true);
   if (!venda.ok) { erro400(res, venda.erro); return; }
+  if (venda.venda.parcelas.some((x) => x.recebida_em && x.recebida_em > hojeEp())) { erro400(res, 'A data do recebimento não pode ser depois de hoje.'); return; }
   try {
     if (!p.chave.startsWith('E-')) {
       const card = (await lerCardsPorIds([Number(p.chave)])).get(Number(p.chave));

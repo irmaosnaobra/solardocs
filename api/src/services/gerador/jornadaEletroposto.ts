@@ -229,12 +229,21 @@ export function cronograma(venda: VendaEp, e: EstadoEp): Cronograma | null {
 
 // ── Parcelas por marco (SÓ calcula: não grava no Caixa) ──────────────────────────────────────────────────────────
 
-export interface ParcelaStatus { pct: number; valor_centavos: number; gatilho: Gatilho; situacao: 'futura' | 'a_cobrar' }
-/** `assinatura` e `emissao_nf`: a cobrar a partir do início da etapa 2 (etapa 1 concluída). `entrega_material`: etapa 5 concluída. `fim_obra`: etapa 7. */
+export interface ParcelaStatus {
+  pct: number; valor_centavos: number; gatilho: Gatilho; situacao: 'futura' | 'a_cobrar' | 'recebida';
+  /** Só quando existem: a data prevista e o recebimento (o ADM é quem os vê; ver `visaoDaObra`). */
+  previsto_em?: string; recebida_em?: string; valor_recebido_centavos?: number;
+}
+/** `assinatura` e `emissao_nf`: a cobrar a partir do início da etapa 2 (etapa 1 concluída). `entrega_material`: etapa 5 concluída. `fim_obra`: etapa 7. Parcela com `recebida_em` fica `recebida`. */
 export function parcelasStatus(venda: VendaEp, e: EstadoEp): ParcelaStatus[] {
   const aCobrar = (g: Gatilho): boolean =>
     g === 'assinatura' || g === 'emissao_nf' ? etapaFeita(e, 1) : g === 'entrega_material' ? etapaFeita(e, 5) : etapaFeita(e, 7);
-  return venda.parcelas.map((p) => ({ pct: p.pct, valor_centavos: p.valor_centavos, gatilho: p.gatilho, situacao: aCobrar(p.gatilho) ? 'a_cobrar' : 'futura' }));
+  return venda.parcelas.map((p) => ({
+    pct: p.pct, valor_centavos: p.valor_centavos, gatilho: p.gatilho,
+    situacao: p.recebida_em ? 'recebida' : aCobrar(p.gatilho) ? 'a_cobrar' : 'futura',
+    ...(p.previsto_em ? { previsto_em: p.previsto_em } : {}),
+    ...(p.recebida_em ? { recebida_em: p.recebida_em, valor_recebido_centavos: p.valor_recebido_centavos ?? p.valor_centavos } : {}),
+  }));
 }
 export const totalACobrar = (ps: readonly ParcelaStatus[]): number => ps.filter((p) => p.situacao === 'a_cobrar').reduce((a, p) => a + p.valor_centavos, 0);
 

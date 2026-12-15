@@ -409,7 +409,7 @@ describe('a lista', () => {
     const adm = await get('/jornada-ep/lista', THIAGO);
     const l740 = adm.body.linhas.find((l: any) => l.chave === '740');
     expect(l740).toMatchObject({ cliente: 'Posto Exemplo Ltda', cidade: 'Uberlândia', etapa: { n: 2, nome: 'Contrato e 1ª parcela' }, situacao: 'em_dia', consultor: 'Thiago' });
-    expect(l740.dinheiro).toEqual({ total_centavos: 10_000_000, a_cobrar_centavos: 7_000_000 });
+    expect(l740.dinheiro).toEqual({ total_centavos: 10_000_000, a_cobrar_centavos: 7_000_000, recebido_centavos: 0, a_receber_centavos: 10_000_000 });
     const l1321 = adm.body.linhas.find((l: any) => l.chave === '1321');
     expect(l1321).toMatchObject({ cliente: 'Cliente Inventado', etapa: { n: 1 }, consultor: 'Diego' });
   });

@@ -160,6 +160,9 @@ export const CATALOGO: Record<Linha, readonly ItemDoc[]> = {
     it('teste_recarga', 'Teste de recarga', 'ambos', false),
     it('termo_entrega', 'Termo de entrega da obra assinado', 'ambos', false),
     it('outros', 'Outros documentos', 'ambos', false, true),
+    // Anexador do eletroposto (14/12/2026): a fila de espera dos arquivos subidos sem tipo. A IA sugere, o dono confirma (ou digita o que é) e `mover-lote` leva ao item.
+    // Fica fora da leitura por IA, do relatório de engenharia e do portão (`slotsDoRegistro` ignora `a_conferir`).
+    it(SLOT_A_CONFERIR, 'Para conferir', 'ambos', false, true),
   ],
   // Venda SOLAR pelo card (20/10/2026). Também por PESSOA e por FINALIDADE. As chaves `documento_titular`, `conta_luz`, `fachada`,
   // `padrao`, `disjuntor` e `medidor` são as mesmas do dossiê da proposta (`documento` do dossiê = `documento_titular` aqui).

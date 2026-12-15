@@ -284,11 +284,11 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(
 // ── Catálogo e leituras ──────────────────────────────────────────────────────
 
 describe('a_conferir: o lugar de espera no catálogo', () => {
-  it('existe só na vendasolar, com o rótulo "Para conferir", aceita vários e os mesmos tipos', () => {
+  it('existe na vendasolar (e, desde 14/12/2026, no eletroposto), com o rótulo "Para conferir", aceita vários e os mesmos tipos; a linha antiga `solar` não tem', () => {
     const item = CATALOGO.vendasolar.find((i) => i.chave === SLOT_A_CONFERIR);
     expect(item).toMatchObject({ rotulo: 'Para conferir', aceita: 'ambos', varios: true, obrigatorio: false });
     expect(CATALOGO.solar.some((i) => i.chave === SLOT_A_CONFERIR)).toBe(false);
-    expect(CATALOGO.eletroposto.some((i) => i.chave === SLOT_A_CONFERIR)).toBe(false);
+    expect(CATALOGO.eletroposto.find((i) => i.chave === SLOT_A_CONFERIR)).toMatchObject({ rotulo: 'Para conferir', aceita: 'ambos', varios: true, obrigatorio: false });
   });
   it('no máximo 60 de uma vez e conta no teto de 600 da venda', () => {
     const item = CATALOGO.vendasolar.find((i) => i.chave === SLOT_A_CONFERIR)!;
@@ -496,14 +496,15 @@ describe('montarCandidatos', () => {
 // ── Rota classificar ─────────────────────────────────────────────────────────
 
 describe('POST docs/classificar', () => {
-  it('venda alheia dá 404 igual ao de venda inexistente; sem login 401; linha que não é vendasolar 400; corpo ruim 400', async () => {
+  it('venda alheia dá 404 igual ao de venda inexistente; sem login 401; linha `solar` 400; corpo ruim 400', async () => {
     semear([{ i: 1, slot: SLOT_A_CONFERIR }]);
     const alheia = await classificar([idDe(1)], CARLA);
     expect(alheia.status).toBe(404);
     expect((await post('/clientes/vendasolar/999/docs/classificar', { ids: [idDe(1)] })).body).toEqual(alheia.body);
     expect((await request(app).post('/gerador/clientes/vendasolar/201/docs/classificar').send({ ids: [idDe(1)] })).status).toBe(401);
     expect((await post('/clientes/solar/57/docs/classificar', { ids: [idDe(1)] })).status).toBe(400);
-    expect((await post('/clientes/eletroposto/101/docs/classificar', { ids: [idDe(1)] })).status).toBe(400);
+    // Eletroposto passou a ter o Anexador (14/12/2026): a linha é aceita, e o card 101 não existe neste teste, então a posse responde 404 (o 400 era da linha).
+    expect((await post('/clientes/eletroposto/101/docs/classificar', { ids: [idDe(1)] })).status).toBe(404);
     expect((await classificar([])).status).toBe(400);
     expect((await classificar(Array.from({ length: 11 }, (_, i) => idDe(i + 1)))).status).toBe(400);
     expect((await classificar(['nao-e-id'])).status).toBe(400);

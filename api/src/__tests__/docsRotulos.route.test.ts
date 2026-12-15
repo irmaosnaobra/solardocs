@@ -707,8 +707,8 @@ describe('POST cadastro/ler também organiza', () => {
     expect(sistema).toMatch(/"instalacao": foto do carregador já instalado/);
     expect(sistema).toContain('Foto do local: garagem');
     expect(sistema).not.toMatch(/[—–]/);
-    // todo item do catálogo do eletroposto (menos "outros") tem descrição própria
-    for (const i of CATALOGO.eletroposto.filter((x) => x.chave !== 'outros')) expect(DESCRICAO_DOS_ITENS[i.chave], i.chave).toBeTruthy();
+    // todo item do catálogo do eletroposto (menos "outros" e a fila `a_conferir` do Anexador, que nunca é lida) tem descrição própria
+    for (const i of CATALOGO.eletroposto.filter((x) => x.chave !== 'outros' && x.chave !== 'a_conferir')) expect(DESCRICAO_DOS_ITENS[i.chave], i.chave).toBeTruthy();
   });
   it('prioridade: outros sem rótulo, depois titular, conta de luz e os demais; os sem nome entram antes dos com nome', () => {
     const f = (i: number, slot: string) => ({ id: idDe(i), slot, caminho: `eletroposto/101/${uuid(i)}.jpg`, mime: 'image/jpeg', bytes: 10, em: hora(i), por: 'x' });

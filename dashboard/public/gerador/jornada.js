@@ -956,6 +956,9 @@
       '.jor-anx-cxc.falta+.jor-sel,.jor-anx-cxc.falta+.jor-in{border:2px solid var(--io-ambar-tx)}',
       '.jor-anx-cxc.falta{color:var(--io-ambar-tx)}',
       '.jor-anx-cxn{margin:0;font-size:12px;line-height:1.4;color:var(--n-tx2)}',
+      '.jor-anx-nome{margin-top:6px}',
+      '.jor-anx-nome.falta .jor-in{border:2px solid var(--io-ambar-tx)}',
+      '.jor-anx-nome.falta .jor-anx-cxc{color:var(--io-ambar-tx)}',
       '.jor-anx-cxe{margin:12px 0 0;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;line-height:1.45;background:var(--io-er-sf);color:var(--io-er-tx)}',
       '.jor-anx-cxe.av{background:var(--io-av-sf);color:var(--io-ambar-tx);border:1px solid var(--io-ambar-bd)}',
       '.jor-anx-cxd{margin:6px 0 0;padding-left:20px;font-size:13px;line-height:1.5;color:var(--n-tx2);font-variant-numeric:tabular-nums}',
@@ -1549,7 +1552,7 @@
   }
   /** Monta o quadro se ainda não estiver montado (ele nasce junto da obra) e espera ele carregar. */
   function garantirQuadro() {
-    if (!quadroDoCard()) { O.vdcChave = ''; montarQuadro(); }
+    if (!quadroDoCard() && O.anxLinha !== 'eletroposto') { O.vdcChave = ''; montarQuadro(); }   // no eletroposto o quadro é o do diálogo dele: nunca monta o do solar
     return quadroPronto(null, 25000);
   }
   /** Quem pode trocar e apagar é decidido pelo servidor (pode_remover). null enquanto o quadro não carregou. */
@@ -3952,6 +3955,10 @@
   // Nenhum texto do servidor aparece aqui: todo aviso sai do ANX_TX, escolhido pelo status ou pelo código.
   var ANX_SLOT = 'a_conferir';
   var ANX_ACEITA = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,application/pdf,.xml,text/xml,application/xml';
+  // Eletroposto (14/12/2026): o XML de nota só entra na Compra (da venda solar); nenhum item do eletroposto o aceita, então a tela nem o oferece.
+  var ANX_ACEITA_EP = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,application/pdf';
+  // Os itens da jornada do eletroposto, no seletor do tipo: o que o dono pediu ao cliente e a obra.
+  var ANX_EP_OBRA = ['contrato_assinado', 'nfe', 'nfse', 'comprovante_parcela1', 'parecer_acesso', 'pedido_compra', 'instalacao', 'fotos_material', 'teste_recarga', 'termo_entrega'];
   var ANX_XML_MAX = 1000000;    // o XML de nota entra até 1 MB (o mesmo teto da Compra)
   var ANX_DESTINOS = ['caixa', 'compra'];   // destinos que moram fora dos documentos: cada um tem rota própria e vai um por vez
   var ANX_COM_VALOR = ['orcamento', 'contrato_externo'];   // itens com preço: o catálogo só os manda a quem vê valor
@@ -4100,6 +4107,14 @@
     resumo_etapa: 'Etapa {n}',
     grupo_etapa: 'Etapa {num} · {titulo}',
     escolha: 'Escolha',
+    // Eletroposto (14/12/2026): "Outros documentos" pede o nome digitado.
+    nome_rotulo: 'O que é este documento?',
+    nome_dica: 'Escreva o nome do documento',
+    botao_falta_nome_1: 'Falta {n} nome para digitar',
+    botao_falta_nome_n: 'Faltam {n} nomes para digitar',
+    nomes_falhou: 'Os arquivos foram movidos, mas o nome de algum não ficou salvo. Renomeie na lista de documentos.',
+    grupo_ep_obra: 'Da obra',
+    grupo_ep_cliente: 'Documentos do cliente',
   };
   /** O texto com as chaves trocadas: anxTx('enviando', { n: 2, total: 5 }). */
   function anxTx(chave, vars) {
@@ -4166,6 +4181,15 @@
   /** O seletor agrupado por etapa da página (na ordem dos passos), e no fim o caixa e a compra. `passos`: [{ id, num, titulo }]. */
   function anxGrupos(ops, passos) {
     var out = [];
+    if (O.anxLinha === 'eletroposto') {
+      var daObra = ops.filter(function (o) { return ANX_EP_OBRA.indexOf(o.chave) >= 0; });
+      var doCli = ops.filter(function (o) { return ANX_EP_OBRA.indexOf(o.chave) < 0 && o.chave !== 'outros'; });
+      var out2 = [];
+      if (daObra.length) out2.push({ rotulo: anxTx('grupo_ep_obra'), opcoes: daObra.map(function (o) { return { chave: o.chave, rotulo: o.rotulo }; }) });
+      if (doCli.length) out2.push({ rotulo: anxTx('grupo_ep_cliente'), opcoes: doCli.map(function (o) { return { chave: o.chave, rotulo: o.rotulo }; }) });
+      ops.filter(function (o) { return o.chave === 'outros'; }).forEach(function (o) { out2.push({ rotulo: o.rotulo, opcoes: [{ chave: o.chave, rotulo: o.rotulo }] }); });
+      return out2;
+    }
     (passos || []).forEach(function (p) {
       var dg = ops.filter(function (o) { return !o.destino && anxPassoDe(o.chave, o.etapa) === p.id; });
       if (dg.length) out.push({ rotulo: anxTx('grupo_etapa', { num: p.num, titulo: p.titulo }), opcoes: dg.map(function (o) { return { chave: o.chave, rotulo: o.rotulo }; }) });
@@ -4297,6 +4321,9 @@
     if (fase) return { txt: anxTx(fase === 'movendo' ? 'movendo' : fase === 'sugerindo' ? 'sugerindo' : 'enviando', vars), off: true, falta: 0, andamento: true, ir: '' };
     var lote = anxLote(itens); var falta = lote.filter(function (i) { return !i.slot; }).length;
     if (falta) return { txt: anxTxN('botao_falta_tipo', falta, { n: falta }), off: true, falta: falta, ir: '.jor-anx-i.sem select' };
+    // Eletroposto: quem vai para "Outros documentos" precisa dizer o que é.
+    var semNome = O.anxLinha === 'eletroposto' ? lote.filter(function (i) { return i.slot === 'outros' && !String(i.rotuloLivre || '').trim(); }).length : 0;
+    if (semNome) return { txt: anxTxN('botao_falta_nome', semNome, { n: semNome }), off: true, falta: semNome, ir: '.jor-anx-nome.falta input' };
     if (!lote.length && itens.some(anxParado)) return { txt: anxTx('botao_recusado'), off: true, falta: 0, ir: '.jor-anx-i.rec select' };
     // Só caixa e compra na lista: cada um tem o próprio botão na linha, e a barra do lote some.
     if (!lote.length) return { txt: '', off: true, falta: 0, ir: '', oculto: true };
@@ -4306,7 +4333,12 @@
   function anxSemTipo(item, fase) { return !fase && !item.slot && !anxParado(item); }
   /** O corpo do mover-lote: um por arquivo do lote, com `trocar` só de quem marcou "Substituir". */
   function anxCorpoMover(itens) {
-    return anxLote(itens).filter(function (i) { return !!i.slot; }).map(function (i) { var o = { id: String(i.id), slot: i.slot }; if (i.trocar) o.trocar = true; return o; });
+    return anxLote(itens).filter(function (i) { return !!i.slot; }).map(function (i) {
+      var o = { id: String(i.id), slot: i.slot }; if (i.trocar) o.trocar = true;
+      var nome = O.anxLinha === 'eletroposto' && i.slot === 'outros' ? String(i.rotuloLivre || '').trim().slice(0, 60) : '';
+      if (nome) o.rotulo = nome;
+      return o;
+    });
   }
   /** O prazo de uma chamada do mover: o contrato e a procuração esperam o número da obra como no upload simples. */
   function anxPrazoMover(fatia) { return fatia.some(function (i) { return ANX_SLOTS_LENTOS.indexOf(i.slot) >= 0; }) ? 200000 : 120000; }
@@ -4430,7 +4462,7 @@
   }
   function anxSlots() { var st = typeof quadroDoCard === 'function' ? quadroDoCard() : null; return (st && st.docs && Array.isArray(st.docs.slots)) ? st.docs.slots : []; }
   function anxRotulos() { var r = {}; anxSlots().forEach(function (s) { if (s && s.chave) r[s.chave] = s.rotulo || s.chave; }); return r; }
-  function anxRota(fim) { return '/gerador/clientes/vendasolar/' + encodeURIComponent(String(O.card)) + '/docs/' + fim; }
+  function anxRota(fim) { return '/gerador/clientes/' + (O.anxLinha === 'eletroposto' ? 'eletroposto' : 'vendasolar') + '/' + encodeURIComponent(String(O.card)) + '/docs/' + fim; }
   function anxRedesenha() { if (O.anxPinta) O.anxPinta(); }
   /** A lista junto com o quadro de documentos. Só com uma lista NOVA do quadro: a velha (de antes do mover) tiraria da tela o devolvido que ela não conhece. */
   function anxSincroniza(forca) {
@@ -4491,7 +4523,7 @@
           var nomeTx = nome || anxTx('arquivo_n', { n: k + 1 });
           // Formato que não entra (nem foto, nem PDF, nem XML) para aqui, antes de subir. O XML de nota entra até 1 MB.
           var fmt = anxFormato(nome, f.type);
-          if (!fmt) { a.recusas.push(anxTx('formato_recusado', { nome: nomeTx })); return; }
+          if (!fmt || (fmt === 'xml' && O.anxLinha === 'eletroposto')) { a.recusas.push(anxTx('formato_recusado', { nome: nomeTx })); return; }
           if (fmt === 'xml' && f.size > ANX_XML_MAX) { a.recusas.push(anxTx('xml_grande', { nome: nomeTx })); return; }
           if (cheio) { a.falhas.push({ nome: nome, msg: anxTx('sem_espaco') }); return; }
           a.i = k + 1; anxRedesenha();
@@ -4563,6 +4595,14 @@
     });
   }
 
+  /** O botão de confirmar acompanha o que se digita (o nome de "Outros"), sem redesenhar a lista. O toque no botão lê o estado de novo. */
+  function anxSincBotao() {
+    var a = anxEst(); var b = document.querySelector('.jor-anx-ok'); if (!b) return;
+    var bt = anxBotao(a.itens, a.fase, { n: a.i || 1, total: a.n });
+    if (bt.andamento) return;
+    b.textContent = bt.txt; b.classList.toggle('off', !!bt.off);
+    if (bt.off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+  }
   /** Confirmar e mover: o lote, de 50 em 50. Depois recarrega a obra e acompanha a leitura do que foi para um item lido. */
   function anxConfirmar() {
     var a = anxEst(); if (a.fase) return Promise.resolve();
@@ -4577,6 +4617,7 @@
         return api(anxRota('mover-lote'), 'POST', { itens: fatia }, anxPrazoMover(fatia)).then(function (r) {
           if (r.status === 200 && r.json && r.json.ok !== false) {
             ['movidos', 'devolvidos', 'recusados'].forEach(function (k) { if (Array.isArray(r.json[k])) junto[k] = junto[k].concat(r.json[k]); });
+            if (r.json.nomes_indisponivel === true) junto.nomesFalhou = true;
           } else caiu = r;
         });
       });
@@ -4589,9 +4630,15 @@
       // Quem voltou de um "Substituir" já tem tipo conhecido: não gasta sugestão com ele.
       a.itens.forEach(function (i) { if (i.devolvido) { a.pedidas[String(i.id)] = 1; a.novos[String(i.id)] = 1; } });
       a.aviso = caiu ? { tipo: 'erro', txt: anxErroDe(caiu.status, anxTx('erro_mover')) } : res.aviso;
+      if (!caiu && junto.nomesFalhou) a.aviso = { tipo: 'parcial', txt: (a.aviso ? a.aviso.txt + ' ' : '') + anxTx('nomes_falhou') };
       if (a.aviso && a.aviso.tipo === 'ok' && !a.itens.length) toast(a.aviso.txt);
       var outro = anxLivre(a); anxRedesenha();
       if (!res.ok) return;
+      // Eletroposto: nenhuma leitura de cadastro e nenhuma obra solar para reler. O quadro dos documentos recarrega e quem abriu o anexador (a jornada) recarrega a obra.
+      if (O.anxLinha === 'eletroposto') {
+        var aoMover = O.anxAoMover;
+        return (outro ? Promise.resolve() : anxRecarregar()).then(function () { if (O.anx !== a) return; anxRedesenha(); if (typeof aoMover === 'function') aoMover(junto); });
+      }
       // A leitura dos itens lidos: a mesma sondagem do upload, no primeiro item que a ficha conhece.
       var lidos = junto.movidos.map(function (m) { return m.slot; }).filter(function (s) { return leSlot(s); });
       var alvo = lidos.filter(function (s) { return !!CAMPOS_LIDOS[s]; })[0] || lidos[0];
@@ -4622,7 +4669,7 @@
   /** Saiu da espera (lançado no caixa ou guardado na compra): sai da lista, o aviso fica e a obra é lida de novo. */
   function anxFeito(id, txt) {
     var a = anxEst(); anxTira(id); a.aviso = { tipo: 'ok', txt: txt }; anxRedesenha();
-    return anxRecarregar().then(function () { if (O.anx === a) anxRedesenha(); if (typeof carregarObra === 'function') carregarObra(); });
+    return anxRecarregar().then(function () { if (O.anx === a) anxRedesenha(); if (O.anxLinha !== 'eletroposto' && typeof carregarObra === 'function') carregarObra(); });
   }
   /** O caixa: sobe o comprovante ao livro da obra (o servidor lê) e abre o quadro já preenchido. Repetir é seguro: com o `encaminhado`, só relê. */
   function anxIrCaixa(id) {
@@ -5060,6 +5107,21 @@
         ir.disabled = movendo; tp.appendChild(ir);
       }
     }
+    // Eletroposto: "Outros documentos" pede o nome. O texto vive no item (`rotuloLivre`) e muda o botão de confirmar no lugar, sem redesenhar (o foco fica no campo).
+    if (tp && O.anxLinha === 'eletroposto' && item.slot === 'outros' && !item.dest) {
+      var idNm = 'jor-anx-n-' + sid;
+      var wn = el('div', 'jor-anx-cxw jor-anx-nome' + (String(item.rotuloLivre || '').trim() ? '' : ' falta'));
+      var lbn = el('label', 'jor-anx-cxc', anxTx('nome_rotulo')); lbn.setAttribute('for', idNm);
+      var inn = el('input', 'jor-in'); inn.type = 'text'; inn.id = idNm; inn.name = 'anx-nome'; inn.maxLength = 60; inn.autocomplete = 'off';
+      inn.placeholder = anxTx('nome_dica'); inn.value = item.rotuloLivre || ''; inn.disabled = movendo;
+      inn.setAttribute('aria-label', anxTx('nome_rotulo') + ' ' + nome);
+      inn.addEventListener('input', function () {
+        var cur = anxItem(item.id); if (cur) cur.rotuloLivre = inn.value;
+        wn.classList.toggle('falta', !inn.value.trim());
+        anxSincBotao();
+      });
+      add(wn, lbn, inn); tp.appendChild(wn);
+    }
     if (tp) li.appendChild(tp);
     if (quadro) li.appendChild(anxQuadroCaixa(item, ctx, nome));
     // A recusa do último envio, com a opção de substituir quando o lugar já está ocupado.
@@ -5097,7 +5159,7 @@
   }
 
   /** Os passos da página (para agrupar o seletor e dizer a etapa na pergunta). */
-  function anxPassos() { try { return O.dados ? modelo(O.dados).lista.map(function (p) { return { id: p.id, num: p.num, titulo: p.titulo }; }) : []; } catch (e) { return []; } }
+  function anxPassos() { if (O.anxLinha === 'eletroposto') return []; try { return O.dados ? modelo(O.dados).lista.map(function (p) { return { id: p.id, num: p.num, titulo: p.titulo }; }) : []; } catch (e) { return []; } }
   /** O bloco "Anexar arquivos" no topo da página do cliente, em todas as abas: fechado é compacto (título, botão, arrastar e o selo); aberto mostra a lista. */
   function blocoAnexador() {
     var a = anxEst();
@@ -5136,7 +5198,7 @@
         cab.appendChild(selo);
       }
       // Escolher: um <button> que abre o seletor do aparelho, com vários arquivos. Com outra fase rodando, o que for escolhido entra na fila.
-      var inp = el('input'); inp.type = 'file'; inp.accept = ANX_ACEITA; inp.multiple = true; inp.hidden = true; inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
+      var inp = el('input'); inp.type = 'file'; inp.accept = O.anxLinha === 'eletroposto' ? ANX_ACEITA_EP : ANX_ACEITA; inp.multiple = true; inp.hidden = true; inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
       inp.addEventListener('change', function () { var arqs = Array.prototype.slice.call(inp.files || []); inp.value = ''; if (arqs.length) anxEnviar(arqs); });
       var esc = btn(anxTx('escolher_curto'), 'jor-anx-esc', function () { inp.click(); });
       esc.insertBefore(icone('mais'), esc.firstChild);
@@ -5188,12 +5250,14 @@
         var calmo = a.itens.some(function (x) { return x.dest && x.dest.tipo === 'caixa' && ['quadro', 'enviando', 'concluir', 'ja_no_caixa'].indexOf(x.dest.fase) >= 0; });
         if (calmo) pe.classList.add('calmo');
         var conf = btn(bt.txt, (calmo ? '' : 'jor-btn-pri ') + 'jor-anx-ok' + (bt.andamento ? ' andamento' : bt.off ? ' off' : ''), function () {
-          if (bt.ir) {
-            var vz = box.querySelector(bt.ir);
+          // O estado do botão é lido de novo no toque: o nome digitado em "Outros" muda o botão sem redesenhar a lista.
+          var ag = anxBotao(anxEst().itens, anxEst().fase, { n: anxEst().i || 1, total: anxEst().n });
+          if (ag.ir) {
+            var vz = box.querySelector(ag.ir);
             if (vz) { vz.scrollIntoView({ block: 'center', behavior: 'smooth' }); vz.focus({ preventScroll: true }); }
             return;
           }
-          if (!bt.off) anxConfirmar();
+          if (!ag.off) anxConfirmar();
         });
         if (bt.andamento) conf.insertBefore(el('i'), conf.firstChild);
         if (bt.off) conf.setAttribute('aria-disabled', 'true');
@@ -6384,7 +6448,27 @@
     ficha: function () { return O.ficha; }, sugs: sugs, veio: veio,
     atual: atualEtapa, O: function () { return O; }, gerarPapel: gerarPapel, rotEtapa: rotEtapa, irAba: irAba,
   };
-  window.Jornada = { abrirLista: abrirLista, abrirObra: abrirObra, vendido: vendido, h: H, etapas: {}, extras: {}, dinheiro: null };
+  // ── O Anexador fora da jornada solar (14/12/2026): o eletroposto monta o MESMO bloco no diálogo dele ──
+  // O bloco mora no estado `O` da jornada solar (card, lista, desenho). `montar` guarda o que estava lá, aponta `O` para o card do eletroposto (linha `eletroposto`: rota,
+  // tipos e textos próprios, sem caixa, compra nem Trello) e `soltar` devolve tudo como estava. O quadro dos documentos (`vdcDetalhe`) é montado por quem chama, no mesmo card.
+  var ANEXADOR_SALVO = null;
+  function anexadorSoltar() {
+    var ant = ANEXADOR_SALVO; if (!ant) return;
+    ANEXADOR_SALVO = null;
+    if (O.anx) anxSoltarUrls(O.anx, true);
+    O.card = ant.card; O.anx = ant.anx; O.anxPinta = ant.anxPinta; O.anxLinha = ant.anxLinha; O.anxAoMover = ant.anxAoMover;
+  }
+  /** `{ linha: 'eletroposto', card, aoMover(resposta) }`. Devolve o bloco pronto (ou null se o pedido não é do eletroposto). */
+  function anexadorMontar(opc) {
+    if (!opc || opc.linha !== 'eletroposto' || !/^\d{1,12}$/.test(String(opc.card))) return null;
+    injetarCss();
+    anexadorSoltar();
+    ANEXADOR_SALVO = { card: O.card, anx: O.anx, anxPinta: O.anxPinta, anxLinha: O.anxLinha, anxAoMover: O.anxAoMover };
+    O.card = String(opc.card); O.anx = null; O.anxPinta = null; O.anxLinha = 'eletroposto'; O.anxAoMover = typeof opc.aoMover === 'function' ? opc.aoMover : null;
+    var raiz = el('div', 'jor'); var bloco = blocoAnexador(); raiz.appendChild(bloco);
+    return raiz;
+  }
+  window.Jornada = { abrirLista: abrirLista, abrirObra: abrirObra, vendido: vendido, h: H, etapas: {}, extras: {}, dinheiro: null, anexador: { montar: anexadorMontar, soltar: anexadorSoltar } };
 
   // Link de entrada: /gerador/?obra=<id>. Depois do Início, com o modo app ligado.
   document.addEventListener('DOMContentLoaded', function () {

@@ -8,6 +8,7 @@ import {
 import { marcasDoCatalogo, etapaAtual, etapaFeita, parcelasStatus, situacaoDaObra, totalACobrar } from '../services/gerador/jornadaEletroposto';
 import { aplicarNaVenda } from '../services/gerador/jornadaEletropostoVenda';
 import { etapasDaVisao } from '../services/gerador/jornadaEletropostoObra';
+import { semRecebimento, totaisDaVenda } from '../services/gerador/jornadaEletropostoRecebimento';
 import { nomeDaEtapa, vendaVazia, MAX_HISTORICO, type EstadoEp, type VendaEp } from '../services/gerador/jornadaEletropostoTipos';
 import { mountJornadaEletropostoAcoes } from './geradorJornadaEletropostoAcoes';
 import { mountJornadaEletropostoCarga } from './geradorJornadaEletropostoCarga';
@@ -20,13 +21,14 @@ import {
 // logado e respondem `Cache-Control: no-store`. Qualquer pessoa logada conclui qualquer etapa (ordem do dono); cancelar, descancelar e a carga são do ADM.
 //
 //   POST /jornada-ep/:card/vendido                abre a etapa 1 do card de eletroposto com `pos_venda` chave_na_mao (idempotente). Não grava status.
-//   GET  /jornada-ep/lista                        a lista de Clientes (dinheiro só para o ADM)
+//   GET  /jornada-ep/lista                        a lista de Clientes (dinheiro e o resumo Vendido/Recebido/A receber só para o ADM)
 //   GET  /jornada-ep/obra/:chave                  a obra: estado, venda, portões, cronograma, parcelas e garantia
 //   PUT  /jornada-ep/obra/:chave/venda            a venda (JSON privado): contratante, escopo, valores, parcelas
 //   POST /jornada-ep/obra/:chave/checklist        marca ou desmarca um item `marca`
 //   POST /jornada-ep/obra/:chave/etapa            conclui a etapa da vez        (geradorJornadaEletropostoAcoes.ts)
 //   POST /jornada-ep/obra/:chave/espera           pausa ou retoma o atraso      (idem)
 //   POST /jornada-ep/obra/:chave/cancelar         e /descancelar, só ADM        (idem)
+//   POST /jornada-ep/obra/:chave/parcela/:i/receber        e /desfazer, só ADM: marca o recebimento da parcela (idem)
 //   POST /jornada-ep/carga                        só ADM: abre venda antiga     (geradorJornadaEletropostoCarga.ts)
 //   POST /contratos/numero                        o número do contrato          (idem)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -61,6 +63,13 @@ async function vendasDe(estados: EstadoEp[]): Promise<Map<string, VendaEp>> {
   return mapa;
 }
 
+const resumoDaLista = (ts: ReturnType<typeof totaisDaVenda>[]) => ({
+  vendido_centavos: ts.reduce((a, t) => a + t.total_centavos, 0),
+  recebido_centavos: ts.reduce((a, t) => a + t.recebido_centavos, 0),
+  a_receber_centavos: ts.reduce((a, t) => a + t.a_receber_centavos, 0),
+  obras: ts.length,
+});
+
 async function rotaLista(req: Request, res: Response): Promise<void> {
   const { adm } = quemEp(req);
   const hoje = hojeEp();
@@ -84,10 +93,12 @@ async function rotaLista(req: Request, res: Response): Promise<void> {
         situacao: sit.tipo, vence: sit.vence, dias_atraso: sit.dias_atraso, espera_motivo: e.espera?.motivo ?? null,
         consultor: String(card?.vendedor_nome ?? ''),
         origem: e.origem,
-        ...(adm ? { dinheiro: { total_centavos: venda.valores.total_centavos, a_cobrar_centavos: totalACobrar(parcelas) } } : {}),
+        ...(adm ? { dinheiro: { ...totaisDaVenda(venda), a_cobrar_centavos: totalACobrar(parcelas) } } : {}),
       };
     }).sort((a, b) => (a.vendida_em < b.vendida_em ? 1 : -1));
-    res.json({ ok: true, linhas, invalidas: todos.invalidas });
+    // O resumo (só ADM) soma as obras ativas e em pós-venda; a cancelada fica de fora.
+    const resumo = adm ? resumoDaLista(estados.filter((e) => !e.cancelada).map((e) => totaisDaVenda(vendas.get(e.chave) ?? vendaVazia()))) : undefined;
+    res.json({ ok: true, linhas, invalidas: todos.invalidas, ...(resumo ? { resumo } : {}) });
   } catch (err) {
     falhouEp(res, 'lista', err, true);
   }
@@ -111,7 +122,7 @@ async function rotaObra(req: Request, res: Response): Promise<void> {
 async function rotaVenda(req: Request, res: Response): Promise<void> {
   const chave = chaveDaRota(req, res);
   if (!chave) return;
-  const { nome } = quemEp(req);
+  const { nome, adm } = quemEp(req);
   const corpo = corpoDe(req);
   if (!corpo) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
   try {
@@ -126,7 +137,7 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
     });
     if (!r) { res.status(400).json({ ok: false, error: erro ?? MSG_PEDIDO }); return; }
     const slots = await slotsDaObra(chave);
-    res.json({ ok: true, venda: r.venda, etapas: etapasDaVisao(estado, r.venda, slots) });
+    res.json({ ok: true, venda: adm ? r.venda : semRecebimento(r.venda), etapas: etapasDaVisao(estado, r.venda, slots) });
   } catch (err) {
     falhouEp(res, 'venda', err);
   }
