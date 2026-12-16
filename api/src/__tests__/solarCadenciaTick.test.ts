@@ -12,7 +12,17 @@ vi.mock('../utils/supabase', () => ({
     }),
   },
 }));
-vi.mock('../utils/supabaseGerador', () => ({ supabaseGerador: { from: () => ({}) } }));
+let linhasGerador: any[] = [];
+const consultasGerador: Array<{ coluna: string; valores: string[] }> = [];
+vi.mock('../utils/supabaseGerador', () => ({
+  supabaseGerador: {
+    from: () => ({
+      select: () => ({
+        in: (coluna: string, valores: string[]) => { consultasGerador.push({ coluna, valores }); return { limit: async () => ({ data: linhasGerador, error: null }) }; },
+      }),
+    }),
+  },
+}));
 vi.mock('../utils/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
 vi.mock('../services/agents/zapiClient', () => ({ sendFrio: vi.fn(async () => true) }));
 vi.mock('../services/agents/whatsapp/pausaHumana', () => ({
@@ -438,6 +448,41 @@ describe('o telefone com outro card que o tira da cadência', () => {
     const r = await rodar(c);
     expect(r).toMatchObject({ ok: false, enviou: false, motivo: 'erro_vetos' });
     expect(enviados).toHaveLength(0); expect(claims).toHaveLength(0);
+  });
+});
+
+describe('o veto lê pelo telefone normalizado', () => {
+  it('um outro card gravado com hífen, parêntese e DDI é achado pela coluna telefone_norm, numa consulta por lote de 25', async () => {
+    consultasGerador.length = 0;
+    linhasGerador = [
+      { id: 9, status: 'fechou', vendedor_nome: 'Giovanna', created_by: 'lp_solar', cliente_telefone: '+55 (34) 99900-1001', telefone_norm: '3499001001' },
+      { id: 8, status: 'agendado', vendedor_nome: 'Nilce', created_by: 'manychat', cliente_telefone: '34 9 9900 2002', telefone_norm: '3499002002' },
+    ];
+    const chaves = ['3499001001', '3499002002', ...Array.from({ length: 28 }, (_, i) => `34${String(10000000 + i)}`)];
+    const vet = await depsReais().vetados(chaves);
+    expect([...vet!]).toEqual(['3499001001']);
+    expect(consultasGerador.map(q => [q.coluna, q.valores.length])).toEqual([['telefone_norm', 25], ['telefone_norm', 5]]);
+    linhasGerador = [];
+  });
+});
+
+describe('a fila não trava', () => {
+  it('20 cards mudos mais novos e 1 card livre mais antigo: o livre sai', async () => {
+    const c = novo();
+    c.cards = [...Array.from({ length: 20 }, (_, i) => card(100 + i, 3, { cliente_telefone: `3499800${String(1000 + i)}` })), card(1, 20, { cliente_telefone: '34999001001' })];
+    c.mudos = c.cards.slice(0, 20).map(x => String(x.cliente_telefone));
+    const r = await rodar(c);
+    expect(r).toMatchObject({ enviou: true, vencidos: 21, puladas: { mudo_espera: 20 } });
+    expect(claims).toEqual(['solar_cadencia_sent:3499001001:0']);
+  });
+
+  it('20 cards seguros pela conversa de 48 h no topo não prendem o livre mais antigo', async () => {
+    const c = novo();
+    c.cards = [...Array.from({ length: 20 }, (_, i) => card(100 + i, 3, { cliente_telefone: `3499800${String(1000 + i)}` })), card(1, 20, { cliente_telefone: '34999001001' })];
+    for (const x of c.cards.slice(0, 20)) c.conversas[`34${String(x.cliente_telefone).slice(-8)}`] = [{ from_me: true, autor: 'robo', momment: new Date(TARDE.getTime() - 3_600_000).toISOString() }];
+    const r = await rodar(c);
+    expect(r.enviou).toBe(true);
+    expect(claims).toEqual(['solar_cadencia_sent:3499001001:0']);
   });
 });
 

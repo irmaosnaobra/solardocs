@@ -47,6 +47,8 @@ const DIA_MS = 24 * 3_600_000;
 const PREFIXO_REAGENDA = 'solar_reagenda:';
 /** Quantos cards a rodada lê a conversa antes de desistir (cada leitura é uma ida ao banco). O dry avalia todos. */
 const AVALIAR_POR_RODADA = 15;
+/** Teto duro de leituras de conversa por rodada: quem a conversa segura (cliente respondeu, linha falou em 48 h) não gasta vaga das 15, mas também não lê sem fim. */
+const LEITURAS_POR_RODADA = 40;
 const LOTE = 25;
 
 export const desligado = (): boolean => (process.env.SOLAR_CADENCIA_OFF || '').trim() === '1';
@@ -167,11 +169,21 @@ export async function runSolarCadenciaTick(opts: { dry?: boolean; agora?: Date }
     const mapaWhats = await deps.whats();
     if (!mapaWhats) return { ...r, ok: false, erros: 1, motivo: 'erro_consultoras' };
 
+    // Mudo (3 toques em 60 dias sem sinal de vida) NÃO tira o card da cadência: o toque espera a janela liberar e sai depois.
+    // A regra vem de uma leitura só e o filtro é em memória, ANTES do limite: card esperando o mudo não ocupa as vagas de quem já pode sair.
+    const mudo = await deps.mudos();
+    let fila = vencidos;
+    if (!mudo) { soma(r.puladas, 'mudo_ilegivel'); fila = []; }
+    else {
+      fila = vencidos.filter(v => !mudo(String(v.card.cliente_telefone).replace(/\D/g, '')));
+      if (fila.length < vencidos.length) r.puladas.mudo_espera = vencidos.length - fila.length;
+    }
+
     const previa: Previsto[] = [];
     let avaliados = 0;
-    let mudoDaRodada: ((tel: string) => boolean) | null = null;
-    for (const v of vencidos) {
-      if (!dry && avaliados >= AVALIAR_POR_RODADA) break;
+    let leituras = 0;
+    for (const v of fila) {
+      if (!dry && (avaliados >= AVALIAR_POR_RODADA || leituras >= LEITURAS_POR_RODADA)) break;
       avaliados++;
       const { card } = v;
       const dona = String(card.vendedor_nome).trim();
@@ -184,17 +196,13 @@ export async function runSolarCadenciaTick(opts: { dry?: boolean; agora?: Date }
       if (sup === 'erro') { soma(r.puladas, 'supressao_ilegivel'); continue; }
       if (sup) { soma(r.puladas, 'suprimido'); continue; }
 
-      // Mudo (3 toques em 60 dias sem sinal de vida) NÃO tira o card da cadência: o toque espera a janela liberar e sai depois.
-      if (!mudoDaRodada) mudoDaRodada = await deps.mudos();
-      if (!mudoDaRodada) { soma(r.puladas, 'mudo_ilegivel'); continue; }
-      if (mudoDaRodada(tel)) { soma(r.puladas, 'mudo_espera'); continue; }
-
+      leituras++;
       const conv = await deps.conversa(chave);
       if (!conv.completa) { soma(r.puladas, 'conversa_ilegivel'); continue; }
       // O cliente falou depois que o card parou: a conversa é da consultora, a cadência não volta nunca.
-      if (conv.msgs.some(m => m.autor === 'lead' && Date.parse(m.momment) > v.parado)) { soma(r.puladas, 'cliente_respondeu'); continue; }
+      if (conv.msgs.some(m => m.autor === 'lead' && Date.parse(m.momment) > v.parado)) { soma(r.puladas, 'cliente_respondeu'); avaliados--; continue; }
       // A linha falou com este telefone nas últimas 48 h (qualquer robô ou pessoa): o toque espera.
-      if (conv.msgs.some(m => m.from_me && agora - Date.parse(m.momment) < ESPERA_DA_LINHA_MS)) { soma(r.puladas, 'linha_falou_em_48h'); continue; }
+      if (conv.msgs.some(m => m.from_me && agora - Date.parse(m.momment) < ESPERA_DA_LINHA_MS)) { soma(r.puladas, 'linha_falou_em_48h'); avaliados--; continue; }
 
       const mensagem = montarMensagem(v.texto, {
         hora: horaBRT(agoraDate), nome: nomeDoPerfil(card.cliente_nome), vendedora: dona, whats,
@@ -255,13 +263,13 @@ export function depsReais(): DepsCadencia {
     async vetados(chaves) {
       const fora = new Set<string>();
       for (const lote of lotes(chaves, LOTE)) {
-        const quer = new Set(lote);
-        const filtro = lote.map(c => `cliente_telefone.ilike.*${c.slice(-8)}`).join(',');
+        // `telefone_norm` é coluna GERADA do banco (DDD + 8 últimos dígitos, a mesma chave do chaveContato): hífen, parêntese e DDI não escapam.
         const { data, error } = await supabaseGerador.from('agendamentos')
-          .select('id, status, vendedor_nome, created_by, cliente_telefone').or(filtro).limit(5000);
+          .select('id, status, vendedor_nome, created_by, cliente_telefone, telefone_norm').in('telefone_norm', lote).limit(5000);
         if (error) { logger.error(LOG, 'ler os outros cards do telefone falhou', error); return null; }
-        for (const c of (data ?? []) as Array<CardParado>) {
-          const k = chaveContato(String(c.cliente_telefone ?? ''));
+        const quer = new Set(lote);
+        for (const c of (data ?? []) as Array<CardParado & { telefone_norm?: string | null }>) {
+          const k = c.telefone_norm || chaveContato(String(c.cliente_telefone ?? ''));
           if (k && quer.has(k) && cardTiraOTelefone(c)) fora.add(k);
         }
       }
