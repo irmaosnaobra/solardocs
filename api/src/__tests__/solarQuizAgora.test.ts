@@ -693,6 +693,23 @@ describe('o abandono (saiu sem marcar)', () => {
     confereRegraDoAviso(h.enviados[0].texto, { lista: true });
     expect(h.main.tabela('system_state').filter((l: any) => l.key.startsWith(CHAVES.manha) && !l.key.startsWith(CHAVES.manhaLote))).toHaveLength(0);
   });
+  it('a lista das 07:00 do Thiago sai com o cabeçalho "☀️📞 SOLAR · LIGUE AGORA"; a da Nilce continua com o "BOM DIA"', async () => {
+    const sexta1815 = brt('2026-10-23', '18:15');
+    semearLead(h.ger, LEAD, { atividade: sexta1815 });
+    semearLead(h.ger, 'quiz_3488887777', { nome: 'Beto Lima', tel: '5534988887777', atividade: sexta1815 + MIN, cidade: 'Araguari-MG' });
+    for (const l of h.ger.tabela('leads_meta')) l.consultor = 'Thiago';
+    await runSolarQuizAvisosTick({ agora: sexta1815 + 12 * MIN });
+    await runSolarQuizAvisosTick({ agora: brt('2026-10-24', '07:02') });
+    await runSolarQuizAvisosTick({ agora: brt('2026-10-24', '07:04') });
+    expect(h.enviados).toHaveLength(1);
+    expect(h.enviados[0].numero).toBe(TEL_AVISO['thiago']);
+    expect(h.enviados[0].texto.split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · 2 FORA DO HORÁRIO*');
+  });
+  it('listaDas7: o cabeçalho do Thiago só aparece com paraThiago; sem ele, o BOM DIA de sempre', () => {
+    const it1 = { nome: 'Ana', nota: 80, cidadeUf: 'X-MG', conta: 'Até R$ 300', onde: 'diagnostico' as const, tel: '5534991112222' };
+    expect(listaDas7([it1], Date.now(), true).split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · 1 FORA DO HORÁRIO*');
+    expect(listaDas7([it1]).split('\n')[0]).toBe('☀️ *BOM DIA · LIGAR HOJE · 1 FORA DO HORÁRIO*');
+  });
   it('SOLAR_QUIZ_FILA_MANHA=0: fora do horário o aviso simplesmente não sai (nem entra em fila)', async () => {
     process.env.SOLAR_QUIZ_FILA_MANHA = '0';
     const sexta1815 = brt('2026-10-23', '18:15');

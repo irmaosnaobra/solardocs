@@ -309,6 +309,17 @@ describe('o card MUDO: cada condição do A que falha', () => {
     expect(h.enviados.filter(e => e.numero === TEL_AVISO['diego'])).toHaveLength(0);
     expect(paraNilce().length).toBeGreaterThan(0);                      // o aviso vai para a Nilce, a dona do card
   });
+
+  it('dono gravado no rascunho (Thiago) sem horário: o card nasce com a reserva da faixa (Nilce), em vez de repetir a rodada sem card', async () => {
+    const l = leadsDeN(8);
+    semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '2000_mais' } });
+    h.ger.tabela('leads_meta').find((x: any) => x.lead_id === l.id).consultor = 'Thiago';
+    h.ger.tabela('agenda_bloqueios').push({ id: 1, vendedor_nome: 'Thiago', inicio: new Date(SEXTA_14H - 86_400_000).toISOString(), fim: new Date(SEXTA_14H + 40 * 86_400_000).toISOString() });
+    await tick(SEXTA_14H + 12 * MIN);
+    expect(cartoes().find((x: any) => x.cliente_telefone === l.tel)?.vendedor_nome).toBe('Nilce');
+    expect(h.enviados.filter(e => e.numero === TEL_AVISO['thiago'])).toHaveLength(0);
+    expect(paraNilce().length).toBeGreaterThan(0);
+  });
 });
 
 describe('quando o card nasce, e quando NÃO nasce', () => {

@@ -100,7 +100,6 @@ export const DONAS = ['Giovanna', 'Nilce'];
 /** Os sócios entram desde 23/11/2026 (o solar é dividido por conta de luz e eles recebem lead), mas SÓ com card de origem solar
  *  (`SOLAR_ORIGENS`), nunca pelo nome: o Thiago e o Diego têm eletroposto e card de gente, que nunca recebem este bom dia. */
 export const SOCIOS_DO_SOLAR = ['Thiago', 'Diego'];
-/** Quem pode ter a ficha lida por este tick. */
 /** Quem recebe toque do tick (bom dia e "oi" de 5 min ao cliente). O Thiago FICA DE FORA desde 16/12/2026 (ordem do dono): a 1ª mensagem do lead dele sai do
  *  WhatsApp pessoal dele, pelo assistente Thiago IA, e o cliente não pode receber mensagem de dois números. */
 export const SOCIOS_COM_TOQUE = SOCIOS_DO_SOLAR.filter(n => n !== 'Thiago');

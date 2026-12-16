@@ -40,7 +40,7 @@ import { marcarAvisoAntigo, chaveAvisoAntigo } from '../agentes5040/chaves';
 import { agenteAtendeEste, lerPosse, chaveDaPosse } from '../agentes5040/posse';
 import { gravarCardAgora, gravarCardSolar, vagasSolar, agoraLiberadoSolar, rebaixarSaiuAMudo, type CardGravado } from '../agentes5040/agendaSolar';
 import { estaBloqueado } from '../agents/whatsapp/silenciar';
-import { rotuloDaFaixa, decidirCaminho, DONA_SOLAR, DONOS_DE_SOLAR, divisaoSolarDesligada, artigoDe, MARCA_QUIZ, MARCA_SAIU, PONTOS_CURIOSO, CHAVE_PRIMEIRO_CONTATO, ehCardSaiu } from '../agenda/solarRota';
+import { rotuloDaFaixa, decidirCaminho, DONA_SOLAR, DONOS_DE_SOLAR, divisaoSolarDesligada, artigoDe, MARCA_QUIZ, MARCA_SAIU, PONTOS_CURIOSO, CHAVE_PRIMEIRO_CONTATO, ehCardSaiu, comReserva, grupoDaFaixaConta } from '../agenda/solarRota';
 import { candidatosPorFaixa } from '../agenda/divisaoSolar';
 import { TEL_AVISO } from './solarEquipe';
 import { chaveDescartadoSolar, marcaDescartaRascunho } from './solarDescarte';
@@ -513,10 +513,11 @@ export async function donoDoCardSaiu(hid: LeadHidratado): Promise<string> {
 }
 
 /** A lista de quem pode ficar com o card de quem saiu sem marcar, pela tabela da faixa (16/12/2026: ate400 Giovanna, 400_800 Nilce, de R$ 800
- *  para cima Thiago, cada um com a reserva da tabela no fim). Com dono já gravado no rascunho (ou com o freio), só ele. Nunca lança. */
+ *  para cima Thiago, cada um com a reserva da tabela no fim). Com dono já gravado no rascunho: ele primeiro e a reserva da faixa depois; com o freio, só a Nilce. Nunca lança. */
 export async function candidatosDoCardSaiu(hid: LeadHidratado): Promise<string[]> {
   if (divisaoSolarDesligada()) return [DONA_SOLAR];
-  if (hid.dono) return [hid.dono];
+  // Com dono já gravado no rascunho: ele primeiro e, atrás, a reserva da faixa (Thiago sem vaga cai na Nilce em vez de repetir a rodada sem card).
+  if (hid.dono) return comReserva(grupoDaFaixaConta(hid.ficha.resp.conta), [hid.dono]);
   const lista = await candidatosPorFaixa(hid.ficha.resp.conta, { reservar: true });
   return lista.length ? lista : [DONA_SOLAR];
 }
@@ -815,7 +816,9 @@ async function abandonos(agora: number, r: ResultadoTick, c: Rodada): Promise<vo
     await gravarChave(CHAVES.token + codigo, { lead, nome: hid.nome, em: agoraIso(agora) });
     // T2 nunca é agrupado em cartão: sai direto, deixa o carimbo e conta nos 12 por hora.
     // O aviso vai para o dono do card (23/11/2026); sem dono gravado, a Nilce (reserva).
-    const donoAviso = hid.dono ?? (cardId ? (await donosDosCards([cardId])).get(cardId) ?? null : null);
+    // O dono do CARD primeiro (o card do Thiago sem vaga nasce na reserva, e o aviso vai para quem ficou com ele); sem card, o do rascunho.
+    const donoDoCardGravado = cardId ? (await donosDosCards([cardId])).get(cardId) : undefined;
+    const donoAviso = donoDoCardGravado || hid.dono || null;
     const res = await enviarUm(pessoaDoDono(donoAviso) ?? 'nilce', avisoSaiuSemMarcar(hid.ficha, onde, horaBonita(agora), codigo, cardQuando, agora, donoAviso), 'abandono', lead);
     if (res !== 'enviado') {
       await apagarChave(CHAVES.abandono + lead);
@@ -852,7 +855,7 @@ async function soltarManha(agora: number, r: ResultadoTick, c: Rodada): Promise<
     const hid = row && (!row.agendado_id || cardQuando !== undefined) ? hidratarLead(row) : null;
     if (!hid || (await jaFalou(lead, hid.atividadeMs)) !== false) { descartadas.push(f.key); continue; }
     const onde = String((f.value as { onde?: string })?.onde ?? '');
-    const pessoa: Pessoa = pessoaDoDono(hid.dono ?? donosPorId.get(Number(row?.agendado_id))) ?? 'nilce';
+    const pessoa: Pessoa = pessoaDoDono(donosPorId.get(Number(row?.agendado_id)) ?? hid.dono) ?? 'nilce';
     const g = grupos.get(pessoa) ?? { itens: [], chaves: [] };
     g.itens.push({ nome: hid.nome, nota: hid.nota, cidadeUf: hid.cidadeUf, conta: hid.contaTxt, tel: hid.tel,
       onde: onde === 'whatsapp' || onde === 'horarios' ? onde : 'diagnostico', ...(cardQuando !== undefined ? { quando: cardQuando } : {}) });
@@ -866,7 +869,7 @@ async function soltarManha(agora: number, r: ResultadoTick, c: Rodada): Promise<
     const sufixo = pessoa === 'nilce' ? '' : `:${pessoa}`;
     const loteChave = `${CHAVES.manhaLote}${ymd}${sufixo}`;
     if ((await reivindicar(loteChave, { n: g.itens.length, em: agoraIso(agora) }, agora)) !== 'ganhou') continue;
-    const res = await enviarUm(pessoa, listaDas7(g.itens, agora), 'manha', `${ymd}${sufixo}`);
+    const res = await enviarUm(pessoa, listaDas7(g.itens, agora, pessoa === 'thiago'), 'manha', `${ymd}${sufixo}`);
     if (res !== 'enviado') {   // as linhas ficam; o próximo tick tenta de novo
       await apagarChave(loteChave);
       c.parou = true; r.parou = res === 'cooldown' ? 'cooldown' : 'falha';
