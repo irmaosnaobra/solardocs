@@ -49,7 +49,7 @@ import { _limparCacheDivisao, SOLAR_DIVISAO_INICIO, SOLAR_DIVISAO_INICIO_ALTO } 
 import {
   runSolarQuizAvisosTick, avisarAgora, avisarAgendado, marcarFalei, camposDeRecuperacao, CHAVES, type PedidoAvisoAgora,
 } from '../services/io/solarQuizAviso';
-import { avisoAgora, aberturaSugerida, listaDas7, fichaDoAviso, segundoAviso } from '../services/io/solarQuizTextos';
+import { avisoAgora, avisoSaiuSemMarcar, aberturaSugerida, listaDas7, fichaDoAviso, segundoAviso } from '../services/io/solarQuizTextos';
 import { confereRegraDoAviso, TITULO_DE_SECAO } from './_regraAvisoNilce';
 
 const app = express();
@@ -64,7 +64,7 @@ const SEXTA_14H = brt('2026-10-23', '14:00');
 const MIN = 60_000;
 
 const RESP_BOA = {
-  conta: '800_1200', cidade: 'Uberlândia-MG', tipo: 'casa', imovel: 'proprio', urgencia: 'ja', concorrente: 'sim', pagamento: 'vista', decisor: 'eu', grupoa: 'nao',
+  conta: '400_800', cidade: 'Uberlândia-MG', tipo: 'casa', imovel: 'proprio', urgencia: 'ja', concorrente: 'sim', pagamento: 'vista', decisor: 'eu', grupoa: 'nao',
   telhado: 'ceramica', sombra: 'sol', aumento: 'nao', dor: 'sobe', tempo: 'meses', travou: 'caro', desejo: 'viajar', criterio: 'parcela',
 };
 const RESP_CURIOSA = { ...RESP_BOA, urgencia: 'pesquisando', decisor: 'outro', pagamento: 'naosei', imovel: 'alugado', concorrente: 'nao' };
@@ -160,13 +160,13 @@ describe('a vitrine do quiz (grade nova, só a Nilce)', () => {
 describe('o diagnóstico (sem preço)', () => {
   it('a conta que fica é R$ 99, a economia é o resto, e o kWh é o mesmo da ficha', () => {
     const d = calcularDiagnostico(limparRespostas(RESP_BOA), limparRespostasExtra(RESP_BOA))!;
-    expect(d.conta_mes).toBe(1000);
-    expect(d.kwh_mes).toBe(952);                    // 1000 / 1,05, a régua da ficha
+    expect(d.conta_mes).toBe(600);
+    expect(d.kwh_mes).toBe(571);                    // 600 / 1,05, a régua da ficha
     expect(d.conta_depois).toBe(99);
-    expect(d.economia_mes).toBe(901);
-    expect(d.economia_ano).toBe(901 * 12);
-    expect(d.ano).toBe(1000 * 12);
-    expect(d.cinco_anos).toBe(1000 * 60);
+    expect(d.economia_mes).toBe(501);
+    expect(d.economia_ano).toBe(501 * 12);
+    expect(d.ano).toBe(600 * 12);
+    expect(d.cinco_anos).toBe(600 * 60);
     expect(d.placas).toBeGreaterThanOrEqual(4);
     expect(d.kwp).toBeCloseTo(d.placas * 0.61, 2);
     expect(d.area_m2).toBe(Math.round(d.placas * 2.7));
@@ -229,7 +229,7 @@ describe('o diagnóstico (sem preço)', () => {
     expect(avisoAgora(d, '14:05', 'C')).not.toContain('1.201');
     // Faixa fechada segue "cerca de".
     const normal = aberturaSugerida({ nome: d.nome, cidadeUf: d.cidadeUf, extra, diag: calcularDiagnostico(limparRespostas(RESP_BOA), null) });
-    expect(normal).toContain('cerca de R$ 901 por mês');
+    expect(normal).toContain('cerca de R$ 501 por mês');
   });
   it('Grupo A nos textos: o diagnóstico sai sem economia e com "Grupo A: conferir a demanda"', () => {
     const resp = limparRespostas({ ...RESP_BOA, conta: '1200_mais', grupoa: 'sim' });
@@ -249,7 +249,7 @@ describe('as chaves e os valores antigos continuam valendo', () => {
   it('limparRespostas devolve só as chaves antigas, com os mesmos valores', () => {
     const r = limparRespostas(RESP_BOA);
     expect(Object.keys(r).sort()).toEqual(['cidade', 'concorrente', 'conta', 'decisor', 'grupoa', 'imovel', 'pagamento', 'tipo', 'urgencia']);
-    expect(r).toMatchObject({ conta: '800_1200', tipo: 'casa', imovel: 'proprio', urgencia: 'ja', concorrente: 'sim', pagamento: 'vista', decisor: 'eu', grupoa: 'nao', cidade: 'Uberlândia-MG' });
+    expect(r).toMatchObject({ conta: '400_800', tipo: 'casa', imovel: 'proprio', urgencia: 'ja', concorrente: 'sim', pagamento: 'vista', decisor: 'eu', grupoa: 'nao', cidade: 'Uberlândia-MG' });
     // As 5 faixas de 03/12/2026, a 1200_mais (de 23/11 a 03/12) e as 6 de antes (o rascunho já gravado guarda a chave antiga e o hidratarLead a relê).
     for (const conta of ['ate400', '400_800', '800_1200', '1200_2000', '2000_mais', '1200_mais', 'ate300', '300_600', '600_1050', '1050_2000', '2000_5000', '5000_mais']) expect(limparRespostas({ conta }).conta).toBe(conta);
   });
@@ -317,6 +317,18 @@ describe('os textos dos avisos', () => {
     const i = linhas.indexOf('💬 *ABERTURA SUGERIDA*');
     expect(linhas.slice(i + 1, i + 4)).toEqual(['Oi, Ana!', 'Aqui é a Nilce, da Irmãos na Obra.', 'Fiz a conta com as suas respostas.']);
   });
+  it('T1 (ligar agora): lead do Thiago leva o cabeçalho "☀️📞 SOLAR · LIGUE AGORA"; Nilce, Giovanna e sem dono ficam como estavam', () => {
+    expect(avisoAgora(dados({ dono: 'Thiago' }), '14:05', 'C').split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOTA 93 · MUITO QUENTE*');
+    for (const d of ['Nilce', 'Giovanna', undefined]) expect(avisoAgora(dados({ dono: d }), '14:05', 'C').split('\n')[0]).toBe('🔥🔥 *NOTA 93 · MUITO QUENTE · LIGAR AGORA*');
+    confereRegraDoAviso(avisoAgora(dados({ dono: 'Thiago' }), '14:05', 'C'));
+  });
+  it('T2 (saiu sem marcar): lead do Thiago leva o cabeçalho "☀️📞 SOLAR · LIGUE AGORA"; Nilce e Giovanna ficam como estavam', () => {
+    const t = (dono?: string | null) => avisoSaiuSemMarcar(dados(), 'whatsapp', '14:05', 'C', undefined, Date.now(), dono).split('\n')[0];
+    expect(t('Thiago')).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOTA 93 · MUITO QUENTE · SAIU SEM MARCAR*');
+    expect(avisoSaiuSemMarcar(dados({ dono: 'Thiago' }), 'whatsapp', '14:05', 'C').split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOTA 93 · MUITO QUENTE · SAIU SEM MARCAR*');
+    for (const d of ['Nilce', 'Giovanna', null, undefined]) expect(t(d)).toBe('🔥🔥 *NOTA 93 · MUITO QUENTE · SAIU SEM MARCAR · LIGAR AGORA*');
+    confereRegraDoAviso(avisoSaiuSemMarcar(dados(), 'whatsapp', '14:05', 'C', undefined, Date.now(), 'Thiago'));
+  });
   it('a escala da nota no cabeçalho: 90 a 100 muito quente, 80 quente, 70 bom, 60 morno, abaixo de 60 frio', () => {
     const cab = (nota: number) => avisoAgora(dados({ nota }), '14:05', 'C').split('\n')[0];
     expect([100, 90, 89, 80, 79, 70, 69, 60, 59, 0].map(cab)).toEqual([
@@ -338,7 +350,7 @@ describe('os textos dos avisos', () => {
     const a = aberturaSugerida(dados());
     expect(a.split('\n')).toEqual([
       'Oi, Ana!', 'Aqui é a Nilce, da Irmãos na Obra.', 'Fiz a conta com as suas respostas.',
-      expect.stringMatching(/^Em Uberlândia, dá para economizar cerca de R\$ 901 por mês\.$/),
+      expect.stringMatching(/^Em Uberlândia, dá para economizar cerca de R\$ 501 por mês\.$/),
       'Você marcou que quer viajar mais.', 'Posso te mostrar como ficaria a parcela?',
     ]);
   });
@@ -698,7 +710,7 @@ describe('POST /quiz', () => {
     const r = await request(app).post('/io/solar/quiz').send(corpo());
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ ok: true, lead_id: 'quiz_3491112222', caminho: 'ligacao', dono: 'Nilce', curioso: false, horario_agora: true });
-    expect(r.body.diagnostico).toMatchObject({ conta_mes: 1000, kwh_mes: 952, conta_depois: 99, economia_mes: 901 });
+    expect(r.body.diagnostico).toMatchObject({ conta_mes: 600, kwh_mes: 571, conta_depois: 99, economia_mes: 501 });
     expect(Object.keys(r.body.diagnostico).sort()).toEqual(['ano', 'area_m2', 'cinco_anos', 'conta_depois', 'conta_mes', 'economia_ano', 'economia_mes', 'geracao_kwh_mes', 'kwh_mes', 'kwp', 'placas']);
     expect(r.body.dias.map((d: { ymd: string }) => d.ymd)).toEqual(['2026-10-23', '2026-10-24']);
     expect(r.body).toHaveProperty('jaMarcado'); expect(r.body).toHaveProperty('semHorario'); expect(r.body).toHaveProperty('kwh');
@@ -865,7 +877,7 @@ describe('avisarAgendado (T7 sai pelo solarQuizAviso, nunca direto da rota)', ()
   });
 });
 
-describe('POST /quiz/agendar com o dono da divisão (03/12/2026)', () => {
+describe('POST /quiz/agendar com o dono da divisão (16/12/2026: uma pessoa por faixa)', () => {
   /** Card do grupo alto: criado depois do início da contagem dele (início + 1 h). */
   const DEPOIS_DO_ALTO = new Date(Date.parse(SOLAR_DIVISAO_INICIO_ALTO) + 3_600_000).toISOString();
   const ALTO_TXT = 'R$ 2.000 a R$ 5.000';
@@ -882,12 +894,17 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
   beforeEach(() => { _limparCacheDivisao(); delete process.env.SOLAR_DIVISAO_OFF; });
   afterEach(() => { delete process.env.SOLAR_DIVISAO_OFF; });
 
-  it('/quiz grava o dono da vitrine em leads_meta.consultor e devolve o mesmo dono; conta pequena é da Nilce ou da Giovanna', async () => {
-    const r = await request(app).post('/io/solar/quiz').send(corpo({}, { ...RESP_BOA, conta: '400_800' }));
-    expect(r.status).toBe(200);
-    expect(['Nilce', 'Giovanna']).toContain(r.body.dono);
-    expect(h.ger.tabela('leads_meta')[0].consultor).toBe(r.body.dono);
-    for (const d of r.body.dias) for (const x of d.horas) expect(x.dono).toBe(r.body.dono);
+  it('/quiz grava o dono da vitrine em leads_meta.consultor e devolve o mesmo dono; um caso por faixa, o Diego nunca', async () => {
+    const casos: Array<[string, string]> = [['ate400', 'Giovanna'], ['400_800', 'Nilce'], ['800_1200', 'Thiago'], ['1200_2000', 'Thiago'], ['2000_mais', 'Thiago'], ['1200_mais', 'Thiago']];
+    for (const [conta, dono] of casos) {
+      h.ger.tabela('leads_meta').length = 0;
+      _limparCacheDivisao();
+      const r = await request(app).post('/io/solar/quiz').send(corpo({}, { ...RESP_BOA, conta, aumento: 'carro' }));   // abaixo de R$ 400 o quiz só deixa passar quem vai aumentar o consumo
+      expect(r.status, conta).toBe(200);
+      expect(r.body.dono, conta).toBe(dono);
+      expect(h.ger.tabela('leads_meta')[0].consultor, conta).toBe(dono);
+      for (const d of r.body.dias) for (const x of d.horas) expect(x.dono, conta).toBe(dono);
+    }
   });
 
   it('o horário do sócio (grupo alto): o card é do Thiago, o T7 vai SÓ para o Thiago e o rascunho guarda o dono', async () => {
@@ -900,29 +917,47 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
   });
 
   it('a Giovanna não atende conta de R$ 800 para cima: o horário dela é recusado (409), e nada é gravado', async () => {
-    const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '09:00', dono: 'Giovanna' }, RESP_BOA));
+    const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '09:00', dono: 'Giovanna' }, { ...RESP_BOA, conta: '800_1200' }));
     expect(r.status).toBe(409);
     expect(h.ger.tabela('agendamentos')).toHaveLength(0);
   });
 
-  it('o Thiago não atende a conta do meio (R$ 800 a R$ 2.000): o horário dele é recusado (409), e nada é gravado', async () => {
-    const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '08:30', dono: 'Thiago' }, RESP_BOA));
-    expect(r.status).toBe(409);
+  it('o Thiago atende a conta do meio (R$ 800 a R$ 2.000): o horário dele é aceito e o T7 vai só para ele', async () => {
+    const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '08:30', dono: 'Thiago' }, { ...RESP_BOA, conta: '800_1200' }));
+    expect(r.status).toBe(200);
+    expect(h.ger.tabela('agendamentos')[0]).toMatchObject({ vendedor_nome: 'Thiago', created_by: 'lp_solar' });
+    expect(h.enviados.map(e => e.numero)).toEqual([TEL_AVISO['thiago']]);
+  });
+
+  it('o Diego nunca recebe: o horário dele é recusado (409) em qualquer faixa, e nada é gravado', async () => {
+    for (const conta of ['ate400', '400_800', '800_1200', '2000_mais']) {
+      const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '08:30', dono: 'Diego' }, { ...RESP_BOA, conta }));
+      expect(r.status, conta).toBe(409);
+    }
     expect(h.ger.tabela('agendamentos')).toHaveLength(0);
+  });
+
+  it('Thiago sem horário nos 14 dias: a vitrine é da Nilce, a reserva', async () => {
+    h.ger.tabela('agendamentos').push({ id: 8800, vendedor_nome: 'Thiago', status: 'agendado', created_by: 'lp_eletroposto', cliente_telefone: '5534988776655',
+      quando: new Date(Date.parse('2026-10-23T17:00:00Z') - 3_600_000).toISOString(), observacao: 'reunião', created_at: '2026-10-20T10:00:00.000Z' });
+    h.ger.tabela('agenda_bloqueios').push({ id: 1, vendedor_nome: 'Thiago', inicio: '2026-10-01T00:00:00.000Z', fim: '2026-12-31T00:00:00.000Z' });
+    const r = await request(app).post('/io/solar/quiz').send(corpo({}, { ...RESP_BOA, conta: '800_1200' }));
+    expect(r.status).toBe(200);
+    expect(r.body.dono).toBe('Nilce');
   });
 
   it('horário que não é da grade do sócio (10:00) é recusado; e o do sócio não vale em dia de domingo', async () => {
     const alto = { ...RESP_BOA, conta: '2000_5000' };
-    const a = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '10:00', dono: 'Diego' }, alto));
+    const a = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '10:00', dono: 'Thiago' }, alto));
     expect(a.status).toBe(409);
-    const b = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-25', h: '08:30', dono: 'Diego' }, alto));
+    const b = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-25', h: '08:30', dono: 'Thiago' }, alto));
     expect(b.status).toBe(409);
   });
 
-  it('o "agora" vai para o dono que o /quiz gravou no rascunho (a Nilce), sem sortear de novo, mesmo que o déficit já aponte a Giovanna', async () => {
+  it('o "agora" vai para o dono que o /quiz gravou no rascunho (a Nilce), sem sortear de novo, mesmo com cards dela de sobra', async () => {
     await request(app).post('/io/solar/quiz').send(corpo({}, { ...RESP_BOA, conta: '400_800' }));
     expect(h.ger.tabela('leads_meta')[0].consultor).toBe('Nilce');
-    semearCards('Nilce', 'R$ 400 a R$ 800', 4);   // depois do /quiz, a conta da Nilce passa da fatia: o 1º da divisão agora seria a Giovanna
+    semearCards('Nilce', 'R$ 400 a R$ 800', 4);
     _limparCacheDivisao();
     const a = await request(app).post('/io/solar/quiz/agora').send(corpo({}, { ...RESP_BOA, conta: '400_800' }));
     expect(a.status).toBe(200);
@@ -933,7 +968,7 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
   // 23/11/2026: o "ligar agora" vale para os quatro donos, com a trava de agoraPermitido: o instante dentro da grade de trabalho do dono,
   // o dia sem agenda fechada (sócios) e nada marcado nos 30 minutos seguintes (fora a Nilce).
   const SEG_1435 = brt('2026-10-26', '14:35');   // segunda: a meia hora das 14:30 é da grade dos sócios (GRADE_SOCIOS_SOLAR)
-  const poeThiagoNaFrente = (): void => semearCards('Diego', ALTO_TXT, 1, DEPOIS_DO_ALTO);   // Diego acima da fatia do grupo alto: o 1º é o Thiago
+  const poeThiagoNaFrente = (): void => semearCards('Diego', ALTO_TXT, 1, DEPOIS_DO_ALTO);   // card antigo do Diego no alto: não muda nada, o Thiago é sempre o 1º
   const corpoAlta = () => corpo({}, { ...RESP_BOA, conta: '2000_5000' });
   const cartaoDe = (dono: string, quandoMs: number): void => {
     h.ger.tabela('agendamentos').push({
@@ -979,13 +1014,12 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
     expect((await request(app).post('/io/solar/quiz/agora').send(corpoAlta())).status).toBe(409);
   });
 
-  it('Diego em dia de agenda fechada não ganha o "agora" (a vitrine dele segue nos outros dias)', async () => {
+  it('Thiago em dia de agenda fechada não ganha o "agora" (a vitrine dele segue nos outros dias)', async () => {
     vi.setSystemTime(SEG_1435);
     h.fechados.add('2026-10-26');
-    semearCards('Nilce', 'R$ 800 a R$ 1.200', 5);
     semearCards('Thiago', ALTO_TXT, 5, DEPOIS_DO_ALTO);
     const v = await request(app).post('/io/solar/quiz').send(corpoAlta());
-    expect(v.body).toMatchObject({ dono: 'Diego', horario_agora: false });
+    expect(v.body).toMatchObject({ dono: 'Thiago', horario_agora: false });
     expect(v.body.dias.length).toBeGreaterThan(0);
     const r = await request(app).post('/io/solar/quiz/agora').send(corpoAlta());
     expect(r.status).toBe(409);
@@ -993,33 +1027,32 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
     expect(h.ger.tabela('agendamentos').some((c: any) => c.cliente_telefone === '5534991112222')).toBe(false);
   });
 
-  it('Diego livre num dia aberto ganha o "agora", e o card é dele', async () => {
+  it('Thiago livre num dia aberto ganha o "agora" mesmo com 5 cards dele (sem rodízio), e o card nunca é do Diego', async () => {
     vi.setSystemTime(SEG_1435);
-    semearCards('Nilce', 'R$ 800 a R$ 1.200', 5);
     semearCards('Thiago', ALTO_TXT, 5, DEPOIS_DO_ALTO);
-    expect((await request(app).post('/io/solar/quiz').send(corpoAlta())).body.dono).toBe('Diego');
+    expect((await request(app).post('/io/solar/quiz').send(corpoAlta())).body.dono).toBe('Thiago');
     const r = await request(app).post('/io/solar/quiz/agora').send(corpoAlta());
     expect(r.status).toBe(200);
-    expect(r.body.dono).toBe('Diego');
+    expect(r.body.dono).toBe('Thiago');
   });
 
-  it('Giovanna só ganha o "agora" dentro da grade dela (08:00 às 17:00): às 17:30 a Nilce ainda atende, a Giovanna não', async () => {
-    semearCards('Nilce', 'R$ 400 a R$ 800', 5);   // grupo menor: a Giovanna passa a ser a 1ª
+  it('Giovanna (ate400) só ganha o "agora" dentro da grade dela (08:00 às 17:00): às 17:30 a Nilce ainda atende, a Giovanna não', async () => {
+    const baixa = { ...RESP_BOA, conta: 'ate400', aumento: 'carro' };   // abaixo de R$ 400 só passa quem vai aumentar o consumo
     vi.setSystemTime(brt('2026-10-26', '14:35'));
-    const dentro = await request(app).post('/io/solar/quiz').send(corpo({}, { ...RESP_BOA, conta: '400_800' }));
+    const dentro = await request(app).post('/io/solar/quiz').send(corpo({}, baixa));
     expect(dentro.body).toMatchObject({ dono: 'Giovanna', horario_agora: true });
     h.ger.tabela('leads_meta').length = 0;
     _limparCacheDivisao();
     vi.setSystemTime(brt('2026-10-26', '17:30'));
-    const fora = await request(app).post('/io/solar/quiz').send(corpo({}, { ...RESP_BOA, conta: '400_800' }));
+    const fora = await request(app).post('/io/solar/quiz').send(corpo({}, baixa));
     expect(fora.body).toMatchObject({ dono: 'Giovanna', horario_agora: false });
-    expect((await request(app).post('/io/solar/quiz/agora').send(corpo({}, { ...RESP_BOA, conta: '400_800' }))).status).toBe(409);
+    expect((await request(app).post('/io/solar/quiz/agora').send(corpo({}, baixa))).status).toBe(409);
   });
 
-  it('dono Nilce continua igual: horario_agora true e o /quiz/agora cria o card dela', async () => {
-    const v = await request(app).post('/io/solar/quiz').send(corpo({}, { ...RESP_BOA, conta: '800_1200' }));
+  it('dono Nilce (400_800) continua igual: horario_agora true e o /quiz/agora cria o card dela', async () => {
+    const v = await request(app).post('/io/solar/quiz').send(corpo({}, { ...RESP_BOA, conta: '400_800' }));
     expect(v.body).toMatchObject({ dono: 'Nilce', horario_agora: true });
-    const r = await request(app).post('/io/solar/quiz/agora').send(corpo({}, { ...RESP_BOA, conta: '800_1200' }));
+    const r = await request(app).post('/io/solar/quiz/agora').send(corpo({}, { ...RESP_BOA, conta: '400_800' }));
     expect(r.status).toBe(200);
     expect(r.body.dono).toBe('Nilce');
   });

@@ -81,8 +81,8 @@ const telDe = (i: number): string => `55349911${String(1000 + i).padStart(5, '0'
 const chaveDe = (i: number): string => `34${telDe(i).slice(-8)}`;
 const TEL = telDe(0);
 const CHAVE = chaveDe(0);
-const FRASE_GASTO = 'Minha conta de luz vem uns R$ 280 por mês';
-const PEDIDO_ESCRITO = 'Prefiro por escrito. Moro em Araguari e a conta vem uns R$ 280 por mês';
+const FRASE_GASTO = 'Minha conta de luz vem uns R$ 600 por mês';
+const PEDIDO_ESCRITO = 'Prefiro por escrito. Moro em Araguari e a conta vem uns R$ 600 por mês';
 
 let banco: BancoFalso;
 let gerador: BancoFalso;
@@ -177,7 +177,7 @@ describe('orcamento_escrito (Duda)', () => {
     (banco.tabelas.wa_mensagens ??= []).push(linhaLead(9, TEL, iso(3 * 60_000), { tipo: 'image', texto: null, media_url: 'https://x/y.jpg' }));
     await rodar();
     expect(h.ficha).toHaveBeenCalledTimes(1);
-    expect(h.ficha.mock.calls[0]![0]).toBe('34991516846');                       // Nilce (267 kWh: desde 24/10/2026 só ela atende solar)
+    expect(h.ficha.mock.calls[0]![0]).toBe('34991516846');                       // Nilce (R$ 600, 400_800; a faixa da conta decide desde 16/12/2026)
     const texto = String(h.ficha.mock.calls[0]![1]);
     expect(texto).toContain(TOPO_ORCAMENTO_ESCRITO);
     expect(texto).toContain('Mandou a foto da conta de luz');

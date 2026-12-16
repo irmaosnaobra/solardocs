@@ -101,7 +101,10 @@ export const DONAS = ['Giovanna', 'Nilce'];
  *  (`SOLAR_ORIGENS`), nunca pelo nome: o Thiago e o Diego têm eletroposto e card de gente, que nunca recebem este bom dia. */
 export const SOCIOS_DO_SOLAR = ['Thiago', 'Diego'];
 /** Quem pode ter a ficha lida por este tick. */
-export const DONOS_DO_TICK = [...DONAS, ...SOCIOS_DO_SOLAR];
+/** Quem recebe toque do tick (bom dia e "oi" de 5 min ao cliente). O Thiago FICA DE FORA desde 16/12/2026 (ordem do dono): a 1ª mensagem do lead dele sai do
+ *  WhatsApp pessoal dele, pelo assistente Thiago IA, e o cliente não pode receber mensagem de dois números. */
+export const SOCIOS_COM_TOQUE = SOCIOS_DO_SOLAR.filter(n => n !== 'Thiago');
+export const DONOS_DO_TICK = [...DONAS, ...SOCIOS_COM_TOQUE];
 
 const TZ = 'America/Sao_Paulo';
 const INSTANCE = 'io' as const;
@@ -369,7 +372,7 @@ export async function runSolarAgendaGiovannaTick(
     .from('agendamentos')
     .select('id, cliente_nome, cliente_telefone, vendedor_nome, quando, status, created_by, bomdia_at, lembrete_5min_at, observacao, created_at')
     // O sócio só entra com card de origem solar: o filtro vai na consulta, senão os cards de eletroposto deles (muitos) ocupariam as 200 linhas.
-    .or(`vendedor_nome.in.(${DONAS.join(',')}),and(vendedor_nome.in.(${SOCIOS_DO_SOLAR.join(',')}),created_by.in.(${SOLAR_ORIGENS.join(',')}))`)
+    .or(`vendedor_nome.in.(${DONAS.join(',')}),and(vendedor_nome.in.(${SOCIOS_COM_TOQUE.join(',')}),created_by.in.(${SOLAR_ORIGENS.join(',')}))`)
     .eq('status', 'agendado')
     .gte('quando', new Date(agora - 15 * 60 * 1000).toISOString())
     .order('quando', { ascending: true })
@@ -389,7 +392,7 @@ export async function runSolarAgendaGiovannaTick(
     && !ehCardMudo(f.observacao)   // card de quem saiu do quiz sem marcar e não pode ser abordado (27/10/2026): sem bom dia e sem "oi" de 5 min, mesmo se os carimbos forem zerados
     && (DONAS.includes(String(f.vendedor_nome))
       // Sócio (23/11/2026): só card de origem solar, e nunca em dia de agenda fechada (eles estão fora).
-      || (SOCIOS_DO_SOLAR.includes(String(f.vendedor_nome)) && SOLAR_ORIGENS.includes(String(f.created_by)) && !agendaFechadaNoIso(f.quando))));
+      || (SOCIOS_COM_TOQUE.includes(String(f.vendedor_nome)) && SOLAR_ORIGENS.includes(String(f.created_by)) && !agendaFechadaNoIso(f.quando))));
 
   if (!fichas.length) return { ...zero('nada_hoje'), ...(dry ? { previa: [] } : {}) };
 

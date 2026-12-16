@@ -1,4 +1,5 @@
 import { candidatosDoGrupo } from './divisaoSolar';
+import { GRUPO_SEM_CONTA } from './solarRota';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // A FILA DA CONTA BAIXA — quem recebe o próximo lead abaixo do corte.
@@ -35,13 +36,14 @@ import { candidatosDoGrupo } from './divisaoSolar';
 export const FILA_DEPOIS_DA_SEMANA = ['Nilce'];
 
 /**
- * Quem recebe o PRÓXIMO lead de conta baixa (abaixo de R$ 800).
+ * Quem recebe o PRÓXIMO lead de conta baixa SEM valor da conta (abaixo de R$ 800): desde 16/12/2026 é o grupo da Nilce (400_800, reserva Giovanna).
+ * Quem tem o valor da conta escolhe o grupo por ele (`candidatosPorFaixa`, `candidatosPorKwh`, `candidatosPorReais`).
  *
  * 23/11/2026: deixou de ser a Nilce sozinha. A divisão por conta de luz (services/agenda/divisaoSolar.ts) aponta quem está mais
  * abaixo da fatia entre a Nilce e a Giovanna (50% cada), pela contagem de cards dos últimos 30 dias. Esta função só devolve o
- * primeiro da lista; quem precisa da lista inteira (para cair no próximo sem horário) chama `candidatosDoGrupo('menor')`.
+ * primeiro da lista; quem precisa da lista inteira (para cair no próximo sem horário) chama `candidatosDoGrupo(GRUPO_SEM_CONTA)`.
  * Nunca lança: com o banco fora, vale a ordem da tabela.
  */
 export async function proximoDaContaBaixa(_agora: Date = new Date()): Promise<string> {
-  return (await candidatosDoGrupo('menor'))[0] ?? FILA_DEPOIS_DA_SEMANA[0];
+  return (await candidatosDoGrupo(GRUPO_SEM_CONTA))[0] ?? FILA_DEPOIS_DA_SEMANA[0];
 }

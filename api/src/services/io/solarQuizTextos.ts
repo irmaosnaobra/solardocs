@@ -192,8 +192,12 @@ const quemLigar = (d: DadosDaFicha, horario: string): string[] => [
 
 /** T1. `horaTexto` é a hora da ligação ("14:35"). */
 export function avisoAgora(d: DadosDaFicha, horaTexto: string, codigo: string): string {
+  // 16/12/2026: lead do Thiago leva o cabeçalho padrão "☀️📞 SOLAR · LIGUE AGORA"; Nilce e Giovanna não mudam.
+  const ehThiago = String(d.dono ?? '').trim().toLowerCase() === 'thiago';
   return [
-    `${emojiDaNota(d.nota)} *NOTA ${d.nota} · ${palavraDaNota(d.nota)} · LIGAR AGORA*`,
+    ehThiago
+      ? `☀️📞 *SOLAR · LIGUE AGORA · NOTA ${d.nota} · ${palavraDaNota(d.nota)}*`
+      : `${emojiDaNota(d.nota)} *NOTA ${d.nota} · ${palavraDaNota(d.nota)} · LIGAR AGORA*`,
     '',
     ...quemLigar(d, `hoje, ${horaTexto}`),
     '',
@@ -204,10 +208,14 @@ export function avisoAgora(d: DadosDaFicha, horaTexto: string, codigo: string): 
 }
 
 /** T2. Com `cardQuandoMs` (27/10/2026) o aviso diz o horário do card que já está na agenda dela; sem ele, a hora do aviso, como antes. */
-export function avisoSaiuSemMarcar(d: DadosDaFicha, onde: OndeSaiu, horaTexto: string, codigo: string, cardQuandoMs?: number, agoraMs = Date.now()): string {
+export function avisoSaiuSemMarcar(d: DadosDaFicha, onde: OndeSaiu, horaTexto: string, codigo: string, cardQuandoMs?: number, agoraMs = Date.now(), dono?: string | null): string {
   const longo = ONDE_SAIU_LONGO[onde];
+  // 16/12/2026: lead do Thiago leva o cabeçalho padrão "☀️📞 SOLAR · LIGUE AGORA" (o dono reconhece pelo emoji); Nilce e Giovanna não mudam.
+  const ehThiago = String(dono ?? d.dono ?? '').trim().toLowerCase() === 'thiago';
   return [
-    `${emojiDaNota(d.nota)} *NOTA ${d.nota} · ${palavraDaNota(d.nota)} · SAIU SEM MARCAR · LIGAR AGORA*`,
+    ehThiago
+      ? `☀️📞 *SOLAR · LIGUE AGORA · NOTA ${d.nota} · ${palavraDaNota(d.nota)} · SAIU SEM MARCAR*`
+      : `${emojiDaNota(d.nota)} *NOTA ${d.nota} · ${palavraDaNota(d.nota)} · SAIU SEM MARCAR · LIGAR AGORA*`,
     longo.endsWith('.') ? longo : `${longo}.`,
     '',
     ...quemLigar(d, cardQuandoMs ? `${quandoDoCardTexto(cardQuandoMs, agoraMs)} (já está na sua agenda)` : `hoje, ${horaTexto}`),

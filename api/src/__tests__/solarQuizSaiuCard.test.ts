@@ -71,7 +71,7 @@ const MIN = 60_000;
 const hhmmBRT = (iso: string): string => new Date(Date.parse(iso) - 3 * 3_600_000).toISOString().slice(11, 16);
 
 const RESP_BOA = {
-  conta: '800_1200', cidade: 'Uberlândia-MG', tipo: 'casa', imovel: 'proprio', urgencia: 'ja', concorrente: 'sim', pagamento: 'vista', decisor: 'eu', grupoa: 'nao',
+  conta: '400_800', cidade: 'Uberlândia-MG', tipo: 'casa', imovel: 'proprio', urgencia: 'ja', concorrente: 'sim', pagamento: 'vista', decisor: 'eu', grupoa: 'nao',
   telhado: 'ceramica', sombra: 'sol', aumento: 'nao', dor: 'sobe', tempo: 'meses', travou: 'caro', desejo: 'viajar', criterio: 'parcela',
 };
 const RESP_CURIOSA = { ...RESP_BOA, urgencia: 'pesquisando', decisor: 'outro', pagamento: 'naosei', imovel: 'alugado', concorrente: 'nao' };
@@ -247,15 +247,67 @@ describe('o card MUDO: cada condição do A que falha', () => {
     delete process.env.SOLAR_DIVISAO_OFF;
   });
 
-  it('com a divisão ligada, dois leads seguidos de conta pequena caem em donos DIFERENTES (Nilce e Giovanna) e cada um tem o seu 14:20', async () => {
+  // 16/12/2026 (ordem do dono): uma pessoa por faixa, sem rodízio. O card de "saiu sem marcar" segue a mesma tabela.
+  it('com a divisão ligada, dois leads seguidos de conta de R$ 400 a R$ 800 são da Nilce (sem rodízio), um 14:20 e o outro 14:25', async () => {
     delete process.env.SOLAR_DIVISAO_OFF;
     const c = leadsDeN(3), d = leadsDeN(4);
     semearLead(c.id, { tel: c.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '400_800' } });
     semearLead(d.id, { tel: d.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '400_800' } });
     await tick(SEXTA_14H + 12 * MIN);
     const novos = cartoes().filter((x: any) => x.cliente_telefone === c.tel || x.cliente_telefone === d.tel);
-    expect(novos.map((x: any) => x.vendedor_nome).sort()).toEqual(['Giovanna', 'Nilce']);
-    expect(novos.map((x: any) => hhmmBRT(x.quando))).toEqual(['14:20', '14:20']);
+    expect(novos.map((x: any) => x.vendedor_nome)).toEqual(['Nilce', 'Nilce']);
+    expect(novos.map((x: any) => hhmmBRT(x.quando)).sort()).toEqual(['14:20', '14:25']);
+  });
+
+  it('o dono do card SAIU pela faixa: ate400 Giovanna, 400_800 Nilce, 800_1200, 1200_2000 e 2000_mais Thiago; o Diego nunca', async () => {
+    const casos: Array<[string, string]> = [['ate400', 'Giovanna'], ['400_800', 'Nilce'], ['800_1200', 'Thiago'], ['1200_2000', 'Thiago'], ['2000_mais', 'Thiago']];
+    for (let i = 0; i < casos.length; i++) {
+      const l = leadsDeN(i + 1);
+      semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: casos[i][0] } });
+    }
+    await tick(SEXTA_14H + 12 * MIN);
+    for (let i = 0; i < casos.length; i++) {
+      const l = leadsDeN(i + 1);
+      expect(cartoes().find((x: any) => x.cliente_telefone === l.tel)?.vendedor_nome, casos[i][0]).toBe(casos[i][1]);
+    }
+    expect(cartoes().map((x: any) => x.vendedor_nome)).not.toContain('Diego');
+  });
+
+  it('o card SAIU de conta de R$ 800 para cima é do Thiago e o aviso (WhatsApp) vai para o Thiago, não para o Diego nem para a Nilce', async () => {
+    for (const [i, conta] of [['5', '800_1200'], ['6', '2000_mais']] as const) {
+      const l = leadsDeN(Number(i));
+      semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta } });
+    }
+    await tick(SEXTA_14H + 12 * MIN);
+    const donos = cartoes().map((x: any) => x.vendedor_nome);
+    expect(donos).toEqual(['Thiago', 'Thiago']);
+    const paraThiago = h.enviados.filter(e => e.numero === TEL_AVISO['thiago']);
+    expect(paraThiago.length).toBeGreaterThan(0);                       // o aviso vai para a pessoa 'thiago' (o dono do card)
+    // 16/12/2026: o aviso do Thiago sai com o cabeçalho padrão "☀️📞 SOLAR · LIGUE AGORA" (e continua dizendo que saiu sem marcar).
+    expect(paraThiago.every(e => e.texto.split('\n')[0].startsWith('☀️📞 *SOLAR · LIGUE AGORA · NOTA') && e.texto.split('\n')[0].includes('SAIU SEM MARCAR'))).toBe(true);
+    expect(h.enviados.filter(e => e.numero === TEL_AVISO['diego'])).toHaveLength(0);
+    expect(paraNilce()).toHaveLength(0);
+    // 16/12/2026: o card do Thiago nasce MUDO (sem abertura da Duda): nada vai ao cliente, só a equipe é avisada.
+    expect(cartoes().every((x: any) => ehCardMudo(x.observacao) && x.boas_vindas_at)).toBe(true);
+  });
+
+  it('o card da Nilce com a Duda ligada segue FALANDO (a regra do Thiago não muda nada para ela)', async () => {
+    h.duda = true;
+    semearLead(LEAD, { atividade: SEXTA_14H });   // RESP_BOA: 400_800, Nilce
+    const r = await tick(SEXTA_14H + 11 * MIN);
+    expect(r.cards).toEqual({ falam: 1, mudos: 0 });
+    expect(ehCardMudo(cartoes()[0].observacao)).toBe(false);
+  });
+
+  it('Thiago sem horário no card SAIU: o card cai na Nilce (a reserva) e o aviso vai para ela', async () => {
+    const l = leadsDeN(7);
+    semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '2000_mais' } });
+    h.ger.tabela('agenda_bloqueios').push({ id: 1, vendedor_nome: 'Thiago', inicio: new Date(SEXTA_14H - 86_400_000).toISOString(), fim: new Date(SEXTA_14H + 40 * 86_400_000).toISOString() });
+    await tick(SEXTA_14H + 12 * MIN);
+    expect(cartoes().find((x: any) => x.cliente_telefone === l.tel)?.vendedor_nome).toBe('Nilce');
+    expect(h.enviados.filter(e => e.numero === TEL_AVISO['thiago'])).toHaveLength(0);
+    expect(h.enviados.filter(e => e.numero === TEL_AVISO['diego'])).toHaveLength(0);
+    expect(paraNilce().length).toBeGreaterThan(0);                      // o aviso vai para a Nilce, a dona do card
   });
 });
 

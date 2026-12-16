@@ -50,19 +50,19 @@ describe('o início da divisão', () => {
     expect(desdeDaContagem(Date.parse(outro) + DIA, outro)).toBe(outro);
   });
 
-  it('card de antes do início não conta: a Nilce cheia de cards antigos e ninguém com card novo, o 1º do grupo menor sai pela ordem da tabela', async () => {
+  it('card de antes do início não conta: a Nilce cheia de cards antigos e ninguém com card novo, o 1º do grupo da Nilce sai pela ordem da tabela', async () => {
     const agora = INICIO_MS + 2 * DIA;
     // 20 cards da Nilce de antes da divisão (24/10 a 22/11) e nenhum de ninguém depois dela.
     for (let i = 0; i < 20; i++) banco.push(card('Nilce', INICIO_MS - (i + 1) * DIA));
-    const lista = await candidatosDoGrupo('menor', { agoraMs: agora });
+    const lista = await candidatosDoGrupo('400_800', { agoraMs: agora });
     expect(lista).toEqual(['Nilce', 'Giovanna']);
     expect(gtes).toEqual([new Date(INICIO_MS).toISOString()]);
   });
 
-  it('card de depois do início conta: a Nilce com 2 cards novos passa a vez para a Giovanna', async () => {
+  it('card de depois do início é lido, mas não muda a ordem (16/12/2026: uma pessoa por faixa, sem rodízio)', async () => {
     const agora = INICIO_MS + 2 * DIA;
     for (let i = 0; i < 20; i++) banco.push(card('Nilce', INICIO_MS - (i + 1) * DIA));
     banco.push(card('Nilce', INICIO_MS + 3_600_000), card('Nilce', INICIO_MS + 7_200_000));
-    expect((await candidatosDoGrupo('menor', { agoraMs: agora }))[0]).toBe('Giovanna');
+    expect(await candidatosDoGrupo('400_800', { agoraMs: agora })).toEqual(['Nilce', 'Giovanna']);
   });
 });

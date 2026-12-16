@@ -135,8 +135,8 @@ describe('card solar: o "agora" com a trava do dono (23/11/2026)', () => {
   });
 
   it('dono Giovanna dentro da grade dela (14h): o "agora" também é dela', async () => {
-    semearCards('Nilce', 5);
-    const r = await criarCardSolar(entrada(1), { tipo: 'casa', conta: '300_600', pagamento: 'vista' }, AGORA);
+    semearCards('Nilce', 5);   // a contagem não manda mais: a faixa ate400 é da Giovanna (16/12/2026)
+    const r = await criarCardSolar(entrada(1), { tipo: 'casa', conta: 'ate400', pagamento: 'vista' }, AGORA);
     expect(r).toMatchObject({ status: 'ok', card: { dono: 'Giovanna' } });
     expect(doCliente().quando).toBe(new Date(AGORA + 5 * 60_000).toISOString());
   });
@@ -156,34 +156,40 @@ describe('card solar: o "agora" com a trava do dono (23/11/2026)', () => {
     expect([0, 30]).toContain(new Date(doCliente().quando).getUTCMinutes());
   });
 
+  // 16/12/2026: uma pessoa por faixa. 400_800 é da Nilce; de R$ 800 para cima é do Thiago; o Diego saiu.
   for (const conta of ['600_1050', '1050_2000']) {
-    it(`conta do meio (${conta}): o card é da Nilce`, async () => {
+    it(`conta do meio (${conta}, faixa antiga): o card é do Thiago`, async () => {
       const r = await criarCardSolar(entrada(1), { tipo: 'casa', conta, pagamento: 'vista' }, AGORA_1435);
-      expect(r).toMatchObject({ status: 'ok', card: { dono: 'Nilce' } });
+      expect(r).toMatchObject({ status: 'ok', card: { dono: 'Thiago' } });
     });
   }
 
-  // 03/12/2026: a bio ficou com as faixas do quiz. 1200_2000 é do meio (Nilce); 2000_mais é do alto (Thiago e Diego).
+  it('bio com a faixa 400_800: o card é da Nilce, mesmo com cards dela de sobra', async () => {
+    semearCards('Nilce', 5);
+    const r = await criarCardSolar(entrada(1), { tipo: 'casa', conta: '400_800', pagamento: 'vista' }, AGORA_1435);
+    expect(r).toMatchObject({ status: 'ok', card: { dono: 'Nilce' } });
+  });
+
   for (const conta of ['800_1200', '1200_2000']) {
-    it(`bio com a faixa nova do meio (${conta}): o card é da Nilce`, async () => {
+    it(`bio com a faixa nova do meio (${conta}): o card é do Thiago`, async () => {
       const r = await criarCardSolar(entrada(1), { tipo: 'casa', conta, pagamento: 'vista' }, AGORA_1435);
-      expect(r).toMatchObject({ status: 'ok', card: { dono: 'Nilce' } });
+      expect(r).toMatchObject({ status: 'ok', card: { dono: 'Thiago' } });
     });
   }
   it('bio com a faixa nova de cima (2000_mais): o card é do grupo alto (Thiago livre às 14:35)', async () => {
     const r = await criarCardSolar(entrada(1), { tipo: 'casa', conta: '2000_mais', pagamento: 'vista' }, AGORA_1435);
     expect(r).toMatchObject({ status: 'ok', card: { dono: 'Thiago' } });
   });
-  it('bio com 2000_mais e o Thiago acima da fatia: o card é do Diego', async () => {
+  it('bio com 2000_mais e o Thiago com vários cards: continua do Thiago (sem rodízio, o Diego saiu)', async () => {
     semearCards('Thiago', 3, 'R$ 2.000 a R$ 5.000', DEPOIS_DO_ALTO);
     const r = await criarCardSolar(entrada(1), { tipo: 'casa', conta: '2000_mais', pagamento: 'vista' }, AGORA_1435);
-    expect(r).toMatchObject({ status: 'ok', card: { dono: 'Diego' } });
+    expect(r).toMatchObject({ status: 'ok', card: { dono: 'Thiago' } });
   });
 
-  it('conta alta com o Thiago acima da fatia: o card é do Diego', async () => {
+  it('conta alta com o Thiago com vários cards: o card é do Thiago, nunca do Diego', async () => {
     semearCards('Thiago', 3, 'R$ 2.000 a R$ 5.000', DEPOIS_DO_ALTO);
     const r = await criarCardSolar(entrada(1), maior, AGORA_1435);
-    expect(r).toMatchObject({ status: 'ok', card: { dono: 'Diego' } });
+    expect(r).toMatchObject({ status: 'ok', card: { dono: 'Thiago' } });
   });
 
   it('dono Thiago às 14:00 (fora das meias-horas da grade dele): vaga real, nunca o "agora"', async () => {

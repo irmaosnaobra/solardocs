@@ -6,6 +6,7 @@ import { logger } from '../utils/logger';
 import { estaBloqueado } from '../services/agents/whatsapp/silenciar';
 import { consultorESlotDaLista, dataBaseDaFaixa } from '../services/agenda/leadsMetaService';
 import { candidatosDoGrupo } from '../services/agenda/divisaoSolar';
+import { GRUPO_SEM_CONTA } from '../services/agenda/solarRota';
 import { diaDeBrasilia } from '../services/agenda/viradaDoDia';
 import { reservarChave, liberarChave } from '../services/agentes5040/cota';
 import { lerCardSolarVendido, lerLigacao } from '../services/gerador/vendaSolarHub';
@@ -149,9 +150,9 @@ router.post('/', indicacaoRateLimit, async (req: Request, res: Response) => {
 
     const lig = await lerLigacao(card.id).catch(() => null);
     const rot = lig?.lig.venda && /^#\d{3,6}$/.test(lig.lig.venda) ? lig.lig.venda : `card ${card.id}`;
-    // 23/11/2026: o indicado é lead solar novo e entra na divisão por conta de luz. O link não traz a conta, então vale o grupo menor (Nilce e
-    // Giovanna, por déficit); o 1º da lista com horário fica com o card. Com o freio SOLAR_DIVISAO_OFF=1, só a Nilce.
-    const { consultor: donoNovo, slot: quando } = await consultorESlotDaLista(await candidatosDoGrupo('menor', { reservar: true }), dataBaseDaFaixa(''));
+    // 23/11/2026: o indicado é lead solar novo e entra na divisão por conta de luz. O link não traz a conta, então vale o grupo da Nilce (400_800, reserva
+    // Giovanna, regra de 16/12/2026); o 1º da lista com horário fica com o card. Com o freio SOLAR_DIVISAO_OFF=1, só a Nilce.
+    const { consultor: donoNovo, slot: quando } = await consultorESlotDaLista(await candidatosDoGrupo(GRUPO_SEM_CONTA, { reservar: true }), dataBaseDaFaixa(''));
     const { data, error } = await supabaseGerador.from('agendamentos').insert({
       vendedor_nome: donoNovo, quando: quando.toISOString(), cliente_nome: nome, cliente_telefone: tel, temperatura: 'quente', status: 'agendado',
       created_by: 'indicacao',

@@ -190,20 +190,21 @@ describe('o link público de indicação', () => {
     expect(await lerIndicacaoDoCard(ag.id)).toMatchObject({ indicador: INDICADOR });
     expect(h.zapi).not.toHaveBeenCalled();
   });
-  it('quem vendeu o Diego ou o Thiago não amarra o indicado: ele entra na divisão por conta de luz (sem conta no link: grupo menor; ninguém com card, a Nilce abre a tabela)', async () => {
+  it('quem vendeu o Diego ou o Thiago não amarra o indicado: ele entra na divisão por conta de luz (sem conta no link: o grupo da Nilce, 400_800, desde 16/12/2026)', async () => {
     h.ger.tabela('agendamentos').find((a: any) => a.id === INDICADOR).vendedor_nome = 'Diego';
     await envia();
     expect(agendados()[0].vendedor_nome).toBe('Nilce');
   });
-  it('com a Nilce acima da fatia no grupo menor, o indicado vai para a Giovanna (o dono sai da contagem, não de sorte)', async () => {
+  it('sem rodízio (16/12/2026): mesmo com a Nilce cheia de cards, o indicado sem conta no link continua com a Nilce (grupo 400_800); a reserva é a Giovanna', async () => {
     h.ger.tabela('agendamentos').find((a: any) => a.id === INDICADOR).vendedor_nome = 'Diego';
-    // Cards solares da Nilce depois do início da divisão (data futura: o filtro é só "a partir de"); sem "Conta de luz" na observação = grupo menor.
+    // Cards solares da Nilce depois do início da divisão (data futura: o filtro é só "a partir de"); sem "Conta de luz" na observação = grupo da Nilce.
     for (let i = 0; i < 3; i++) {
       h.ger.tabela('agendamentos').push(card(950 + i, { cliente_telefone: `5534977000${i}00`, vendedor_nome: 'Nilce', created_by: 'lp_solar', status: 'agendado', observacao: 'LP SOLAR QUIZ', created_at: new Date(Date.now() + 3_600_000).toISOString() }));
     }
     _limparCacheDivisao();
     await envia();
-    expect(agendados()[0].vendedor_nome).toBe('Giovanna');
+    expect(agendados()[0].vendedor_nome).toBe('Nilce');
+    expect(agendados()[0].vendedor_nome).not.toBe('Diego');
   });
   it('honeypot não grava nada; bloqueado grava só a linha; telefone repetido (pela cauda) não cria card novo', async () => {
     expect((await envia({ website: 'http://spam' })).body).toEqual({ ok: true });

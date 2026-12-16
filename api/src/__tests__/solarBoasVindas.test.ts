@@ -192,6 +192,23 @@ describe('quem recebe', () => {
     expect((await tick()).enviadas).toBe(4);
   });
 
+  it('lead do Thiago (16/12/2026): nenhuma mensagem ao cliente, a ficha é fechada sem enviar; Nilce e Giovanna seguem recebendo a confirmação', async () => {
+    fichas = [
+      ficha({ id: 1, vendedor_nome: 'Thiago', cliente_telefone: '5534991110001', observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nConta de luz: R$ 800 a R$ 1.200' }),
+      ficha({ id: 2, vendedor_nome: 'Thiago', created_by: 'lead-meta', cliente_telefone: '5534991110002' }),
+      ficha({ id: 3, vendedor_nome: 'Nilce', cliente_telefone: '5534991110003', observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nConta de luz: R$ 400 a R$ 800' }),
+      ficha({ id: 4, vendedor_nome: 'Giovanna', cliente_telefone: '5534991110004', observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nConta de luz: Menos de R$ 400' }),
+    ];
+    const r = await tick();
+    expect(r.enviadas).toBe(2);
+    expect(enviadas.map(e => e.phone).sort()).toEqual(['5534991110003', '5534991110004']);   // nada para os telefones do Thiago
+    expect(fichas.find(f => f.id === 1)!.boas_vindas_at).toBeTruthy();                       // fechada sem enviar: não vira "perdida" nem tenta de novo
+    expect(fichas.find(f => f.id === 2)!.boas_vindas_at).toBeTruthy();
+    const nilce = enviadas.find(e => e.phone === '5534991110003')!;
+    expect(nilce.bolhas.join('\n')).toContain('Aqui é a Duda');
+    expect(nilce.bolhas.join('\n')).toContain('*Nilce* te liga');
+  });
+
   it('card SAIU SEM MARCAR nunca recebe a confirmação longa: com menos de 15 min espera a Duda; com 16 min é fechado SEM enviar (27/10/2026)', async () => {
     const saiu = 'LP SOLAR QUIZ · SAIU SEM MARCAR · Casa · LIGAÇÃO\nConta de luz: R$ 600 a R$ 1.050';
     fichas = [ficha({ observacao: saiu, created_at: minutosAtras(10) })];

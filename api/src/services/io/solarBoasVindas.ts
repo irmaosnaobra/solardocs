@@ -497,6 +497,18 @@ export async function runSolarBoasVindasTick(opts: { dry?: boolean } = {}): Prom
     candidatos++;
     if (enviadas >= MAX_POR_TICK) continue;   // conta o que sobrou pro log de corte
 
+    // 16/12/2026, ordem do dono: lead de solar cujo dono é o Thiago NÃO recebe mensagem automática da linha IO (nem confirmação do quiz, nem boas-vindas).
+    // A 1ª mensagem sai do WhatsApp pessoal dele, pelo assistente Thiago IA (fora deste repositório): o cliente não pode receber de dois números.
+    // A ficha é fechada sem enviar (boas_vindas_at + marcador de dedup, o mesmo do telefone repetido), e a resposta da Duda a quem ESCREVER na linha segue.
+    if (String(ficha.vendedor_nome || '').trim() === 'Thiago') {
+      candidatos--;
+      if (!opts.dry) {
+        logger.info('solar-boas-vindas', 'pulado por ser lead do Thiago (a 1ª mensagem sai do WhatsApp dele)', { id: ficha.id });
+        await marcarSemEnviar(ficha.id);
+      }
+      continue;
+    }
+
     // MESMA PESSOA, FICHA NOVA: marca sem mandar (ver telefoneJaRecebeu). Vem ANTES do
     // teto da linha: fechar ficha repetida não manda nada, então não gasta a linha e
     // não pode ficar presa esperando ela abrir (a 1053 esperou 7 horas assim em 14/09).
