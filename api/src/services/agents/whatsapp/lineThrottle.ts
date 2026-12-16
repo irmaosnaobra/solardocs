@@ -262,6 +262,10 @@ const BOT_SENT_PREFIXES = [
   // FORA de PREFIXOS_AGENDA. `recep_pulo:` (toque pulado, nada saiu), `recep_email:` (e-mail, não passa pela linha) e `recep_sonda_*` NÃO entram.
   // A sonda grava `recep_sent:sonda:<ts>` (sem telefone) e apaga na hora.
   'recep_sent:',
+  // [16/12/2026] A Duda acompanhando os cards solares parados (io/solarCadenciaParados.ts, robô solar_cadencia, frio P5): `solar_cadencia_sent:<card>:<n>`,
+  // um carimbo por toque (claim por insert ANTES do envio). Toque que a pessoa não pediu: pesa no orçamento FRIO e no espaçamento desde o 1º dia, e fica FORA de
+  // PREFIXOS_AGENDA. A cota própria dela (10 por dia) mora no arquivo dela; aqui ela só é contada para os outros robôs enxergarem a linha ocupada.
+  'solar_cadencia_sent:',
 ] as const;
 
 // Desvio da linha B2B ligado (ZAPI_SOLARDOC_VIA_IO=1)? Então Giovanna, curso de

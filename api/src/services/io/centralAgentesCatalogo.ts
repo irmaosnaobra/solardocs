@@ -105,6 +105,7 @@ export const IGNORADOS: Readonly<Record<string, string>> = Object.freeze({
   helena_vivo_5040: 'Resposta ao vivo da Helena (Fase B), desligada. O cartão entra com o painel da B1e.',
   carla_vivo_5040: 'Resposta ao vivo da Carla (Fase B), desligada. O cartão entra com o painel da B1e.',
   base_retomada_5040: 'Retomada fria da Base das agentes (Fase B4b): a Duda e a Helena voltam em quem parou de responder, uma por rodada de 10 min. Nasce atrás de duda_vivo e helena_vivo (desligados). O cartão entra com o painel da B1e.',
+  solar_cadencia: 'A Duda acompanhando os cards solares parados da Giovanna e da Nilce (dias 1, 3, 7, 15 e 30 e depois a cada 30 dias, até 365), 1 envio por rodada de 10 min, 10 por dia, segunda a sábado de 9h às 18h. Kill-switch SOLAR_CADENCIA_OFF=1. O cartão na tela entra depois (16/12/2026).',
   duda_agenda_5040: 'Fila de confirmações de agenda da Duda (Fase B1d). A fila de confirmações roda sozinha, mesmo com a Duda desligada: só manda o que já foi marcado. O cartão entra com o painel da B1e.',
 });
 

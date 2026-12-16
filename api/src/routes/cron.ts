@@ -784,6 +784,25 @@ router.get('/solar-giovanna', async (req: Request, res: Response) => {
   }
 });
 
+// ── A Duda e os cards solares parados (solarCadenciaParados.ts, robô solar_cadencia, 16/12/2026) ──
+// Relógio PRÓPRIO de 10 em 10 minutos (vercel.json), UM envio por rodada, cota de 10 por dia, segunda a sábado das 9h às 18h. Os dias 1, 3, 7,
+// 15 e 30 depois que o card parou e, depois, a cada 30 dias, até 365. Giovanna e Nilce (Thiago e Diego ficam fora). ?dry=1 devolve a lista do que
+// SAIRIA (com a mensagem pronta), sem as travas de janela e ritmo, sem reservar e sem enviar. Protegida como as outras rotas de cron.
+router.get('/solar-cadencia', async (req: Request, res: Response) => {
+  if (!verifyCronSecret(req, res)) return;
+  try {
+    const { runSolarCadenciaTick } = await import('../services/io/solarCadenciaParados');
+    const r = await runSolarCadenciaTick({ dry: req.query.dry === '1' || req.query.dry === 'true' });
+    if (!r.dry && (r.enviou || r.erros)) {
+      logger.info('cron', 'solar-cadencia rodou', { candidatos: r.candidatos, vencidos: r.vencidos, enviou: r.enviou, erros: r.erros, motivo: r.motivo ?? null });
+    }
+    res.status(r.ok ? 200 : 500).json(r);
+  } catch (err) {
+    logger.error('cron', 'solar-cadencia falhou', err);
+    res.status(500).json({ ok: false, error: 'falha' });
+  }
+});
+
 // ── A agente de prospecção está viva E trabalhando? ─────────────────────────
 // Chamado de 15 em 15 min pelo GitHub Actions, que roda FORA de tudo que pode
 // cair junto. A metade que abre conversa mora no desktop do Thiago (precisa da

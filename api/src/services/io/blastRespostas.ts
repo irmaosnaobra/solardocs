@@ -119,6 +119,18 @@ export async function runBlastRespostas(): Promise<ResultadoRespostas> {
     }
   }
 
+  // A cadência dos cards solares parados (solarCadenciaParados.ts, 16/12/2026) promete "é só responder PARAR" no 1º toque. O carimbo dela é
+  // `solar_cadencia_sent:<card>:<n>` (não leva o telefone na chave), então a chave de telefone sai do valor (`tk`, DDD + 8 dígitos).
+  const { data: daCadencia } = await supabase
+    .from('system_state').select('key, value')
+    .like('key', 'solar_cadencia_sent:%')
+    .gte('updated_at', desdeEnvio)
+    .limit(2000);
+  for (const s of (daCadencia ?? []) as Array<{ key: string; value?: { tk?: string } | null }>) {
+    const k = String(s.value?.tk ?? '');
+    if (k && !porChave.has(k)) porChave.set(k, 'solar-cadencia');
+  }
+
   // Ninguém recebeu nada na janela: não há o que cruzar e o tick sai barato
   // (é o caso de todo dia sem campanha).
   if (porChave.size === 0) return vazio;
