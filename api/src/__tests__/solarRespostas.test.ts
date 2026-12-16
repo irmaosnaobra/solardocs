@@ -225,3 +225,58 @@ describe('travas', () => {
     expect(midias).toHaveLength(0);
   });
 });
+
+// 16/12/2026: a cadência da Duda nos cards solares parados (solarCadenciaParados.ts). O cliente que responde a um toque dela
+// precisa chegar na dona do card, mesmo com a ficha velha (sem boas-vindas nem bom dia recentes).
+describe('resposta a um toque da cadência dos cards parados', () => {
+  const cadencia = (card: number, em: string, n = 0) => state.set(`solar_cadencia_sent:${card}:${n}`, {
+    key: `solar_cadencia_sent:${card}:${n}`, value: { card, n, em }, updated_at: em,
+  });
+  const fichaVelha = (over: Partial<any> = {}) => ficha({ id: 5, vendedor_nome: 'Giovanna', boas_vindas_at: null, bomdia_at: null, ...over });
+
+  it('avisa a dona do card, com o link wa.me, mesmo que a ficha tenha mais de 7 dias', async () => {
+    fichas = [fichaVelha()];
+    cadencia(5, antes(60));
+    inbound = [msg({ texto: 'oi, pode me ligar amanhã?', momment: antes(5) })];
+    const r = await tick();
+    expect(r.avisados).toBe(1);
+    expect(avisos.map(a => a.phone)).toEqual(['5534900000009']);
+    expect(avisos[0]!.texto).toContain('wa.me/5569984488158');
+    expect(avisos[0]!.texto).toContain('pode me ligar amanhã?');
+    expect(avisos[0]!.texto).toContain('Respondeu ao acompanhamento da Duda');
+  });
+
+  it('o card da Nilce avisa a Nilce', async () => {
+    fichas = [fichaVelha({ vendedor_nome: 'Nilce' })];
+    cadencia(5, antes(60));
+    await tick();
+    expect(avisos.map(a => a.phone)).toEqual(['5534991516846']);
+  });
+
+  it('sem toque da cadência a ficha velha continua sem aviso (nada mudou para o resto)', async () => {
+    fichas = [fichaVelha()];
+    expect((await tick()).motivo).toBe('ninguem_tocado');
+    expect(avisos).toEqual([]);
+  });
+
+  it('toque da cadência com mais de 7 dias já não vira recado', async () => {
+    fichas = [fichaVelha()];
+    cadencia(5, new Date(AGORA.getTime() - 8 * 24 * 3_600_000).toISOString());
+    expect((await tick()).motivo).toBe('ninguem_tocado');
+  });
+
+  it('mensagem do cliente ANTES do toque da cadência é conversa velha, não resposta', async () => {
+    fichas = [fichaVelha()];
+    cadencia(5, antes(10));
+    inbound = [msg({ momment: antes(30) })];
+    expect(['sem_inbound', 'ninguem_respondeu']).toContain((await tick()).motivo);
+    expect(avisos).toEqual([]);
+  });
+
+  it('no dry o recado aparece na prévia com o destino certo, sem enviar', async () => {
+    fichas = [fichaVelha()];
+    cadencia(5, antes(60));
+    const r = await tick({ dry: true });
+    expect(r.previa?.[0]?.para).toEqual(['5534900000009']);
+  });
+});

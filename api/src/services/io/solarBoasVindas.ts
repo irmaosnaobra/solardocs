@@ -56,7 +56,7 @@ import { supabaseGerador } from '../../utils/supabaseGerador';
 import { logger } from '../../utils/logger';
 import { sendHuman } from '../agents/zapiClient';
 import { podeFalarComLead, registrarBloqueio } from '../agents/whatsapp/pausaHumana';
-import { dentroDoTetoHorarioLinha } from '../agents/whatsapp/lineThrottle';
+import { dentroDoTetoHorarioLinha, respeitaEspacamentoLinha } from '../agents/whatsapp/lineThrottle';
 import { telefoneBonito, quandoPorExtenso } from './eletropostoAgenda';
 import { cidadeParaTexto } from './cidadeCanonica';
 import { caminhoDaFicha, CHAVE_PRIMEIRO_CONTATO, ehCardSaiu, type Caminho } from '../agenda/solarRota';
@@ -64,6 +64,7 @@ import { estaBloqueado } from '../agents/whatsapp/silenciar';
 import { agenteAtendeEste, cedeAAgente } from '../agentes5040/posse';
 import { rebaixarSaiuAMudo } from '../agentes5040/agendaSolar';
 import { STATUS_QUE_NAO_RECEBEM, SOLAR_BV_DEDUP_PREFIX } from '../agenda/solarStatus';
+import { atravessouANoite, seguraDeMadrugada } from './solarEsperaNoturna';
 
 export { SOLAR_BV_DEDUP_PREFIX };
 
@@ -476,7 +477,7 @@ export async function runSolarBoasVindasTick(opts: { dry?: boolean } = {}): Prom
 
   const telPorConsultor = await carregarConsultores();
 
-  let enviadas = 0, erros = 0, candidatos = 0;
+  let enviadas = 0, erros = 0, candidatos = 0, esperandoAManha = 0, enviadasDaNoite = 0;
   const previa: PreviaBoasVindas[] = [];
   // Telefones já tratados NESTA rodada: o intake às vezes cria 2 ou 3 fichas do mesmo
   // número em minutos, e elas chegam juntas no mesmo lote.
@@ -556,6 +557,19 @@ export async function runSolarBoasVindasTick(opts: { dry?: boolean } = {}): Prom
       }
     }
 
+    // 16/12/2026, ordem do dono: a Duda não fala de madrugada. Mensagem que sai mais de 30 min depois da última ação do lead (aqui, a criação da ficha: o fim do
+    // quiz ou o cadastro) só sai das 7h às 21h; fora disso espera até as 7h, sem reservar nem marcar nada. A confirmação imediata (até 30 min) sai a qualquer hora.
+    // A espera máxima é de 10 h e a janela da ficha é de 24 h, então o lead não fica sem mensagem por causa dela (conta em solarEsperaNoturna.ts).
+    if (seguraDeMadrugada(Date.parse(String(ficha.created_at)), agora)) {
+      esperandoAManha++;
+      continue;
+    }
+    // A fila que se acumulou na noite sai UMA por rodada e respeita o espaçamento da linha (a resposta imediata ao quiz, até 30 min, não passa por aqui).
+    // Sem isto as fichas seguradas saem juntas às 7h, até 5 por rodada. A espera não marca nada: a próxima rodada (5 min) tenta de novo.
+    if (atravessouANoite(Date.parse(String(ficha.created_at)), agora)) {
+      if (enviadasDaNoite >= 1 || (!opts.dry && !(await respeitaEspacamentoLinha()))) { esperandoAManha++; continue; }
+    }
+
     // Teto anti-ban da linha, compartilhado com a Bia, o followup e o resto.
     // Este agente ficava FORA dele ("é transacional") — mesma decisão que, no
     // agente do eletroposto, bloqueou o 5040 pela 2ª vez em 04/08. Uma pessoa
@@ -598,6 +612,7 @@ export async function runSolarBoasVindasTick(opts: { dry?: boolean } = {}): Prom
         bolhas,
       });
       enviadas++;
+      if (atravessouANoite(Date.parse(String(ficha.created_at)), agora)) enviadasDaNoite++;
       continue;
     }
 
@@ -645,6 +660,7 @@ export async function runSolarBoasVindasTick(opts: { dry?: boolean } = {}): Prom
       continue;
     }
     enviadas++;
+    if (atravessouANoite(Date.parse(String(ficha.created_at)), agora)) enviadasDaNoite++;
     // Só depois do envio: se ele falhasse, a outra ficha do mesmo número não pode
     // ser fechada sem ninguém ter recebido nada.
     telefonesDaRodada.add(chaveTel);
@@ -666,6 +682,9 @@ export async function runSolarBoasVindasTick(opts: { dry?: boolean } = {}): Prom
     // se envelhecerem além da janela antes dela chegar).
     logger.info('solar-boas-vindas',
       `${candidatos - enviadas} cadastro(s) ficaram pra próxima rodada (teto de ${MAX_POR_TICK})`);
+  }
+  if (esperandoAManha > 0 && !opts.dry) {
+    logger.info('solar-boas-vindas', `${esperandoAManha} cadastro(s) esperam as 7h: a Duda não fala de madrugada (mais de 30 min depois da última ação do lead)`);
   }
   if (enviadas > 0 && !opts.dry) {
     logger.info('solar-boas-vindas', `${enviadas} cadastro(s) de solar receberam as boas-vindas`, { erros });
@@ -872,6 +891,8 @@ export async function runSolarQuizLeadsTick(opts: { dry?: boolean } = {}): Promi
     const idade = agora - new Date(String(l.created_time)).getTime();
     if (idade < NAO_MARCOU_ESPERA_MS) continue;
     const h = horaBRT(agora);
+    // 16/12/2026 (a Duda não fala de madrugada): este toque só sai depois de 30 min do fim do quiz, então vale a regra de solarEsperaNoturna.ts (7h às 21h);
+    // a janela daqui, de 8h às 20h, é mais apertada e fica como está. O lead que passa das 20h espera até as 8h (no máximo 12 h, dentro das 24 h da leitura).
     if (h < 8 || h >= 20) continue;
     const tipo = 'nao_marcou';
     const tel = String(l.whatsapp || '').replace(/\D/g, '');

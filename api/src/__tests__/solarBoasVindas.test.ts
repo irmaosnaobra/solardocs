@@ -99,9 +99,11 @@ vi.mock('../utils/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), war
 // Teto anti-ban da linha IO — compartilhado com a Bia e o resto. Foi ele que
 // faltava nos dois agentes de ficha quando o 5040 bloqueou em 04/08.
 let tetoLivre = true;
+let espacoLivre = true;
 const carimbos: string[] = [];
 vi.mock('../services/agents/whatsapp/lineThrottle', () => ({
   dentroDoTetoHorarioLinha: vi.fn(async () => tetoLivre),
+  respeitaEspacamentoLinha: vi.fn(async () => espacoLivre),
 }));
 vi.mock('../utils/supabase', () => ({
   supabase: {
@@ -167,7 +169,7 @@ function ficha(over: Partial<any> = {}) {
 const envOriginal = { ...process.env };
 beforeEach(() => {
   enviadas.length = 0; updates.length = 0; erroDoUpdate = null; rebaixo.ids.length = 0; rebaixo.falhar = false;
-  carimbos.length = 0; tetoLivre = true; estado.clear();
+  carimbos.length = 0; tetoLivre = true; espacoLivre = true; estado.clear();
   fichas = [ficha()];
   consultores = [{ nome: 'Nilce', whatsapp: '5534991516846' }, { nome: 'Diego', whatsapp: '5534991360172' }];
   delete process.env.SOLAR_BOASVINDAS_OFF;   // no ar por padrão desde a aprovação de 04/08
@@ -350,7 +352,7 @@ describe('o backlog não vira rajada', () => {
   // pode acordar o backlog de julho — 87 pessoas que já foram atendidas, já
   // disseram não, ou já esqueceram que preencheram.
   it('o piso de "daqui pra frente" segura o backlog antigo', async () => {
-    vi.setSystemTime(new Date('2026-08-14T02:00:00.000Z'));        // dentro das 24h do piso
+    vi.setSystemTime(new Date('2026-08-13T23:20:00.000Z'));        // dentro das 24h do piso, e dentro das 7h-21h de Brasília (16/12/2026: a Duda não fala de madrugada)
     fichas = [ficha({ id: 1, created_at: '2026-08-13T21:00:00.000Z' })];   // 1h ANTES do piso
     expect((await tick()).enviadas).toBe(0);
     fichas = [ficha({ id: 2, created_at: '2026-08-13T23:00:00.000Z' })];   // 1h depois
@@ -770,5 +772,81 @@ describe('Fase B: a Duda nova e as boas-vindas antigas', () => {
     expect(r.enviadas).toBe(1);
     expect(enviadas.map(e => e.phone)).toEqual([Y]);
     expect(updates).toEqual([{ id: 2, campo: 'boas_vindas_at' }]);
+  });
+});
+
+// 16/12/2026, ordem do dono: a Duda não fala de madrugada. A confirmação imediata sai a qualquer hora; o que sai mais de 30 min
+// depois da última ação do lead só sai das 7h às 21h de Brasília.
+describe('a Duda não fala de madrugada', () => {
+  const horaBrasilia = (hhmm: string) => new Date(`2026-12-16T${hhmm}:00-03:00`);
+  const criadaHa = (min: number, agora: Date) => new Date(agora.getTime() - min * 60_000).toISOString();
+
+  it('confirmação imediata (até 30 min depois do quiz) sai a qualquer hora, inclusive às 2h30', async () => {
+    const agora = horaBrasilia('02:30'); vi.setSystemTime(agora);
+    fichas = [ficha({ cliente_telefone: '5534991119901', created_at: criadaHa(20, agora) })];
+    expect((await tick()).enviadas).toBe(1);
+  });
+
+  it('mais de 30 min depois do quiz, às 23h, 1h e 2h30: espera, sem reservar nem marcar nada', async () => {
+    for (const [i, hora] of ['23:10', '01:00', '02:30', '06:59', '21:00'].entries()) {
+      const agora = horaBrasilia(hora); vi.setSystemTime(agora);
+      fichas = [ficha({ id: 100 + i, cliente_telefone: '5534991119902', created_at: criadaHa(45, agora) })];
+      const r = await tick();
+      expect(r.enviadas, hora).toBe(0);
+      expect(fichas[0].boas_vindas_at, hora).toBeNull();
+    }
+    expect(enviadas).toHaveLength(0);
+    expect(updates).toEqual([]);
+  });
+
+  it('às 7h em ponto ela sai (e às 20h59 também)', async () => {
+    for (const [i, hora] of ['07:00', '20:59'].entries()) {
+      const agora = horaBrasilia(hora); vi.setSystemTime(agora);
+      fichas = [ficha({ id: 200 + i, cliente_telefone: `553499111020${i}`, created_at: criadaHa(45, agora) })];
+      expect((await tick()).enviadas, hora).toBe(1);
+    }
+  });
+
+  it('a ficha que esperou a noite inteira ainda está dentro das 24 h e sai às 7h: o lead não fica sem mensagem', async () => {
+    const quiz = horaBrasilia('21:05');   // fez o quiz às 21h05 (mais de 30 min depois: 21h35 já espera)
+    vi.setSystemTime(new Date(quiz.getTime() + 40 * 60_000));
+    fichas = [ficha({ id: 300, cliente_telefone: '5534991119903', created_at: quiz.toISOString() })];
+    expect((await tick()).enviadas).toBe(0);
+    vi.setSystemTime(new Date('2026-12-17T07:00:00-03:00'));
+    expect((await tick()).enviadas).toBe(1);
+  });
+
+  it('a espera máxima da regra cabe na janela de 24 h das boas-vindas', async () => {
+    const { ESPERA_MAXIMA_MS } = await import('../services/io/solarEsperaNoturna');
+    expect(ESPERA_MAXIMA_MS).toBe(10 * 3_600_000);
+    expect(ESPERA_MAXIMA_MS).toBeLessThan(24 * 3_600_000);
+  });
+
+  it('5 fichas seguradas pela noite, às 7h: só 1 sai na rodada (1 por rodada, sem rajada); a resposta imediata ao quiz não entra nessa conta', async () => {
+    const agora = horaBrasilia('07:00'); vi.setSystemTime(agora);
+    fichas = Array.from({ length: 5 }, (_, i) => ficha({ id: 400 + i, cliente_telefone: `553499111040${i}`, created_at: new Date(agora.getTime() - (9 + i) * 3_600_000).toISOString() }));
+    const r = await tick();
+    expect(r.enviadas).toBe(1);
+    expect(enviadas).toHaveLength(1);
+    // a rodada seguinte (5 min depois, espaçamento livre) manda mais UMA, nunca as quatro juntas
+    vi.setSystemTime(new Date(agora.getTime() + 5 * 60_000));
+    expect((await tick()).enviadas).toBe(1);
+    expect(enviadas).toHaveLength(2);
+  });
+
+  it('fichas seguradas pela noite respeitam o espaçamento da linha: com ele fechado nenhuma sai, e nada é marcado', async () => {
+    const agora = horaBrasilia('07:00'); vi.setSystemTime(agora);
+    fichas = [ficha({ id: 410, cliente_telefone: '5534991119910', created_at: new Date(agora.getTime() - 9 * 3_600_000).toISOString() })];
+    espacoLivre = false;
+    expect((await tick()).enviadas).toBe(0);
+    expect(fichas[0].boas_vindas_at).toBeNull();
+    espacoLivre = true;
+    expect((await tick()).enviadas).toBe(1);
+  });
+
+  it('as respostas imediatas ao quiz (até 30 min) continuam saindo juntas, sem o limite de 1 por rodada', async () => {
+    const agora = horaBrasilia('07:10'); vi.setSystemTime(agora);
+    fichas = Array.from({ length: 3 }, (_, i) => ficha({ id: 420 + i, cliente_telefone: `553499111042${i}`, created_at: new Date(agora.getTime() - 10 * 60_000).toISOString() }));
+    expect((await tick()).enviadas).toBe(3);
   });
 });

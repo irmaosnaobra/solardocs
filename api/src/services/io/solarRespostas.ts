@@ -52,6 +52,10 @@ import { caminhoDaFicha, DONOS_DE_SOLAR } from '../agenda/solarRota';
 export const INSTANCE_ID_IO = (process.env.ZAPI_INSTANCE_ID_IO || '3F26F6ECE67D72BB7FCA6244BF24326C').trim();
 
 export const SOLAR_RESPOSTA_PREFIX = 'solar_resposta:';
+/** O carimbo da cadência dos cards solares parados (solarCadenciaParados.ts). Literal aqui: importar o módulo dela traria o envio para dentro deste arquivo. */
+const CADENCIA_PREFIX = 'solar_cadencia_sent:';
+/** A resposta a um toque da cadência vira recado até este tempo depois do toque, qualquer que seja a idade da ficha (o card parado é velho por definição). */
+const CADENCIA_RECADO_MS = 7 * 24 * 3600_000;
 
 const ESPERA_MS = 30 * 1000;
 /** Teto de leitura: não acorda conversa velha ao subir o módulo pela 1ª vez. */
@@ -161,7 +165,7 @@ export async function encaminharMidias(
 /** O recado que cai no WhatsApp do consultor. O texto do cliente vai INTEIRO —
  *  robô nenhum resume aqui: o consumo é a matéria-prima do estudo. */
 export function montarRecado(
-  ficha: { cliente_nome: string | null; cliente_telefone: string | null; vendedor_nome: string | null; cidade?: string | null; created_by?: string | null; observacao?: string | null },
+  ficha: { cliente_nome: string | null; cliente_telefone: string | null; vendedor_nome: string | null; cidade?: string | null; created_by?: string | null; observacao?: string | null; cadencia_at?: string | null },
   msgs: Msg[],
 ): string {
   const textos = msgs.map(m => m.texto).filter(Boolean);
@@ -207,7 +211,9 @@ export function montarRecado(
     // pro segundo mandaria o consultor procurar uma mensagem que nunca existiu.
     // Lead do quiz solar (08/10/2026): a Duda (solarAgenteQuiz.ts) responde o
     // básico no 5040 e manda recado à parte quando é com o consultor.
-    ficha.created_by === 'lp_solar' && caminhoDaFicha(ficha.observacao)
+    ficha.cadencia_at
+      ? '_Respondeu ao acompanhamento da Duda (cliente parado, sem orçamento). A bola está com você: chama pelo link acima._'
+      : ficha.created_by === 'lp_solar' && caminhoDaFicha(ficha.observacao)
       ? '_Lead do quiz: a Duda responde o básico no 5040 e te chama quando for com você (trocar horário, falar com gente, não quer mais)._'
       : '_Respondeu à mensagem automática da linha. Aqui ninguém responde por robô — a bola está com você._',
   ].join('\n');
@@ -230,12 +236,14 @@ interface Ficha {
   bomdia_at: string | null;
   created_by?: string | null;
   observacao?: string | null;
+  /** [16/12/2026] O toque mais recente da cadência dos cards parados (solar_cadencia_sent:), de até 7 dias atrás. */
+  cadencia_at?: string | null;
 }
 
 /** O toque mais recente que a automação deu nesta ficha. É o piso do que conta
  *  como RESPOSTA: mensagem anterior a ele é conversa velha, não resposta. */
 const tocadaEm = (f: Ficha): string =>
-  [String(f.boas_vindas_at || ''), String(f.bomdia_at || '')].sort().pop() || '';
+  [String(f.boas_vindas_at || ''), String(f.bomdia_at || ''), String(f.cadencia_at || '')].sort().pop() || '';
 
 export type ResultadoSolarRespostas = {
   avisados: number;
@@ -280,6 +288,35 @@ export function destinatarios(fixos: string[] = []): string[] {
   });
 }
 
+/**
+ * As fichas que a cadência dos cards parados tocou nos últimos 7 dias, com `cadencia_at` (o toque mais recente de cada uma). Erro de leitura
+ * devolve `falhou` e nenhuma ficha: o resto do tick segue como sempre, e o recado espera o próximo tick (o corte da conversa não anda).
+ */
+export async function fichasDaCadencia(agora: number): Promise<{ fichas: Ficha[]; falhou: boolean }> {
+  const { data, error } = await supabase.from('system_state').select('key, value, updated_at')
+    .like('key', `${CADENCIA_PREFIX}%`)
+    .gte('updated_at', new Date(agora - CADENCIA_RECADO_MS).toISOString())
+    .limit(1000);
+  if (error) return { fichas: [], falhou: true };
+  const toque = new Map<number, string>();
+  for (const l of (data ?? []) as Array<{ key: string; value?: { card?: number; em?: string } | null; updated_at?: string }>) {
+    if (!String(l.key).startsWith(CADENCIA_PREFIX)) continue;
+    // A chave é por telefone (`solar_cadencia_sent:<DDD+8>:<n>`); o card que recebeu o toque vem no valor.
+    const id = Number(l.value?.card);
+    const em = String(l.value?.em ?? l.updated_at ?? '');
+    if (!Number.isInteger(id) || !em || Date.parse(em) < agora - CADENCIA_RECADO_MS) continue;
+    if (em > (toque.get(id) ?? '')) toque.set(id, em);
+  }
+  if (!toque.size) return { fichas: [], falhou: false };
+  const { data: cards, error: eCards } = await supabaseGerador.from('agendamentos')
+    .select('id, cliente_nome, cliente_telefone, vendedor_nome, cidade, status, boas_vindas_at, bomdia_at, created_by, observacao')
+    .in('id', [...toque.keys()])
+    .not('status', 'in', `(${STATUS_ENCERRADOS.join(',')})`)
+    .limit(1000);
+  if (eCards) return { fichas: [], falhou: true };
+  return { fichas: ((cards ?? []) as Ficha[]).map(f => ({ ...f, cadencia_at: toque.get(f.id) ?? null })), falhou: false };
+}
+
 export async function runSolarRespostasTick(opts: { dry?: boolean } = {}): Promise<ResultadoSolarRespostas> {
   if (!opts.dry && (boasVindasDesligado() || desligado())) return zero('desligado');
 
@@ -308,7 +345,10 @@ export async function runSolarRespostasTick(opts: { dry?: boolean } = {}): Promi
   ]);
   const eFichas = rBoasVindas.error || rBomDia.error;
   if (eFichas) { logger.error('solar-respostas', 'ler fichas falhou', eFichas); return { ...zero('erro_fichas'), erros: 1 }; }
-  const fichas = [...(rBoasVindas.data ?? []), ...(rBomDia.data ?? [])];
+  // c) a cadência dos cards parados (16/12/2026): o card é velho por definição, então o corte de FICHA_MAX_MS não vale; vale o toque dela ter menos de 7 dias.
+  const { fichas: daCadencia, falhou: cadenciaFalhou } = await fichasDaCadencia(agora);
+  if (cadenciaFalhou) logger.warn('solar-respostas', 'ler os toques da cadência falhou — as respostas a eles esperam o próximo tick');
+  const fichas = [...(rBoasVindas.data ?? []), ...(rBomDia.data ?? []), ...daCadencia];
   if (!fichas.length) return zero('ninguem_tocado');
 
   // Filtro refeito em JS: se o `.not()` da consulta mudar, ficha sem toque cairia
@@ -319,7 +359,14 @@ export async function runSolarRespostasTick(opts: { dry?: boolean } = {}): Promi
   for (const f of fichas as Ficha[]) {
     if (!tocadaEm(f)) continue;
     const k = telKey(f.cliente_telefone);
-    if (k) porChave.set(k, f);
+    if (!k) continue;
+    const antes = porChave.get(k);
+    // A ficha da cadência só toma o lugar de outra do mesmo telefone se o toque dela for mais novo que o toque da outra; a mesma ficha só ganha o `cadencia_at`.
+    if (f.cadencia_at && antes) {
+      if (antes.id === f.id) { porChave.set(k, { ...antes, cadencia_at: f.cadencia_at }); continue; }
+      if (f.cadencia_at <= tocadaEm({ ...antes, cadencia_at: null })) continue;
+    }
+    porChave.set(k, f);
   }
   if (porChave.size === 0) return zero('ninguem_tocado');
 
