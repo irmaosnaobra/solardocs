@@ -14,12 +14,13 @@
   var L = { dados: null, aba: 'ativas', filtro: 'todas', busca: '', consultor: '', painel: false, carregando: false, erro: '' };
   var O = {
     chave: null, obra: null, erro: '', aba: 'resumo', msg: '', faltam: null, ocupado: false, seq: 0,
-    envio: {}, erroSlot: {},                       // envio por item (slot) e o erro do último envio dele
+    envio: {}, erroSlot: {},                       // envio por item (slot) e o erro do último envio dele, do cliente aberto
+    envios: {}, errosSlot: {},                     // os mesmos mapas, por cliente: sair e voltar ao mesmo cliente não libera um envio em curso
     vdcNo: null, vdcAlvo: null, vdcCard: '',       // o quadro dos documentos, montado e escondido (o anexador e os anexos por linha usam ele)
     anxNo: null, anxCard: '',                      // o bloco "Anexar arquivos" da solar, montado uma vez por cliente
-    reler: 0, esperaDocs: 0
+    reler: 0, esperaDocs: 0,
+    visita: 0                                      // sobe a cada troca de cliente (ou volta à lista): resposta de visita velha é descartada
   };
-  var SEQ_LISTA = 0;
   var TOTAL_VISTO = 0;   // o total de etapas da última obra aberta: a lista usa enquanto a API dela não manda o total
 
   // ── Rede ───────────────────────────────────────────────────────────────────
@@ -27,19 +28,39 @@
     if (typeof vdcFetch !== 'function') return Promise.resolve({ status: 0, json: null });
     return vdcFetch(rota, metodo, corpo, ms).then(function (r) { return { status: r.status, json: r.json || {} }; });
   }
+  var SO_ADM_FRASE = 'Esta etapa é fechada pelo administrador.';
   var RECUSAS = {
     portao_incompleto: 'Ainda faltam itens deste passo.', nao_e_a_atual: 'Este já não é o passo da vez. Atualizei a tela.', ja_concluida: 'Todas as etapas já foram concluídas.',
     etapa_concluida: 'Este passo já foi concluído.', cancelada: 'A venda está cancelada.', sem_etapa: 'Não há passo aberto.', nao_esta_cancelada: 'A venda não está cancelada.',
     ja_cancelada: 'A venda já está cancelada.', data_fora_da_etapa: 'Esta data não é deste passo.', nao_existe: 'Cliente não encontrado.'
   };
+  /** O texto de um erro: o que aconteceu e o que fazer. Erro do servidor (5xx) e falta de conexão usam o padrão da ação, nunca o texto técnico. */
   function msgDe(r, padrao) {
-    if (r.status === 401) return 'Sua sessão terminou. Entre de novo no Gerador.';
-    if (r.status === 0) return 'Sem conexão. Tente de novo.';
+    if (r.status === 401) return 'Sua sessão venceu. Entre de novo.';
+    if (r.status === 0 || r.status >= 500) return padrao || 'Não consegui agora. Confira a conexão e tente de novo.';
+    // Etapa que só o ADM fecha (a 7, a conta): a mesma frase que a tela mostra no lugar do Concluir.
+    if (r.json && r.json.recusa === 'so_adm') return SO_ADM_FRASE;
     if (r.json && typeof r.json.error === 'string' && r.json.error) return r.json.error;
     if (r.json && r.json.recusa && RECUSAS[r.json.recusa]) return RECUSAS[r.json.recusa];
     return padrao;
   }
   function deuCerto(r) { return r.status === 200 && r.json && r.json.ok !== false; }
+  // ── Um cliente por vez ─────────────────────────────────────────────────────
+  // Toda ação e todo carregamento capturam o cliente no início (contexto) e usam a chave CAPTURADA na URL. A resposta que chega
+  // depois de a pessoa abrir outro cliente (ou voltar à lista) é descartada em silêncio: a Promise de apiDe nunca resolve.
+  function contexto() { return { chave: O.chave, visita: O.visita }; }
+  function aindaVale(ctx) { return !!ctx && O.chave === ctx.chave && O.visita === ctx.visita; }
+  function apiDe(ctx, rota, metodo, corpo, ms) {
+    return api(rota, metodo, corpo, ms).then(function (r) {
+      if (aindaVale(ctx)) return r;
+      // Escrita que terminou depois de a pessoa sair: se ela já voltou a este mesmo cliente, a tela relê o que o servidor gravou.
+      if (metodo && metodo !== 'GET' && ctx && O.chave === ctx.chave) agendarReler();
+      return new Promise(function () { /* descartada */ });
+    });
+  }
+  function rotaObra(ctx, resto) { return '/gerador/jornada-ep/obra/' + encodeURIComponent(ctx.chave) + (resto || ''); }
+  /** Troca de cliente: nada do anterior continua (diálogo, envios, ocupado, releitura agendada). */
+  function novaVisita() { fecharDlg(true); O.visita++; O.ocupado = false; O.gerando = false; O.marcando = null; O.envio = {}; O.erroSlot = {}; O.faltam = null; O.msg = ''; O.avisoPe = ''; O.avisoItem = null; }
   function toast(t) { if (typeof showToast === 'function') { try { showToast(t); } catch (e) { /* sem toast */ } } }
   function eAdm() { return typeof admOk === 'function' && admOk(); }
 
@@ -119,7 +140,7 @@
     '--n-tx': 'CanvasText', '--n-tx2': 'GrayText', '--n-tx3': 'GrayText', '--n-sf': 'Canvas', '--n-sf2': 'Canvas', '--n-sf3': 'Canvas', '--n-bd': 'GrayText', '--n-bd2': 'GrayText', '--n-bg': 'Canvas',
     '--n-inv': 'Canvas', '--io-borda-campo': 'GrayText', '--io-titulo': 'CanvasText', '--io-azul': 'Highlight', '--io-azul-tx': 'LinkText', '--io-azul-sf': 'Canvas',
     '--io-marcado': 'Highlight', '--io-amarelo': 'Mark', '--io-amarelo-forte': 'Mark', '--io-amarelo-sf': 'Mark', '--io-tinta': 'MarkText', '--io-ok': 'green', '--io-ok-tx': 'green', '--io-ok-sf': 'Canvas',
-    '--io-ok-fg': 'green', '--io-ok-bd': 'green', '--io-er': 'firebrick', '--io-er-tx': 'firebrick', '--io-er-sf': 'Canvas', '--io-er-bd': 'firebrick', '--io-ambar-tx': 'saddlebrown',
+    '--io-ok-fg': 'green', '--io-ok-bd': 'green', '--io-er': 'firebrick', '--io-er-h': 'darkred', '--io-er-fg': 'firebrick', '--io-er-tx': 'firebrick', '--io-er-sf': 'Canvas', '--io-er-bd': 'firebrick', '--io-ambar-tx': 'saddlebrown',
     '--io-ambar-bd': 'saddlebrown', '--io-av-sf': 'Canvas', '--io-av-tx': 'saddlebrown', '--io-fonte': 'inherit', '--sombra': 'none', '--ioc-sel': 'none'
   };
   function comReserva(css) { return css.replace(/var\((--[a-z0-9-]+)\)/g, function (m, k) { return RESERVA[k] ? 'var(' + k + ',' + RESERVA[k] + ')' : m; }); }
@@ -146,11 +167,13 @@
       '.jep-sel{width:auto;min-width:150px;-webkit-appearance:none;appearance:none;cursor:pointer;background-image:var(--ioc-sel);background-repeat:no-repeat;background-position:right 12px center;background-size:16px;padding-right:36px}',
       '.jep-ta{min-height:76px;resize:vertical;line-height:1.5}',
       // Caixa de marcar: a área de toque é de 44 px (o !important vence a regra do io2 que a fixa em 24 px com ids).
-      '.jep input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;flex:0 0 44px;width:44px!important;height:44px!important;margin:0 -10px;border:0;background:transparent;cursor:pointer}',
-      '.jep input[type=checkbox]::before{content:"";position:absolute;left:10px;top:10px;width:24px;height:24px;border:2px solid var(--n-tx2);border-radius:6px;background:var(--n-sf)}',
+      '.jep input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;flex:0 0 44px;width:44px!important;height:44px!important;margin:0 -10px;border:0!important;background:transparent!important;box-shadow:none!important;outline:0;cursor:pointer}',
+      // O mesmo círculo de 24 px do tique dos outros itens do passo (.jep-ck): a caixa de marcar não destoa da lista.
+      '.jep input[type=checkbox]::before{content:"";position:absolute;left:10px;top:10px;width:24px;height:24px;border:2px solid var(--n-tx3);border-radius:50%;background:var(--n-sf)}',
+      '.jep input[type=checkbox]:hover:not(:disabled)::before{border-color:var(--io-ok)}',
       '.jep input[type=checkbox]:checked::before{background:var(--io-ok);border-color:var(--io-ok)}',
-      '.jep input[type=checkbox]:checked::after{content:"";position:absolute;left:19px;top:14px;width:6px;height:12px;border:solid var(--n-inv);border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}',
-      '.jep input[type=checkbox]:disabled{cursor:not-allowed;opacity:.6}',
+      '.jep input[type=checkbox]:checked::after{content:"";position:absolute;left:19px;top:15px;width:5px;height:10px;border:solid var(--n-inv);border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}',
+      '.jep input[type=checkbox]:disabled{cursor:not-allowed;opacity:.6;background:transparent!important}',
       '.jep input[type=checkbox]:focus-visible::before{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
       '.jep-dlg input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:0 0 24px;width:24px;height:24px;margin:0;border:1.5px solid var(--io-borda-campo);border-radius:6px;background:var(--n-sf);display:inline-grid;place-content:center;cursor:pointer}',
       '.jep-dlg input[type=checkbox]:checked{background:var(--io-azul);border-color:var(--io-azul)}',
@@ -160,13 +183,21 @@
       '.jep-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--n-bd2);background:var(--n-sf);color:var(--n-tx);border-radius:10px;padding:8px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;min-height:40px;text-decoration:none;white-space:nowrap}',
       '.jep-btn:hover:not(:disabled){background:var(--n-sf3)}',
       '.jep-btn:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
-      '.jep-btn:disabled{cursor:not-allowed;background:var(--n-sf3);border-color:var(--n-bd);color:var(--n-tx3)}',
+      // Desligado: fundo claro, borda tracejada e texto --n-tx2 (7,9:1). O cinza sobre cinza de antes ficava ilegível.
+      '.jep-btn:disabled,.jep-btn-pri:disabled{cursor:not-allowed;background:var(--n-sf);border:1px dashed var(--n-bd2);color:var(--n-tx2)}',
       '.jep-btn-pri{background:var(--io-amarelo);border-color:var(--io-amarelo);color:var(--io-tinta)}',
       '.jep-btn-pri:hover:not(:disabled){background:var(--io-amarelo-forte);border-color:var(--io-amarelo-forte);color:var(--io-tinta)}',
       '.jep-btn-grande{min-height:48px;padding:10px 20px;border-radius:12px;font-size:15px}',
       '.jep-btn-link,.jep-btn-disc{min-height:32px;padding:4px 12px;border-radius:8px;font-size:13px;font-weight:600;background:transparent;border-color:var(--n-bd);color:var(--n-tx2)}',
       '.jep-btn-link:hover:not(:disabled),.jep-btn-disc:hover:not(:disabled){background:var(--n-sf3);color:var(--n-tx)}',
       '.jep-btn-er{color:var(--io-er-tx);border-color:var(--io-er-bd)}',
+      '.jep-btn-perigo{background:var(--io-er);border-color:var(--io-er);color:var(--n-inv)}.jep-btn-perigo:hover:not(:disabled){background:var(--io-er-h);border-color:var(--io-er-h);color:var(--n-inv)}.jep-btn-perigo:focus-visible{outline:2px solid var(--io-er);outline-offset:2px}',
+      '.jep-res-pe{display:flex;justify-content:flex-end;margin:16px 0 0;padding:12px 0 0;border-top:1px solid var(--n-bd)}',
+      // O aviso de erro de uma ação: perto de onde a pessoa clicou (pé do passo, item, cabeçalho), com foco para o leitor de tela.
+      '.jep-aviso-acao{margin:0 0 10px;padding:8px 12px;border:1px solid var(--io-er-bd);border-radius:8px;background:var(--io-er-sf);color:var(--io-er-fg,var(--io-er-tx));font-size:14px;font-weight:600;line-height:1.45}',
+      '.jep-aviso-acao:focus{outline:2px solid var(--io-er);outline-offset:2px}',
+      // Dentro do item o aviso recua 26 px e cabe na linha: a base desconta o recuo, senão ele passa da borda da lista.
+      '.jep-item .jep-aviso-acao{flex:0 0 calc(100% - 26px);max-width:calc(100% - 26px);min-width:0;margin:6px 0 4px 26px;overflow-wrap:anywhere}',
       '.jep-cartao{min-width:0;background:var(--n-sf);border:1px solid var(--n-bd);border-radius:12px;box-shadow:var(--sombra)}',
       '.jep-nota{color:var(--n-tx2);font-size:13px;margin:8px 0}',
       '.jep-erro{color:var(--io-er-tx);font-weight:600;margin:6px 0}',
@@ -204,7 +235,7 @@
       '.jep-fil{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}',
       '.jep-fil-painel{display:contents}.jep-filtros-bt,.jep-ativos{display:none}',
       '.jep-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--n-bd2);border-radius:12px;background:var(--n-sf)}',
-      '.jep-segb{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--n-tx2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}',
+      '.jep-segb{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--n-tx2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}',
       '.jep-segb:hover:not(.on){background:var(--n-sf3);color:var(--n-tx)}',
       '.jep-segb.on{background:var(--io-marcado);color:var(--n-inv)}',
       '.jep-segb.on .jep-ct{background:var(--n-sf);color:var(--io-titulo)}',
@@ -292,7 +323,11 @@
       'html:not(.io2) .jep-abas-p{background:var(--n-sf,Canvas);box-shadow:none}',
       '.jep-abas-tr{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:4px 8px 4px 4px;border:1px solid var(--n-bd);border-radius:14px;background:var(--n-sf);box-shadow:var(--sombra)}',
       '.jep-abas-tr::-webkit-scrollbar{display:none}',
-      '.jep-abas-tr.rola{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}',
+      // Quando os passos não cabem: uma seta em cada ponta que ainda tem passo escondido (indício de que rola) e a aba ativa no meio do trilho.
+      '.jep-abas-sb{position:absolute;top:7px;bottom:7px;z-index:1;width:48px;display:flex;align-items:center;border:0;padding:0;color:var(--n-tx2);cursor:pointer;-webkit-tap-highlight-color:transparent}',
+      '.jep-abas-sb.dir{right:1px;justify-content:flex-end;padding-right:6px;border-radius:0 13px 13px 0;background:linear-gradient(90deg,transparent,var(--n-sf) 20px)}',
+      '.jep-abas-sb.esq{left:1px;justify-content:flex-start;padding-left:6px;border-radius:13px 0 0 13px;background:linear-gradient(270deg,transparent,var(--n-sf) 20px)}',
+      '.jep-abas-sb svg{width:18px;height:18px}.jep-abas-sb:hover{color:var(--n-tx)}',
       '.jep-ab{flex:0 0 auto;position:relative;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 10px 6px 6px;border:0;border-radius:10px;background:transparent;color:var(--n-tx2);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}',
       '.jep-ab.res{padding:6px 12px}',
       '.jep-ab:hover:not(.sel){background:var(--n-sf2);color:var(--n-tx)}',
@@ -332,6 +367,12 @@
       '.jep-item-c{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:0 0 auto;max-width:100%}',
       '.jep-item-c.larga{flex:1 0 100%;padding:0 0 8px 36px}.jep-item-c.larga .jep-in{width:100%;max-width:360px}',
       '.jep-item-msg{flex:1 0 100%;margin:0 0 6px;font-size:13px}',
+      // A alternativa do anexo, dentro da linha dele ("ou: [ ] ..."), alinhada com o texto do item.
+      '.jep-alt{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding:0 0 4px 36px}',
+      '.jep-alt-ou{font-size:13px;font-weight:600;color:var(--n-tx2)}',
+      '.jep-alt .jep-item-t{flex:1 1 180px;padding:4px 0}.jep-alt .jep-item-n{font-weight:500;color:var(--n-tx)}',
+      '.jep-alt .jep-item-c.larga{padding-left:58px}',
+      '.jep-item-dados .jep-item-est+.jep-item-est{margin-top:2px}',
       '.jep-arq{display:inline-flex}',
       // O pé do passo: o que falta e o concluir
       '.jep-pe{margin-top:24px}',
@@ -339,7 +380,11 @@
       '.jep-portao-barra.so-bt{justify-content:flex-end;padding:0;background:transparent}',
       '.jep-portao-frase{flex:1 1 260px;margin:0;font-size:14px;color:var(--n-tx)}',
       '.jep-pe-falta{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:8px 0 0;padding:0}',
-      '.jep-pe-falta li{padding:3px 10px;border-radius:8px;background:var(--n-sf);color:var(--io-er-tx);box-shadow:inset 0 0 0 1.5px var(--io-er);font-size:13px;font-weight:600;line-height:1.4}',
+      '.jep-pe-falta li{display:flex}',
+      '.jep-pe-at{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 10px 4px 12px;border:1px solid var(--n-bd2);border-radius:8px;background:var(--n-sf);color:var(--n-tx);font:inherit;font-size:13px;font-weight:600;line-height:1.3;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--n-bd2);text-underline-offset:3px}',
+      '.jep-pe-at:hover{background:var(--n-sf2);text-decoration-color:currentColor}.jep-pe-at:focus-visible{outline:2px solid var(--io-azul-tx);outline-offset:2px}',
+      '.jep-pe-seta{color:var(--n-tx2);font-size:16px;line-height:1}',
+      '.jep-item.alvo{box-shadow:inset 0 0 0 2px var(--io-azul-tx)}',
       '.jep-pe .jep-nota{margin:8px 0 0}',
       // O Resumo
       '.jep-res-g{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px 32px}',
@@ -384,8 +429,8 @@
       '.jep-res-g{grid-template-columns:minmax(0,1fr)}',
       '.jep-rc-rot{flex-basis:84px}',
       '.jep-cab-ac>.jep-btn{flex:1 1 auto}',
-      '.jep-btn-link,.jep-btn-disc,.jep-btn{min-height:44px}',
-      '.jep-item{padding:6px 6px 6px 12px}.jep-item.marca{padding-left:12px}.jep-item-t{flex-basis:150px}.jep-item-c{margin-left:auto}.jep-item-c.larga{margin-left:0;padding-left:0}',
+      '.jep-btn-link,.jep-btn-disc,.jep-btn,.jep-pe-at{min-height:44px}',
+      '.jep-item{padding:6px 6px 6px 12px}.jep-item.marca{padding-left:12px}.jep-item-t{flex-basis:150px}.jep-item-c{flex:1 0 100%;padding:0 0 8px 36px}.jep-item-c.larga{padding-left:36px}',
       '.jep-portao-barra>.jep-btn{flex:1 1 100%}',
       '.jep-din-faixa{grid-template-columns:minmax(0,1fr);gap:6px}.jep-din-c{flex-direction:row-reverse;justify-content:space-between;align-items:baseline;text-align:left;padding:8px 12px}.jep-din-c b{font-size:16px}',
       '.jep-l-ac{flex:1 0 100%;justify-content:flex-start}',
@@ -398,10 +443,18 @@
       '.jep-dlg h4{margin:6px 0 0;color:var(--io-titulo);font-size:14px;font-weight:700}',
       '.jep-dlg *{box-sizing:border-box}',
       '.jep-dlg .jep-erro:empty{display:none}',
+      // Erro do formulário no pé fixo, acima dos botões; o campo errado ganha borda vermelha.
+      '.jep-dlg-erro{flex:1 0 100%;margin:0;padding:8px 12px;border:1px solid var(--io-er-bd);border-radius:8px;background:var(--io-er-sf);color:var(--io-er-fg,var(--io-er-tx));text-align:left}',
+      '.jep-dlg-erro:focus{outline:2px solid var(--io-er);outline-offset:2px}',
+      '.jep-dlg [aria-invalid=true]{border-color:var(--io-er);box-shadow:0 0 0 1px var(--io-er)}',
       '.jep-dlg>div{scroll-padding-bottom:84px}',
       '.jep-dlg h3.jep-bloco{margin:10px 0 0;padding-top:12px;border-top:1px solid var(--n-bd);font-size:16px}.jep-dlg h3.jep-bloco.um{margin-top:4px;padding-top:0;border-top:0}',
       '.jep-dlg>div>.jep-btn{align-self:flex-start}',
       '.jep-dlg-bt{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:-18px;background:var(--n-sf);padding:10px 0 0}',
+      // A pergunta de sair sem salvar fica no lugar dos botões, presa ao pé do diálogo.
+      '.jep-dlg-sair{position:sticky;bottom:-18px;background:var(--n-sf);padding:10px 0 0;display:flex;flex-direction:column;gap:8px}',
+      '.jep-dlg-sair p{margin:0;padding:8px 12px;border:1px solid var(--io-ambar-bd);border-radius:8px;background:var(--io-av-sf);color:var(--io-ambar-tx);font-weight:600}',
+      '.jep-dlg-sair .jep-dlg-bt{position:static;padding:0}',
       '.jep-dlg .jep-btn{min-height:44px}',
       '.jep-dlg label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:500;color:var(--n-tx2)}',
       '.jep-dlg label.ck{flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--n-tx);font-size:14px;cursor:pointer}',
@@ -430,36 +483,112 @@
   }
 
   // ── Diálogos ───────────────────────────────────────────────────────────────
-  function fecharDlg() {
-    var d = document.querySelector('.jep-dlg'); if (!d) return;
-    d.remove(); document.removeEventListener('keydown', escDlg);
+  var DLG = { origem: null };
+  var RASCUNHO = {};   // chave do cliente → o que estava digitado nos dados da venda quando o diálogo fechou por fora (troca de cliente, solar)
+  function focaveis(raiz) {
+    return Array.prototype.filter.call(raiz.querySelectorAll('button,[href],input,select,textarea,summary,[tabindex]'), function (x) {
+      return !x.disabled && x.tabIndex !== -1 && x.type !== 'hidden' && x.getClientRects().length > 0;
+    });
   }
-  function escDlg(e) { if (e.key === 'Escape') fecharDlg(); }
+  /** Fecha o diálogo e devolve o foco a quem abriu (se o redesenho trocou o botão, ao painel). `semDevolver`: troca de cliente. */
+  function fecharDlg(semDevolver) {
+    var d = document.querySelector('.jep-dlg'); if (!d) return;
+    // Fechou por fora (outro cliente, a solar chamou sair) com alteração não salva: guarda o rascunho para reabrir.
+    if (semDevolver && DLG.inicial !== null && DLG.corpo && DLG.chave && valoresDlg(DLG.corpo) !== DLG.inicial) {
+      RASCUNHO[DLG.chave] = { campos: lerCampos(DLG.corpo), extra: DLG.extraLer ? DLG.extraLer() : null };
+      toast('Guardei o que você digitou nos dados da venda. Abra Editar dados da venda de novo para continuar.');
+    }
+    d.remove(); document.removeEventListener('keydown', teclaDlg, true);
+    var o = DLG.origem; DLG.origem = null; DLG.corpo = null; DLG.botoes = null; DLG.inicial = null; DLG.antesAviso = null; DLG.chave = null; DLG.extraLer = null;
+    if (semDevolver) return;
+    var alvo = o && o.isConnected ? o : document.getElementById('jep-aba-corpo');
+    if (alvo) { try { alvo.focus({ preventScroll: true }); } catch (e) { /* sem foco */ } }
+  }
+  /** Com o diálogo aberto: Esc fecha, Tab e Shift+Tab giram só dentro dele. */
+  function teclaDlg(e) {
+    var d = document.querySelector('.jep-dlg'); if (!d) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pedirFechar(); return; }
+    if (e.key !== 'Tab') return;
+    var f = focaveis(d); if (!f.length) { e.preventDefault(); return; }
+    var pri = f[0], ult = f[f.length - 1], at = document.activeElement;
+    if (e.shiftKey && (at === pri || !d.contains(at))) { e.preventDefault(); ult.focus(); }
+    else if (!e.shiftKey && (at === ult || !d.contains(at))) { e.preventDefault(); pri.focus(); }
+  }
   /** Diálogo com título, corpo e Cancelar/OK. `montar(c)` devolve { foco }. `ok(botaoOk, c)` roda no OK; sem `rotuloOk`, só o botão Fechar. */
   function dialogo(titulo, montar, rotuloOk, ok, grande) {
-    fecharDlg();
-    var d = el('div', 'jep-dlg' + (grande ? ' grande' : '')); d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', titulo);
-    var c = el('div'); c.appendChild(el('h3', '', titulo));
+    var origem = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    fecharDlg(true);
+    DLG.origem = origem;
+    var d = el('div', 'jep-dlg' + (grande ? ' grande' : '')); d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'jep-dlg-t');
+    var c = el('div'); var h = el('h3', '', titulo); h.id = 'jep-dlg-t'; c.appendChild(h);
     var ret = montar(c) || {};
     var bt = el('div', 'jep-dlg-bt');
     if (rotuloOk) {
-      var salvar = btn(rotuloOk, ret.neutro ? 'jep-btn-er' : 'jep-btn-pri', function () { if (!salvar.disabled) ok(salvar, c); });
-      ret.salvar = salvar; add(bt, btn('Cancelar', '', fecharDlg), salvar);
-    } else add(bt, btn('Fechar', '', fecharDlg));
+      var salvar = btn(rotuloOk, ret.perigo ? 'jep-btn-perigo' : ret.neutro ? 'jep-btn-er' : 'jep-btn-pri', function () { if (!salvar.disabled) ok(salvar, c); });
+      ret.salvar = salvar; add(bt, btn(ret.voltar || 'Cancelar', '', function () { pedirFechar(); }), salvar);
+    } else add(bt, btn('Fechar', '', function () { pedirFechar(); }));
     c.appendChild(bt); d.appendChild(c);
-    d.addEventListener('mousedown', function (e) { if (e.target === d) fecharDlg(); });
-    document.addEventListener('keydown', escDlg);
+    d.addEventListener('mousedown', function (e) { if (e.target === d) pedirFechar(); });
+    document.addEventListener('keydown', teclaDlg, true);
     document.body.appendChild(d);
-    if (ret.foco) ret.foco.focus();
+    DLG.inicial = ret.guardar ? valoresDlg(c) : null; DLG.corpo = c; DLG.botoes = bt; DLG.chave = O.chave; DLG.extraLer = ret.extraLer || null;
+    var pri = ret.foco || focaveis(c)[0]; if (pri) pri.focus();
     return ret;
   }
-  function dialogoMotivo(titulo, rotuloOk, enviar) {
+  /** O que está digitado no diálogo (campos e caixas), para saber se fechar perde alguma coisa. */
+  function valoresDlg(c) {
+    return Array.prototype.map.call(c.querySelectorAll('input,select,textarea'), function (x) {
+      return (x.name || x.getAttribute('aria-label') || '') + '=' + (x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.value);
+    }).join('\n');
+  }
+  function chaveCampo(x) { return x.name || x.getAttribute('aria-label') || ''; }
+  /** Os campos do diálogo como lista [chave, valor]; as caixas primeiro, porque ligam e desligam campos. */
+  function lerCampos(c) {
+    var cs = Array.prototype.slice.call(c.querySelectorAll('input,select,textarea')).filter(function (x) { return chaveCampo(x); });
+    var cx = cs.filter(function (x) { return x.type === 'checkbox'; }); var ou = cs.filter(function (x) { return x.type !== 'checkbox'; });
+    return cx.map(function (x) { return [chaveCampo(x), x.checked, 1]; }).concat(ou.map(function (x) { return [chaveCampo(x), x.value, 0]; }));
+  }
+  /** Devolve o rascunho aos campos com o mesmo nome (avisando os ouvintes, para os totais e as caixas se recalcularem). */
+  function porCampos(c, lista) {
+    var n = 0;
+    lista.forEach(function (r) {
+      var x = Array.prototype.filter.call(c.querySelectorAll('input,select,textarea'), function (y) { return chaveCampo(y) === r[0]; })[0];
+      if (!x) return;
+      if (r[2]) { if (x.checked === r[1]) return; x.checked = r[1]; } else { if (x.value === r[1]) return; x.value = r[1]; }
+      x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); n++;
+    });
+    return n;
+  }
+  /** Esc, clique fora, Cancelar e Fechar: sem alteração fecha direto; no diálogo que pede `guardar` (os dados da venda), com alteração não salva, pergunta antes de descartar. */
+  function pedirFechar() {
+    var d = document.querySelector('.jep-dlg'); if (!d) return;
+    var c = DLG.corpo; var aviso = d.querySelector('.jep-dlg-sair');
+    if (aviso) { fecharAviso(); return; }   // segundo Esc com a pergunta aberta: volta a editar
+    if (!c || DLG.inicial === null || valoresDlg(c) === DLG.inicial) { fecharDlg(); return; }
+    aviso = el('div', 'jep-dlg-sair'); aviso.setAttribute('role', 'alertdialog'); aviso.setAttribute('aria-labelledby', 'jep-dlg-sair-t');
+    var t = el('p', '', 'Você mudou dados que ainda não foram salvos. Sair sem salvar?'); t.id = 'jep-dlg-sair-t';
+    var vt = btn('Continuar editando', 'jep-btn-pri', fecharAviso);
+    var sa = btn('Sair sem salvar', 'jep-btn-er', function () { if (DLG.chave) delete RASCUNHO[DLG.chave]; fecharDlg(); });
+    add(aviso, t, add(el('div', 'jep-dlg-bt'), vt, sa));
+    if (DLG.botoes) { DLG.botoes.hidden = true; DLG.botoes.parentNode.insertBefore(aviso, DLG.botoes); } else c.appendChild(aviso);
+    DLG.antesAviso = document.activeElement;
+    vt.focus();
+  }
+  function fecharAviso() {
+    var a = document.querySelector('.jep-dlg .jep-dlg-sair'); if (!a) return;
+    a.remove(); if (DLG.botoes) DLG.botoes.hidden = false;
+    var v = DLG.antesAviso; DLG.antesAviso = null;
+    var alvo = v && v.isConnected && !v.disabled ? v : DLG.corpo && focaveis(DLG.corpo)[0];
+    if (alvo) { try { alvo.focus(); } catch (e) { /* sem foco */ } }
+  }
+  function dialogoMotivo(titulo, rotuloOk, enviar, nota, perigo) {
     dialogo(titulo, function (c) {
+      if (nota) c.appendChild(el('p', 'jep-nota', nota));
       var lb = el('label', '', 'Motivo'); var ta = el('textarea', 'jep-ta'); ta.maxLength = 300; ta.name = 'motivo'; ta.placeholder = 'Pelo menos 3 letras…';
       lb.appendChild(ta);
       var info = el('p', 'jep-erro'); info.setAttribute('role', 'status');
       add(c, lb, info);
-      return { foco: ta };
+      return { foco: ta, voltar: 'Voltar', perigo: !!perigo };
     }, rotuloOk, function (b, c) {
       var ta = c.querySelector('textarea'); var info = c.querySelector('.jep-erro');
       if (ta.value.trim().length < 3) { info.textContent = 'Diga o motivo, com pelo menos 3 letras.'; return; }
@@ -469,6 +598,10 @@
   }
 
   // ── A lista ────────────────────────────────────────────────────────────────
+  function rotuloSituacao(l) {
+    var s = l.situacao;
+    return s === 'cancelada' ? 'Venda cancelada' : s === 'pos_venda' ? 'Pós-venda' : s === 'atrasada' ? 'Atrasada' : s === 'esperando' ? 'Em espera' : 'Em dia';
+  }
   function grupoDe(l) { return l.situacao === 'cancelada' ? 'canceladas' : l.situacao === 'pos_venda' ? 'posvenda' : 'ativas'; }
   function ehAtrasada(l) { return grupoDe(l) === 'ativas' && l.situacao === 'atrasada'; }
 
@@ -492,15 +625,14 @@
   function abrirLista() {
     injetarCss();
     soltarAnexos();
-    O.chave = null; O.obra = null;
+    O.chave = null; O.obra = null; novaVisita();
     var c = corpo(); if (!c) return;
-    var seq = ++SEQ_LISTA;
+    var ctx = contexto();   // cada abertura da lista é uma visita: só a última resposta desenha
     L.carregando = true; L.erro = '';
     if (!L.dados) c.replaceChildren(esqueleto());
-    api('/gerador/jornada-ep/lista', 'GET').then(function (r) {
-      if (seq !== SEQ_LISTA || O.chave) return;
+    apiDe(ctx, '/gerador/jornada-ep/lista', 'GET').then(function (r) {
       L.carregando = false;
-      if (deuCerto(r) && Array.isArray(r.json.linhas)) { L.dados = r.json; L.erro = ''; } else L.erro = msgDe(r, 'Não consegui abrir a lista agora. Tente de novo.');
+      if (deuCerto(r) && Array.isArray(r.json.linhas)) { L.dados = r.json; L.erro = ''; } else L.erro = msgDe(r, 'Não consegui abrir a lista. Confira a conexão e tente de novo.');
       desenharLista();
     });
   }
@@ -558,7 +690,7 @@
     }
     if (!L.dados) { c.replaceChildren(raiz); return; }
     var rs = L.dados.resumo;   // só o ADM recebe (Vendido, Recebido e A receber das obras ativas e em pós-venda)
-    if (rs) {
+    if (rs && L.aba !== 'canceladas') {   // os números são das vendas ativas e em pós-venda: na aba Canceladas não dizem nada
       var rz = el('p', 'jep-resumo-l');
       [['Vendido', rs.vendido_centavos], ['Recebido', rs.recebido_centavos], ['A receber', rs.a_receber_centavos]].forEach(function (x) { var sp = el('span', '', x[0]); sp.appendChild(el('b', '', reais(x[1]))); rz.appendChild(sp); });
       raiz.appendChild(rz);
@@ -666,7 +798,8 @@
       if (gr === 'canceladas') at.appendChild(el('span', 'jep-lt-fase apagada', 'Parou em ' + minus(l.etapa && l.etapa.nome)));
       else if (gr === 'posvenda') { at.appendChild(el('span', 'jep-lt-fase', 'Todas as etapas concluídas')); if (T) at.appendChild(trena(T, T, 0)); }
       else {
-        at.appendChild(el('span', 'jep-lt-fase', 'Etapa ' + n + (T ? ' de ' + T : '') + ' · ' + (l.etapa ? l.etapa.nome : '')));
+        // Sem o passo na resposta: só a situação (nada de "Passo 0 · ").
+        at.appendChild(el('span', 'jep-lt-fase', n ? 'Passo ' + n + (T ? ' de ' + T : '') + (l.etapa && l.etapa.nome ? ' · ' + l.etapa.nome : '') : rotuloSituacao(l)));
         if (T && n) at.appendChild(trena(T, n - 1, n));
       }
       ta.appendChild(at);
@@ -679,8 +812,10 @@
           var dd = l.dinheiro; var tot = dd.total_centavos || 0; var rec = dd.recebido_centavos || 0;
           var dp = el('span', 'jep-lt-dinp');
           var r1 = el('span', '', 'Recebido '); r1.appendChild(el('b', '', reais(rec)));
-          var r2 = el('span', '', 'A receber '); r2.appendChild(el('b', '', reais(Math.max(0, tot - rec))));
-          add(dp, r1, r2); tdn.appendChild(dp);
+          // Venda cancelada não tem "a receber": a coluna mostra só o que entrou.
+          if (gr === 'canceladas' || l.situacao === 'cancelada') dp.appendChild(r1);
+          else { var r2 = el('span', '', 'A receber '); r2.appendChild(el('b', '', reais(Math.max(0, tot - rec)))); add(dp, r1, r2); }
+          tdn.appendChild(dp);
         }
       }
       var ab = btn('Abrir', 'jep-lt-abrir', abrir); ab.setAttribute('aria-label', 'Abrir ' + (l.cliente || 'cliente sem nome'));
@@ -702,24 +837,27 @@
     injetarCss();
     var c = corpo(); if (!c) return;
     chave = String(chave);
-    if (O.chave !== chave) { soltarAnexos(); O.aba = 'resumo'; O.msg = ''; O.faltam = null; O.obra = null; O.envio = {}; O.erroSlot = {}; }
+    if (O.chave !== chave) { soltarAnexos(); novaVisita(); O.aba = 'resumo'; O.obra = null; }
     O.chave = chave; O.erro = '';
+    O.envio = O.envios[chave] || (O.envios[chave] = {}); O.erroSlot = O.errosSlot[chave] || (O.errosSlot[chave] = {});
     c.replaceChildren(esqueleto('obra'));
     window.scrollTo({ top: 0 });
     recarregarObra();
   }
   function recarregarObra() {
-    var seq = ++O.seq; var chave = O.chave; if (!chave) return Promise.resolve();
-    return api('/gerador/jornada-ep/obra/' + encodeURIComponent(chave), 'GET').then(function (r) {
-      if (seq !== O.seq || chave !== O.chave) return;
-      if (deuCerto(r) && r.json.obra) { O.obra = r.json.obra; O.erro = ''; } else { O.erro = msgDe(r, 'Não consegui abrir este cliente agora.'); }
+    var ctx = contexto(); if (!ctx.chave) return Promise.resolve();
+    var seq = ++O.seq;
+    return apiDe(ctx, rotaObra(ctx), 'GET').then(function (r) {
+      if (seq !== O.seq) return;   // uma releitura mais nova já saiu
+      if (deuCerto(r) && r.json.obra) { O.obra = r.json.obra; O.erro = ''; O.faltam = null; } else { O.erro = msgDe(r, 'Não consegui abrir este cliente. Confira a conexão e tente de novo.'); }
       desenharObra();
     });
   }
   /** Releitura junta: o quadro avisa a cada gravação e o anexador a cada lote; vários avisos seguidos viram uma leitura só. */
   function agendarReler() {
+    var ctx = contexto();
     if (O.reler) clearTimeout(O.reler);
-    O.reler = setTimeout(function () { O.reler = 0; if (O.chave) recarregarObra(); }, 250);
+    O.reler = setTimeout(function () { O.reler = 0; if (aindaVale(ctx)) recarregarObra(); }, 250);
   }
   /** Troca a obra pela que a API devolveu em qualquer ação e redesenha. */
   function aceitar(r) { if (r.json && r.json.obra) { O.obra = r.json.obra; } desenharObra(); }
@@ -735,13 +873,18 @@
     var e1 = etapasDe(o)[0];
     return !o.etapa_atual || !!(e1 && e1.concluida);
   }
-  function gerarContrato() {
-    if (typeof window.epContratoDaJornada !== 'function') { O.msg = 'O gerador de contrato não abriu. Atualize a página.'; desenharObra(); return; }
-    O.msg = '';
+  /** Um pedido por vez: o botão fica desligado até a prévia voltar (o redesenho também respeita O.gerando). */
+  function gerarContrato(b) {
+    if (O.gerando) return;
+    if (typeof window.epContratoDaJornada !== 'function') { O.msg = 'O gerador de contrato não abriu. Atualize a página e tente de novo.'; desenharObra(); mostrarAviso('jep-aviso-cab', true); return; }
+    O.msg = ''; var ctx = contexto();
+    O.gerando = true; if (b) b.disabled = true;
+    function solta() { O.gerando = false; if (b && b.isConnected) b.disabled = false; }
     try {
       var r = window.epContratoDaJornada(O.obra);
-      if (r && typeof r.then === 'function') r.then(function () { recarregarObra(); }, function () { O.msg = 'Não consegui abrir o contrato agora.'; desenharObra(); });
-    } catch (e) { O.msg = 'Não consegui abrir o contrato agora.'; desenharObra(); }
+      if (r && typeof r.then === 'function') r.then(function () { solta(); if (aindaVale(ctx)) recarregarObra(); }, function () { solta(); if (!aindaVale(ctx)) return; O.msg = 'Não consegui abrir o contrato. Confira a conexão e tente de novo.'; desenharObra(); mostrarAviso('jep-aviso-cab', true); });
+      else solta();
+    } catch (e) { solta(); O.msg = 'Não consegui abrir o contrato. Confira a conexão e tente de novo.'; desenharObra(); mostrarAviso('jep-aviso-cab', true); }
   }
 
   // ── Os documentos: o quadro escondido, o anexador do topo e o envio por item ──
@@ -774,13 +917,14 @@
     if (!codigo || typeof vdcDetalhe !== 'function') return null;
     if (O.vdcNo && O.vdcCard === codigo && quadro()) return O.vdcNo;
     // O quadro desfaz o `hidden` do próprio nó: quem some é o pai dele.
+    var ctx = contexto(); var reler = function () { if (aindaVale(ctx)) agendarReler(); };
     var quadroNo = el('div', 'jep-vdcx');
     var oculto = el('div'); oculto.hidden = true; oculto.appendChild(quadroNo);
     O.vdcNo = oculto; O.vdcAlvo = quadroNo; O.vdcCard = codigo;
     var v = o.venda || {};
     try {
       vdcDetalhe({ id: Number(codigo), status: 'fechou', created_by: 'eletroposto', cliente_nome: nomeCliente(o), cliente_telefone: '', cidade: v.cidade || '', vendedor_nome: '' },
-        { alvo: quadroNo, semFechamento: true, semTrello: true, secoesExtra: secoesDaJornada(), aoMudar: agendarReler });
+        { alvo: quadroNo, semFechamento: true, semTrello: true, secoesExtra: secoesDaJornada(), aoMudar: reler });
     } catch (e) { O.vdcNo = null; O.vdcAlvo = null; O.vdcCard = ''; return null; }
     esperarDocs();
     return oculto;
@@ -788,10 +932,10 @@
   /** Espera a lista de arquivos do quadro chegar e redesenha uma vez (os "Ver" e os "Documentos recebidos" dependem dela). */
   function esperarDocs() {
     if (O.esperaDocs) clearInterval(O.esperaDocs);
-    var t0 = Date.now();
+    var t0 = Date.now(); var ctx = contexto();
     O.esperaDocs = setInterval(function () {
       var st = quadro();
-      if ((st && !st.carregando && st.docs) || Date.now() - t0 > 15000 || !O.chave) { clearInterval(O.esperaDocs); O.esperaDocs = 0; if (st && O.chave) desenharObra(); }
+      if ((st && !st.carregando && st.docs) || Date.now() - t0 > 15000 || !aindaVale(ctx)) { clearInterval(O.esperaDocs); O.esperaDocs = 0; if (st && aindaVale(ctx)) desenharObra(); }
     }, 300);
   }
   /** "Anexar arquivos": o bloco da solar (Jornada.anexador), montado uma vez por cliente e reaproveitado a cada desenho. */
@@ -799,10 +943,10 @@
     var J = window.Jornada; var codigo = O.vdcCard;
     if (!codigo || !J || !J.anexador || typeof J.anexador.montar !== 'function') return null;
     if (O.anxNo && O.anxCard === codigo) return O.anxNo;
-    var w = el('div', 'jep-anx');
+    var w = el('div', 'jep-anx'); var ctxAnx = contexto();
     try {
       // Depois de confirmar: a página relê o cliente e os itens refletem os arquivos novos.
-      var bloco = J.anexador.montar({ linha: 'eletroposto', card: codigo, aoMover: function () { agendarReler(); } });
+      var bloco = J.anexador.montar({ linha: 'eletroposto', card: codigo, aoMover: function () { if (aindaVale(ctxAnx)) agendarReler(); } });
       if (!bloco) return null;
       w.appendChild(bloco);
     } catch (e) { return null; }
@@ -837,7 +981,7 @@
         var vistos = {};
         Array.prototype.forEach.call(raiz.querySelectorAll('.jor-anx-q'), function (q) {
           var tipo = (q.textContent || '').replace(/^\s*Parece\s+/i, '').replace(/[.\s]*\S+\s+isto\?\s*$/i, '').trim();
-          if (!tipo) return;
+          if (!tipo || /^outros?\b/i.test(tipo)) return;   // "outros documentos" é a gaveta geral: vários lá não é engano
           if (vistos[tipo]) q.parentNode.insertBefore(el('p', 'jep-anx-dup', 'Já tem um arquivo sugerido como ' + tipo + '. Confira qual é o certo.'), q);
           else vistos[tipo] = 1;
         });
@@ -847,11 +991,21 @@
     obs.observe(raiz, { childList: true, subtree: true });
   }
 
+  /** Envio que não responde não trava o item para sempre: depois deste prazo o Anexar volta, com um aviso para conferir antes de repetir. */
+  var PRAZO_ENVIO = 120000;
+  var ENVIO_VIVO = {};   // "chave|slot" → o envio que está valendo (o que termina depois do prazo não solta o envio seguinte)
   /** Anexa direto no item (o mesmo envio do quadro: reduz a foto, sobe e registra). Sem o quadro, o envio de 3 passos daqui. */
   function anexarNoSlot(slot, rot, arqs) {
     if (!slot || !arqs.length || O.envio[slot]) return;
-    var st = quadro(); delete O.erroSlot[slot];
-    O.envio[slot] = arqs.length > 1 ? 'Enviando ' + arqs.length + ' arquivos…' : 'Enviando…';
+    var st = quadro(); var ctx = contexto(); var env = O.envio, ers = O.erroSlot; delete ers[slot];
+    env[slot] = arqs.length > 1 ? 'Enviando ' + arqs.length + ' arquivos…' : 'Enviando…';
+    var k = ctx.chave + '|' + slot; var eu = {}; ENVIO_VIVO[k] = eu;
+    var prazo = setTimeout(function () {
+      if (ENVIO_VIVO[k] !== eu) return;
+      delete ENVIO_VIVO[k]; delete env[slot];
+      ers[slot] = rot + ': o envio não respondeu. Confira em Documentos recebidos antes de mandar de novo.';
+      if (O.chave === ctx.chave) desenharObra();
+    }, PRAZO_ENVIO);
     desenharObra();
     var p;
     if (st && typeof window.vdcAnexar === 'function') {
@@ -862,9 +1016,16 @@
       });
     } else p = enviarDireto(slot, arqs);
     p.then(fim, function () { fim('Não consegui anexar agora. Tente de novo.'); });
+    // O envio termina no card dele (a URL usa o card capturado). O estado fica no mapa do cliente: quem saiu e voltou a ele
+    // vê o "Enviando…" até o fim, e o aviso e a releitura saem se o cliente aberto ainda é o mesmo (em outra visita também).
     function fim(erro) {
-      delete O.envio[slot];
-      if (erro) O.erroSlot[slot] = rot + ': ' + erro; else toast(arqs.length > 1 ? 'Arquivos anexados.' : 'Arquivo anexado.');
+      clearTimeout(prazo);
+      var vale = ENVIO_VIVO[k] === eu;
+      if (vale) { delete ENVIO_VIVO[k]; delete env[slot]; if (erro) ers[slot] = rot + ': ' + erro; }
+      else if (!erro && /não respondeu/.test(ers[slot] || '')) delete ers[slot];   // chegou depois do prazo e deu certo: tira o aviso
+      if (O.chave !== ctx.chave) return;
+      if (!vale && erro) return;
+      if (!erro) toast(arqs.length > 1 ? 'Arquivos anexados.' : 'Arquivo anexado.');
       agendarReler();
     }
   }
@@ -874,11 +1035,14 @@
     if (!codigo) return Promise.resolve('Esta venda não tem card ligado.');
     var base = '/gerador/clientes/eletroposto/' + encodeURIComponent(codigo) + '/docs';
     var erro = '';
-    return arqs.reduce(function (cadeia, f) {
-      return cadeia.then(function () {
+    // O limite é o do servidor (limite_bytes do GET dos documentos); sem ele, os 50 MB que a rota aceita hoje.
+    var st = quadro(); var lim = st && st.docs && Number(st.docs.limite_bytes) > 0 ? Number(st.docs.limite_bytes) : LIMITE_PADRAO;
+    return arqs.reduce(function (cadeia, f0) {
+      return cadeia.then(function () { return prepararFoto(f0); }).then(function (f) {
+        if (!f) { erro = erro || 'Não deu para abrir esta foto. Tire um print ou mande em JPG.'; return null; }
         var mime = String(f.type || '').toLowerCase() || (/\.pdf$/i.test(String(f.name || '')) ? 'application/pdf' : '');
         if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mime)) { erro = erro || 'Use uma foto (JPG, PNG) ou um PDF.'; return null; }
-        if (f.size > 10 * 1024 * 1024) { erro = erro || 'O arquivo passa de 10 MB.'; return null; }
+        if (f.size > lim) { erro = erro || 'O arquivo passa de ' + Math.round(lim / 1048576) + '\u00a0MB. Mande um arquivo menor.'; return null; }
         return api(base + '/upload-url', 'POST', { slot: slot, mime: mime, bytes: f.size }).then(function (a) {
           var j = a.json || {};
           if (a.status !== 200 || j.ok === false || typeof j.upload_url !== 'string' || typeof j.caminho !== 'string' || !/^https:\/\//.test(j.upload_url)) { erro = erro || msgDe(a, 'Não consegui iniciar o envio agora.'); return null; }
@@ -895,14 +1059,24 @@
       });
     }, Promise.resolve()).then(function () { return erro; });
   }
+  var LIMITE_PADRAO = 50 * 1024 * 1024;
+  /** Foto do iPhone (HEIC/HEIF) vira JPEG antes de subir, pelo mesmo caminho do anexador da solar. null = não deu para abrir. */
+  function prepararFoto(f) {
+    var heic = /hei[cf]/i.test(String(f.type || '')) || /\.(heic|heif)$/i.test(String(f.name || ''));
+    if (!heic) return Promise.resolve(f);
+    var din = window.Jornada && window.Jornada.dinheiro;
+    if (!din || typeof din.reduzirImagem !== 'function') return Promise.resolve(null);
+    return Promise.resolve(din.reduzirImagem(f)).then(function (j) { return j && /^image\/jpeg$/i.test(String(j.type || '')) ? j : null; }, function () { return null; });
+  }
   /** Troca o arquivo do item (o servidor põe o novo no lugar do antigo). */
   function trocarArquivo(slot, rot, a, f) {
     var st = quadro(); if (!st || typeof window.vdcTrocarEnviar !== 'function' || !f) return;
-    delete O.erroSlot[slot]; O.envio[slot] = 'Trocando…'; desenharObra();
+    var ctx = contexto(); var env = O.envio, ers = O.erroSlot;
+    delete ers[slot]; env[slot] = 'Trocando…'; desenharObra();
+    function fim(erro) { delete env[slot]; if (erro) ers[slot] = rot + ': ' + erro; if (O.chave === ctx.chave) agendarReler(); }
     Promise.resolve(window.vdcTrocarEnviar(st, a, f)).then(function (r) {
-      delete O.envio[slot]; if (r && r.ok === false) O.erroSlot[slot] = rot + ': ' + (r.erro || 'Não consegui trocar agora.');
-      agendarReler();
-    }, function () { delete O.envio[slot]; O.erroSlot[slot] = rot + ': não consegui trocar agora.'; agendarReler(); });
+      fim(r && r.ok === false ? (r.erro || 'Não consegui trocar agora.') : '');
+    }, function () { fim('não consegui trocar agora.'); });
   }
   /** Botão que abre o seletor do aparelho (fotos ou PDF). */
   function botaoArquivo(rot, cls, aria, varios, aoEscolher) {
@@ -944,6 +1118,8 @@
   function desenharObra() {
     var c = corpo(); if (!c || !O.chave) return;
     var foco = document.activeElement;
+    // O foco que estava na página (não no anexador nem num diálogo) volta ao mesmo controle no novo desenho: pelo id ou pelo rótulo.
+    var marcaFoco = foco && foco !== document.body && c.contains(foco) && !(O.anxNo && O.anxNo.contains(foco)) ? { id: foco.id, rot: rotuloDe(foco) } : null;
     var raiz = el('div', 'jep');
     if (O.erro || !O.obra) {
       raiz.appendChild(add(el('div', 'jep-topo'), btn('Clientes', '', abrirLista)));
@@ -956,7 +1132,7 @@
     if (etapasDe(o).length) TOTAL_VISTO = etapasDe(o).length;
     if (!abaValida(o, O.aba)) O.aba = 'resumo';
     raiz.appendChild(cabecalho(o));
-    if (O.msg) { var m = el('p', 'jep-erro jep-msg', O.msg); m.setAttribute('role', 'alert'); raiz.appendChild(m); }
+    if (O.msg) { var m = el('p', 'jep-aviso-acao jep-msg', O.msg); m.id = 'jep-aviso-cab'; m.tabIndex = -1; m.setAttribute('role', 'alert'); raiz.appendChild(m); }
     if (o.cancelada) {
       var fx = el('div', 'jep-faixa'); fx.appendChild(el('span', '', 'Venda cancelada em ' + dataBr(dia(o.cancelada.em)) + ' por ' + nomeBonito(o.cancelada.por) + '. Motivo: ' + o.cancelada.motivo));
       if (eAdm() && o.pode && o.pode.descancelar) fx.appendChild(btn('Desfazer o cancelamento', '', descancelarDialogo));
@@ -978,14 +1154,17 @@
     c.replaceChildren(raiz);
     // Quem estava escrevendo ou escolhendo no anexador continua lá depois do redesenho.
     if (foco && foco !== document.body && O.anxNo && O.anxNo.contains(foco)) { try { foco.focus({ preventScroll: true }); } catch (e) { /* sem foco */ } }
-    var sel = raiz.querySelector('.jep-ab.sel'); var trilho = sel && sel.parentNode;
-    if (trilho) {
-      if (trilho.scrollWidth > trilho.clientWidth && sel.offsetLeft + sel.offsetWidth > trilho.clientWidth) trilho.scrollLeft = sel.offsetLeft + sel.offsetWidth - trilho.clientWidth + 8;
-      var fim = function () { trilho.classList.toggle('rola', trilho.scrollWidth - trilho.clientWidth - trilho.scrollLeft > 4); };
-      trilho.addEventListener('scroll', fim, { passive: true }); fim();
-    }
+    else if (marcaFoco && !document.querySelector('.jep-dlg')) devolverFoco(raiz, marcaFoco);
+    ajustarTrilho(raiz);
   }
 
+  function rotuloDe(x) { return x.tagName + '|' + String(x.getAttribute('aria-label') || x.textContent || '').trim(); }
+  function devolverFoco(raiz, m) {
+    var alvo = m.id ? document.getElementById(m.id) : null;
+    if (!alvo) alvo = Array.prototype.filter.call(raiz.querySelectorAll('button,a,input,select,textarea'), function (x) { return rotuloDe(x) === m.rot && !x.disabled; })[0] || null;
+    if (!alvo) alvo = document.getElementById('jep-aba-corpo');
+    if (alvo && raiz.contains(alvo)) { try { alvo.focus({ preventScroll: true }); } catch (e) { /* sem foco */ } }
+  }
   /** O selo da situação, no cabeçalho (some quando a faixa de cancelada ou o aviso de espera já dizem). */
   function situacaoObra(o) {
     var s = o.situacao || {};
@@ -1005,10 +1184,9 @@
     var pode = o.pode || {};
     var ac = el('div', 'jep-cab-ac');
     ac.appendChild(btn('Clientes', '', abrirLista));
-    if (!o.cancelada && mostraContrato(o)) ac.appendChild(btn('Gerar contrato', '', gerarContrato));
-    if (!o.cancelada && o.espera) ac.appendChild(btn('Retomar', '', retomar));
+    if (!o.cancelada && mostraContrato(o)) { var bgc = btn('Gerar contrato', '', function () { gerarContrato(bgc); }); bgc.disabled = !!O.gerando; ac.appendChild(bgc); }
+    if (!o.cancelada && o.espera) { var brt = btn('Retomar', '', function () { retomar(brt); }); brt.disabled = O.ocupado; ac.appendChild(brt); }
     else if (pode.esperar) ac.appendChild(btn('Esperar', '', esperarDialogo));
-    if (eAdm() && pode.cancelar) ac.appendChild(btn('Venda cancelada', 'jep-btn-disc', cancelarDialogo));
     topo.appendChild(ac);
     return topo;
   }
@@ -1049,9 +1227,34 @@
     cx.appendChild(trilho);
     return cx;
   }
+  function seta(lado) {
+    var b = el('button', 'jep-abas-sb ' + lado); b.type = 'button'; b.tabIndex = -1; b.hidden = true;   // fora do Tab: no teclado, as setas do trilho já andam pelos passos
+    b.setAttribute('aria-label', lado === 'dir' ? 'Ver os próximos passos' : 'Ver os passos anteriores');
+    var s = document.createElementNS(SVG, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2.4'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+    var p = document.createElementNS(SVG, 'path'); p.setAttribute('d', lado === 'dir' ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'); s.appendChild(p); b.appendChild(s);
+    return b;
+  }
+  /** O trilho dos passos: a aba ativa no meio (nunca cortada) e uma seta em cada ponta que ainda esconde passo. A seta rola o trilho. */
+  function ajustarTrilho(raiz) {
+    var sel = raiz.querySelector('.jep-ab.sel'); var trilho = sel && sel.parentNode; var nav = trilho && trilho.parentNode;
+    if (!trilho || !nav) return;
+    var esq = seta('esq'); var dir = seta('dir'); nav.appendChild(esq); nav.appendChild(dir);
+    var reduz = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    function rolar(sinal) { trilho.scrollBy({ left: sinal * Math.max(120, trilho.clientWidth * 0.6), behavior: reduz ? 'auto' : 'smooth' }); }
+    esq.addEventListener('click', function () { rolar(-1); }); dir.addEventListener('click', function () { rolar(1); });
+    var marcar = function () {
+      var sobra = trilho.scrollWidth - trilho.clientWidth;
+      esq.hidden = !(sobra > 4 && trilho.scrollLeft > 4); dir.hidden = !(sobra > 4 && sobra - trilho.scrollLeft > 4);
+    };
+    if (trilho.scrollWidth > trilho.clientWidth + 1) {
+      var t = trilho.getBoundingClientRect(); var r = sel.getBoundingClientRect();
+      trilho.scrollLeft = Math.max(0, trilho.scrollLeft + (r.left - t.left) - (t.width - r.width) / 2);
+    }
+    trilho.addEventListener('scroll', marcar, { passive: true }); marcar();
+  }
   /** Troca de aba: desenha, devolve o foco à aba e sobe a página até a barra quando ela já passou do topo. */
   function irAba(id) {
-    O.aba = id === 'resumo' ? 'resumo' : Number(id); O.faltam = null; desenharObra();
+    O.aba = id === 'resumo' ? 'resumo' : Number(id); O.faltam = null; O.avisoPe = ''; O.avisoItem = null; desenharObra();
     var b = document.getElementById('jep-ab-' + O.aba); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { /* sem foco */ } }
     var barra = document.querySelector('#jep-corpo .jep-abas-p');
     if (barra) {
@@ -1073,10 +1276,11 @@
     cab.appendChild(tt);
     var ld = el('div', 'jep-passo-ld');
     if (e.quem_costuma) ld.appendChild(el('span', 'jep-passo-quem', 'Quem costuma fazer: ' + e.quem_costuma));
-    if (e.concluida) ld.appendChild(etq('Concluída em ' + ddmm(dia(e.concluida_em)) + (e.concluida_por ? ' por ' + nomeBonito(e.concluida_por) : ''), 'ok'));
+    if (e.concluida) ld.appendChild(etq('Concluído em ' + ddmm(dia(e.concluida_em)) + autorDe(e.concluida_por), 'ok'));
     else if (e.atual && o.espera && !o.cancelada) ld.appendChild(etq('Em espera', 'av'));
     else if (e.atual && !o.cancelada) ld.appendChild(etq('Agora', 'vez'));
-    else ld.appendChild(etq('Em aberto', 'av'));
+    else if (o.cancelada && e.atual) ld.appendChild(etq('Parou aqui'));
+    else ld.appendChild(etq('Em aberto', o.cancelada ? '' : 'av'));   // o mesmo selo da solar e do Andamento (cinza na venda cancelada)
     cab.appendChild(ld);
     c.appendChild(cab);
     // O prazo do passo da vez (a situação já está no selo do cabeçalho).
@@ -1086,9 +1290,10 @@
       pz.appendChild(el('span', 'jep-prazo-d' + (atras ? ' er' : ''), (atras ? 'Venceu ' : 'Vence ') + dataBr(e.vence)));
       c.appendChild(pz);
     }
-    // Os dados que vêm do formulário da venda: um atalho só, em vez de um botão por item.
-    var temForm = (e.itens || []).some(function (it) { return it.tipo === 'dado' && !DADO_PROPRIO[it.id]; });
-    if (temForm && !o.cancelada) {
+    // Os dados que vêm do formulário da venda: um atalho só, em vez de um botão por item. Com 3 ou mais, viram uma linha só na lista.
+    var dadosForm = (e.itens || []).filter(function (it) { return it.tipo === 'dado' && !DADO_PROPRIO[it.id]; });
+    var agrupa = dadosForm.length >= 3;
+    if (dadosForm.length && !agrupa && !o.cancelada) {
       var dd = el('div', 'jep-passo-dados');
       dd.appendChild(el('span', '', 'Os dados deste passo ficam nos dados da venda.'));
       dd.appendChild(btn('Editar dados da venda', 'jep-btn-link', abrirVenda));
@@ -1096,53 +1301,114 @@
     }
     var ul = el('ul', 'jep-itens');
     var podeMarcar = !!e.atual && !o.cancelada;
-    (e.itens || []).forEach(function (it) { ul.appendChild(linhaItem(o, e, it, podeMarcar)); });
+    // A marca que é alternativa de um anexo (alternativa_de) entra na linha do anexo, como "ou: [ ] ...".
+    var alts = {};
+    (e.itens || []).forEach(function (it) {
+      if (it.tipo === 'marca' && it.alternativa_de && (e.itens || []).some(function (a) { return a.tipo === 'anexo' && a.id === it.alternativa_de; })) alts[it.alternativa_de] = it;
+    });
+    var grupoFeito = false;
+    (e.itens || []).forEach(function (it) {
+      if (agrupa && it.tipo === 'dado' && !DADO_PROPRIO[it.id]) { if (!grupoFeito) { grupoFeito = true; ul.appendChild(linhaDados(o, e, dadosForm)); } return; }
+      if (it.tipo === 'marca' && it.alternativa_de && alts[it.alternativa_de] === it) return;
+      ul.appendChild(linhaItem(o, e, it, podeMarcar, it.tipo === 'anexo' ? alts[it.id] : null));
+    });
     if (ul.firstChild) c.appendChild(ul);
     else c.appendChild(el('p', 'jep-nota', 'Este passo não tem itens.'));
     var pe = rodapePasso(o, e, prox); if (pe) c.appendChild(pe);
   }
 
-  function linhaItem(o, e, it, podeMarcar) {
-    var li = el('li', 'jep-item' + (it.feito ? ' ok' : '') + (it.tipo === 'marca' ? ' marca' : ''));
+  /** O estado do passo para os textos dos itens: 'vez' (o passo da vez, falta em vermelho), 'feita' ou 'futura' (neutros). */
+  function faseDe(o, e) { return e.concluida ? 'feita' : e.atual && !o.cancelada ? 'vez' : 'futura'; }
+  /** " por Fulano", menos quando quem concluiu foi a carga das vendas antigas (ou ninguém). */
+  function autorDe(por) { return por && !/^carga$/i.test(String(por)) ? ' por ' + nomeBonito(por) : ''; }
+  /** A caixa de marcar de um item `marca` (o círculo de 44 px de toque), o rótulo e, se pede, o campo da referência. */
+  function caixaMarca(o, e, it, podeMarcar) {
+    var marca = (o.checklist || {})[it.id];
+    var idCx = 'jep-ck-' + e.n + '-' + it.id;
+    var cx = el('input'); cx.type = 'checkbox'; cx.id = idCx; cx.name = idCx; cx.checked = O.marcando && O.marcando.id === it.id ? !!O.marcando.feito : !!(marca || it.feito); cx.disabled = !podeMarcar || O.ocupado;
+    var tx = null;
+    if (it.exige_texto) {
+      tx = el('input', 'jep-in'); tx.type = 'text'; tx.name = 'ref-' + it.id; tx.maxLength = 200; tx.autocomplete = 'off'; tx.placeholder = 'Referência…'; tx.setAttribute('aria-label', 'Referência: ' + it.texto);
+      tx.value = marca && marca.texto ? marca.texto : ''; tx.disabled = !podeMarcar || O.ocupado;
+      tx.addEventListener('change', function () { if (cx.checked) marcar(it.id, true, tx.value.trim(), tx); });
+    }
+    cx.addEventListener('change', function () {
+      var texto = tx ? tx.value.trim() : '';
+      if (cx.checked && it.exige_texto && !texto) { cx.checked = false; O.avisoItem = { id: it.id, txt: 'Escreva a referência antes de marcar.' }; desenharObra(); mostrarAviso('jep-aviso-item'); var rf = document.querySelector('[name="ref-' + it.id + '"]'); if (rf) rf.focus({ preventScroll: true }); return; }
+      marcar(it.id, cx.checked, texto, cx);
+    });
+    var lb = el('label', 'jep-item-t'); lb.htmlFor = idCx; lb.appendChild(el('span', 'jep-item-n', it.texto));
+    return { cx: cx, lb: lb, tx: tx, marcada: !!(marca || it.feito) };
+  }
+  /** O erro de marcar fica junto do item que a pessoa marcou (no fim da linha dele). */
+  function avisoNoItem(li, id) {
+    if (!O.avisoItem || O.avisoItem.id !== id) return;
+    var p = el('p', 'jep-aviso-acao', O.avisoItem.txt); p.id = 'jep-aviso-item'; p.tabIndex = -1; p.setAttribute('role', 'alert');
+    li.appendChild(p);
+  }
+  /** Leva o aviso para a vista (centro da tela, abaixo da barra presa) e, se nada estiver aberto por cima, dá o foco a ele. */
+  function mostrarAviso(id, comFoco) {
+    var a = document.getElementById(id); if (!a || document.querySelector('.jep-dlg')) return;
+    a.scrollIntoView({ block: 'center', behavior: 'auto' });
+    if (comFoco) { try { a.focus({ preventScroll: true }); } catch (e) { /* sem foco */ } }
+  }
+  /** Os dados do formulário da venda (3 ou mais no passo) numa linha só: quantos estão preenchidos, o que falta e o botão do formulário. */
+  function linhaDados(o, e, itens) {
+    var fase = faseDe(o, e);
+    var feitos = itens.filter(function (i) { return i.feito; }).length; var M = itens.length; var tudo = feitos === M;
+    var faltam = itens.filter(function (i) { return !i.feito && !i.opcional; });
+    var li = el('li', 'jep-item jep-item-dados' + (tudo || !faltam.length ? ' ok' : '')); li.id = 'jep-it-' + e.n + '-dados';
+    var ck = el('span', 'jep-ck'); ck.setAttribute('aria-hidden', 'true'); if (tudo || !faltam.length) ck.appendChild(iconeOk());
+    li.appendChild(ck);
+    var t = el('div', 'jep-item-t'); t.appendChild(el('span', 'jep-item-n', 'Dados da venda'));
+    t.appendChild(el('span', 'jep-item-est' + (tudo ? ' st-ok' : ''), feitos + ' de ' + M + ' preenchidos'));
+    if (faltam.length) {
+      var pre = fase === 'vez' ? 'Falta: ' : fase === 'feita' ? 'Não informado: ' : 'A preencher: ';
+      t.appendChild(el('span', 'jep-item-est' + (fase === 'vez' ? ' st-falta' : ''), pre + faltam.map(function (i) { return i.texto; }).join(', ')));
+    }
+    li.appendChild(t);
+    if (!o.cancelada) li.appendChild(add(el('div', 'jep-item-c'), btn('Editar dados da venda', '', abrirVenda)));
+    return li;
+  }
+  function linhaItem(o, e, it, podeMarcar, alt) {
+    var fase = faseDe(o, e);
+    var li = el('li', 'jep-item' + (it.feito ? ' ok' : '') + (it.tipo === 'marca' ? ' marca' : '')); li.id = 'jep-it-' + e.n + '-' + it.id;
     var t;
     if (it.tipo === 'marca') {
       // A caixa de marcar é o próprio tique do item, e o texto é o rótulo dela (alvo de toque maior).
-      var marca = (o.checklist || {})[it.id];
-      var idCx = 'jep-ck-' + e.n + '-' + it.id;
-      var cx = el('input'); cx.type = 'checkbox'; cx.id = idCx; cx.name = idCx; cx.checked = !!(marca || it.feito); cx.disabled = !podeMarcar || O.ocupado;
-      var tx = null;
-      if (it.exige_texto) {
-        tx = el('input', 'jep-in'); tx.type = 'text'; tx.name = 'ref-' + it.id; tx.maxLength = 200; tx.autocomplete = 'off'; tx.placeholder = 'Referência…'; tx.setAttribute('aria-label', 'Referência: ' + it.texto);
-        tx.value = marca && marca.texto ? marca.texto : ''; tx.disabled = !podeMarcar || O.ocupado;
-        tx.addEventListener('change', function () { if (cx.checked) marcar(it.id, true, tx.value.trim(), tx); });
-      }
-      cx.addEventListener('change', function () {
-        var texto = tx ? tx.value.trim() : '';
-        if (cx.checked && it.exige_texto && !texto) { cx.checked = false; O.msg = 'Escreva a referência antes de marcar.'; desenharObra(); return; }
-        marcar(it.id, cx.checked, texto, cx);
-      });
-      li.appendChild(cx);
-      t = el('label', 'jep-item-t'); t.htmlFor = idCx; t.appendChild(el('span', 'jep-item-n', it.texto));
-      if (it.opcional) t.appendChild(el('span', 'jep-item-est', 'Opcional'));
-      li.appendChild(t);
-      if (tx) li.appendChild(add(el('div', 'jep-item-c larga'), tx));
+      var m = caixaMarca(o, e, it, podeMarcar);
+      li.appendChild(m.cx);
+      if (it.opcional) m.lb.appendChild(el('span', 'jep-item-est', 'Opcional'));
+      else if (fase === 'vez' && !m.marcada) m.lb.appendChild(el('span', 'jep-item-est st-falta', 'Falta'));
+      li.appendChild(m.lb);
+      if (m.tx) li.appendChild(add(el('div', 'jep-item-c larga'), m.tx));
+      avisoNoItem(li, it.id);
       return li;
     }
     var ck = el('span', 'jep-ck'); ck.setAttribute('aria-hidden', 'true'); if (it.feito) ck.appendChild(iconeOk());
     li.appendChild(ck);
-    t = el('div', 'jep-item-t'); t.appendChild(el('span', 'jep-item-n', it.texto));
+    // Com a alternativa desenhada logo abaixo ("ou: ..."), o ", ou \"...\"" do texto do anexo sairia repetido.
+    t = el('div', 'jep-item-t'); t.appendChild(el('span', 'jep-item-n', alt ? String(it.texto).replace(/,?\s*ou\s+["“].*$/i, '') : it.texto));
     li.appendChild(t);
     if (it.tipo === 'anexo') {
       var slot = it.slot; var arqs = slot ? arquivosDe(slot) : null; var envio = slot ? O.envio[slot] : '';
-      var est = envio ? ['st-env', envio] : it.feito ? ['st-ok', 'Recebido' + (arqs && arqs.length > 1 ? ' · ' + plural(arqs.length, 'arquivo', 'arquivos') : '')] : it.opcional ? ['', 'Opcional'] : ['st-falta', 'Falta'];
+      var altMarcada = !!(alt && ((o.checklist || {})[alt.id] || alt.feito));
+      var semArquivo = !arqs || !arqs.length;
+      var est = envio ? ['st-env', envio]
+        : it.feito && altMarcada && semArquivo ? (arqs === null && O.vdcCard ? ['', 'Conferindo os arquivos…'] : ['st-ok', 'Resolvido sem o anexo'])
+        : it.feito ? ['st-ok', 'Recebido' + (arqs && arqs.length > 1 ? ' · ' + plural(arqs.length, 'arquivo', 'arquivos') : '')]
+        : it.opcional ? ['', 'Opcional']
+        : fase === 'vez' ? ['st-falta', 'Falta'] : fase === 'feita' ? ['', 'Não anexado'] : ['', 'Ainda não anexado'];
       t.appendChild(el('span', 'jep-item-est ' + est[0], est[1]));
       if (slot && !o.cancelada) {
         var ctl = el('div', 'jep-item-c');
         var ult = arqs && arqs.length ? arqs[0] : null;
         if (it.feito && ult) { var lv = linkArquivo(ult, 'Ver', 'Ver: ' + it.texto); if (lv) ctl.appendChild(lv); }
         var varios = slotVarios(slot);
-        if (!it.feito || varios) {
-          var ba = botaoArquivo(it.feito ? 'Adicionar' : 'Anexar', '', (it.feito ? 'Adicionar arquivo: ' : 'Anexar: ') + it.texto, varios, function (fs) { anexarNoSlot(slot, it.texto, fs); });
+        // Resolvido pela alternativa e sem arquivo: o Anexar continua, para quem recebe o documento depois.
+        if (!it.feito || varios || !ult) {
+          var adiciona = it.feito && !!ult;
+          var ba = botaoArquivo(adiciona ? 'Adicionar' : 'Anexar', '', (adiciona ? 'Adicionar arquivo: ' : 'Anexar: ') + it.texto, varios, function (fs) { anexarNoSlot(slot, it.texto, fs); });
           if (envio) ba.firstChild.disabled = true;
           ctl.appendChild(ba);
         } else if (ult && quadro() && typeof window.vdcTrocarEnviar === 'function') {
@@ -1152,13 +1418,25 @@
         }
         if (ctl.firstChild) li.appendChild(ctl);
       }
+      // A alternativa do anexo, na mesma linha: "ou: [ ] Cemig já liberada antes".
+      if (alt) {
+        var ma = caixaMarca(o, e, alt, podeMarcar);
+        var w = el('div', 'jep-alt'); w.appendChild(el('span', 'jep-alt-ou', 'ou:'));
+        add(w, ma.cx, ma.lb);
+        if (ma.tx) w.appendChild(add(el('div', 'jep-item-c larga'), ma.tx));
+        li.appendChild(w);
+      }
       if (slot && O.erroSlot[slot]) { var ms = el('p', 'jep-erro jep-item-msg', O.erroSlot[slot]); ms.setAttribute('role', 'alert'); li.appendChild(ms); }
+      if (alt) avisoNoItem(li, alt.id);
       return li;
     }
     // dado
-    if (DADO_PROPRIO[it.id] && !it.feito) t.appendChild(el('span', 'jep-item-est', DADO_PROPRIO[it.id]));
-    else if (it.opcional && !it.feito) t.appendChild(el('span', 'jep-item-est', 'Opcional'));
-    else if (!it.feito) t.appendChild(el('span', 'jep-item-est st-falta', 'Falta'));
+    if (!it.feito) {
+      if (DADO_PROPRIO[it.id] && fase !== 'feita' && !o.cancelada) t.appendChild(el('span', 'jep-item-est', DADO_PROPRIO[it.id]));
+      else if (it.opcional) t.appendChild(el('span', 'jep-item-est', 'Opcional'));
+      else if (fase === 'vez') t.appendChild(el('span', 'jep-item-est st-falta', 'Falta'));
+      else t.appendChild(el('span', 'jep-item-est', fase === 'feita' ? 'Não informado' : 'Ainda não informado'));
+    }
     return li;
   }
 
@@ -1166,23 +1444,44 @@
   function rodapePasso(o, e, prox) {
     if (o.cancelada) return null;
     var cx = el('div', 'jep-pe'); var barra = el('div', 'jep-portao-barra'); cx.appendChild(barra);
+    // O erro do Concluir fica logo acima do botão, onde a pessoa está olhando.
+    if (O.avisoPe && e.atual) { var ap = el('p', 'jep-aviso-acao', O.avisoPe); ap.id = 'jep-aviso-pe'; ap.tabIndex = -1; ap.setAttribute('role', 'alert'); cx.insertBefore(ap, barra); }
     if (e.concluida) {
       if (!prox) return null;
       barra.className += ' so-bt';
       barra.appendChild(btn('Ir para o passo ' + prox.n, 'jep-btn-grande', function () { irAba(prox.n); }));
       return cx;
     }
+    // Etapa do ADM (a 7, o fechamento da conta) vista por quem não é ADM: uma frase discreta no lugar do botão, sem lista do que falta.
+    if (e.so_adm && !eAdm()) {
+      barra.appendChild(el('p', 'jep-portao-frase jep-so-adm', SO_ADM_FRASE));
+      return cx;
+    }
     if (!e.atual) {
       var ant = etapasDe(o)[etapasDe(o).indexOf(e) - 1];
-      barra.appendChild(el('p', 'jep-portao-frase', ant ? 'Este passo abre para concluir quando o passo ' + ant.n + ' for concluído. Os arquivos já podem ser anexados.' : 'Este passo ainda não abriu.'));
+      // Só fala em anexar quando o passo tem arquivo para anexar.
+      var temAnexo = (e.itens || []).some(function (it) { return it.tipo === 'anexo' && it.slot; });
+      barra.appendChild(el('p', 'jep-portao-frase', ant ? 'Este passo abre para concluir quando o passo ' + ant.n + ' for concluído.' + (temAnexo ? ' Os arquivos já podem ser anexados.' : '') : 'Este passo ainda não abriu.'));
       return cx;
     }
     var pode = !!(o.pode && o.pode.concluir);
-    var lista = O.faltam && O.faltam.n === e.n ? O.faltam.lista.map(function (f) { return f.texto; }) : faltaDa(e).map(function (i) { return i.texto; });
+    // A data pedida na conclusão (dia zero, termo) nunca trava o botão: é ele que abre o pedido da data.
+    var fonte = O.faltam && O.faltam.n === e.n ? O.faltam.lista.filter(function (f) { return !NA_CONCLUSAO[f.id]; }) : faltaDa(e);
+    // Com os dados da venda numa linha só (3 ou mais), o que falta deles vira um item só aqui também.
+    var ehForm = function (f) { return f.tipo === 'dado' && !DADO_PROPRIO[f.id]; };
+    var nForm = (e.itens || []).filter(ehForm).length;
+    var lista = []; var dadosFaltam = 0;
+    fonte.forEach(function (f) { if (nForm >= 3 && ehForm(f)) dadosFaltam++; else lista.push({ texto: f.texto, alvo: 'jep-it-' + e.n + '-' + f.id }); });
+    if (dadosFaltam) lista.unshift({ texto: 'Dados da venda (' + plural(dadosFaltam, 'item', 'itens') + ')', alvo: 'jep-it-' + e.n + '-dados' });
     var frase;
     if (lista.length) {
       frase = el('div', 'jep-portao-frase'); frase.appendChild(el('span', '', 'Para concluir, falta:'));
-      var ul = el('ul', 'jep-pe-falta'); lista.forEach(function (t) { ul.appendChild(el('li', '', t)); }); frase.appendChild(ul);
+      // Cada pendência é um atalho: rola até o item e põe o foco nele (como na solar).
+      var ul = el('ul', 'jep-pe-falta'); lista.forEach(function (f) {
+        var li = el('li'); var b = el('button', 'jep-pe-at'); b.type = 'button';
+        add(b, el('span', '', f.texto), el('span', 'jep-pe-seta', '›')); b.setAttribute('aria-label', f.texto + ': ir até o item');
+        b.addEventListener('click', function () { irAoItem(f.alvo); }); li.appendChild(b); ul.appendChild(li);
+      }); frase.appendChild(ul);
     } else frase = el('p', 'jep-portao-frase', pode ? 'Tudo pronto para concluir.' : 'Tudo pronto. Este passo não pode ser concluído agora.');
     frase.id = 'jep-pe-motivo'; barra.appendChild(frase);
     var rot = prox ? 'Concluir e ir para o passo ' + prox.n : 'Concluir a obra';
@@ -1201,6 +1500,10 @@
     add(dir, grupoAndamento(o), grupoDocs(o));
     add(g, esq, dir); c.appendChild(g);
     var din = blocoDinheiro(o); if (din) c.appendChild(din);
+    // Cancelar fica no pé do Resumo, discreto e à direita (só o ADM): no cabeçalho parecia selo de situação. O nome é o da solar.
+    if (eAdm() && (o.pode || {}).cancelar && !o.cancelada) {
+      var pc = el('div', 'jep-res-pe'); pc.appendChild(btn('Venda cancelada', 'jep-btn-er', cancelarDialogo)); c.appendChild(pc);
+    }
   }
   function tituloGrupo(txt, extra) { var t = el('div', 'jep-grp-t'); t.appendChild(el('h3', '', txt)); if (extra) t.appendChild(extra); return t; }
   function linhaRes(rot, valor, sub) {
@@ -1251,7 +1554,7 @@
   function grupoVenda(o) {
     var v = o.venda || {}; var vl = v.valores || {}; var adm = eAdm() && !!o.dinheiro;
     var temDados = !!((v.contratante || {}).razao_social);
-    var be = btn(temDados ? 'Editar dados da venda' : 'Preencher dados da venda', 'jep-btn-link', abrirVenda);
+    var be = btn('Editar dados da venda', 'jep-btn-link', abrirVenda);
     var box = el('div', 'jep-grp'); box.appendChild(tituloGrupo('Venda', o.cancelada ? null : be));
     var g = el('div', 'jep-resumo');
     g.appendChild(linhaRes('Escopo', escopoTexto(v.escopo || {})));
@@ -1278,10 +1581,12 @@
       li.appendChild(mk);
       var tx = el('div', 'jep-and-tx'); tx.appendChild(el('b', '', e.nome));
       var s;
-      if (e.concluida) s = el('span', 'jep-and-s', 'Concluída em ' + ddmm(dia(e.concluida_em)) + '.');
+      if (e.concluida) s = el('span', 'jep-and-s', 'Concluído em ' + ddmm(dia(e.concluida_em)) + '.');
+      // Etapa que só o ADM fecha, vista por quem não é ADM: a mesma frase do pé do passo, nunca "Tudo pronto" nem contagem.
+      else if (e.atual && !o.cancelada && e.so_adm && !eAdm()) s = el('span', 'jep-and-s', SO_ADM_FRASE);
       else if (e.atual && !o.cancelada) {
         var f = faltaDa(e).length;
-        s = el('span', 'jep-and-s' + (f ? ' er' : ''), f ? 'Falta ' + plural(f, 'item', 'itens') + '.' : 'Tudo pronto para concluir.');
+        s = el('span', 'jep-and-s' + (f ? ' er' : ''), f ? (f === 1 ? 'Falta 1 item.' : 'Faltam ' + f + ' itens.') : 'Tudo pronto para concluir.');
       } else s = el('span', 'jep-and-s', o.cancelada && e.atual ? 'Parou aqui.' : 'Em aberto.');
       tx.appendChild(s); li.appendChild(tx);
       var ab = btn('Abrir', 'jep-btn-link', function () { irAba(e.n); }); ab.setAttribute('aria-label', 'Abrir o passo ' + e.n + ', ' + e.nome);
@@ -1298,7 +1603,7 @@
     box.appendChild(tituloGrupo('Documentos recebidos', arqs && arqs.length ? el('span', 'jep-etq', String(arqs.length)) : null));
     if (!codigoDoCard(o)) { box.appendChild(el('p', 'jep-nota', 'Esta venda não tem card ligado, então não recebe arquivos.')); return box; }
     if (!arqs) { box.appendChild(el('p', 'jep-nota', quadro() && !quadro().carregando ? 'Não consegui ler os documentos agora.' : 'Carregando…')); return box; }
-    if (!arqs.length) { box.appendChild(el('p', 'jep-nota', 'Nenhum documento ainda. Use Anexar arquivos, no topo.')); return box; }
+    if (!arqs.length) { box.appendChild(el('p', 'jep-nota', o.cancelada ? 'Nenhum documento recebido. A venda está cancelada e não recebe arquivos novos.' : 'Nenhum documento ainda. Mande tudo de uma vez em Anexar arquivos, no topo, ou abra um passo e use o Anexar do item.')); return box; }
     var ul = el('ul', 'jep-rdocs');
     arqs.forEach(function (a) {
       var rot = rotuloDoSlot(a.slot);
@@ -1312,6 +1617,16 @@
     box.appendChild(ul);
     return box;
   }
+  /** O atalho do "Para concluir, falta": rola até o item, marca por um instante e põe o foco no primeiro controle dele (ou na linha). */
+  function irAoItem(id) {
+    var li = document.getElementById(id); if (!li) return;
+    var reduz = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    li.scrollIntoView({ block: 'center', behavior: reduz ? 'auto' : 'smooth' });
+    var alvo = Array.prototype.filter.call(li.querySelectorAll('button,input,select,textarea,a[href]'), function (x) { return !x.disabled && x.type !== 'file' && x.getClientRects().length; })[0];
+    if (!alvo) { li.tabIndex = -1; alvo = li; }
+    try { alvo.focus({ preventScroll: true }); } catch (e) { /* sem foco */ }
+    li.classList.add('alvo'); setTimeout(function () { li.classList.remove('alvo'); }, 1600);
+  }
   /** O dinheiro, no fim do Resumo: o ADM vê Vendido, Recebido e A receber e marca cada parcela; quem não é ADM vê só as parcelas. */
   function blocoDinheiro(o) {
     var ps = o.parcelas || []; var pode = o.pode || {}; var adm = eAdm();
@@ -1319,24 +1634,34 @@
     var t = tituloGrupo(adm && o.dinheiro ? 'Dinheiro' : 'Parcelas'); t.firstChild.id = 'jep-din-t'; dz.appendChild(t);
     if (adm && o.dinheiro) {
       var d = o.dinheiro; var fx = el('div', 'jep-din-faixa');
-      var cs = [['Vendido', d.total_centavos, ''], ['Recebido', d.recebido_centavos, ''], ['A receber', d.a_receber_centavos, '']];
-      if (d.a_cobrar_centavos > 0) cs.push(['A cobrar agora', d.a_cobrar_centavos, 'cobrar']);
+      // Venda cancelada: só Vendido e Recebido. O que não entrou não é "a receber" (mesmo que um servidor antigo ainda mande o valor).
+      var cs = [['Vendido', d.total_centavos, ''], ['Recebido', d.recebido_centavos, '']];
+      if (!o.cancelada) {
+        cs.push(['A receber', d.a_receber_centavos, '']);
+        // "A cobrar agora" só soma quando há mais de uma parcela a cobrar; com uma só, a própria parcela já diz (etiqueta A cobrar).
+        var nCobrar = ps.filter(function (p) { return p.situacao === 'a_cobrar'; }).length;
+        if (d.a_cobrar_centavos > 0 && nCobrar !== 1) cs.push(['A cobrar agora', d.a_cobrar_centavos, 'cobrar']);
+      }
       cs.forEach(function (x) { var cc = el('div', 'jep-din-c' + (x[2] ? ' ' + x[2] : '')); add(cc, el('b', '', reais(x[1] || 0)), el('span', '', x[0])); fx.appendChild(cc); });
       dz.appendChild(fx);
     }
     if (!ps.length) { dz.appendChild(el('p', 'jep-nota', 'Nenhuma parcela definida. Preencha em Editar dados da venda.')); return dz; }
     var ul = el('ul', 'jep-lista');
     ps.forEach(function (x, i) {
-      var rec = x.situacao === 'recebida';
+      // Quem não é ADM não recebe a situação de cada parcela (o servidor tira): sem pílula nenhuma, só percentual, valor e gatilho.
+      var rec = adm && x.situacao === 'recebida';
+      // Na venda cancelada, a parcela que não entrou é "Cancelada" (o servidor manda situacao 'cancelada'; um antigo, a de antes).
+      var canc = !rec && (o.cancelada || x.situacao === 'cancelada');
       var sub = [ROT_GATILHO[x.gatilho] || x.gatilho];
-      if (x.previsto_em && !rec) sub.push('previsto ' + ddmm(x.previsto_em));
+      if (x.previsto_em && !rec && !canc) sub.push('previsto ' + ddmm(x.previsto_em));
       if (rec && typeof x.valor_recebido_centavos === 'number' && x.valor_recebido_centavos !== x.valor_centavos) sub.push('entrou ' + reais(x.valor_recebido_centavos));
       var li = el('li'); var a = el('span', 'jep-l-t'); add(a, el('b', '', numBr(x.pct) + '% · ' + reais(x.valor_centavos)), el('small', '', sub.join(' · ')));
       var lado = el('span', 'jep-l-ac');
-      lado.appendChild(etq(rec ? (x.recebida_em ? 'Recebida em ' + ddmm(dia(x.recebida_em)) : 'Recebida') : x.situacao === 'a_cobrar' ? 'A cobrar' : 'Futura', rec ? 'ok' : x.situacao === 'a_cobrar' ? 'av' : ''));
-      if (adm && !rec && pode.receber) { var bm = btn('Marcar como recebida', x.situacao === 'a_cobrar' ? '' : 'jep-btn-link', function () { receberDialogo(i, x); }); bm.setAttribute('aria-label', 'Marcar como recebida, parcela ' + (i + 1)); lado.appendChild(bm); }
+      if (adm) lado.appendChild(rec ? etq(x.recebida_em ? 'Recebida em ' + ddmm(dia(x.recebida_em)) : 'Recebida', 'ok')
+        : canc ? etq('Cancelada') : x.situacao === 'a_cobrar' ? etq('A cobrar', 'av') : x.situacao === 'futura' ? etq('Futura') : etq('Sem situação'));
+      if (adm && !rec && !canc && pode.receber) { var bm = btn('Marcar como recebida', x.situacao === 'a_cobrar' ? '' : 'jep-btn-link', function () { receberDialogo(i, x); }); bm.setAttribute('aria-label', 'Marcar como recebida, parcela ' + (i + 1)); lado.appendChild(bm); }
       if (adm && rec) { var bd = btn('Desfazer', 'jep-btn-link', function () { desfazerDialogo(i); }); bd.setAttribute('aria-label', 'Desfazer o recebimento da parcela ' + (i + 1)); lado.appendChild(bd); }
-      add(li, a, lado);
+      if (lado.childNodes.length) add(li, a, lado); else li.appendChild(a);
       ul.appendChild(li);
     });
     dz.appendChild(ul);
@@ -1344,17 +1669,27 @@
   }
 
   // ── Ações ──────────────────────────────────────────────────────────────────
+  /** Marca uma caixa. Redesenha na hora com tudo desligado (a 2ª caixa não sai enquanto a 1ª não volta) e a caixa já no valor pedido. */
   function marcar(id, feito, texto, ctl) {
-    O.ocupado = true; O.msg = '';
+    // Outra ação em curso (Concluir, Retomar, outra caixa): a caixa volta ao valor real e nada sai.
+    if (O.ocupado) { if (ctl && ctl.type === 'checkbox') ctl.checked = !feito; return; }
+    O.ocupado = true; O.msg = ''; O.avisoItem = null; O.avisoPe = ''; O.marcando = { id: id, feito: feito };
+    var idCtl = ctl && ctl.id;
     var corpoPedido = { id: id, feito: feito }; if (texto) corpoPedido.texto = texto;
-    api('/gerador/jornada-ep/obra/' + encodeURIComponent(O.chave) + '/checklist', 'POST', corpoPedido).then(function (r) {
-      O.ocupado = false;
-      if (deuCerto(r)) { O.faltam = null; aceitar(r); return; }
-      O.msg = msgDe(r, 'Não consegui marcar agora. Tente de novo.');
-      if (r.json && r.json.recusa === 'etapa_concluida') { recarregarObra(); return; }
-      if (ctl && ctl.type === 'checkbox') ctl.checked = !feito;
-      desenharObra();
-    });
+    var ctx = contexto();
+    desenharObra();
+    apiDe(ctx, rotaObra(ctx, '/checklist'), 'POST', corpoPedido).then(function (r) {
+      O.ocupado = false; O.marcando = null;
+      if (deuCerto(r)) { O.faltam = null; aceitar(r); }
+      else {
+        O.avisoItem = { id: id, txt: msgDe(r, 'Não consegui marcar este item. Confira a conexão e tente de novo.') };
+        if (r.json && r.json.recusa === 'etapa_concluida') { recarregarObra(); return; }
+        desenharObra(); mostrarAviso('jep-aviso-item');
+      }
+      // O foco volta para a caixa (ou o campo) que a pessoa usou, agora ligada de novo.
+      var de = idCtl && document.getElementById(idCtl);
+      if (de && !de.disabled && (document.activeElement === document.body || !document.activeElement || document.activeElement.id === 'jep-aba-corpo')) { try { de.focus({ preventScroll: true }); } catch (e) { /* sem foco */ } }
+    }, function () { O.ocupado = false; O.marcando = null; desenharObra(); });
   }
 
   /** Concluir: se o passo pede uma data (dia zero, termo de entrega), pergunta antes. Quem pede é o item da API, não o número da etapa. */
@@ -1368,9 +1703,10 @@
 
   /** Conclui a etapa e vai para a próxima. `chaveData`/`valor` só quando o passo pede a data. Devolve a Promise com { ok, erro }. */
   function enviarEtapa(e, chaveData, valor) {
-    O.ocupado = true; O.msg = ''; O.faltam = null;
+    O.ocupado = true; O.msg = ''; O.avisoPe = ''; O.avisoItem = null; O.faltam = null;
     var corpoPedido = { n: e.n }; if (chaveData) corpoPedido[chaveData] = valor;
-    return api('/gerador/jornada-ep/obra/' + encodeURIComponent(O.chave) + '/etapa', 'POST', corpoPedido, 30000).then(function (r) {
+    var ctx = contexto();
+    return apiDe(ctx, rotaObra(ctx, '/etapa'), 'POST', corpoPedido, 30000).then(function (r) {
       O.ocupado = false;
       if (deuCerto(r)) {
         var lista = etapasDe(O.obra || {}); var prox = lista[lista.indexOf(etapaPorN(O.obra || {}, e.n)) + 1];
@@ -1381,10 +1717,13 @@
       }
       var faltam = r.json && r.json.recusa === 'portao_incompleto' && Array.isArray(r.json.faltam) ? r.json.faltam : null;
       if (faltam) O.faltam = { n: e.n, lista: faltam };
-      else O.msg = msgDe(r, 'Não consegui concluir agora.');
+      else O.avisoPe = msgDe(r, 'Não consegui concluir. Confira a conexão e tente de novo.');
       if (r.json && r.json.recusa === 'nao_e_a_atual') { recarregarObra(); return { ok: false, erro: msgDe(r, '') }; }
       desenharObra();
-      return { ok: false, erro: faltam ? 'Ainda falta algo neste passo. Veja a lista no pé do passo.' : msgDe(r, 'Não consegui concluir agora.'), faltam: faltam };
+      if (O.avisoPe) mostrarAviso('jep-aviso-pe', true);
+      // O servidor viu outra coisa que a tela: relê o cliente, e o "Para concluir, falta" passa a ser o de agora (a releitura limpa O.faltam).
+      if (faltam) recarregarObra();
+      return { ok: false, erro: faltam ? 'Ainda falta algo neste passo. Veja a lista no pé do passo.' : msgDe(r, 'Não consegui concluir. Confira a conexão e tente de novo.'), faltam: faltam };
     });
   }
 
@@ -1410,6 +1749,7 @@
   }
 
   function esperarDialogo() {
+    var ctx = contexto();
     dialogo('Esperar', function (c) {
       var lb = el('label', '', 'Esperando quem?'); var m = el('select', 'jep-sel'); m.name = 'motivo'; m.style.width = '100%';
       MOTIVOS.forEach(function (x) { var op = el('option', '', x[1]); op.value = x[0]; m.appendChild(op); });
@@ -1419,37 +1759,43 @@
       return { foco: m };
     }, 'Salvar', function (b, c) {
       b.disabled = true;
-      api('/gerador/jornada-ep/obra/' + encodeURIComponent(O.chave) + '/espera', 'POST', { motivo: c.querySelector('select').value }).then(function (r) {
+      apiDe(ctx, rotaObra(ctx, '/espera'), 'POST', { motivo: c.querySelector('select').value }).then(function (r) {
         if (deuCerto(r)) { fecharDlg(); aceitar(r); return; }
-        b.disabled = false; c.querySelector('.jep-erro').textContent = msgDe(r, 'Não consegui agora.');
+        b.disabled = false; c.querySelector('.jep-erro').textContent = msgDe(r, 'Não consegui pôr em espera. Confira a conexão e tente de novo.');
       });
     });
   }
-  function retomar() {
-    api('/gerador/jornada-ep/obra/' + encodeURIComponent(O.chave) + '/espera', 'POST', { retomar: true }).then(function (r) {
+  function retomar(b) {
+    if (O.ocupado) return;
+    var ctx = contexto(); O.ocupado = true; O.msg = ''; if (b) b.disabled = true;
+    apiDe(ctx, rotaObra(ctx, '/espera'), 'POST', { retomar: true }).then(function (r) {
+      O.ocupado = false;
       if (deuCerto(r)) { aceitar(r); return; }
-      O.msg = msgDe(r, 'Não consegui retomar agora.'); desenharObra();
+      O.msg = msgDe(r, 'Não consegui retomar. Confira a conexão e tente de novo.'); desenharObra(); mostrarAviso('jep-aviso-cab', true);
     });
   }
   function cancelarDialogo() {
-    dialogoMotivo('Cancelar a venda', 'Cancelar a venda', function (motivo) {
-      return api('/gerador/jornada-ep/obra/' + encodeURIComponent(O.chave) + '/cancelar', 'POST', { motivo: motivo }).then(function (r) {
+    var ctx = contexto();
+    dialogoMotivo('Cancelar esta venda?', 'Cancelar a venda', function (motivo) {
+      return apiDe(ctx, rotaObra(ctx, '/cancelar'), 'POST', { motivo: motivo }).then(function (r) {
         if (deuCerto(r)) { aceitar(r); return { ok: true }; }
-        return { ok: false, erro: msgDe(r, 'Não consegui cancelar agora.') };
+        return { ok: false, erro: msgDe(r, 'Não consegui cancelar a venda. Confira a conexão e tente de novo.') };
       });
-    });
+    }, 'A venda para no passo em que está e as parcelas ainda não recebidas deixam de contar. Dá para desfazer depois.', true);
   }
   function descancelarDialogo() {
+    var ctx = contexto();
     dialogoMotivo('Desfazer o cancelamento', 'Desfazer', function (motivo) {
-      return api('/gerador/jornada-ep/obra/' + encodeURIComponent(O.chave) + '/descancelar', 'POST', { motivo: motivo }).then(function (r) {
+      return apiDe(ctx, rotaObra(ctx, '/descancelar'), 'POST', { motivo: motivo }).then(function (r) {
         if (deuCerto(r)) { aceitar(r); return { ok: true }; }
-        return { ok: false, erro: msgDe(r, 'Não consegui agora.') };
+        return { ok: false, erro: msgDe(r, 'Não consegui desfazer o cancelamento. Confira a conexão e tente de novo.') };
       });
     });
   }
-  function urlParcela(i, acao) { return '/gerador/jornada-ep/obra/' + encodeURIComponent(O.chave) + '/parcela/' + i + '/' + acao; }
+  function urlParcela(ctx, i, acao) { return rotaObra(ctx, '/parcela/' + i + '/' + acao); }
   /** Só o ADM: marca a parcela como recebida, com a data e o valor (o valor começa igual ao da parcela). */
   function receberDialogo(i, x) {
+    var ctx = contexto();
     dialogo('Marcar parcela como recebida', function (c) {
       var l1 = el('label', '', 'Data do recebimento'); var dt = el('input', 'jep-in'); dt.type = 'date'; dt.max = hoje(); dt.value = hoje(); dt.name = 'rec_data'; l1.appendChild(dt);
       var l2 = el('label', '', 'Valor recebido (em reais)'); var vl = el('input', 'jep-in'); vl.type = 'text'; vl.inputMode = 'decimal'; vl.name = 'rec_valor'; vl.autocomplete = 'off'; vl.value = centavosParaTexto(x.valor_centavos); l2.appendChild(vl);
@@ -1461,34 +1807,38 @@
       var data = c.querySelector('[name=rec_data]').value; var v = centavosDe(c.querySelector('[name=rec_valor]').value);
       if (!data || data > hoje()) { info.textContent = 'Escolha a data do recebimento (até hoje).'; return; }
       if (v === null || (typeof v === 'number' && isNaN(v))) { info.textContent = 'Informe o valor recebido. Use 1234,56.'; return; }
+      if (!(v > 0)) { info.textContent = 'Informe o valor recebido, maior que zero.'; return; }
       b.disabled = true;
-      api(urlParcela(i, 'receber'), 'POST', { data: data, valor_centavos: v }, 30000).then(function (r) {
+      apiDe(ctx, urlParcela(ctx, i, 'receber'), 'POST', { data: data, valor_centavos: v }, 30000).then(function (r) {
         if (deuCerto(r)) { fecharDlg(); toast('Recebimento marcado.'); aceitar(r); return; }
-        b.disabled = false; info.textContent = msgDe(r, 'Não consegui marcar agora. Tente de novo.');
+        b.disabled = false; info.textContent = msgDe(r, 'Não consegui marcar a parcela. Confira a conexão e tente de novo.');
       });
     });
   }
   function desfazerDialogo(i) {
+    var ctx = contexto();
     dialogo('Desfazer o recebimento', function (c) {
       var info = el('p', 'jep-erro'); info.setAttribute('role', 'alert');
       add(c, el('p', 'jep-nota', 'A parcela volta a aparecer como a cobrar ou futura.'), info);
       return { neutro: true };
     }, 'Desfazer', function (b, c) {
       b.disabled = true;
-      api(urlParcela(i, 'desfazer'), 'POST', {}, 30000).then(function (r) {
+      apiDe(ctx, urlParcela(ctx, i, 'desfazer'), 'POST', {}, 30000).then(function (r) {
         if (deuCerto(r)) { fecharDlg(); toast('Recebimento desfeito.'); aceitar(r); return; }
-        b.disabled = false; c.querySelector('.jep-erro').textContent = msgDe(r, 'Não consegui desfazer agora. Tente de novo.');
+        b.disabled = false; c.querySelector('.jep-erro').textContent = msgDe(r, 'Não consegui desfazer. Confira a conexão e tente de novo.');
       });
     });
   }
 
   /** Sai da jornada do eletroposto (a solar chama antes de abrir a dela): devolve o anexador e fecha o quadro escondido. */
-  function sair() { fecharDlg(); soltarAnexos(); O.chave = null; O.obra = null; O.seq++; SEQ_LISTA++; }
+  function sair() { soltarAnexos(); O.chave = null; O.obra = null; novaVisita(); O.seq++; }
 
   // ── O formulário da venda ──────────────────────────────────────────────────
   function abrirVenda() {
     var o = O.obra; if (!o) return;
-    var v = o.venda; var c = v.contratante; var es = v.escopo; var nx = es.nexus || {};
+    var ctxVenda = contexto();
+    // Resposta sem o bloco da venda (ou sem contratante/escopo): o formulário abre vazio, sem erro.
+    var v = o.venda || {}; var c = v.contratante || {}; var es = v.escopo || {}; var nx = es.nexus || {};
     var F = {};   // os campos, por nome
     function inp(nome, valor, opc) {
       opc = opc || {};
@@ -1506,7 +1856,7 @@
       var c = el('div', 'jep-sec-c'); d.appendChild(c); d.corpo = c; return d;
     }
     function ck(nome, rot, marcado, aoMudar) {
-      var l = el('label', 'ck'); var x = el('input'); x.type = 'checkbox'; x.checked = !!marcado; F[nome] = x;
+      var l = el('label', 'ck'); var x = el('input'); x.type = 'checkbox'; x.name = nome; x.checked = !!marcado; F[nome] = x;
       if (aoMudar) x.addEventListener('change', aoMudar);
       add(l, x, document.createTextNode(rot)); return l;
     }
@@ -1582,8 +1932,8 @@
       // Escopo
       cx.appendChild(el('h4', '', 'Escopo'));
       var g3 = el('div', 'jep-campos');
-      add(g3, lab('Carregador: modelo', inp('c_modelo', es.carregador_modelo, { max: 200 }), 'meia'), lab('Potência (kW)', inp('c_kw', es.carregador_kw === null ? '' : numBr(es.carregador_kw), { modo: 'decimal' })),
-        lab('Quantidade de carregadores', inp('c_qtd', es.carregador_qtd === null ? '' : es.carregador_qtd, { modo: 'numeric' })));
+      add(g3, lab('Carregador: modelo', inp('c_modelo', es.carregador_modelo, { max: 200 }), 'meia'), lab('Potência (kW)', inp('c_kw', es.carregador_kw == null ? '' : numBr(es.carregador_kw), { modo: 'decimal' })),
+        lab('Quantidade de carregadores', inp('c_qtd', es.carregador_qtd == null ? '' : es.carregador_qtd, { modo: 'numeric' })));
       cx.appendChild(g3);
       var g4 = el('div', 'jep-campos');
       var fvIn = inp('fv', es.fv_kwp ? numBr(es.fv_kwp) : '', { modo: 'decimal' });
@@ -1593,10 +1943,10 @@
       var semCp = ck('semcp', 'Sem carport neste projeto', es.carport_modulos === 0, function () { ligaSem(F.semcp, cpIn)(); });
       fvIn.disabled = es.fv_kwp === 0; cpIn.disabled = es.carport_modulos === 0;
       add(g4, lab('FV (kWp)', fvIn), semFv, lab('Carport (módulos)', cpIn), semCp,
-        lab('Padrão de entrada (A)', inp('padrao', es.padrao_a === null ? '' : numBr(es.padrao_a), { modo: 'decimal' })), ck('trafo', 'Inclui trafo', es.trafo));
+        lab('Padrão de entrada (A)', inp('padrao', es.padrao_a == null ? '' : numBr(es.padrao_a), { modo: 'decimal' })), ck('trafo', 'Inclui trafo', es.trafo));
       cx.appendChild(g4);
       var g5 = el('div', 'jep-campos'); g5.hidden = !nx.ativo;
-      var rep = el('select', 'jep-sel'); rep.style.width = '100%'; F.repasse = rep;
+      var rep = el('select', 'jep-sel'); rep.style.width = '100%'; rep.name = 'repasse'; F.repasse = rep;
       [['', 'A escolher na entrega'], ['semanal', 'Semanal'], ['quinzenal', 'Quinzenal'], ['mensal', 'Mensal']].forEach(function (x) { var op = el('option', '', x[1]); op.value = x[0]; if ((nx.repasse || '') === x[0]) op.selected = true; rep.appendChild(op); });
       add(g5, lab('NEXUS: % do faturamento bruto', inp('nx_pct', nx.pct === null || nx.pct === undefined ? '' : numBr(nx.pct), { modo: 'decimal' })), lab('Repasse', rep));
       cx.appendChild(ck('nx', 'Plataforma NEXUS contratada', !!nx.ativo, function () { g5.hidden = !F.nx.checked; }));
@@ -1610,8 +1960,8 @@
       cx.appendChild(g7);
       // Texto livre
       cx.appendChild(el('h4', '', 'Textos do contrato (opcionais)'));
-      var ta1 = el('textarea', 'jep-ta'); ta1.maxLength = 2000; ta1.value = v.antecedentes || ''; F.antec = ta1;
-      var ta2 = el('input', 'jep-in'); ta2.maxLength = 600; ta2.value = v.substitui || ''; F.subst = ta2;
+      var ta1 = el('textarea', 'jep-ta'); ta1.name = 'antec'; ta1.maxLength = 2000; ta1.value = v.antecedentes || ''; F.antec = ta1;
+      var ta2 = el('input', 'jep-in'); ta2.name = 'subst'; ta2.autocomplete = 'off'; ta2.maxLength = 600; ta2.value = v.substitui || ''; F.subst = ta2;
       add(cx, lab('Antecedentes (cláusula 1.3; vazio = a cláusula some)', ta1), lab('Substitui a minuta anterior (referência)', ta2));
       cx.appendChild(el('h3', 'jep-bloco', 'Valores e notas'));
       // Valores
@@ -1650,34 +2000,68 @@
         lab('Data de emissão das notas', inp('nf_data', nt.data, { tipo: 'date' })),
         lab('Tipo de estabelecimento (hotel, posto, loja...)', inp('estab', v.tipo_estabelecimento, { max: 60 }), 'larga'));
       secN.corpo.appendChild(gnt); cx.appendChild(secN);
-      var info = el('p', 'jep-erro'); info.setAttribute('role', 'alert'); info.id = 'jep-venda-erro'; cx.appendChild(info);
       desenharParcelas(); atualizarParcelas(); atualizarValores();
-      return { foco: F.razao };
+      // O rascunho leva as parcelas como estão (inclusive as que a pessoa acrescentou): os campos delas nascem do estado, não do HTML.
+      return { foco: F.razao, guardar: true, extraLer: function () { return { parcelas: estado.parcelas.map(function (p) { return { pct: p.pct, gatilho: p.gatilho, previsto: p.previsto, pct0: p.pct0, valor0: p.valor0 }; }) }; } };
     }, 'Salvar dados', function (b, cx) {
-      var info = cx.querySelector('#jep-venda-erro'); info.textContent = '';
+      var info = cx.querySelector('#jep-venda-erro'); limparErro();
       var r = montarCorpo(F, estado);
-      if (r.erro) { info.textContent = r.erro; if (/NF-?e|NFS-?e/i.test(r.erro)) secN.open = true; if (/banco/i.test(r.erro)) secF.open = true; return; }
+      if (r.erro) {
+        info.textContent = r.erro;
+        // O campo errado: abre a seção dele, marca como inválido, liga à mensagem e recebe o foco no meio da tela.
+        var alvo = typeof r.parcela === 'number' ? parcelasEl.querySelectorAll('.jep-pg input[aria-label^="Percentual"]')[r.parcela] : r.campo ? F[r.campo] : null;
+        if (!alvo) { if (/NF-?e|NFS-?e/i.test(r.erro)) secN.open = true; if (/banco/i.test(r.erro)) secF.open = true; info.focus(); return; }
+        var sec = alvo.closest('details'); if (sec) sec.open = true;
+        alvo.setAttribute('aria-invalid', 'true'); alvo.setAttribute('aria-describedby', 'jep-venda-erro'); campoErrado = alvo;
+        try { alvo.scrollIntoView({ block: 'center' }); } catch (e) { /* navegador antigo */ }
+        alvo.focus({ preventScroll: true });
+        return;
+      }
       b.disabled = true;
-      api('/gerador/jornada-ep/obra/' + encodeURIComponent(O.chave) + '/venda', 'PUT', r.corpo, 30000).then(function (res) {
-        if (deuCerto(res)) { fecharDlg(); toast('Dados da venda salvos.'); O.faltam = null; recarregarObra(); return; }
-        b.disabled = false; info.textContent = msgDe(res, 'Não consegui salvar agora. Tente de novo.');
+      apiDe(ctxVenda, rotaObra(ctxVenda, '/venda'), 'PUT', r.corpo, 30000).then(function (res) {
+        if (deuCerto(res)) { delete RASCUNHO[ctxVenda.chave]; fecharDlg(); toast('Dados da venda salvos.'); O.faltam = null; recarregarObra(); return; }
+        if (!info.isConnected) return;
+        b.disabled = false; info.textContent = msgDe(res, 'Não consegui salvar. Confira a conexão e tente de novo.'); info.focus();
       });
     }, true);
+    // A mensagem de erro fica no pé fixo, logo acima do Salvar: sempre à vista, em qualquer altura do formulário.
+    var info = el('p', 'jep-erro jep-dlg-erro'); info.setAttribute('role', 'alert'); info.id = 'jep-venda-erro'; info.tabIndex = -1;
+    if (DLG.botoes) DLG.botoes.insertBefore(info, DLG.botoes.firstChild);
+    var campoErrado = null;
+    function limparErro() {
+      info.textContent = '';
+      if (campoErrado) { campoErrado.removeAttribute('aria-invalid'); campoErrado.removeAttribute('aria-describedby'); campoErrado = null; }
+    }
+    // Corrigiu o campo marcado: a marca e a mensagem saem.
+    if (DLG.corpo) DLG.corpo.addEventListener('input', function (e) { if (campoErrado && e.target === campoErrado) limparErro(); });
+    // Volta o rascunho guardado quando o diálogo fechou por fora. O diálogo continua "com alteração": fechar ainda pergunta.
+    var rs = RASCUNHO[ctxVenda.chave]; var dc = DLG.corpo; var voltou = 0;
+    if (rs && dc && rs.extra && rs.extra.parcelas && JSON.stringify(rs.extra.parcelas) !== JSON.stringify(DLG.extraLer().parcelas)) {
+      estado.parcelas = rs.extra.parcelas.map(function (p) { return { pct: p.pct, gatilho: p.gatilho, previsto: p.previsto || '', pct0: p.pct0, valor0: p.valor0 === undefined ? null : p.valor0 }; });
+      desenharParcelas(); atualizarParcelas(); voltou++;
+    }
+    if (rs && dc) voltou += porCampos(dc, rs.campos || []);
+    if (voltou) {
+      var av = el('p', 'jep-anx-dup', 'Voltei o que você tinha digitado antes de sair. Confira e salve.'); av.setAttribute('role', 'status');
+      var t0 = dc.querySelector('#jep-dlg-t'); if (t0 && t0.nextSibling) dc.insertBefore(av, t0.nextSibling); else dc.appendChild(av);
+    }
   }
 
   /** Lê o formulário e monta o corpo do PUT (centavos, nulos onde a API pede). Devolve { erro } ou { corpo }. */
   function montarCorpo(F, estado) {
+    /** Erro de um campo: a mensagem e o nome do campo (ou o número da parcela), para a tela levar o foco até ele. */
+    function falha(msg, campo) { var e = new Error(msg); if (typeof campo === 'number') e.parcela = campo; else if (campo) e.campo = campo; return e; }
     function txt(n) { return F[n].value.trim(); }
-    function num(n, rot) { var x = numeroDe(F[n].value); if (typeof x === 'number' && isNaN(x)) throw new Error('"' + rot + '" não é um número válido.'); return x; }
-    function din(n, rot) { var x = centavosDe(F[n].value); if (typeof x === 'number' && isNaN(x)) throw new Error('"' + rot + '" não é um valor válido. Use 1234,56.'); return x; }
-    function inteiro(n, rot) { var x = num(n, rot); if (x !== null && Math.floor(x) !== x) throw new Error('"' + rot + '" precisa ser um número inteiro.'); return x; }
+    function num(n, rot) { var x = numeroDe(F[n].value); if (typeof x === 'number' && isNaN(x)) throw falha('"' + rot + '" não é um número válido.', n); return x; }
+    function din(n, rot) { var x = centavosDe(F[n].value); if (typeof x === 'number' && isNaN(x)) throw falha('"' + rot + '" não é um valor válido. Use 1234,56.', n); return x; }
+    function inteiro(n, rot) { var x = num(n, rot); if (x !== null && Math.floor(x) !== x) throw falha('"' + rot + '" precisa ser um número inteiro.', n); return x; }
     try {
-      var uf = txt('uf').toUpperCase(); if (uf && !/^[A-Z]{2}$/.test(uf)) throw new Error('A UF precisa ter duas letras.');
+      var uf = txt('uf').toUpperCase(); if (uf && !/^[A-Z]{2}$/.test(uf)) throw falha('A UF precisa ter duas letras.', 'uf');
       var total = din('total', 'Total'); var equip = din('equip', 'Equipamento'); var mao = din('mao', 'Mão de obra');
       var parcelas = []; var soma = 0;
       estado.parcelas.forEach(function (p, i) {
         var n = numeroDe(p.pct);
-        if (n === null || isNaN(n) || n <= 0 || n > 100) throw new Error('A parcela ' + (i + 1) + ' precisa de um percentual entre 0 e 100.');
+        if (n === null || isNaN(n) || n <= 0 || n > 100) throw falha('A parcela ' + (i + 1) + ' precisa de um percentual entre 0 e 100.', i);
         soma += n; parcelas.push({ pct: n, gatilho: p.gatilho, previsto_em: p.previsto || null });
       });
       soma = Math.round(soma * 1000) / 1000;
@@ -1688,7 +2072,7 @@
       var total0 = estado.total0;
       parcelas.forEach(function (p, i) { var o = estado.parcelas[i]; if (o && o.valor0 !== null && total0 === totalC && Number(o.pct0) === p.pct) p.valor_centavos = o.valor0; });
       var pct = num('nx_pct', 'Percentual da NEXUS');
-      if (pct !== null && pct > 100) throw new Error('O percentual da NEXUS vai de 0 a 100.');
+      if (pct !== null && pct > 100) throw falha('O percentual da NEXUS vai de 0 a 100.', 'nx_pct');
       var corpoPedido = {
         contratante: { razao_social: txt('razao'), cnpj: txt('cnpj'), ie: txt('ie'), sede: txt('sede'), telefone: txt('tel'), email: txt('email'), representante: txt('repr'), cargo: txt('cargo'), representante_cpf: txt('rcpf'), representante_rg: txt('rrg') },
         co_contratante: F.co.checked ? { nome: txt('co_nome'), cpf: txt('co_cpf') } : null,
@@ -1708,11 +2092,11 @@
         notas: (txt('nfe_n') || txt('nfe_s') || txt('nfse_n') || txt('nf_data') || txt('nfe_v') || txt('nfse_v'))
           ? { nfe_numero: txt('nfe_n'), nfe_serie: txt('nfe_s'), nfse_numero: txt('nfse_n'), data: txt('nf_data'), nfe_valor_centavos: din('nfe_v', 'Valor da NF-e'), nfse_valor_centavos: din('nfse_v', 'Valor da NFS-e') } : null
       };
-      if (!F.conforme.checked && (!corpoPedido.prazos.material_du || !corpoPedido.prazos.montagem_du)) throw new Error('Os prazos em dias úteis precisam ser de 1 a 120.');
-      if (F.fin.checked && !corpoPedido.financiamento.banco) throw new Error('Diga o banco do financiamento, ou desmarque.');
+      if (!F.conforme.checked && (!corpoPedido.prazos.material_du || !corpoPedido.prazos.montagem_du)) throw falha('Os prazos em dias úteis precisam ser de 1 a 120.', corpoPedido.prazos.material_du ? 'p_mon' : 'p_mat');
+      if (F.fin.checked && !corpoPedido.financiamento.banco) throw falha('Diga o banco do financiamento, ou desmarque.', 'banco');
       return { corpo: corpoPedido };
     } catch (e) {
-      return { erro: e && e.message ? e.message : 'Confira os campos.' };
+      return { erro: e && e.message ? e.message : 'Confira os campos.', campo: e && e.campo, parcela: e && e.parcela };
     }
   }
 

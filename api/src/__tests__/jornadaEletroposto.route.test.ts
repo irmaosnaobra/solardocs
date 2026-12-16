@@ -208,7 +208,7 @@ describe('assinatura inválida (HMAC): nunca recria nem sobrescreve', () => {
     expect((await post('/jornada-ep/carga', { card: 740, etapas: [] }, THIAGO)).status).toBe(409);
     expect((await get('/jornada-ep/obra/740')).status).toBe(409);
     expect((await put('/jornada-ep/obra/740/venda', VENDA)).status).toBe(409);
-    expect((await post('/jornada-ep/obra/740/checklist', { id: 'sem_fv', feito: true })).status).toBe(409);
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'compra_carregador', feito: true })).status).toBe(409);
     expect((await post('/jornada-ep/obra/740/etapa', {})).status).toBe(409);
     expect((await post('/jornada-ep/obra/740/espera', { motivo: 'cliente' })).status).toBe(409);
     expect((await post('/jornada-ep/obra/740/cancelar', { motivo: 'teste' }, THIAGO)).status).toBe(409);
@@ -237,11 +237,17 @@ describe('venda e obra', () => {
     expect(o.etapas).toHaveLength(7);
     expect(o.etapas.map((x: any) => x.nome)).toEqual(['Venda e documentos', 'Contrato e recibo', 'Projeto e homologação', 'Compra e materiais', 'Montagem', 'Entrega da obra', 'Ativação e pós-venda']);
     expect(o.etapas[0]).toMatchObject({ n: 1, atual: true, completo: true, faltam: [] });
+    // o payload da obra leva `alternativa_de` nas duas marcas que substituem um anexo
+    expect(o.etapas[2].itens.find((i: any) => i.id === 'cemig_ja_liberada').alternativa_de).toBe('parecer_acesso');
+    expect(o.etapas[5].itens.find((i: any) => i.id === 'so_falta_cemig').alternativa_de).toBe('termo_entrega');
+    expect(o.etapas[1].itens.find((i: any) => i.id === 'contrato_numero')).not.toHaveProperty('alternativa_de');
     // documento do contratante e conta de luz aparecem como anexos opcionais e NÃO entram no que falta
     expect(o.etapas[0].itens.filter((i: any) => i.tipo === 'anexo').map((i: any) => [i.id, i.slot, i.opcional])).toEqual([['documento_titular', 'documento_titular', true], ['conta_luz', 'conta_luz', true]]);
     expect(o.etapas[1].faltam).toEqual(['contrato_numero', 'contrato_assinado', 'nfe', 'nfse', 'comprovante_parcela1', 'dia_zero']);
     expect(o.cronograma).toMatchObject({ com_datas: false, material_ate: 'dia útil 15' });
-    expect(o.parcelas.map((p: any) => [p.pct, p.valor_centavos, p.situacao])).toEqual([[70, 7_000_000, 'futura'], [15, 1_500_000, 'futura'], [15, 1_500_000, 'futura']]);
+    // quem não é ADM vê o valor de cada parcela, mas NENHUMA situação (nem 'futura'); o ADM vê a situação
+    expect(o.parcelas.map((p: any) => [p.pct, p.valor_centavos, 'situacao' in p])).toEqual([[70, 7_000_000, false], [15, 1_500_000, false], [15, 1_500_000, false]]);
+    expect((await obra('740', THIAGO)).parcelas.map((p: any) => [p.pct, p.valor_centavos, p.situacao])).toEqual([[70, 7_000_000, 'futura'], [15, 1_500_000, 'futura'], [15, 1_500_000, 'futura']]);
     expect(o.prazo_conforme_contrato).toBe(false);
   });
   it('PUT aceita e devolve o CPF e o RG do representante, o tipo de estabelecimento e as notas fiscais (opcionais, para o contrato CF)', async () => {
@@ -289,7 +295,8 @@ describe('concluir etapas (qualquer pessoa logada, com o portão completo)', () 
     const e = estadoGravado('740')!;
     expect(e.etapas['1']).toMatchObject({ por: 'nilce' });
     expect(e.historico[e.historico.length - 1]).toMatchObject({ acao: 'concluir', por: 'nilce', etapa: 1 });
-    expect(c.body.obra.parcelas[0].situacao).toBe('a_cobrar');   // emissão das notas: a cobrar com a etapa 2 aberta
+    expect(c.body.obra.parcelas[0]).not.toHaveProperty('situacao');   // quem não é ADM não vê a situação da parcela
+    expect((await obra('740', THIAGO)).parcelas[0].situacao).toBe('a_cobrar');   // emissão das notas: a cobrar com a etapa 2 aberta (o ADM vê)
   });
   it('só a etapa da vez: n errado dá 409; sem jornada 404; concluída não conclui de novo', async () => {
     await ate1();
@@ -322,9 +329,10 @@ describe('concluir etapas (qualquer pessoa logada, com o portão completo)', () 
     await ate1();
     await post('/contratos/numero', { prefixo: 'CF', inicial: 'T', ano: 2026, chave: '740' });
     anexos(740, ['contrato_assinado', 'nfe', 'nfse', 'comprovante_parcela1', 'parecer_acesso', 'pedido_compra', 'instalacao', 'teste_recarga', 'termo_entrega']);   // ainda sem as fotos do material
-    const passo = async (corpo: object = {}) => { const x = await post('/jornada-ep/obra/740/etapa', corpo, NILCE); expect(x.status, JSON.stringify(x.body)).toBe(200); return x.body.obra; };
-    const marcar = async (id: string, texto?: string) => expect((await post('/jornada-ep/obra/740/checklist', { id, feito: true, ...(texto ? { texto } : {}) })).status).toBe(200);
-    const faltam = async (corpo: object = {}) => { const x = await post('/jornada-ep/obra/740/etapa', corpo); expect(x.status).toBe(409); return x.body.faltam.map((f: any) => f.id); };
+    const passo = async (corpo: object = {}, auth = NILCE) => { const x = await post('/jornada-ep/obra/740/etapa', corpo, auth); expect(x.status, JSON.stringify(x.body)).toBe(200); return x.body.obra; };
+    const marcar = async (id: string, texto?: string, auth = DIEGO) => expect((await post('/jornada-ep/obra/740/checklist', { id, feito: true, ...(texto ? { texto } : {}) }, auth)).status).toBe(200);
+    const faltam = async (corpo: object = {}, auth = DIEGO) => { const x = await post('/jornada-ep/obra/740/etapa', corpo, auth); expect(x.status).toBe(409); return x.body.faltam.map((f: any) => f.id); };
+    const sit = async () => (await obra('740', THIAGO)).parcelas.map((p: any) => p.situacao);   // só o ADM vê a situação das parcelas
     await passo({ dia_zero: '2026-12-14' });   // 2 (contrato e recibo)
     await passo();                              // 3 (parecer anexado; projeto e ART não travam)
     // 4 (compra e materiais): com SÓ o lado "compra" pronto, o lado "materiais" ainda trava
@@ -334,21 +342,28 @@ describe('concluir etapas (qualquer pessoa logada, com o portão completo)', () 
     expect(await faltam()).toEqual(['registro_entrega_material']);
     await marcar('registro_entrega_material');
     const o4 = await passo();                   // 4
-    expect(o4.parcelas.map((p: any) => p.situacao)).toEqual(['a_cobrar', 'a_cobrar', 'futura']);   // a entrega do material dispara AQUI
+    expect(o4.parcelas.every((p: any) => !('situacao' in p))).toBe(true);
+    expect(await sit()).toEqual(['a_cobrar', 'a_cobrar', 'futura']);   // a entrega do material dispara AQUI
     await marcar('carregador_instalado');
     const o5 = await passo();                   // 5 (montagem)
-    expect(o5.parcelas.map((p: any) => p.situacao)).toEqual(['a_cobrar', 'a_cobrar', 'futura']);   // montagem pronta ainda não é o fim da obra
+    expect(o5.etapa_atual.n).toBe(6);
+    expect(await sit()).toEqual(['a_cobrar', 'a_cobrar', 'futura']);   // montagem pronta ainda não é o fim da obra
     // 6 (entrega da obra): o teste e o termo estão anexados; falta a data do termo
     expect(await faltam()).toEqual(['termo_data']);
     const o6 = await passo({ termo_entrega_em: '2026-12-14' });   // 6
-    expect(o6.parcelas.map((p: any) => p.situacao)).toEqual(['a_cobrar', 'a_cobrar', 'a_cobrar']);   // o fim da obra dispara na 6, SEM precisar da 7
+    expect(await sit()).toEqual(['a_cobrar', 'a_cobrar', 'a_cobrar']);   // o fim da obra dispara na 6, SEM precisar da 7
     expect(o6.garantia).toEqual({ inicio: '2026-12-14', vence_em: '2028-12-14', meses: 24 });
     expect(o6.etapa_atual).toMatchObject({ n: 7, nome: 'Ativação e pós-venda' });
     expect(o6.situacao.tipo).not.toBe('pos_venda');
-    // 7 (ativação e pós-venda): a conta zerada trava
-    expect(await faltam()).toEqual(['conta_zerada']);
-    await marcar('conta_zerada');
-    const fim = await passo();                  // 7
+    // 7 (ativação e pós-venda): depende do recebimento, então é do ADM: quem não é ADM nem marca "conta zerada" nem conclui a etapa
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'conta_zerada', feito: true }, NILCE)).status).toBe(403);
+    const sem = await post('/jornada-ep/obra/740/etapa', {}, NILCE);
+    expect(sem.status).toBe(403);
+    expect(sem.body).toMatchObject({ ok: false, recusa: 'so_adm' });
+    expect(sem.body.faltam).toBeUndefined();   // e a recusa não conta o que falta (não revela o estado da conta)
+    expect(await faltam({}, THIAGO)).toEqual(['conta_zerada']);
+    await marcar('conta_zerada', undefined, THIAGO);
+    const fim = await passo({}, THIAGO);        // 7
     expect(fim.situacao.tipo).toBe('pos_venda');
     expect(fim.etapa_atual).toBeNull();
     expect((await post('/jornada-ep/obra/740/etapa', {})).body.recusa).toBe('ja_concluida');
@@ -367,8 +382,8 @@ describe('concluir etapas (qualquer pessoa logada, com o portão completo)', () 
     const ok = await post('/jornada-ep/obra/740/etapa', {});
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     expect(ok.body.obra.garantia).toMatchObject({ inicio: '2026-12-14', vence_em: '2028-12-14' });
-    expect(ok.body.obra.parcelas.map((p: any) => p.situacao)).toEqual(['a_cobrar', 'a_cobrar', 'a_cobrar']);
-    expect((await post('/jornada-ep/obra/740/etapa', {})).body.faltam.map((f: any) => f.id)).toEqual(['cemig_ligada', 'conta_zerada']);
+    expect((await obra('740', THIAGO)).parcelas.map((p: any) => p.situacao)).toEqual(['a_cobrar', 'a_cobrar', 'a_cobrar']);
+    expect((await post('/jornada-ep/obra/740/etapa', {}, THIAGO)).body.faltam.map((f: any) => f.id)).toEqual(['cemig_ligada', 'conta_zerada']);
   });
   it('os anexos opcionais (documento do contratante, conta de luz, projeto e ART) nunca travam o Concluir, com ou sem arquivo', async () => {
     await ate1();   // a etapa 1 fechou sem documento_titular nem conta_luz
@@ -379,6 +394,114 @@ describe('concluir etapas (qualquer pessoa logada, com o portão completo)', () 
     const o2 = await obra('740');
     expect(o2.etapas[2].itens.filter((i: any) => i.tipo === 'anexo').map((i: any) => [i.id, i.feito])).toEqual([['parecer_acesso', false], ['projeto', true], ['art', true]]);
     expect(o2.etapas[2].faltam).toEqual(['parecer_acesso']);
+  });
+});
+
+describe('privacidade do recebimento: quem não é ADM não deduz recebido, a receber nem a cobrar', () => {
+  const COM_RECEBIMENTO = async (): Promise<void> => {
+    await ate1();
+    expect((await post('/jornada-ep/obra/740/parcela/0/receber', { data: '2026-12-12', valor_centavos: 6_900_000 }, THIAGO)).status).toBe(200);
+    expect((await post('/jornada-ep/obra/740/parcela/1/receber', {}, THIAGO)).status).toBe(200);
+    expect((await post('/jornada-ep/obra/740/parcela/1/desfazer', {}, THIAGO)).status).toBe(200);
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'conta_zerada', feito: true }, THIAGO)).status).toBe(200);
+  };
+  it('detalhe: parcelas sem `situacao`, histórico sem recebeu/desfez_recebimento, sem `conta_zerada` em itens, faltam e checklist; o ADM continua vendo tudo', async () => {
+    await COM_RECEBIMENTO();
+    const adm = await obra('740', THIAGO);
+    expect(adm.parcelas.map((p: any) => p.situacao)).toEqual(['recebida', 'futura', 'futura']);
+    expect(adm.historico.map((x: any) => x.acao)).toEqual(expect.arrayContaining(['recebeu', 'desfez_recebimento']));
+    expect(adm.checklist).toHaveProperty('conta_zerada');
+    expect(adm.etapas[6].itens.map((i: any) => i.id)).toContain('conta_zerada');
+    expect(adm.etapas[6]).toMatchObject({ so_adm: true });
+    expect(adm.dinheiro).toBeDefined();
+    for (const quem of [DIEGO, NILCE]) {
+      const o = await obra('740', quem);
+      for (const p of o.parcelas) { expect(p).not.toHaveProperty('situacao'); expect(p).not.toHaveProperty('recebida_em'); expect(p).not.toHaveProperty('valor_recebido_centavos'); }
+      for (const p of o.venda.parcelas) { expect(p).not.toHaveProperty('recebida_em'); expect(p).not.toHaveProperty('valor_recebido_centavos'); }
+      expect(o.historico.map((x: any) => x.acao)).not.toContain('recebeu');
+      expect(o.historico.map((x: any) => x.acao)).not.toContain('desfez_recebimento');
+      expect(o.checklist).not.toHaveProperty('conta_zerada');
+      expect(o.etapas[6].itens.map((i: any) => i.id)).not.toContain('conta_zerada');
+      expect(o.etapas[6].faltam).not.toContain('conta_zerada');
+      expect(o.pode).toMatchObject({ receber: false, cancelar: false });
+      expect(o).not.toHaveProperty('dinheiro');
+      const txt = JSON.stringify(o);
+      for (const proibido of ['6900000', '2026-12-12', '"recebida"', '"a_cobrar"', '"cancelada":"', 'desfez_recebimento', '"recebeu"']) expect(txt, proibido).not.toContain(proibido);
+    }
+  });
+  it('venda (PUT): a resposta de quem não é ADM não traz recebimento nem `conta_zerada`; o histórico não vem nessa rota', async () => {
+    await COM_RECEBIMENTO();
+    const p = await put('/jornada-ep/obra/740/venda', { cidade: 'Araguari' }, DIEGO);
+    expect(p.status).toBe(200);
+    for (const x of p.body.venda.parcelas) { expect(x).not.toHaveProperty('recebida_em'); expect(x).not.toHaveProperty('valor_recebido_centavos'); expect(x).not.toHaveProperty('situacao'); }
+    expect(p.body.etapas[6].itens.map((i: any) => i.id)).not.toContain('conta_zerada');
+    expect(p.body.etapas[6].faltam).not.toContain('conta_zerada');
+    expect(p.body).not.toHaveProperty('historico');
+    const txt = JSON.stringify(p.body);
+    for (const proibido of ['6900000', '2026-12-12', '"recebida"', '"a_cobrar"']) expect(txt, proibido).not.toContain(proibido);
+    const adm = await put('/jornada-ep/obra/740/venda', { cidade: 'Araguari' }, THIAGO);
+    expect(adm.body.venda.parcelas[0]).toMatchObject({ recebida_em: '2026-12-12', valor_recebido_centavos: 6_900_000 });
+    expect(adm.body.etapas[6].itens.map((i: any) => i.id)).toContain('conta_zerada');
+  });
+  it('as outras respostas de quem não é ADM também saem sem recebimento: marcar item, espera e a lista', async () => {
+    await COM_RECEBIMENTO();
+    const m = await post('/jornada-ep/obra/740/checklist', { id: 'cemig_ja_liberada', feito: true, texto: 'ref 1' }, NILCE);
+    const e = await post('/jornada-ep/obra/740/espera', { motivo: 'cliente' }, NILCE);
+    for (const r of [m, e]) {
+      expect(r.status).toBe(200);
+      expect(r.body.obra.parcelas.every((p: any) => !('situacao' in p))).toBe(true);
+      expect(r.body.obra.historico.map((x: any) => x.acao)).not.toContain('recebeu');
+      expect(r.body.obra.checklist).not.toHaveProperty('conta_zerada');
+    }
+    const lista = await get('/jornada-ep/lista', DIEGO);
+    const txt = JSON.stringify(lista.body);
+    expect(lista.body).not.toHaveProperty('resumo');
+    expect(lista.body.linhas[0]).not.toHaveProperty('dinheiro');
+    for (const proibido of ['6900000', 'recebid', 'a_cobrar', 'a_receber']) expect(txt, proibido).not.toContain(proibido);
+  });
+  it('histórico: a marca e a desmarca de "conta zerada" feitas pelo ADM não aparecem para quem não é ADM (detalhe, marcar item e espera); as dos outros itens aparecem; o ADM vê tudo', async () => {
+    await ate1();
+    const seed = estadoGravado('740')!;
+    for (let n = 2; n <= 6; n++) seed.etapas[String(n)] = { concluida_em: AGORA, por: 'carga' };
+    // linha ANTIGA (sem `item`) de marca na etapa 7: sai para a equipe, porque não dá para saber qual item era
+    seed.historico = [...seed.historico, { em: AGORA, por: 'thiago', acao: 'marca', etapa: 7 }];
+    const n = normalizarEstadoEp('740', seed)!;
+    h.linhas.set('jornada_ep:740', { updated_at: 'j1', value: jsonb({ ...n, sig: assinarEstadoEp('740', n) }) as any });
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'conta_zerada', feito: true }, THIAGO)).status).toBe(200);
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'conta_zerada', feito: false }, THIAGO)).status).toBe(200);
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'nexus_ativa', feito: true }, DIEGO)).status).toBe(200);   // item da mesma etapa, aberto à equipe
+    const gravado = estadoGravado('740')!;
+    expect(gravado.historico.filter((x) => x.acao === 'marca').map((x) => x.item)).toEqual([undefined, 'conta_zerada', 'conta_zerada', 'nexus_ativa']);   // a chave do item é gravada (e sobrevive à assinatura)
+    const linhas = (o: any) => o.historico.filter((x: any) => x.acao === 'marca').map((x: any) => [x.por, x.etapa, x.item]);
+    expect(linhas(await obra('740', THIAGO))).toEqual([['thiago', 7, undefined], ['thiago', 7, 'conta_zerada'], ['thiago', 7, 'conta_zerada'], ['diego', 7, 'nexus_ativa']]);
+    for (const quem of [DIEGO, NILCE]) {
+      expect(linhas(await obra('740', quem))).toEqual([['diego', 7, 'nexus_ativa']]);
+    }
+    const resp = await post('/jornada-ep/obra/740/espera', { motivo: 'cliente' }, NILCE);
+    expect(resp.body.obra.historico.some((x: any) => x.item === 'conta_zerada' || x.por === 'thiago')).toBe(false);
+    // concluir a etapa 7 (ADM) continua visível: o estado "concluída" a equipe já enxerga
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'conta_zerada', feito: true }, THIAGO)).status).toBe(200);
+    expect((await post('/jornada-ep/obra/740/etapa', {}, THIAGO)).status).toBe(200);
+    const fim = await obra('740', DIEGO);
+    expect(fim.etapas[6].concluida).toBe(true);
+    expect(fim.historico.some((x: any) => x.acao === 'concluir' && x.etapa === 7)).toBe(true);
+    expect(fim.historico.some((x: any) => x.item === 'conta_zerada')).toBe(false);
+  });
+  it('conta zerada e a etapa 7 são só do ADM: não-ADM recebe 403 (marcar e concluir); o ADM faz', async () => {
+    await ate1();
+    const seed = estadoGravado('740')!;
+    for (let n = 2; n <= 6; n++) seed.etapas[String(n)] = { concluida_em: AGORA, por: 'carga' };
+    const n = normalizarEstadoEp('740', seed)!;
+    h.linhas.set('jornada_ep:740', { updated_at: 'j1', value: jsonb({ ...n, sig: assinarEstadoEp('740', n) }) as any });
+    const marca = await post('/jornada-ep/obra/740/checklist', { id: 'conta_zerada', feito: true }, DIEGO);
+    expect(marca.status).toBe(403);
+    expect(marca.body).toMatchObject({ ok: false, recusa: 'so_adm', error: 'Só o administrador faz isto.' });
+    expect(estadoGravado('740')!.checklist.conta_zerada).toBeUndefined();
+    expect((await post('/jornada-ep/obra/740/etapa', {}, DIEGO)).status).toBe(403);
+    expect((await obra('740', DIEGO)).pode.concluir).toBe(false);
+    expect((await obra('740', THIAGO)).pode.concluir).toBe(true);
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'conta_zerada', feito: true }, THIAGO)).status).toBe(200);
+    expect((await post('/jornada-ep/obra/740/etapa', {}, THIAGO)).status).toBe(200);
   });
 });
 
@@ -393,9 +516,17 @@ describe('checklist, espera e cancelar', () => {
     expect(estadoGravado('740')!.checklist.cemig_ja_liberada).toMatchObject({ por: 'diego', texto: 'contrato 0001-H' });
     expect((await post('/jornada-ep/obra/740/checklist', { id: 'cemig_ja_liberada', feito: false })).status).toBe(200);
     expect(estadoGravado('740')!.checklist.cemig_ja_liberada).toBeUndefined();
-    const feita1 = await post('/jornada-ep/obra/740/checklist', { id: 'sem_fv', feito: true });
-    expect(feita1.status).toBe(409);
-    expect(feita1.body.recusa).toBe('etapa_concluida');
+    // com a etapa 3 já concluída (estado semeado), marcar item dela é recusado
+    const e = estadoGravado('740')!;
+    for (const k of ['2', '3']) e.etapas[k] = { concluida_em: AGORA, por: 'carga' };
+    const n = normalizarEstadoEp('740', e)!;
+    h.linhas.set('jornada_ep:740', { updated_at: 'j1', value: jsonb({ ...n, sig: assinarEstadoEp('740', n) }) as any });
+    const feita3 = await post('/jornada-ep/obra/740/checklist', { id: 'cemig_ja_liberada', feito: true, texto: 'contrato 0001-H' });
+    expect(feita3.status).toBe(409);
+    expect(feita3.body.recusa).toBe('etapa_concluida');
+    // as marcas "sem FV" e "sem carport" saíram do catálogo: id desconhecido
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'sem_fv', feito: true })).status).toBe(400);
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'sem_carport', feito: true })).status).toBe(400);
   });
   it('espera pausa o atraso e retomar volta a contar; motivo inválido dá 400', async () => {
     await post('/jornada-ep/740/vendido', {});
@@ -416,7 +547,7 @@ describe('checklist, espera e cancelar', () => {
     expect(c.status).toBe(200);
     expect(c.body.obra.situacao.tipo).toBe('cancelada');
     expect((await post('/jornada-ep/obra/740/etapa', {})).body.recusa).toBe('cancelada');
-    expect((await post('/jornada-ep/obra/740/checklist', { id: 'sem_fv', feito: true })).status).toBe(409);
+    expect((await post('/jornada-ep/obra/740/checklist', { id: 'compra_carregador', feito: true })).status).toBe(409);
     expect((await post('/jornada-ep/obra/740/descancelar', { motivo: 'voltou' }, DIEGO)).status).toBe(403);
     expect((await post('/jornada-ep/obra/740/descancelar', { motivo: 'voltou' }, THIAGO)).body.obra.cancelada).toBeNull();
   });
@@ -453,7 +584,7 @@ describe('carga de venda antiga (só ADM, só por card)', () => {
       valores: { total_centavos: 5_000_000, equipamento_centavos: null, mao_obra_centavos: null },
       parcelas: [{ pct: 10, gatilho: 'assinatura' }, { pct: 60, gatilho: 'emissao_nf' }, { pct: 30, gatilho: 'fim_obra' }] },
     etapas: [{ n: 1, em: '2026-10-05' }, { n: 2, em: '2026-10-20' }],
-    checklist: ['sem_fv'],
+    checklist: ['cemig_ja_liberada'],
     dia_zero: '2026-10-20', numero_contrato: 'CF-T-002/2026',
   };
   const erro = async (mut: object, msg: RegExp, auth = THIAGO): Promise<void> => {
@@ -470,8 +601,8 @@ describe('carga de venda antiga (só ADM, só por card)', () => {
     const e = estadoGravado('1321')!;
     expect(e).toMatchObject({ origem: 'carga', dia_zero: '2026-10-20', numero_contrato: 'CF-T-002/2026', vendido_em: '2026-10-01T15:00:00.000Z' });
     expect(e.etapas['1']).toEqual({ concluida_em: '2026-10-05T15:00:00.000Z', por: 'carga' });
-    expect(e.checklist.sem_fv.por).toBe('carga');
-    const o = await obra('1321');
+    expect(e.checklist.cemig_ja_liberada.por).toBe('carga');
+    const o = await obra('1321', THIAGO);
     expect(o.etapa_atual.n).toBe(3);
     expect(o.prazo_conforme_contrato).toBe(true);
     expect(o.cronograma).toBeNull();

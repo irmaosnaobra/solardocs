@@ -23,6 +23,8 @@ export interface ItemPortao {
   slot?: string;
   /** `marca`: o tique só vale com texto (a referência). */
   exige_texto?: boolean;
+  /** `marca` que é a alternativa de um item `anexo` (id do anexo): só informação para a tela juntar as duas linhas numa. Não muda o portão. */
+  alternativa_de?: string;
 }
 export interface ContextoItens { venda: VendaEp; estado: EstadoEp; slots: ReadonlySet<string> }
 
@@ -39,9 +41,10 @@ const marcaOk = (c: ContextoItens, id: string, exigeTexto = false): boolean => {
   const m = c.estado.checklist[id];
   return !!m && (!exigeTexto || preenchido(m.texto));
 };
-const marca = (id: string, texto: string, c: ContextoItens, o: { opcional?: boolean; exigeTexto?: boolean } = {}): ItemPortao => ({
+const marca = (id: string, texto: string, c: ContextoItens, o: { opcional?: boolean; exigeTexto?: boolean; alternativaDe?: string } = {}): ItemPortao => ({
   id, tipo: 'marca', texto, feito: marcaOk(c, id, o.exigeTexto),
   ...(o.opcional ? { opcional: true } : {}), ...(o.exigeTexto ? { exige_texto: true } : {}),
+  ...(o.alternativaDe ? { alternativa_de: o.alternativaDe } : {}),
 });
 
 function faltaDoContratante(v: VendaEp): string[] {
@@ -84,21 +87,19 @@ export function itensDaEtapa(n: number, c: ContextoItens): ItemPortao[] {
         dado('contratante', falta.length ? `Dados do contratante (falta ${falta.join(', ')})` : 'Dados do contratante', falta.length === 0),
         dado('local_obra', 'Local da obra', preenchido(v.local_obra)),
         dado('escopo_carregador', 'Carregador: modelo, kW e quantidade', preenchido(e.carregador_modelo) && positivo(e.carregador_kw) && positivo(e.carregador_qtd)),
-        dado('escopo_fv', 'FV em kWp, ou "sem FV"', e.fv_kwp !== null || marcaOk(c, 'sem_fv')),
-        dado('escopo_carport', 'Carport em módulos, ou "sem carport"', e.carport_modulos !== null || marcaOk(c, 'sem_carport')),
+        dado('escopo_fv', 'Potência da FV (kWp), ou sem FV', e.fv_kwp !== null),
+        dado('escopo_carport', 'Carport (módulos), ou sem carport', e.carport_modulos !== null),
         dado('escopo_padrao', 'Padrão de entrada em A', positivo(e.padrao_a)),
         ...(e.nexus.ativo ? [dado('escopo_nexus', 'NEXUS: percentual do faturamento', positivo(e.nexus.pct))] : []),
         dado('valores', 'Total = equipamento (NF-e) + mão de obra (NFS-e)', valoresOk(v)),
         dado('parcelas', 'Parcelas somando 100%', parcelasOk(v)),
         anexo('documento_titular', 'Documento do contratante (CNH ou RG)', 'documento_titular', c, false, true),
         anexo('conta_luz', 'Conta de luz do local', 'conta_luz', c, false, true),
-        marca('sem_fv', 'Sem FV neste projeto', c, { opcional: true }),
-        marca('sem_carport', 'Sem carport neste projeto', c, { opcional: true }),
       ];
     }
     case 2:
       return [
-        dado('contrato_numero', 'Contrato gerado (número do servidor)', preenchido(c.estado.numero_contrato)),
+        dado('contrato_numero', 'Contrato gerado', preenchido(c.estado.numero_contrato)),
         anexo('contrato_assinado', 'Contrato assinado', 'contrato_assinado', c),
         anexo('nfe', 'NF-e do equipamento', 'nfe', c),
         anexo('nfse', 'NFS-e da mão de obra', 'nfse', c),
@@ -107,8 +108,8 @@ export function itensDaEtapa(n: number, c: ContextoItens): ItemPortao[] {
       ];
     case 3:
       return [
-        anexo('parecer_acesso', 'Parecer de acesso anexado, ou "Cemig já liberada antes"', 'parecer_acesso', c, marcaOk(c, 'cemig_ja_liberada', true)),
-        marca('cemig_ja_liberada', 'Cemig já liberada antes (informe a referência)', c, { opcional: true, exigeTexto: true }),
+        anexo('parecer_acesso', 'Parecer de acesso da Cemig', 'parecer_acesso', c, marcaOk(c, 'cemig_ja_liberada', true)),
+        marca('cemig_ja_liberada', 'Cemig já liberada antes (informe a referência)', c, { opcional: true, exigeTexto: true, alternativaDe: 'parecer_acesso' }),
         anexo('projeto', 'Projeto de engenharia', 'projeto', c, false, true),
         anexo('art', 'ART', 'art', c, false, true),
       ];
@@ -132,9 +133,9 @@ export function itensDaEtapa(n: number, c: ContextoItens): ItemPortao[] {
     case 6:
       return [
         anexo('teste_recarga', 'Teste de recarga com foto', 'teste_recarga', c),
-        anexo('termo_entrega', 'Termo de entrega assinado, ou "só falta a Cemig ligar"', 'termo_entrega', c, soFaltaCemig),
+        anexo('termo_entrega', 'Termo de entrega assinado', 'termo_entrega', c, soFaltaCemig),
         dado('termo_data', 'Data do termo de entrega', preenchido(c.estado.termo_entrega_em) || soFaltaCemig),
-        marca('so_falta_cemig', 'Só falta a Cemig ligar (cláusula 5.5)', c, { opcional: true }),
+        marca('so_falta_cemig', 'Só falta a Cemig ligar (cláusula 5.5)', c, { opcional: true, alternativaDe: 'termo_entrega' }),
       ];
     case 7:
       return [
@@ -149,6 +150,13 @@ export function itensDaEtapa(n: number, c: ContextoItens): ItemPortao[] {
       return [];
   }
 }
+
+/**
+ * Itens e etapa que dependem do RECEBIMENTO (decisão de 16/12): "Conta zerada no Caixa" diz que tudo entrou. Quem não é ADM não vê o item (nem o estado dele)
+ * e não conclui a etapa dele; o ADM marca o item e conclui a etapa.
+ */
+export const ITENS_SO_ADM: readonly string[] = ['conta_zerada'];
+export const ETAPA_SO_ADM = 7;
 
 export const faltamDoPortao = (itens: readonly ItemPortao[]): ItemPortao[] => itens.filter((i) => !i.feito && !i.opcional);
 
@@ -235,17 +243,17 @@ export function cronograma(venda: VendaEp, e: EstadoEp): Cronograma | null {
 // ── Parcelas por marco (SÓ calcula: não grava no Caixa) ──────────────────────────────────────────────────────────
 
 export interface ParcelaStatus {
-  pct: number; valor_centavos: number; gatilho: Gatilho; situacao: 'futura' | 'a_cobrar' | 'recebida';
+  pct: number; valor_centavos: number; gatilho: Gatilho; situacao: 'futura' | 'a_cobrar' | 'recebida' | 'cancelada';
   /** Só quando existem: a data prevista e o recebimento (o ADM é quem os vê; ver `visaoDaObra`). */
   previsto_em?: string; recebida_em?: string; valor_recebido_centavos?: number;
 }
-/** `assinatura` e `emissao_nf`: a cobrar a partir do início da etapa 2 (etapa 1 concluída). `entrega_material`: etapa 4 (compra e materiais) concluída. `fim_obra`: etapa 6 (entrega da obra) concluída, sem depender da 7. Parcela com `recebida_em` fica `recebida`. */
+/** `assinatura` e `emissao_nf`: a cobrar a partir do início da etapa 2 (etapa 1 concluída). `entrega_material`: etapa 4 (compra e materiais) concluída. `fim_obra`: etapa 6 (entrega da obra) concluída, sem depender da 7. Parcela com `recebida_em` fica `recebida`. Obra cancelada: toda parcela NÃO recebida fica `cancelada` (nunca manda cobrar). */
 export function parcelasStatus(venda: VendaEp, e: EstadoEp): ParcelaStatus[] {
   const aCobrar = (g: Gatilho): boolean =>
     g === 'assinatura' || g === 'emissao_nf' ? etapaFeita(e, 1) : g === 'entrega_material' ? etapaFeita(e, 4) : etapaFeita(e, 6);
   return venda.parcelas.map((p) => ({
     pct: p.pct, valor_centavos: p.valor_centavos, gatilho: p.gatilho,
-    situacao: p.recebida_em ? 'recebida' : aCobrar(p.gatilho) ? 'a_cobrar' : 'futura',
+    situacao: p.recebida_em ? 'recebida' : e.cancelada ? 'cancelada' : aCobrar(p.gatilho) ? 'a_cobrar' : 'futura',
     ...(p.previsto_em ? { previsto_em: p.previsto_em } : {}),
     ...(p.recebida_em ? { recebida_em: p.recebida_em, valor_recebido_centavos: p.valor_recebido_centavos ?? p.valor_centavos } : {}),
   }));

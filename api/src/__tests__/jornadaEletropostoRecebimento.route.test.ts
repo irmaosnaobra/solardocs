@@ -169,6 +169,32 @@ describe('valor das notas (NF-e e NFS-e)', () => {
 });
 
 describe('recebimento da parcela', () => {
+  it('parcela com valor previsto 0 e nenhum valor informado: recusa 400 valor_invalido (não vira recebimento de R$ 0,00)', async () => {
+    await ate1();
+    const v = await put('/jornada-ep/obra/740/venda', { parcelas: [{ pct: 50, gatilho: 'emissao_nf', valor_centavos: 0 }, { pct: 50, gatilho: 'fim_obra' }] });
+    expect(v.status, JSON.stringify(v.body)).toBe(200);
+    expect(vendaGravada().parcelas[0].valor_centavos).toBe(0);
+    const r = await receber(0);   // sem valor informado: valeria o da parcela, que é 0
+    expect(r.status).toBe(400);
+    expect(r.body).toMatchObject({ ok: false, recusa: 'valor_invalido', error: 'Informe o valor recebido, maior que zero.' });
+    expect(vendaGravada().parcelas[0].recebida_em).toBeUndefined();
+    expect((await receber(0, { valor_centavos: 100 })).status).toBe(200);   // informando um valor positivo, vale
+  });
+  it('valor recebido zero ou negativo é recusado (400, mensagem simples) e nada é gravado; valor positivo segue igual', async () => {
+    await ate1();
+    const antes = h.priv.get('eletroposto/740.venda.json');
+    for (const ruim of [0, -1, -500]) {
+      const r = await receber(0, { valor_centavos: ruim });
+      expect(r.status, String(ruim)).toBe(400);
+      expect(r.body).toMatchObject({ ok: false, recusa: 'valor_invalido', error: 'Informe o valor recebido, maior que zero.' });
+    }
+    expect(h.priv.get('eletroposto/740.venda.json')).toBe(antes);
+    const ok = await receber(0, { valor_centavos: 1 });   // o menor valor positivo vale
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(vendaGravada().parcelas[0]).toMatchObject({ valor_recebido_centavos: 1 });
+    expect((await receber(1)).status).toBe(200);   // sem valor: vale o da parcela (positivo)
+    expect((await post('/jornada-ep/obra/740/parcela/0/desfazer', {}, THIAGO)).status).toBe(200);   // desfazer não muda
+  });
   it('o ADM marca com data e valor: a venda guarda, o histórico anota, o estado segue assinado e a obra soma Recebido e A receber', async () => {
     await ate1();
     const r = await receber(0, { data: '2026-12-12', valor_centavos: 6_900_000 });
@@ -263,10 +289,18 @@ describe('recebimento da parcela', () => {
     expect((await put('/jornada-ep/obra/740/venda', { parcelas: [{ pct: 100, gatilho: 'fim_obra', previsto_em: '30/12' }] })).status).toBe(400);
   });
   const P3 = [{ pct: 70, gatilho: 'emissao_nf' }, { pct: 15, gatilho: 'entrega_material' }, { pct: 15, gatilho: 'fim_obra' }];
+  const MSG_EQUIPE = 'Esta parcela não pode ser alterada agora. Peça ao administrador.';
+  const MSG_ADM = 'Esta parcela já tem recebimento. Desfaça o recebimento antes de mudar o valor dela.';
   const recusaPut = async (parcelas: unknown, antes: string): Promise<void> => {
+    // quem não é ADM: texto neutro, sem citar recebimento nem o nome técnico do campo; o ADM lê o motivo, também em português claro
     const r = await put('/jornada-ep/obra/740/venda', { parcelas });
     expect(r.status, JSON.stringify(r.body)).toBe(400);
-    expect(r.body.error).toContain('desfaça o recebimento antes de mudar esta parcela');
+    expect(r.body.error).toBe(MSG_EQUIPE);
+    expect(r.body.error).not.toMatch(/recebimento|parcelas\[|Campo "/);
+    const a = await put('/jornada-ep/obra/740/venda', { parcelas }, THIAGO);
+    expect(a.status, JSON.stringify(a.body)).toBe(400);
+    expect(a.body.error).toBe(MSG_ADM);
+    expect(a.body.error).not.toMatch(/parcelas\[|Campo "/);
     expect(h.priv.get('eletroposto/740.venda.json')).toBe(antes);   // nada gravado
   };
   it('parcela recebida não some, não sai do lugar e não muda de pct, gatilho nem valor (PUT 400); a marca nunca passa para outra parcela', async () => {
@@ -281,6 +315,8 @@ describe('recebimento da parcela', () => {
     await recusaPut([], antes);                                                         // corpo com menos parcelas que a posição dela
     const total = await put('/jornada-ep/obra/740/venda', { valores: { total_centavos: 20_000_000 } });   // o total mudaria o valor dela
     expect(total.status).toBe(400);
+    expect(total.body.error).toBe(MSG_EQUIPE);
+    expect((await put('/jornada-ep/obra/740/venda', { valores: { total_centavos: 20_000_000 } }, THIAGO)).body.error).toBe(MSG_ADM);
     expect(h.priv.get('eletroposto/740.venda.json')).toBe(antes);
     expect(vendaGravada().parcelas[0]).toMatchObject({ recebida_em: '2026-12-12' });
     expect(vendaGravada().parcelas[1].recebida_em).toBeUndefined();
@@ -322,12 +358,13 @@ describe('recebimento da parcela', () => {
 });
 
 describe('quem não é ADM não vê dinheiro de recebimento', () => {
-  it('a obra sai sem `dinheiro`, sem data e valor do recebimento (a situação "recebida" continua), na leitura e no PUT', async () => {
+  it('a obra sai sem `dinheiro`, sem data e valor do recebimento e sem NENHUMA situação de parcela, na leitura e no PUT', async () => {
     await ate1();
     await receber(0, { data: '2026-12-12', valor_centavos: 6_900_000 });
     const o = (await get('/jornada-ep/obra/740', DIEGO)).body.obra;
     expect(o.dinheiro).toBeUndefined();
-    expect(o.parcelas[0]).toEqual({ pct: 70, valor_centavos: 7_000_000, gatilho: 'emissao_nf', situacao: 'recebida' });
+    expect(o.parcelas[0]).toEqual({ pct: 70, valor_centavos: 7_000_000, gatilho: 'emissao_nf' });   // sem `situacao`: nem "recebida"
+    expect(o.historico.map((x: any) => x.acao)).not.toContain('recebeu');
     expect(o.venda.parcelas[0]).toEqual({ pct: 70, valor_centavos: 7_000_000, gatilho: 'emissao_nf' });
     expect(o.pode.receber).toBe(false);
     const texto = JSON.stringify(o);
@@ -370,6 +407,23 @@ describe('lista de Clientes: resumo e coluna Dinheiro', () => {
     const l = await get('/jornada-ep/lista', THIAGO);
     expect(l.body.linhas).toHaveLength(2);
     expect(l.body.resumo).toEqual({ vendido_centavos: 5_000_000, recebido_centavos: 3_000_000, a_receber_centavos: 2_000_000, obras: 1 });
+  });
+  it('obra CANCELADA: parcelas não recebidas viram `cancelada` e a receber / a cobrar zeram (lista e obra, ADM); vendido e recebido seguem reais; não-ADM sem dinheiro', async () => {
+    await ate1();
+    expect((await receber(1, { valor_centavos: 1_500_000 })).status).toBe(200);   // a 2ª parcela já entrou; a 1ª está a cobrar
+    const antes = await get('/jornada-ep/lista', THIAGO);
+    expect(antes.body.linhas.find((x: any) => x.chave === '740').dinheiro).toEqual({ total_centavos: 10_000_000, recebido_centavos: 1_500_000, a_receber_centavos: 8_500_000, a_cobrar_centavos: 7_000_000 });
+    expect((await post('/jornada-ep/obra/740/cancelar', { motivo: 'desistiu' }, THIAGO)).status).toBe(200);
+    const o = await obra('740', THIAGO);
+    expect(o.parcelas.map((p: any) => p.situacao)).toEqual(['cancelada', 'recebida', 'cancelada']);
+    expect(o.dinheiro).toEqual({ total_centavos: 10_000_000, recebido_centavos: 1_500_000, a_receber_centavos: 0, a_cobrar_centavos: 0 });
+    const l = await get('/jornada-ep/lista', THIAGO);
+    expect(l.body.linhas.find((x: any) => x.chave === '740').dinheiro).toEqual({ total_centavos: 10_000_000, recebido_centavos: 1_500_000, a_receber_centavos: 0, a_cobrar_centavos: 0 });
+    expect(l.body.resumo).toEqual({ vendido_centavos: 0, recebido_centavos: 0, a_receber_centavos: 0, obras: 0 });   // cancelada fora do resumo
+    const naoAdm = await get('/jornada-ep/obra/740', DIEGO);
+    expect(naoAdm.body.obra).not.toHaveProperty('dinheiro');
+    expect(naoAdm.body.obra.parcelas.map((p: any) => 'situacao' in p)).toEqual([false, false, false]);   // nem "cancelada" nem "recebida" para a equipe
+    expect((await get('/jornada-ep/lista', DIEGO)).body.linhas[0]).not.toHaveProperty('dinheiro');
   });
   it('quem não é ADM recebe a lista sem resumo e sem dinheiro', async () => {
     await ate1();

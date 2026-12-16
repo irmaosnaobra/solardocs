@@ -4,10 +4,10 @@ import { diaDeBrasilia } from '../services/agenda/viradaDoDia';
 import { MOTIVOS_ESPERA } from '../services/gerador/jornadaSolar';
 import { ehRecusaEp, lerVendaEp, mudarEstadoEp, mudarVendaEp, type RecusaEp } from '../services/gerador/jornadaEletropostoBanco';
 import { desfazerRecebimento, receberParcela, type ResultadoRecebimento } from '../services/gerador/jornadaEletropostoRecebimento';
-import { etapaAtual, faltamDoPortao, itensDaEtapa } from '../services/gerador/jornadaEletroposto';
+import { ETAPA_SO_ADM, etapaAtual, faltamDoPortao, itensDaEtapa } from '../services/gerador/jornadaEletroposto';
 import { MAX_HISTORICO, vendaVazia, type AcaoHistoricoEp, type EstadoEp, type MotivoEspera } from '../services/gerador/jornadaEletropostoTipos';
 import {
-  MSG_PEDIDO, chaveDaRota, corpoDe, estadoOu404, falhouEp, hojeEp, logErroEp, quemEp, semCache, slotsDaObra, visaoCompleta,
+  MSG_PEDIDO, MSG_SO_ADM, chaveDaRota, corpoDe, estadoOu404, falhouEp, hojeEp, logErroEp, quemEp, semCache, slotsDaObra, visaoCompleta,
 } from './geradorJornadaEletropostoBase';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -51,6 +51,8 @@ async function rotaEtapa(req: Request, res: Response): Promise<void> {
       const atual = etapaAtual(e);
       if (atual === null) return { recusa: 'ja_concluida', http: 409 };
       if (n !== null && n !== atual) return { recusa: 'nao_e_a_atual', http: 409, extra: { etapa_atual: atual } };
+      // A etapa de ativação depende do recebimento ("conta zerada"): só o ADM a conclui; quem não é ADM nunca vê o estado dela.
+      if (!adm && atual === ETAPA_SO_ADM) return { recusa: 'so_adm', http: 403, extra: { error: MSG_SO_ADM } };
       if ((diaZero !== null && atual !== 2) || (termo !== null && atual !== 6)) return { recusa: 'data_fora_da_etapa', http: 400, extra: { error: 'Esta data não é desta etapa.' } };
       const vendaDia = diaDeBrasilia(e.vendido_em);
       if (diaZero !== null && (diaZero as string) < vendaDia) return { recusa: 'dia_zero_antes_da_venda', http: 400, extra: { error: `O dia zero não pode ser antes da venda (${vendaDia}).` } };
@@ -124,7 +126,7 @@ const rotaCancelar = (desfazer: boolean): RequestHandler => async (req, res) => 
 
 const MSG_RECEBIMENTO: Record<string, string> = {
   parcela_nao_existe: 'Essa parcela não existe.', ja_recebida: 'Essa parcela já está recebida.', nao_recebida: 'Essa parcela não está recebida.',
-  valor_invalido: 'Confira o valor recebido (em centavos, zero ou mais).',
+  valor_invalido: 'Informe o valor recebido, maior que zero.',
 };
 
 /** `POST .../parcela/:i/receber` `{ data?: AAAA-MM-DD (padrão hoje), valor_centavos?: inteiro (padrão o valor da parcela) }` e `.../desfazer`. O valor mora na venda; o estado assinado só ganha a linha do histórico. */
