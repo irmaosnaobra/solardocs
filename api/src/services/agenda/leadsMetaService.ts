@@ -593,7 +593,7 @@ export async function syncLeadsMeta(): Promise<{ novos: number; agendados: numbe
             slot = await slotLivreConsultor(consultor, base);
           } else {
             // Lead NOVO: a divisão por conta de luz. O consumo do formulário vem em kWh e é convertido pela tarifa para
-            // reais (abaixo de R$ 800 (ou sem valor legível): Nilce 50% e Giovanna 50%; de R$ 800 a R$ 2.000: só a Nilce; acima de R$ 2.000: Thiago 50% e Diego 50%, com a Nilce de reserva (03/12/2026)). `reservar` já conta a escolha, para o lote do mesmo sync não cair todo na mesma pessoa. Quem está mais abaixo da fatia
+            // reais (abaixo de R$ 400: Giovanna; de R$ 400 a R$ 800 (ou sem valor legível): Nilce; de R$ 800 para cima: só o Thiago, com a Nilce de reserva (16/12/2026; o Diego saiu)). `reservar` já conta a escolha, para o lote do mesmo sync não cair todo na mesma pessoa. Quem está mais abaixo da fatia
             // vem primeiro; se ele não tem horário nos 14 dias, o card cai no próximo da lista. `rodizio_idx` não manda mais no solar.
             const lista = await candidatosPorKwh(consumoDaFicha(fields), { reservar: true });
             ({ consultor, slot } = await consultorESlotDaLista(lista, base));

@@ -33,17 +33,17 @@ describe('faixas da conta (23/11/2026)', () => {
     for (const v of ['ate400', '400_800', '800_1200', '1200_2000', 'ate300', '300_600', '600_1050', '1050_2000', '2000_5000', 'xx', null]) expect(ehFaixaPiso(v), String(v)).toBe(false);
   });
   it('o grupo de cada faixa nova e da legada 1200_mais', () => {
-    expect(grupoDaFaixaConta('ate400')).toBe('menor');
-    expect(grupoDaFaixaConta('400_800')).toBe('menor');
+    expect(grupoDaFaixaConta('ate400')).toBe('ate400');
+    expect(grupoDaFaixaConta('400_800')).toBe('400_800');
     expect(grupoDaFaixaConta('800_1200')).toBe('meio');
     expect(grupoDaFaixaConta('1200_2000')).toBe('meio');
     expect(grupoDaFaixaConta('2000_mais')).toBe('alto');
     expect(grupoDaFaixaConta('1200_mais')).toBe('meio');
   });
-  it('o dono pelas respostas: 1200_2000 e 1200_mais = Nilce; 2000_mais = Thiago e Diego, a Nilce de reserva', () => {
-    expect(caminhoPelasRespostas({ conta: '1200_2000', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'] });
-    expect(caminhoPelasRespostas({ conta: '1200_mais', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'] });
-    expect(caminhoPelasRespostas({ conta: '2000_mais', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Diego', 'Nilce'] });
+  it('o dono pelas respostas: 1200_2000, 1200_mais e 2000_mais = Thiago, a Nilce de reserva (16/12/2026, o Diego saiu)', () => {
+    expect(caminhoPelasRespostas({ conta: '1200_2000', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'] });
+    expect(caminhoPelasRespostas({ conta: '1200_mais', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'] });
+    expect(caminhoPelasRespostas({ conta: '2000_mais', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'] });
   });
   it('lê pelo meio a R$ 1,05', () => {
     expect(kwhDaFaixa('ate400')).toBe(190);
@@ -127,30 +127,30 @@ describe('o caminho (regras de 08/10)', () => {
     expect(d.candidatos).toEqual([]);
   });
   // 03/12/2026: o lead solar é dividido por conta de luz. Sem a lista por déficit (função pura), vale a ordem da tabela do grupo:
-  // abaixo de R$ 800 = Nilce, Giovanna; de R$ 800 a R$ 2.000 = só a Nilce; acima de R$ 2.000 = Thiago, Diego e a Nilce de reserva.
+  // 16/12/2026: abaixo de R$ 400 = Giovanna, Nilce; de R$ 400 a R$ 800 = Nilce, Giovanna; de R$ 800 para cima = Thiago, Nilce.
   // A visita fica só como informação.
-  it('acima de 1.000 kWh, acima de 90 pontos e até 150 km de Uberlândia: ligação do grupo do meio, só a Nilce (a visita fica só como informação)', () => {
-    expect(caminhoPelasRespostas({ conta: '1200_mais', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'] });
-    expect(caminhoPelasRespostas({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'] });
-    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'], qualifica: 'vistoria' });
+  it('acima de 1.000 kWh, acima de 90 pontos e até 150 km de Uberlândia: ligação do grupo do meio, Thiago e a Nilce de reserva (a visita fica só como informação)', () => {
+    expect(caminhoPelasRespostas({ conta: '1200_mais', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'] });
+    expect(caminhoPelasRespostas({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'] });
+    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'], qualifica: 'vistoria' });
   });
   it('acima de 1.000 kWh sem os 90 pontos: ligação do grupo do meio, sem informação de visita', () => {
-    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Uberlândia', ...MORNO })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'], qualifica: null });
+    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Uberlândia', ...MORNO })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'], qualifica: null });
   });
   it('acima de 1.000 kWh e 90 pontos, mas longe de Uberlândia: grupo do meio, sem informação de visita (Caldas Novas fica a 173 km)', () => {
-    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Caldas Novas', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'], qualifica: null });
-    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Patos de Minas', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'], qualifica: null });
+    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Caldas Novas', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'], qualifica: null });
+    expect(decidirCaminho({ conta: '1200_mais', cidade: 'Patos de Minas', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'], qualifica: null });
   });
-  it('acima de R$ 2.000: Thiago e Diego, com a Nilce de reserva no fim', () => {
+  it('acima de R$ 2.000: só o Thiago, com a Nilce de reserva no fim (o Diego saiu)', () => {
     const d = caminhoPelasRespostas({ conta: '2000_5000', cidade: 'Uberlândia', ...QUENTE });
-    expect(d).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Diego', 'Nilce'] });
+    expect(d).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'] });
     expect(d.motivo).toContain('acima de R$ 2.000');
   });
-  it('a faixa da conta decide o grupo: abaixo de R$ 800 é Nilce e Giovanna; de R$ 800 a R$ 2.000, só a Nilce; sem sorteio de treino', () => {
+  it('a faixa da conta decide o grupo: abaixo de R$ 400 Giovanna; de R$ 400 a R$ 800 Nilce; de R$ 800 para cima Thiago; sem sorteio de treino', () => {
     expect(caminhoPelasRespostas({ conta: '800_1200', cidade: 'Uberaba', ...MORNO }).motivo).toContain('de R$ 800 a R$ 2.000');
     expect(caminhoPelasRespostas({ conta: '400_800', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Giovanna'] });
-    expect(caminhoPelasRespostas({ conta: '800_1200', cidade: 'Uberaba', ...MORNO })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce'] });
-    expect(caminhoPelasRespostas({ conta: 'ate400', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Giovanna'] });
+    expect(caminhoPelasRespostas({ conta: '800_1200', cidade: 'Uberaba', ...MORNO })).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'] });
+    expect(caminhoPelasRespostas({ conta: 'ate400', cidade: 'Uberlândia', ...QUENTE })).toMatchObject({ caminho: 'ligacao', candidatos: ['Giovanna', 'Nilce'] });
     for (let i = 0; i < 40; i++) {
       const d = caminhoPelasRespostas({ conta: '400_800', cidade: 'Uberlândia', ...QUENTE }, `3499000${String(1000 + i)}`);
       expect(d.candidatos).toEqual(['Nilce', 'Giovanna']);
@@ -159,7 +159,7 @@ describe('o caminho (regras de 08/10)', () => {
   });
   it('com a lista por déficit na mão, a decisão usa a ordem dela', () => {
     expect(caminhoPelasRespostas({ conta: '400_800', cidade: 'Uberlândia', ...QUENTE }, null, ['Giovanna', 'Nilce'])).toMatchObject({ candidatos: ['Giovanna', 'Nilce'] });
-    expect(decidirCaminho({ conta: '800_1200', cidade: 'Uberlândia', ...QUENTE }, null, null, ['Thiago', 'Diego', 'Nilce'])).toMatchObject({ candidatos: ['Thiago', 'Diego', 'Nilce'] });
+    expect(decidirCaminho({ conta: '800_1200', cidade: 'Uberlândia', ...QUENTE }, null, null, ['Thiago', 'Nilce'])).toMatchObject({ candidatos: ['Thiago', 'Nilce'] });
   });
 });
 

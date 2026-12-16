@@ -1,9 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// A DIVISÃO DOS LEADS SOLARES POR CONTA DE LUZ: quem recebe o próximo (decisão do dono de 03/12/2026, que substitui a de 23/11)
+// A DIVISÃO DOS LEADS SOLARES POR CONTA DE LUZ: quem recebe o próximo (decisão do dono de 16/12/2026, que substitui a de 03/12)
 //
-// Três grupos pela conta em reais: menor (abaixo de R$ 800), Nilce 50% e Giovanna 50%; meio (de R$ 800 a R$ 2.000, inclusive),
-// só a Nilce; alto (acima de R$ 2.000), Thiago 50% e Diego 50%, com a Nilce de reserva no FIM da lista (fora da contagem do
-// déficit), para quando nenhum dos dois tem horário. O alto tem início próprio de contagem (`SOLAR_DIVISAO_INICIO_ALTO`): card dele
+// Quatro grupos pela conta em reais, UMA pessoa por grupo (ordem do dono de 16/12/2026, sem rodízio): ate400 (abaixo de R$ 400) Giovanna,
+// reserva Nilce; 400_800 (de R$ 400 a R$ 800, e conta sem valor legível) Nilce, reserva Giovanna; meio (de R$ 800 a R$ 2.000, inclusive) e
+// alto (acima de R$ 2.000) Thiago, reserva Nilce; o Diego saiu. A reserva vai no FIM da lista (fora da contagem do déficit) e atende
+// quando o dono da faixa não tem horário. O alto tem início próprio de contagem (`SOLAR_DIVISAO_INICIO_ALTO`): card dele
 // criado antes não conta. A tabela e a ordem por déficit (a parte pura) moram em solarRota.ts
 // (`GRUPOS_SOLAR`, `ordenarPorDeficit`); aqui mora o que precisa do banco:
 //   · conta os cards SOLARES dos últimos 30 dias (e nunca antes de `SOLAR_DIVISAO_INICIO`: o passado da Nilce sozinha não conta) por `vendedor_nome`, separados pelo grupo de cada card (pela observação:
@@ -39,7 +40,7 @@ export function desdeDaContagem(agoraMs: number, inicio: string = SOLAR_DIVISAO_
 }
 
 export type Contagem = Record<GrupoSolar, Record<string, number>>;
-const contagemVazia = (): Contagem => ({ menor: {}, meio: {}, alto: {} });
+const contagemVazia = (): Contagem => ({ ate400: {}, '400_800': {}, meio: {}, alto: {} });
 
 const reaisDe = reaisDoKwh;
 
@@ -137,7 +138,7 @@ export async function candidatosDoGrupo(g: GrupoSolar, opt: { reservar?: boolean
 export const candidatosPorFaixa = (conta: unknown, opt?: { reservar?: boolean }): Promise<string[]> =>
   candidatosDoGrupo(grupoDaFaixaConta(conta), opt);
 
-/** Meta (formulário): o consumo vem em kWh ("700 a 900"), convertido pela tarifa. Sem consumo legível: grupo menor. */
+/** Meta (formulário): o consumo vem em kWh ("700 a 900"), convertido pela tarifa. Sem consumo legível: o grupo da Nilce (400_800). */
 export function grupoPorKwh(consumo: string): GrupoSolar {
   const kwh = consumoTipico(consumo, 'kwh');
   return grupoDaConta(kwh > 0 ? reaisDe(kwh) : null);
@@ -145,7 +146,7 @@ export function grupoPorKwh(consumo: string): GrupoSolar {
 export const candidatosPorKwh = (consumo: string, opt?: { reservar?: boolean }): Promise<string[]> =>
   candidatosDoGrupo(grupoPorKwh(consumo), opt);
 
-/** ManyChat (DM): a conta vem em reais ("R$ 800 a R$ 1.500"). Sem valor legível: grupo menor. */
+/** ManyChat (DM): a conta vem em reais ("R$ 800 a R$ 1.500"). Sem valor legível: o grupo da Nilce (400_800). */
 export function grupoPorReais(valorConta: string): GrupoSolar {
   const kwh = consumoTipico(valorConta, 'reais');
   return grupoDaConta(kwh > 0 ? reaisDe(kwh) : null);

@@ -618,13 +618,21 @@ export function avisoDaEquipe(a: FichaDoAviso): string {
     ]),
   ];
   const corpo = secoes.filter(b => b.length > 0).flatMap((b, i) => (i === 0 ? b : ['', ...b]));
+  // 16/12/2026 (ordem do dono): o aviso do THIAGO tem cabeçalho próprio (para ele distinguir do eletroposto) e o rodapé diz que a Duda NÃO fala com o
+  // cliente: a 1ª mensagem sai do WhatsApp pessoal dele (Thiago IA). Para Nilce e Giovanna o aviso não muda.
+  const ehThiago = String(a.vendedor_nome || '').trim() === 'Thiago';
+  const cabecalho = ehThiago
+    ? (nota === null ? `☀️📞 *SOLAR · LIGUE AGORA · ${titulo}*` : `☀️📞 *SOLAR · LIGUE AGORA · NOTA ${nota} · ${palavraDaNota(nota)}*`)
+    : (nota === null ? `☀️ *${titulo}, ENERGIA SOLAR*` : `${emojiDaNota(nota)} *NOTA ${nota} · ${palavraDaNota(nota)} · ${titulo}*`);
   return [
-    nota === null ? `☀️ *${titulo}, ENERGIA SOLAR*` : `${emojiDaNota(nota)} *NOTA ${nota} · ${palavraDaNota(nota)} · ${titulo}*`,
+    cabecalho,
     'Veio do quiz da /io/solar.',
     '',
     ...corpo,
     '',
-    '_Logo em seguida a Duda manda a mensagem para o cliente com o seu nome e o horário, e responde o básico no 5040. O que for com você, ela te passa aqui._',
+    ehThiago
+      ? '_A Duda não fala com este cliente. A primeira mensagem sai do seu WhatsApp (Thiago IA), das 7h às 17h._'
+      : '_Logo em seguida a Duda manda a mensagem para o cliente com o seu nome e o horário, e responde o básico no 5040. O que for com você, ela te passa aqui._',
     '_Veja no CRM: solardoc.app/gerador_',
   ].join('\n');
 }

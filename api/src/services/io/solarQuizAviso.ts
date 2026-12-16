@@ -40,7 +40,7 @@ import { marcarAvisoAntigo, chaveAvisoAntigo } from '../agentes5040/chaves';
 import { agenteAtendeEste, lerPosse, chaveDaPosse } from '../agentes5040/posse';
 import { gravarCardAgora, gravarCardSolar, vagasSolar, agoraLiberadoSolar, rebaixarSaiuAMudo, type CardGravado } from '../agentes5040/agendaSolar';
 import { estaBloqueado } from '../agents/whatsapp/silenciar';
-import { rotuloDaFaixa, decidirCaminho, DONA_SOLAR, DONOS_DE_SOLAR, divisaoSolarDesligada, artigoDe, MARCA_QUIZ, MARCA_SAIU, PONTOS_CURIOSO, CHAVE_PRIMEIRO_CONTATO, ehCardSaiu } from '../agenda/solarRota';
+import { rotuloDaFaixa, decidirCaminho, DONA_SOLAR, DONOS_DE_SOLAR, divisaoSolarDesligada, artigoDe, MARCA_QUIZ, MARCA_SAIU, PONTOS_CURIOSO, CHAVE_PRIMEIRO_CONTATO, ehCardSaiu, comReserva, grupoDaFaixaConta } from '../agenda/solarRota';
 import { candidatosPorFaixa } from '../agenda/divisaoSolar';
 import { TEL_AVISO } from './solarEquipe';
 import { chaveDescartadoSolar, marcaDescartaRascunho } from './solarDescarte';
@@ -509,9 +509,17 @@ export function observacaoDoCardSaiu(hid: LeadHidratado, mudo: boolean, dono: st
 /** Quem fica com o card de quem saiu sem marcar: o dono que o /quiz gravou no rascunho; sem ele, o 1º da divisão por conta de luz. Com
  *  `SOLAR_DIVISAO_OFF=1`, a Nilce. Nunca lança. */
 export async function donoDoCardSaiu(hid: LeadHidratado): Promise<string> {
-  if (divisaoSolarDesligada()) return DONA_SOLAR;
-  if (hid.dono) return hid.dono;
-  return (await candidatosPorFaixa(hid.ficha.resp.conta, { reservar: true }))[0] ?? DONA_SOLAR;
+  return (await candidatosDoCardSaiu(hid))[0] ?? DONA_SOLAR;
+}
+
+/** A lista de quem pode ficar com o card de quem saiu sem marcar, pela tabela da faixa (16/12/2026: ate400 Giovanna, 400_800 Nilce, de R$ 800
+ *  para cima Thiago, cada um com a reserva da tabela no fim). Com dono já gravado no rascunho: ele primeiro e a reserva da faixa depois; com o freio, só a Nilce. Nunca lança. */
+export async function candidatosDoCardSaiu(hid: LeadHidratado): Promise<string[]> {
+  if (divisaoSolarDesligada()) return [DONA_SOLAR];
+  // Com dono já gravado no rascunho: ele primeiro e, atrás, a reserva da faixa (Thiago sem vaga cai na Nilce em vez de repetir a rodada sem card).
+  if (hid.dono) return comReserva(grupoDaFaixaConta(hid.ficha.resp.conta), [hid.dono]);
+  const lista = await candidatosPorFaixa(hid.ficha.resp.conta, { reservar: true });
+  return lista.length ? lista : [DONA_SOLAR];
 }
 
 /** Liga o lead ao card, SÓ se ele ainda não tem card (o cliente pode ter marcado no meio do caminho). */
@@ -568,6 +576,20 @@ async function lerCardsSaiu(ids: number[]): Promise<Map<number, number>> {
       if (a.status === 'agendado' && ehCardSaiu(a.observacao) && Number.isFinite(t)) out.set(Number(a.id), t);
     }
   } catch (err) { logger.error(LOG, 'ler os cards do saiu sem marcar falhou', err); }
+  return out;
+}
+
+/** Quem é o vendedor de cada card (id → nome). O aviso do card SAIU vai para ele quando o rascunho não gravou dono (16/12/2026: o card nasce do dono da
+ *  tabela da faixa, que pode ser o Thiago, e o aviso não pode cair na Nilce só porque o rascunho veio sem dono). Nunca lança. */
+async function donosDosCards(ids: number[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  const validos = ids.filter(n => Number.isInteger(n) && n > 0);
+  if (!validos.length) return out;
+  try {
+    const { data, error } = await supabaseGerador.from('agendamentos').select('id, vendedor_nome').in('id', validos);
+    if (error) throw error;
+    for (const a of (data ?? []) as Array<Record<string, any>>) if (a.vendedor_nome) out.set(Number(a.id), String(a.vendedor_nome));
+  } catch (err) { logger.error(LOG, 'ler o dono dos cards do saiu sem marcar falhou', err); }
   return out;
 }
 
@@ -674,9 +696,15 @@ async function cards(agora: number, r: ResultadoTick): Promise<void> {
       const srcBruto = campoDe(row.field_data, 'src').trim().toLowerCase();
       const src = /^[a-z0-9_-]{1,20}$/.test(srcBruto) ? srcBruto : null;
       // O dono do card SAIU (23/11/2026): o que o /quiz gravou no rascunho; sem ele, a divisão por conta de luz. Nunca a Nilce por padrão.
-      const donoDoCard = await donoDoCardSaiu(hid);
+      const donosPossiveis = await candidatosDoCardSaiu(hid);
+      const donoDoCard = donosPossiveis[0] ?? DONA_SOLAR;
+      // 16/12/2026 (ordem do dono): o card do THIAGO nasce sempre MUDO. A abertura da Duda não sai: a 1ª mensagem do lead dele vem do WhatsApp
+      // pessoal dele (Thiago IA), e o cliente não pode receber de dois números. O aviso ao Thiago (T2) continua. Nilce e Giovanna: nada muda.
+      const modoDe = (d: string): 'fala' | 'mudo' => (d === 'Thiago' ? 'mudo' : modo);
+      if (donoDoCard === 'Thiago' && modo === 'fala') logger.info(LOG, `card do ${lead} é do Thiago: nasce mudo, sem abertura da Duda (lead do Thiago)`);
+      let modoFinal: 'fala' | 'mudo' = modoDe(donoDoCard);
       const ficha = {
-        dono: donoDoCard, nome: hid.nome, tel: hid.tel, cidade: String(row.cidade ?? '') || null, observacao: observacaoDoCardSaiu(hid, modo === 'mudo', donoDoCard),
+        dono: donoDoCard, nome: hid.nome, tel: hid.tel, cidade: String(row.cidade ?? '') || null, observacao: observacaoDoCardSaiu(hid, modoFinal === 'mudo', donoDoCard),
         utm, src, createdBy: teste ? 'lp_solar_teste' as const : 'lp_solar' as const,
       };
       const dentroDaJanela = agora <= vence + ABANDONO_VALE_ATE_MS;
@@ -686,24 +714,30 @@ async function cards(agora: number, r: ResultadoTick): Promise<void> {
       // a) dentro do horário de ligação, não curioso, na janela do aviso e com o "agora" liberado para o dono (grade dele, agenda aberta e
       //    sem nada nos próximos 30 min; a Nilce só pela grade): o mesmo encaixe do /quiz/agora ("ligar agora").
       if (dentro && !hid.curioso && dentroDaJanela && await agoraLiberadoSolar(donoDoCard, agora)) {
-        const g = await gravarCardAgora(ficha, agora, { modo });
+        const g = await gravarCardAgora(ficha, agora, { modo: modoFinal });
         if (g.status === 'ok') { card = g.valor; quandoMs = g.quandoMs; } else if (g.status === 'erro') { erro = true; logger.error(LOG, 'criar o card (agora) falhou', g.erro); }
       }
       // b) nos outros casos: a próxima vaga real do dono, na faixa de lead novo (:00/:30).
       if (!card && !erro) {
-        const vagas = await vagasSolar({ dono: donoDoCard, caminho: 'ligacao', n: VAGAS_LIDAS, agora, faixa: 'novo' });
-        if (!vagas?.length) logger.warn(LOG, `sem vaga para o card de ${lead}`);
-        for (const iso of vagas ?? []) {
-          const g = await gravarCardSolar({ ...ficha, quando: iso }, { modo });
-          if (g.status === 'ok') { card = g.card; quandoMs = Date.parse(iso); break; }
-          if (g.status === 'erro') { logger.error(LOG, 'criar o card (vaga) falhou', g.erro); break; }
-          // 'horario_tomado': alguém pegou a vaga agora, tenta a seguinte.
+        // O dono da faixa primeiro; sem nenhuma vaga dele, o próximo da lista (a reserva da tabela: Thiago sem horário cai na Nilce).
+        for (const donoTentado of donosPossiveis) {
+          const vagas = await vagasSolar({ dono: donoTentado, caminho: 'ligacao', n: VAGAS_LIDAS, agora, faixa: 'novo' });
+          if (!vagas?.length) { logger.warn(LOG, `sem vaga de ${donoTentado} para o card de ${lead}`); continue; }
+          modoFinal = modoDe(donoTentado);
+          const fichaDoDono = donoTentado === donoDoCard ? ficha : { ...ficha, dono: donoTentado, observacao: observacaoDoCardSaiu(hid, modoFinal === 'mudo', donoTentado) };
+          for (const iso of vagas) {
+            const g = await gravarCardSolar({ ...fichaDoDono, quando: iso }, { modo: modoFinal });
+            if (g.status === 'ok') { card = g.card; quandoMs = Date.parse(iso); break; }
+            if (g.status === 'erro') { logger.error(LOG, 'criar o card (vaga) falhou', g.erro); erro = true; break; }
+            // 'horario_tomado': alguém pegou a vaga agora, tenta a seguinte.
+          }
+          if (card || erro) break;
         }
       }
       if (!card) { await desfazer(); continue; }   // a próxima rodada tenta de novo
 
       // O claim guarda o card (se a ligação ao lead falhar, a próxima rodada liga de novo sem criar outro).
-      await gravarChave(chave, { card_id: card.id, modo, em: agoraIso(agora), quando: new Date(quandoMs).toISOString() });
+      await gravarChave(chave, { card_id: card.id, modo: modoFinal, em: agoraIso(agora), quando: new Date(quandoMs).toISOString() });
       const lig = await ligarLead(lead, card.id);
       if (lig === 'ja_tinha') {
         // O cliente marcou no meio do caminho: o card dele vale, o nosso sai.
@@ -714,8 +748,8 @@ async function cards(agora: number, r: ResultadoTick): Promise<void> {
       // O aviso à Nilce (T2 ou a lista das 07:00) já cobre este lead? Então a ficha do 5040 não manda um 2º aviso (E).
       const vaiAvisar = !teste && abandonados.some(x => x.key === CHAVES.abandono + lead);
       if (vaiAvisar) await marcarAvisoAntigo(card.id);
-      if (modo === 'fala') r.cards.falam++; else r.cards.mudos++;
-      logger.info(LOG, `card ${card.id} (${modo}${teste ? ', teste' : ''}) para ${lead}`);
+      if (modoFinal === 'fala') r.cards.falam++; else r.cards.mudos++;
+      logger.info(LOG, `card ${card.id} (${modoFinal}${teste ? ', teste' : ''}) para ${lead}`);
     } catch (err) {
       logger.error(LOG, `card do saiu sem marcar de ${lead} falhou`, err);
       await desfazer();
@@ -782,7 +816,10 @@ async function abandonos(agora: number, r: ResultadoTick, c: Rodada): Promise<vo
     await gravarChave(CHAVES.token + codigo, { lead, nome: hid.nome, em: agoraIso(agora) });
     // T2 nunca é agrupado em cartão: sai direto, deixa o carimbo e conta nos 12 por hora.
     // O aviso vai para o dono do card (23/11/2026); sem dono gravado, a Nilce (reserva).
-    const res = await enviarUm(pessoaDoDono(hid.dono) ?? 'nilce', avisoSaiuSemMarcar(hid.ficha, onde, horaBonita(agora), codigo, cardQuando, agora), 'abandono', lead);
+    // O dono do CARD primeiro (o card do Thiago sem vaga nasce na reserva, e o aviso vai para quem ficou com ele); sem card, o do rascunho.
+    const donoDoCardGravado = cardId ? (await donosDosCards([cardId])).get(cardId) : undefined;
+    const donoAviso = donoDoCardGravado || hid.dono || null;
+    const res = await enviarUm(pessoaDoDono(donoAviso) ?? 'nilce', avisoSaiuSemMarcar(hid.ficha, onde, horaBonita(agora), codigo, cardQuando, agora, donoAviso), 'abandono', lead);
     if (res !== 'enviado') {
       await apagarChave(CHAVES.abandono + lead);
       c.parou = true; r.parou = res === 'cooldown' ? 'cooldown' : 'falha';
@@ -804,7 +841,9 @@ async function soltarManha(agora: number, r: ResultadoTick, c: Rodada): Promise<
   const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(agora));
   const ids = fila.map(f => f.key.slice(CHAVES.manha.length));
   const rows = await lerLeads(ids);
-  const cardsPorId = await lerCardsSaiu([...rows.values()].map(x => Number(x.agendado_id)).filter(Boolean));
+  const idsDosCards = [...rows.values()].map(x => Number(x.agendado_id)).filter(Boolean);
+  const cardsPorId = await lerCardsSaiu(idsDosCards);
+  const donosPorId = await donosDosCards(idsDosCards);
   const grupos = new Map<Pessoa, { itens: ItemDaLista[]; chaves: string[] }>();
   const descartadas: string[] = [];
   for (const f of fila) {
@@ -816,7 +855,7 @@ async function soltarManha(agora: number, r: ResultadoTick, c: Rodada): Promise<
     const hid = row && (!row.agendado_id || cardQuando !== undefined) ? hidratarLead(row) : null;
     if (!hid || (await jaFalou(lead, hid.atividadeMs)) !== false) { descartadas.push(f.key); continue; }
     const onde = String((f.value as { onde?: string })?.onde ?? '');
-    const pessoa: Pessoa = pessoaDoDono(hid.dono) ?? 'nilce';
+    const pessoa: Pessoa = pessoaDoDono(donosPorId.get(Number(row?.agendado_id)) ?? hid.dono) ?? 'nilce';
     const g = grupos.get(pessoa) ?? { itens: [], chaves: [] };
     g.itens.push({ nome: hid.nome, nota: hid.nota, cidadeUf: hid.cidadeUf, conta: hid.contaTxt, tel: hid.tel,
       onde: onde === 'whatsapp' || onde === 'horarios' ? onde : 'diagnostico', ...(cardQuando !== undefined ? { quando: cardQuando } : {}) });
@@ -830,7 +869,7 @@ async function soltarManha(agora: number, r: ResultadoTick, c: Rodada): Promise<
     const sufixo = pessoa === 'nilce' ? '' : `:${pessoa}`;
     const loteChave = `${CHAVES.manhaLote}${ymd}${sufixo}`;
     if ((await reivindicar(loteChave, { n: g.itens.length, em: agoraIso(agora) }, agora)) !== 'ganhou') continue;
-    const res = await enviarUm(pessoa, listaDas7(g.itens, agora), 'manha', `${ymd}${sufixo}`);
+    const res = await enviarUm(pessoa, listaDas7(g.itens, agora, pessoa === 'thiago'), 'manha', `${ymd}${sufixo}`);
     if (res !== 'enviado') {   // as linhas ficam; o próximo tick tenta de novo
       await apagarChave(loteChave);
       c.parou = true; r.parou = res === 'cooldown' ? 'cooldown' : 'falha';

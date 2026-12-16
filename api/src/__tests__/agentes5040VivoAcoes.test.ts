@@ -84,7 +84,8 @@ const TXT1 = 'amanhã, quarta, 21/10, às 9h30';
 const BOLHA_MARCADO = 'Marcado: amanhã, quarta, às 9h30. Se precisar mudar, é só me chamar aqui.';
 const BOLHA_LIGAR = 'Combinado. Já avisei a consultora e ela te liga em instantes. Se ela não puder agora, te volto aqui com um horário.';
 const BOLHA_OUTRO = 'Esse horário acabou de ser ocupado. Pode ser amanhã, quarta, às 14h30?';
-const FRASE_GASTO = 'Minha conta de luz vem uns R$ 280 por mês';
+// R$ 600 (400_800): o grupo da Nilce. Desde 16/12/2026 a consultora sai da faixa da conta (ate400 Giovanna, 400_800 Nilce, de R$ 800 para cima Thiago).
+const FRASE_GASTO = 'Minha conta de luz vem uns R$ 600 por mês';
 
 const telDe = (i: number): string => `55349911${String(1000 + i).padStart(5, '0')}`;
 const chaveDe = (i: number): string => `34${telDe(i).slice(-8)}`;
@@ -185,10 +186,13 @@ describe('as peças puras das ações', () => {
     expect(kwhDoLead({ cidade: 'Uberaba' }, [])).toBeNull();
   });
 
-  it('consultora pela faixa de kWh: desde 24/10/2026 sempre a Nilce; card remarcável manda o vendedor dele', () => {
-    expect(alvoDaAgenda(null, 267)).toEqual({ dono: 'Nilce', faixa: 'novo', origem: 'gasto' });
-    expect(alvoDaAgenda(null, 700)).toMatchObject({ dono: 'Nilce' });
-    expect(alvoDaAgenda(null, 1429)).toMatchObject({ dono: 'Nilce' });
+  it('consultora pela faixa da conta (16/12/2026): ate400 Giovanna, 400_800 Nilce, de R$ 800 para cima Thiago, nunca o Diego; card remarcável manda o vendedor dele', () => {
+    expect(alvoDaAgenda(null, 267)).toEqual({ dono: 'Giovanna', faixa: 'novo', origem: 'gasto' });   // R$ 280
+    expect(alvoDaAgenda(null, 571)).toEqual({ dono: 'Nilce', faixa: 'novo', origem: 'gasto' });      // R$ 600
+    expect(alvoDaAgenda(null, 700)).toMatchObject({ dono: 'Nilce' });                                // R$ 735
+    expect(alvoDaAgenda(null, 762)).toMatchObject({ dono: 'Thiago' });                               // R$ 800
+    expect(alvoDaAgenda(null, 1429)).toMatchObject({ dono: 'Thiago' });
+    expect(alvoDaAgenda(null, 2500)).toMatchObject({ dono: 'Thiago' });
     expect(alvoDaAgenda(null, null)).toBeNull();
     const card = { id: 7, status: 'agendado', quando: V3, vendedor_nome: 'Nilce', cliente_nome: 'T', cidade: null, observacao: null, created_by: 'lp_solar', created_at: null };
     expect(alvoDaAgenda(card, 267)).toEqual({ dono: 'Nilce', faixa: 'remarcacao', origem: 'card' });
@@ -251,7 +255,7 @@ describe('as peças puras novas (correções 3, 10 e 11)', () => {
 });
 
 describe('marcar_horario', () => {
-  it('sem card: a consultora é a Nilce, qualquer que seja o gasto (R$ 280), o card nasce, a bolha do turno confirma e SÓ DEPOIS carimba as boas-vindas', async () => {
+  it('sem card: a consultora é a Nilce (gasto de R$ 600, 400_800), o card nasce, a bolha do turno confirma e SÓ DEPOIS carimba as boas-vindas', async () => {
     semearLead(); alvo([hmacDe(CHAVE)!]);
     const r = await rodar();
     expect(h.vagas).toHaveBeenCalledTimes(1);
@@ -292,8 +296,8 @@ describe('marcar_horario', () => {
     expect(h.gravar.mock.calls[0]![0].adId).toBeUndefined();
   });
 
-  it('a faixa de kWh não decide mais a consultora: R$ 700 e R$ 1.500 são da Nilce', async () => {
-    for (const [texto, dono] of [['Minha conta vem R$ 700 por mês', 'Nilce'], ['Minha conta vem R$ 1.500 por mês', 'Nilce']] as const) {
+  it('a faixa da conta decide a consultora (16/12/2026): R$ 280 Giovanna, R$ 700 Nilce, R$ 1.500 e R$ 3.000 Thiago, nunca o Diego', async () => {
+    for (const [texto, dono] of [['Minha conta vem R$ 280 por mês', 'Giovanna'], ['Minha conta vem R$ 700 por mês', 'Nilce'], ['Minha conta vem R$ 1.500 por mês', 'Thiago'], ['Minha conta vem R$ 3.000 por mês', 'Thiago']] as const) {
       banco = novoBanco(); gerador = novoBanco(); h.principal = banco; h.gerador = gerador;
       h.vagas.mockClear(); h.gravar.mockClear();
       semearLead({ texto }); alvo([hmacDe(CHAVE)!]);

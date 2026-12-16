@@ -508,6 +508,9 @@ async function abrirCardsDoQuiz(g: G): Promise<void> {
       if (quandoMs <= agora.getTime()) { soma(ab.puladas, 'horario_passado'); continue; }
       const consultora = primeiroNome(card.vendedor_nome);
       if (!consultora) { soma(ab.puladas, 'sem_consultora'); continue; }
+      // 16/12/2026 (ordem do dono): lead do Thiago não recebe abertura automática da Duda; a 1ª mensagem sai do WhatsApp pessoal dele (Thiago IA).
+      // O card fica para o solarBoasVindas, que o fecha sem enviar (boas_vindas_at) com o log "pulado por ser lead do Thiago".
+      if (String(card.vendedor_nome ?? '').trim() === 'Thiago') { soma(ab.puladas, 'lead_do_thiago'); continue; }
       const tel = soDigitos(card.cliente_telefone);
       const chave = chaveContato(tel);
       if (!chave) { soma(ab.puladas, 'sem_chave'); continue; }

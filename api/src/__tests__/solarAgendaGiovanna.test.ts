@@ -412,20 +412,22 @@ describe('de quem este robô NÃO fala', () => {
   });
 
   // 23/11/2026: o Thiago e o Diego recebem lead de solar (divisão por conta de luz) e entram aqui, mas SÓ com card de origem solar.
-  it('sócio com card de origem solar recebe o bom dia, com o artigo certo: "Sou o Thiago" e "Sou o Diego"', async () => {
+  // 16/12/2026 (ordem do dono): o Thiago saiu do tick. A 1ª mensagem do lead dele sai do WhatsApp pessoal dele (Thiago IA): sem bom dia nem "oi" de 5 min da linha IO.
+  it('lead do Thiago NÃO recebe bom dia nem "oi" de 5 min; a Nilce segue recebendo, e o Diego (card antigo) também', async () => {
     fichas = [
       ficha({ id: 1, vendedor_nome: 'Thiago', created_by: 'lead-meta', cliente_telefone: '5534990000001', quando: brt('2026-09-14', '08:30') }),
       ficha({ id: 2, vendedor_nome: 'Diego', created_by: 'lp_solar', cliente_telefone: '5534990000002', quando: brt('2026-09-14', '09:30') }),
+      ficha({ id: 3, vendedor_nome: 'Nilce', created_by: 'lp_solar', cliente_telefone: '5534990000003', quando: brt('2026-09-14', '10:30') }),
     ];
     agoraBRT('07:00');
     const r = await runSolarAgendaGiovannaTick();
     expect(r.bom_dia).toBe(2);
-    expect(enviadas.map(e => e.bolhas[0])).toEqual([bolhaBomDia('Thiago'), bolhaBomDia('Diego')]);
-    expect(enviadas[0].bolhas[0]).toContain('Sou o Thiago da energia solar');
-    expect(enviadas[1].bolhas[0]).toContain('Sou o Diego da energia solar');
+    expect(enviadas.map(e => e.phone)).not.toContain('5534990000001');
+    expect(enviadas.map(e => e.bolhas[0])).toEqual([bolhaBomDia('Diego'), bolhaBomDia('Nilce')]);
+    expect(enviadas[0].bolhas[0]).toContain('Sou o Diego da energia solar');
     expect(bolhaBomDia('Nilce')).toContain('Sou a Nilce da energia solar');
     expect(bolhaBomDia('Giovanna')).toContain('Sou a Giovanna da energia solar');
-    expect(carimbos).toEqual([`${SOLAR_GIOVANNA_PREFIX}1:bom_dia`, `${SOLAR_GIOVANNA_PREFIX}2:bom_dia`]);
+    expect(carimbos).toEqual([`${SOLAR_GIOVANNA_PREFIX}2:bom_dia`, `${SOLAR_GIOVANNA_PREFIX}3:bom_dia`]);
   });
 
   it('o bom dia NÃO sai para card de eletroposto do Thiago, nem para card dele de origem que não é solar (só pelo nome, nunca)', async () => {
@@ -444,7 +446,7 @@ describe('de quem este robô NÃO fala', () => {
   it('card de sócio em dia de agenda fechada fica de fora; o da Nilce no mesmo dia segue', async () => {
     diaFechado = '2026-09-14';
     fichas = [
-      ficha({ id: 1, vendedor_nome: 'Thiago', created_by: 'lead-meta', cliente_telefone: '5534990000001' }),
+      ficha({ id: 1, vendedor_nome: 'Diego', created_by: 'lead-meta', cliente_telefone: '5534990000001' }),
       ficha({ id: 2, vendedor_nome: 'Nilce', created_by: 'lead-meta', cliente_telefone: '5534990000002' }),
     ];
     agoraBRT('07:00');

@@ -19,7 +19,7 @@ import { PONTOS_QUIZ_BOM } from '../services/meta/clientesQuentesPuro';
 import { registrarSchedulePagina } from '../services/meta/capiPagina';
 import { campoCapiDe } from '../services/meta/capiNavegador';
 import { adIdDeUtmContent, gravarRastreioCard, rastreioDaRequisicao } from '../services/rastreio/gravarRastreioCard';
-import { DONA_SOLAR, PONTOS_CURIOSO, MARCA_QUIZ, decidirCaminho, pontuar, acharCidadeRaio, kwhDaFaixa, artigoDe, divisaoSolarDesligada } from '../services/agenda/solarRota';
+import { DONA_SOLAR, PONTOS_CURIOSO, MARCA_QUIZ, decidirCaminho, pontuar, acharCidadeRaio, kwhDaFaixa, artigoDe, divisaoSolarDesligada, GRUPO_SEM_CONTA } from '../services/agenda/solarRota';
 import {
   limparRespostas, limparRespostasExtra, limparEndereco, decidirEMontar, montarObservacao, camposDoLead, blocoDaFicha, cabe,
   msDe, DIAS_VARRIDOS, ROTULO_CAMINHO, avisoDaEquipe, calcularDiagnostico, horarioAgoraAberto, agoraPermitido, quandoDoAgora, donoDoQuiz, candidatosDoQuiz,
@@ -175,7 +175,7 @@ router.post('/alerta', async (req: Request, res: Response): Promise<void> => {
  *  aqui cobrem o funil inteiro. A Giovanna não entra: ela não recebe mais lead
  *  novo e nunca teve grade própria nesta página. */
 const DONOS_SOLAR = ['Nilce', 'Giovanna', 'Thiago', 'Diego'];
-/** Conta baixa: quem PODE atender. De QUEM É A VEZ não mora aqui: vem de `candidatosDoGrupo` (services/agenda/divisaoSolar.ts),
+/** Conta baixa sem o valor da conta (a página manda só uma pergunta): o grupo da Nilce (400_800, 16/12/2026). Quem PODE atender. De QUEM É A VEZ não mora aqui: vem de `candidatosDoGrupo` (services/agenda/divisaoSolar.ts),
  *  a mesma pergunta que o quiz, o Meta e o ManyChat fazem. Eram filas copiadas, e mudar a proporção numa só dava rodízios
  *  discordando. */
 const TIME_BAIXA = ['Nilce', 'Giovanna'];
@@ -200,9 +200,9 @@ router.get('/agenda', async (req: Request, res: Response): Promise<void> => {
       // A vez de cada grupo (23/11/2026) sai da divisão por conta de luz (divisaoSolar.ts), a mesma pergunta que o quiz, o Meta e o
       // ManyChat fazem; o contador `leads_meta_state.rodizio_idx` não manda mais no solar. LEITURA PURA: não reserva nada. Não
       // lançam: com o banco fora, respondem a ordem da tabela. O simulador antigo chama de alta a conta acima de 1.200 kWh
-      // (~R$ 1.260), que pela regra de 03/12 é do meio: só a Nilce.
+      // (~R$ 1.260), que pela regra de 16/12 é do meio: o Thiago (a Nilce na reserva).
       candidatosDoGrupo('meio').then(l => l[0]),
-      candidatosDoGrupo('menor').then(l => l[0]),
+      candidatosDoGrupo(GRUPO_SEM_CONTA).then(l => l[0]),
     ]);
 
     const ocupados = ocupadosLidos

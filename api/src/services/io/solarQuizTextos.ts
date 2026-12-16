@@ -192,8 +192,12 @@ const quemLigar = (d: DadosDaFicha, horario: string): string[] => [
 
 /** T1. `horaTexto` é a hora da ligação ("14:35"). */
 export function avisoAgora(d: DadosDaFicha, horaTexto: string, codigo: string): string {
+  // 16/12/2026: lead do Thiago leva o cabeçalho padrão "☀️📞 SOLAR · LIGUE AGORA"; Nilce e Giovanna não mudam.
+  const ehThiago = String(d.dono ?? '').trim().toLowerCase() === 'thiago';
   return [
-    `${emojiDaNota(d.nota)} *NOTA ${d.nota} · ${palavraDaNota(d.nota)} · LIGAR AGORA*`,
+    ehThiago
+      ? `☀️📞 *SOLAR · LIGUE AGORA · NOTA ${d.nota} · ${palavraDaNota(d.nota)}*`
+      : `${emojiDaNota(d.nota)} *NOTA ${d.nota} · ${palavraDaNota(d.nota)} · LIGAR AGORA*`,
     '',
     ...quemLigar(d, `hoje, ${horaTexto}`),
     '',
@@ -204,10 +208,14 @@ export function avisoAgora(d: DadosDaFicha, horaTexto: string, codigo: string): 
 }
 
 /** T2. Com `cardQuandoMs` (27/10/2026) o aviso diz o horário do card que já está na agenda dela; sem ele, a hora do aviso, como antes. */
-export function avisoSaiuSemMarcar(d: DadosDaFicha, onde: OndeSaiu, horaTexto: string, codigo: string, cardQuandoMs?: number, agoraMs = Date.now()): string {
+export function avisoSaiuSemMarcar(d: DadosDaFicha, onde: OndeSaiu, horaTexto: string, codigo: string, cardQuandoMs?: number, agoraMs = Date.now(), dono?: string | null): string {
   const longo = ONDE_SAIU_LONGO[onde];
+  // 16/12/2026: lead do Thiago leva o cabeçalho padrão "☀️📞 SOLAR · LIGUE AGORA" (o dono reconhece pelo emoji); Nilce e Giovanna não mudam.
+  const ehThiago = String(dono ?? d.dono ?? '').trim().toLowerCase() === 'thiago';
   return [
-    `${emojiDaNota(d.nota)} *NOTA ${d.nota} · ${palavraDaNota(d.nota)} · SAIU SEM MARCAR · LIGAR AGORA*`,
+    ehThiago
+      ? `☀️📞 *SOLAR · LIGUE AGORA · NOTA ${d.nota} · ${palavraDaNota(d.nota)} · SAIU SEM MARCAR*`
+      : `${emojiDaNota(d.nota)} *NOTA ${d.nota} · ${palavraDaNota(d.nota)} · SAIU SEM MARCAR · LIGAR AGORA*`,
     longo.endsWith('.') ? longo : `${longo}.`,
     '',
     ...quemLigar(d, cardQuandoMs ? `${quandoDoCardTexto(cardQuandoMs, agoraMs)} (já está na sua agenda)` : `hoje, ${horaTexto}`),
@@ -222,7 +230,7 @@ export function avisoSaiuSemMarcar(d: DadosDaFicha, onde: OndeSaiu, horaTexto: s
 export interface ItemDaLista { nome: string; nota: number; cidadeUf: string; conta: string; onde: OndeSaiu; tel: string; quando?: number }
 
 /** T3: uma mensagem com N clientes, do de maior nota ao de menor (empate: a ordem que veio). */
-export function listaDas7(itens: readonly ItemDaLista[], agoraMs = Date.now()): string {
+export function listaDas7(itens: readonly ItemDaLista[], agoraMs = Date.now(), paraThiago = false): string {
   const ordem = itens.map((i, pos) => ({ i, pos })).sort((a, b) => b.i.nota - a.i.nota || a.pos - b.pos).map(e => e.i);
   const blocos = ordem.map(i => [
     `${emojiDaNota(i.nota)} *${maiuscula(i.nome)} · NOTA ${i.nota}*`,
@@ -231,7 +239,9 @@ export function listaDas7(itens: readonly ItemDaLista[], agoraMs = Date.now()): 
     ...(i.quando ? [`Na sua agenda: ${quandoDoCardTexto(i.quando, agoraMs)}`] : []),
     `WhatsApp: ${linkWa(i.tel)}`,
   ].join('\n'));
-  return [`☀️ *BOM DIA · LIGAR HOJE · ${itens.length} FORA DO HORÁRIO*`, 'Estes clientes saíram do quiz fora do horário, sem marcar.', '', blocos.join('\n\n')].join('\n');
+  // 16/12/2026: a lista do Thiago leva o cabeçalho padrão "☀️📞 SOLAR · LIGUE AGORA"; Nilce e Giovanna não mudam.
+  const cabecalho = paraThiago ? `☀️📞 *SOLAR · LIGUE AGORA · ${itens.length} FORA DO HORÁRIO*` : `☀️ *BOM DIA · LIGAR HOJE · ${itens.length} FORA DO HORÁRIO*`;
+  return [cabecalho, 'Estes clientes saíram do quiz fora do horário, sem marcar.', '', blocos.join('\n\n')].join('\n');
 }
 
 export interface DadosCurtos { nome: string; nota: number; cidadeUf: string; tel: string; conta?: string }

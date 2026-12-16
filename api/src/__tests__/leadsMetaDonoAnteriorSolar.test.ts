@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // 23/11/2026: o lead solar é dividido por conta de luz. Na porta do FORMULÁRIO DO META, o dono anterior do telefone vale para os
 // quatro (a Giovanna volta a ser dona de solar: `donoQueAindaAtendeSolar`), e o lead NOVO vai para quem a divisão apontar
-// (Nilce e Giovanna abaixo de R$ 800; Nilce, Thiago e Diego de R$ 800 para cima), pelo déficit da fatia nos últimos 30 dias.
+// (16/12/2026, uma pessoa por faixa: Giovanna abaixo de R$ 400; Nilce de R$ 400 a R$ 800; Thiago de R$ 800 para cima; o Diego saiu).
 
 const h = vi.hoisted(() => {
   process.env.META_SYSTEM_USER_TOKEN = 'token-de-teste';
@@ -132,14 +132,20 @@ describe('formulário do Meta: dono anterior do telefone', () => {
 });
 
 describe('formulário do Meta: lead novo, dividido por conta de luz', () => {
-  it('conta pequena: dois leads seguidos no mesmo sync alternam Nilce e Giovanna', async () => {
+  it('conta pequena (abaixo de R$ 400, "- 500" kWh): três leads seguidos no mesmo sync são da Giovanna, sem rodízio', async () => {
     h.leadsDoForm = [leadDoForm('l1', '5534988100001', '- 500'), leadDoForm('l2', '5534988100002', '- 500'), leadDoForm('l3', '5534988100003', '- 500')];
     const r = await syncLeadsMeta();
     expect(r.agendados).toBe(3);
-    expect(db.leads_meta.map(l => l.consultor)).toEqual(['Nilce', 'Giovanna', 'Nilce']);
+    expect(db.leads_meta.map(l => l.consultor)).toEqual(['Giovanna', 'Giovanna', 'Giovanna']);
   });
 
-  it('conta de 2.200 kWh com o Thiago abaixo da fatia: o card é do Thiago, não do Diego nem da Nilce', async () => {
+  it('conta de R$ 400 a R$ 800 (500 a 700 kWh): o card é da Nilce, nunca de sócio', async () => {
+    h.leadsDoForm = [leadDoForm('l1', '5534988100011', '500 a 700'), leadDoForm('l2', '5534988100012', '500 a 700')];
+    await syncLeadsMeta();
+    expect(db.leads_meta.map(l => l.consultor)).toEqual(['Nilce', 'Nilce']);
+  });
+
+  it('conta de 2.200 kWh com cards antigos do Diego: o card é do Thiago, não do Diego nem da Nilce', async () => {
     db.agendamentos = [4, 5, 6].map(i => cardMeta('Diego', '2.000 a 2.400', i, DEPOIS_DO_ALTO));
     seqId = 700;
     h.leadsDoForm = [leadDoForm('l1', '5534988200001', '2.000 a 2.400')];
@@ -147,10 +153,10 @@ describe('formulário do Meta: lead novo, dividido por conta de luz', () => {
     expect(db.leads_meta[0]?.consultor).toBe('Thiago');
   });
 
-  it('conta do meio (1.000 a 1.400 e + 1200 kWh): o card é da Nilce', async () => {
+  it('conta do meio (1.000 a 1.400 e + 1200 kWh): o card é do Thiago', async () => {
     h.leadsDoForm = [leadDoForm('l1', '5534988200011', '1.000 a 1.400'), leadDoForm('l2', '5534988200012', '+ 1200')];
     await syncLeadsMeta();
-    expect(db.leads_meta.map(l => l.consultor)).toEqual(['Nilce', 'Nilce']);
+    expect(db.leads_meta.map(l => l.consultor)).toEqual(['Thiago', 'Thiago']);
   });
 
   it('o horário do sócio sai da grade encaixada dele (nunca 10:00 nem 11:00)', async () => {
