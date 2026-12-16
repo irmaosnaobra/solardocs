@@ -126,7 +126,8 @@ export interface EstadoEp {
   espera: { motivo: MotivoEspera; desde: string; por: string } | null;
   cancelada: { em: string; por: string; motivo: string } | null;
   numero_contrato: string | null;
-  historico: Array<{ em: string; por: string; acao: AcaoHistoricoEp; etapa: number | null }>;
+  /** `item`: só nas linhas `marca`, o id do item marcado ou desmarcado (linhas antigas não têm). */
+  historico: Array<{ em: string; por: string; acao: AcaoHistoricoEp; etapa: number | null; item?: string }>;
 }
 
 export const MAX_HISTORICO = 50;

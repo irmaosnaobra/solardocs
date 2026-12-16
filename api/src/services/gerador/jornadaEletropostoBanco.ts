@@ -71,7 +71,8 @@ export function normalizarEstadoEp(chave: string, value: unknown): EstadoEp | nu
     const em = ho ? dataIso(ho.em) : null;
     if (!ho || !em || !ACOES_HISTORICO_EP.includes(ho.acao as AcaoHistoricoEp)) continue;
     const n = typeof ho.etapa === 'number' && Number.isInteger(ho.etapa) && ho.etapa >= 1 && ho.etapa <= TOTAL_ETAPAS ? ho.etapa : null;
-    hist.push({ em, por: quem(ho.por), acao: ho.acao as AcaoHistoricoEp, etapa: n });
+    const item = typeof ho.item === 'string' && /^[a-z0-9_]{1,40}$/.test(ho.item) ? ho.item : null;
+    hist.push({ em, por: quem(ho.por), acao: ho.acao as AcaoHistoricoEp, etapa: n, ...(item ? { item } : {}) });
   }
   return {
     v: 1,

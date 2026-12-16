@@ -4,7 +4,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { GATILHOS, REPASSES, vendaVazia, type ContratanteEp, type EscopoEp, type Gatilho, type NotasEp, type ParcelaEp, type Repasse, type VendaEp } from './jornadaEletropostoTipos';
 
-export type ResultadoVenda = { ok: true; venda: VendaEp } | { ok: false; erro: string };
+/** `codigo: 'parcela_recebida'`: a venda mexeria numa parcela que já tem recebimento (a rota troca o texto para quem não é ADM). */
+export type ResultadoVenda = { ok: true; venda: VendaEp } | { ok: false; erro: string; codigo?: 'parcela_recebida' };
 
 const MAX_CURTO = 200;
 const MAX_LONGO = 600;
@@ -14,6 +15,10 @@ const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === '
 const limpar = (s: string): string => s.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
 
 class Erro extends Error {}
+class ErroParcelaRecebida extends Erro {}
+/** O texto que o ADM lê; quem não é ADM recebe outro, sem citar recebimento (ver a rota da venda). */
+export const MSG_PARCELA_RECEBIDA_ADM = 'Esta parcela já tem recebimento. Desfaça o recebimento antes de mudar o valor dela.';
+export const MSG_PARCELA_RECEBIDA_EQUIPE = 'Esta parcela não pode ser alterada agora. Peça ao administrador.';
 const falha = (campo: string, esperado: string): never => { throw new Erro(`Campo "${campo}" inválido: ${esperado}.`); };
 
 const texto = (v: unknown, campo: string, max = MAX_CURTO): string => {
@@ -127,7 +132,7 @@ function conferirRecebidas(atuais: readonly ParcelaEp[], novas: readonly Parcela
   atuais.forEach((a, i) => {
     const n = novas[i];
     if (a.recebida_em && (!n || n.pct !== a.pct || n.gatilho !== a.gatilho || n.valor_centavos !== a.valor_centavos)) {
-      falha(`parcelas[${i}]`, 'desfaça o recebimento antes de mudar esta parcela');
+      throw new ErroParcelaRecebida(MSG_PARCELA_RECEBIDA_ADM);
     }
   });
 }
@@ -180,6 +185,7 @@ export function aplicarNaVenda(atual: VendaEp | null, corpo: unknown, aceitaRece
     if (o.uf !== undefined) { v.uf = texto(o.uf, 'uf', 2).toUpperCase(); if (v.uf && !/^[A-Z]{2}$/.test(v.uf)) falha('uf', 'duas letras'); }
     return { ok: true, venda: v };
   } catch (e) {
+    if (e instanceof ErroParcelaRecebida) return { ok: false, erro: e.message, codigo: 'parcela_recebida' };
     if (e instanceof Erro) return { ok: false, erro: e.message };
     throw e;
   }

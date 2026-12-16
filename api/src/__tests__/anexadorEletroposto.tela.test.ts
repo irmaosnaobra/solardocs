@@ -104,7 +104,7 @@ describe('anexador do eletroposto: fiação do front', () => {
     // Sem o diálogo antigo nem os botões repetidos: o anexador da solar fica montado no topo, uma vez por cliente.
     expect(EP).not.toContain('abrirAnexador');
     expect(EP).not.toContain('abrirDossie');
-    expect(EP).toContain("J.anexador.montar({ linha: 'eletroposto', card: codigo, aoMover: function () { agendarReler(); } })");
+    expect(EP).toContain("J.anexador.montar({ linha: 'eletroposto', card: codigo, aoMover: function () { if (aindaVale(ctxAnx)) agendarReler(); } })");
     expect(EP).toContain('secoesExtra: secoesDaJornada()');
     // Só solta se a solar ainda aponta para este cliente; a solar chama JornadaEp.sair() antes de abrir a dela.
     expect(EP).toContain("if (!so || (so.anxLinha === 'eletroposto' && String(so.card) === O.anxCard)) J.anexador.soltar();");
@@ -121,7 +121,7 @@ describe('anexador do eletroposto: fiação do front', () => {
     expect(INDEX).toContain('if (!cfg.outrosPorPadrao || !st.docs) return base;');
   });
   it('sw.js: cache novo e o jornada-ep.js continua no precache', () => {
-    expect(SW).toContain("const CACHE = 'gerador-propostas-v505'");
+    expect(SW).toContain("const CACHE = 'gerador-propostas-v511'");
     expect(SW).toContain("'/gerador/jornada-ep.js'");
     expect(SW).toContain("'/gerador/jornada.js'");
   });

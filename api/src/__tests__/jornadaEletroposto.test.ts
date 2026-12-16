@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   cronograma, etapaAtual, faltamDoPortao, garantia, itensDaEtapa, marcasDoCatalogo, parcelasStatus, prazoDaEtapa, situacaoDaObra, somarMeses,
-  somarDiasUteis, totalACobrar,
+  somarDiasUteis, totalACobrar, ITENS_SO_ADM, ETAPA_SO_ADM,
 } from '../services/gerador/jornadaEletroposto';
+import { receberParcela } from '../services/gerador/jornadaEletropostoRecebimento';
 import { aplicarNaVenda, normalizarVenda } from '../services/gerador/jornadaEletropostoVenda';
 import { ETAPAS_EP, TOTAL_ETAPAS, estadoNovo, vendaVazia, type EstadoEp, type VendaEp } from '../services/gerador/jornadaEletropostoTipos';
 
@@ -38,7 +39,7 @@ describe('as 7 etapas', () => {
   it('itens que existem em cada etapa (id e se travam o Concluir), com o escopo completo e a Cemig "ligada"', () => {
     const tudo = (n: number) => itens(n, venda(), estado((e) => marca(e, 'so_falta_cemig'))).map((i) => `${i.id}${i.opcional ? '?' : ''}`);
     expect(tudo(1)).toEqual(['proposta', 'contratante', 'local_obra', 'escopo_carregador', 'escopo_fv', 'escopo_carport', 'escopo_padrao', 'escopo_nexus', 'valores', 'parcelas',
-      'documento_titular?', 'conta_luz?', 'sem_fv?', 'sem_carport?']);
+      'documento_titular?', 'conta_luz?']);
     expect(tudo(2)).toEqual(['contrato_numero', 'contrato_assinado', 'nfe', 'nfse', 'comprovante_parcela1', 'dia_zero']);
     expect(tudo(3)).toEqual(['parecer_acesso', 'cemig_ja_liberada?', 'projeto?', 'art?']);
     expect(tudo(4)).toEqual(['pedido_compra', 'compra_carregador', 'compra_fv', 'compra_carport', 'compra_padrao', 'compra_trafo', 'fotos_material', 'registro_entrega_material']);
@@ -55,13 +56,20 @@ describe('portão da etapa 1 (Venda e documentos)', () => {
     expect(f).toEqual(expect.arrayContaining(['proposta', 'contratante', 'local_obra', 'escopo_carregador', 'escopo_fv', 'escopo_carport', 'escopo_padrao', 'valores', 'parcelas']));
     expect(f).not.toContain('escopo_nexus');   // NEXUS desligada: o item nem existe
   });
-  it('venda completa: nada falta; "sem FV" e "sem carport" valem por 0 ou pela marca', () => {
+  it('venda completa: nada falta; "sem FV" e "sem carport" valem SÓ por 0 (null = falta; não há marca para isso)', () => {
     expect(faltamDoPortao(itens(1, venda(), estado()))).toEqual([]);
     const sem = venda((v) => { v.escopo.fv_kwp = null; v.escopo.carport_modulos = null; });
     expect(ids(faltamDoPortao(itens(1, sem, estado())))).toEqual(['escopo_fv', 'escopo_carport']);
-    const e = estado((x) => { marca(x, 'sem_fv'); marca(x, 'sem_carport'); });
-    expect(faltamDoPortao(itens(1, sem, e))).toEqual([]);
-    expect(faltamDoPortao(itens(1, venda((v) => { v.escopo.fv_kwp = 0; v.escopo.carport_modulos = 0; }), estado()))).toEqual([]);
+    const zero = itens(1, venda((v) => { v.escopo.fv_kwp = 0; v.escopo.carport_modulos = 0; }), estado());
+    expect(faltamDoPortao(zero)).toEqual([]);
+    expect(zero.filter((i) => ['escopo_fv', 'escopo_carport'].includes(i.id)).map((i) => [i.id, i.feito, i.texto])).toEqual([
+      ['escopo_fv', true, 'Potência da FV (kWp), ou sem FV'], ['escopo_carport', true, 'Carport (módulos), ou sem carport']]);
+    // só um dos dois em 0: o outro continua faltando
+    expect(ids(faltamDoPortao(itens(1, venda((v) => { v.escopo.fv_kwp = 0; v.escopo.carport_modulos = null; }), estado())))).toEqual(['escopo_carport']);
+    expect(ids(faltamDoPortao(itens(1, venda((v) => { v.escopo.fv_kwp = null; v.escopo.carport_modulos = 0; }), estado())))).toEqual(['escopo_fv']);
+    // as marcas antigas não existem mais
+    expect(marcasDoCatalogo().has('sem_fv')).toBe(false);
+    expect(marcasDoCatalogo().has('sem_carport')).toBe(false);
   });
   it('NEXUS ligada pede o percentual', () => {
     expect(ids(faltamDoPortao(itens(1, venda((v) => { v.escopo.nexus.pct = null; }), estado())))).toEqual(['escopo_nexus']);
@@ -143,6 +151,17 @@ describe('portões das etapas 2 a 7', () => {
     expect(ids(faltamDoPortao(itens(7, venda((v) => { v.escopo.nexus = { ativo: true, pct: 10, repasse: null }; }), estado())))).toEqual(['nexus_ativa', 'repasse', 'conta_zerada']);
     expect(ids(faltamDoPortao(itens(7, venda((v) => { v.escopo.nexus.ativo = false; }), estado())))).toEqual(['conta_zerada']);
     expect(ids(faltamDoPortao(itens(7, venda((v) => { v.escopo.nexus.ativo = false; }), estado((e) => marca(e, 'so_falta_cemig')))))).toEqual(['cemig_ligada', 'conta_zerada']);
+  });
+  it('só as duas marcas que são alternativa de um anexo trazem `alternativa_de`; o rótulo do contrato é "Contrato gerado"', () => {
+    const comTudo = estado((e) => marca(e, 'so_falta_cemig'));
+    const todos = [1, 2, 3, 4, 5, 6, 7].flatMap((n) => itens(n, venda(), comTudo));
+    const com = todos.filter((i) => i.alternativa_de !== undefined).map((i) => [i.id, i.tipo, i.alternativa_de]);
+    expect(com).toEqual([['cemig_ja_liberada', 'marca', 'parecer_acesso'], ['so_falta_cemig', 'marca', 'termo_entrega']]);
+    expect(todos.filter((i) => i.id !== 'cemig_ja_liberada' && i.id !== 'so_falta_cemig').every((i) => !('alternativa_de' in i))).toBe(true);
+    // o anexo que cada marca substitui existe na mesma etapa
+    expect(itens(3, venda(), estado()).some((i) => i.id === 'parecer_acesso' && i.tipo === 'anexo')).toBe(true);
+    expect(itens(6, venda(), estado()).some((i) => i.id === 'termo_entrega' && i.tipo === 'anexo')).toBe(true);
+    expect(itens(2, venda(), estado()).find((i) => i.id === 'contrato_numero')?.texto).toBe('Contrato gerado');
   });
   it('o catálogo de marcas lista cada id com a sua etapa', () => {
     const m = marcasDoCatalogo();
@@ -249,6 +268,34 @@ describe('parcelas por marco (só calcula)', () => {
     expect(situ(e)).toEqual(['a_cobrar', 'a_cobrar', 'a_cobrar']);   // o gatilho do fim da obra dispara na 6, sem precisar da 7 (ativação)
     expect(etapaAtual(e)).toBe(7);
     expect(totalACobrar(parcelasStatus(venda(), e))).toBe(100_000_00);
+  });
+  it('obra CANCELADA: a parcela não recebida vira `cancelada` (nunca manda cobrar); a recebida continua `recebida`; sem cancelar nada muda', () => {
+    const v = venda((x) => { x.parcelas[1].recebida_em = '2026-12-10'; });
+    const e = estado();
+    feita(e, 1, AGORA);
+    expect(situ(e, v)).toEqual(['a_cobrar', 'recebida', 'futura']);   // obra ativa: igual a antes
+    expect(totalACobrar(parcelasStatus(v, e))).toBe(70_000_00);
+    e.cancelada = { em: AGORA, por: 'thiago', motivo: 'desistiu' };
+    expect(situ(e, v)).toEqual(['cancelada', 'recebida', 'cancelada']);
+    expect(totalACobrar(parcelasStatus(v, e))).toBe(0);
+    for (let n = 2; n <= 6; n++) feita(e, n, AGORA);   // mesmo com todos os marcos, nada a cobrar
+    expect(situ(e, v)).toEqual(['cancelada', 'recebida', 'cancelada']);
+  });
+  it('os rótulos do parecer e do termo não repetem a alternativa (ela vem por `alternativa_de`)', () => {
+    expect(itens(3, venda(), estado()).find((i) => i.id === 'parecer_acesso')?.texto).toBe('Parecer de acesso da Cemig');
+    expect(itens(6, venda(), estado()).find((i) => i.id === 'termo_entrega')?.texto).toBe('Termo de entrega assinado');
+  });
+  it('receberParcela: valor previsto 0 sem valor informado é recusado (valor_invalido); com valor positivo vale', () => {
+    const v = venda((x) => { x.parcelas[0].valor_centavos = 0; });
+    expect(receberParcela(v, 0, '2026-12-14', null)).toEqual({ ok: false, recusa: 'valor_invalido' });
+    expect(receberParcela(v, 0, '2026-12-14', 0)).toEqual({ ok: false, recusa: 'valor_invalido' });
+    expect(receberParcela(v, 0, '2026-12-14', -5)).toEqual({ ok: false, recusa: 'valor_invalido' });
+    expect(receberParcela(v, 0, '2026-12-14', 100)).toMatchObject({ ok: true });
+    expect(receberParcela(v, 1, '2026-12-14', null)).toMatchObject({ ok: true });   // parcela de valor positivo, sem valor informado
+  });
+  it('o item e a etapa que dependem do recebimento são os mesmos que o servidor esconde de quem não é ADM', () => {
+    expect(ITENS_SO_ADM).toEqual(['conta_zerada']);
+    expect(marcasDoCatalogo().get('conta_zerada')?.etapa).toBe(ETAPA_SO_ADM);
   });
   it('a assinatura se comporta como a emissão das notas (contrato antigo: 10% na assinatura)', () => {
     const v = venda((x) => { x.parcelas = [{ pct: 10, valor_centavos: 10_000_00, gatilho: 'assinatura' }, { pct: 60, valor_centavos: 60_000_00, gatilho: 'emissao_nf' }, { pct: 30, valor_centavos: 30_000_00, gatilho: 'fim_obra' }]; });

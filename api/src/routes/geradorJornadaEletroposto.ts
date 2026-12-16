@@ -5,15 +5,15 @@ import { abrirJornadaDoCard } from '../services/gerador/jornadaEletropostoAbrir'
 import {
   ehRecusaEp, lerTodosEstadosEp, lerVendaEp, mudarEstadoEp, mudarVendaEp,
 } from '../services/gerador/jornadaEletropostoBanco';
-import { marcasDoCatalogo, etapaAtual, etapaFeita, parcelasStatus, situacaoDaObra, totalACobrar } from '../services/gerador/jornadaEletroposto';
-import { aplicarNaVenda } from '../services/gerador/jornadaEletropostoVenda';
+import { ITENS_SO_ADM, marcasDoCatalogo, etapaAtual, etapaFeita, parcelasStatus, situacaoDaObra, totalACobrar } from '../services/gerador/jornadaEletroposto';
+import { MSG_PARCELA_RECEBIDA_EQUIPE, aplicarNaVenda } from '../services/gerador/jornadaEletropostoVenda';
 import { etapasDaVisao } from '../services/gerador/jornadaEletropostoObra';
 import { semRecebimento, totaisDaVenda } from '../services/gerador/jornadaEletropostoRecebimento';
 import { nomeDaEtapa, vendaVazia, MAX_HISTORICO, TOTAL_ETAPAS, type EstadoEp, type VendaEp } from '../services/gerador/jornadaEletropostoTipos';
 import { mountJornadaEletropostoAcoes } from './geradorJornadaEletropostoAcoes';
 import { mountJornadaEletropostoCarga } from './geradorJornadaEletropostoCarga';
 import {
-  MSG_PEDIDO, chaveDaRota, corpoDe, estadoOu404, falhouEp, hojeEp, logErroEp, quemEp, semCache, slotsDaObra, visaoCompleta,
+  MSG_PEDIDO, MSG_SO_ADM, chaveDaRota, corpoDe, estadoOu404, falhouEp, hojeEp, logErroEp, quemEp, semCache, slotsDaObra, visaoCompleta,
 } from './geradorJornadaEletropostoBase';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -31,6 +31,10 @@ import {
 //   POST /jornada-ep/obra/:chave/parcela/:i/receber        e /desfazer, só ADM: marca o recebimento da parcela (idem)
 //   POST /jornada-ep/carga                        só ADM: abre venda antiga     (geradorJornadaEletropostoCarga.ts)
 //   POST /contratos/numero                        o número do contrato          (idem)
+//
+// Visibilidade (decisão registrada 15/12, reforçada 16/12): valor da venda, valores das parcelas e NF são visíveis à equipe, porque quem preenche o passo 1 gera o contrato com eles;
+// recebimento (data/valor recebido), A receber, A cobrar e o resumo Vendido/Recebido são só do ADM. Quem não é ADM não vê situação nenhuma das parcelas (nem "recebida"),
+// nem as ações de recebimento do histórico, nem o item "conta zerada", e não conclui a etapa de ativação (a 7).
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function rotaVendido(req: Request, res: Response): Promise<void> {
@@ -93,7 +97,7 @@ async function rotaLista(req: Request, res: Response): Promise<void> {
         situacao: sit.tipo, vence: sit.vence, dias_atraso: sit.dias_atraso, espera_motivo: e.espera?.motivo ?? null,
         consultor: String(card?.vendedor_nome ?? ''),
         origem: e.origem,
-        ...(adm ? { dinheiro: { ...totaisDaVenda(venda), a_cobrar_centavos: totalACobrar(parcelas) } } : {}),
+        ...(adm ? { dinheiro: { ...totaisDaVenda(venda, !!e.cancelada), a_cobrar_centavos: totalACobrar(parcelas) } } : {}),
       };
     }).sort((a, b) => (a.vendida_em < b.vendida_em ? 1 : -1));
     // O resumo (só ADM) soma as obras ativas e em pós-venda; a cancelada fica de fora.
@@ -132,12 +136,13 @@ async function rotaVenda(req: Request, res: Response): Promise<void> {
     let erro: string | null = null;
     const r = await mudarVendaEp<null>(chave, nome, (atual) => {
       const v = aplicarNaVenda(atual, corpo);
-      if (!v.ok) { erro = v.erro; return null; }
+      // Quem não é ADM não lê "recebimento": a recusa de mexer numa parcela recebida sai com texto neutro.
+      if (!v.ok) { erro = !adm && v.codigo === 'parcela_recebida' ? MSG_PARCELA_RECEBIDA_EQUIPE : v.erro; return null; }
       return { venda: v.venda, extra: null };
     });
     if (!r) { res.status(400).json({ ok: false, error: erro ?? MSG_PEDIDO }); return; }
     const slots = await slotsDaObra(chave);
-    res.json({ ok: true, venda: adm ? r.venda : semRecebimento(r.venda), etapas: etapasDaVisao(estado, r.venda, slots) });
+    res.json({ ok: true, venda: adm ? r.venda : semRecebimento(r.venda), etapas: etapasDaVisao(estado, r.venda, slots, adm) });
   } catch (err) {
     falhouEp(res, 'venda', err);
   }
@@ -155,6 +160,7 @@ async function rotaChecklist(req: Request, res: Response): Promise<void> {
     res.status(400).json({ ok: false, error: MSG_PEDIDO }); return;
   }
   const id = b.id as string;
+  if (!adm && ITENS_SO_ADM.includes(id)) { res.status(403).json({ ok: false, recusa: 'so_adm', error: MSG_SO_ADM }); return; }
   const texto = typeof b.texto === 'string' ? b.texto.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : '';
   if (b.feito && marca.exige_texto && !texto) { res.status(400).json({ ok: false, error: 'Informe a referência.' }); return; }
   try {
@@ -165,7 +171,7 @@ async function rotaChecklist(req: Request, res: Response): Promise<void> {
       const checklist = { ...e.checklist };
       if (b.feito) checklist[id] = { feito_em: agora, por: nome, ...(texto ? { texto } : {}) };
       else delete checklist[id];
-      return { ...e, checklist, historico: [...e.historico, { em: agora, por: nome, acao: 'marca' as const, etapa: marca.etapa }].slice(-MAX_HISTORICO) };
+      return { ...e, checklist, historico: [...e.historico, { em: agora, por: nome, acao: 'marca' as const, etapa: marca.etapa, item: id }].slice(-MAX_HISTORICO) };
     });
     if (ehRecusaEp(r)) { res.status(r.http).json({ ok: false, recusa: r.recusa, error: r.recusa === 'nao_existe' ? 'Jornada não encontrada.' : MSG_PEDIDO }); return; }
     res.json({ ok: true, obra: await visaoCompleta(r.estado, adm) });

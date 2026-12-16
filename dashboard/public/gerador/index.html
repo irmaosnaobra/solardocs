@@ -3785,6 +3785,8 @@ html[data-mode="app"] .container > #historicoSection{
 /* ADM (fase 0, 04/11/2026): o que tem data-so-adm só aparece com a classe io-adm no <html>, que o bloco ADM do fim da página
    liga pela resposta de GET /gerador/perfil. !important porque o .sb-item (aqui e no io2.css) já diz display:flex. */
 html:not(.io-adm) [data-so-adm]{display:none!important}
+/* Aba escondida da régua do Eletroposto (Planilha, Leads, Obras, 16/12/2026): o io2 dá display aos botões e venceria o hidden. */
+#eletroSection .eletro-subtab[hidden]{display:none!important}
 .sb-mobile-toggle{display:none}
 @media(max-width:860px){
   html[data-mode="app"] .container{margin-left:0;padding:0 16px}
@@ -5508,15 +5510,16 @@ html.io2[data-mode="app"]:not(#_):not(#_) #eletroSection .orc-fin-outro label{co
     <div class="eletro-subnav">
       <button type="button" id="eletro-tab-simulador" class="eletro-subtab ativa" onclick="eletroSubaba('simulador')">Simulador</button>
       <button type="button" id="eletro-tab-clientes" class="eletro-subtab" onclick="eletroSubaba('clientes')">Clientes</button>
-      <button type="button" id="eletro-tab-planilha" class="eletro-subtab" onclick="eletroSubaba('planilha')">Planilha do Cliente</button>
+      <!-- Planilha do Cliente, Leads e Obras escondidas (16/12/2026, pedido do dono: o Eletroposto igual ao Solar). Só escondidas: tirar o hidden traz de volta. -->
+      <button type="button" id="eletro-tab-planilha" class="eletro-subtab" hidden onclick="eletroSubaba('planilha')">Planilha do Cliente</button>
       <button type="button" id="eletro-grp-painel" class="eletro-subtab" onclick="eletroGrupo('painel')">Painel</button>
       <button type="button" id="eletro-grp-cadastros" class="eletro-subtab" onclick="eletroGrupo('cadastros')">Cadastros</button>
-      <button type="button" id="eletro-tab-leads" class="eletro-subtab" onclick="eletroSubaba('leads')">Leads</button>
+      <button type="button" id="eletro-tab-leads" class="eletro-subtab" hidden onclick="eletroSubaba('leads')">Leads</button>
       <button type="button" id="eletro-tab-historico" class="eletro-subtab" onclick="eletroSubaba('historico')">Histórico</button>
       <span class="eletro-subsep" aria-hidden="true"></span>
       <button type="button" id="eletro-tab-procuracao" class="eletro-subtab" onclick="eletroSubaba('procuracao')">Documento</button>
       <button type="button" id="eletro-grp-fechamento" class="eletro-subtab" onclick="eletroGrupo('fechamento')">Fechamento</button>
-      <button type="button" id="eletro-tab-obras" class="eletro-subtab" onclick="eletroSubaba('obras')">Obras</button>
+      <button type="button" id="eletro-tab-obras" class="eletro-subtab" hidden onclick="eletroSubaba('obras')">Obras</button>
     </div>
 
     <!-- Réguas 2: cada uma só acende dentro do seu grupo. Os ids eletro-tab-* seguem os
@@ -12589,6 +12592,10 @@ function eletroSubaba(qual) {
   // primeira da lista; o "Perguntar a N" da Base abre Avisos) cai na vizinha que é de todos: Frota e Base.
   const EP_SO_ADM = { indicadores: 'mercado', avisos: 'cadastros' };
   if (EP_SO_ADM[qual] && typeof admOk === 'function' && !admOk()) qual = EP_SO_ADM[qual];
+  // Planilha do Cliente, Leads e Obras saíram da régua (16/12/2026): quem ainda pede uma delas cai em Clientes, a jornada.
+  // Os painéis e as funções continuam no arquivo; para voltar, tire o hidden dos botões e esta linha.
+  const EP_ESCONDIDAS = { planilha: 'clientes', leads: 'clientes', obras: 'clientes' };
+  if (EP_ESCONDIDAS[qual]) qual = EP_ESCONDIDAS[qual];
   // Orcamento e Carregador NAO estao mais na barra (26/09/2026): tudo que os
   // documentos imprimem se edita na revisao do Simulador. Os PAINEIS continuam
   // aqui, e continuam sendo abertos por dentro — Recibo, Contrato, Procuracao e
@@ -35993,7 +36000,7 @@ function vdcPintar(st) {
   if (!lk && st.cfg.linkTodos) {
     lk = document.createElement('button'); lk.type = 'button'; lk.className = 'vdc-link'; lk.textContent = 'Ver todos os documentos';
     lk.addEventListener('click', () => {
-      try { crmFecharDetalhe(); navEletroposto(); eletroSubaba('planilha'); } catch (e) { console.error('cadastro: a planilha não abriu', e); }
+      try { crmFecharDetalhe(); navEletroposto(); eletroSubaba('clientes'); } catch (e) { console.error('cadastro: a planilha não abriu', e); }
     });
     N.sec.appendChild(lk);
   }
