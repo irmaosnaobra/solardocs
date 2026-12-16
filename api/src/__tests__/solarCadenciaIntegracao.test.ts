@@ -67,7 +67,7 @@ describe('PARAR com o prefixo novo', () => {
     created_at: new Date().toISOString(),
     payload: { type: 'ReceivedCallback', instanceId: INSTANCIA, isGroup: false, fromMe: false, phone, text: { message: texto } },
   });
-  const toque = (card: number, tk: string) => ({ key: `solar_cadencia_sent:${card}:0`, value: { card, n: 0, tk, em: new Date().toISOString() } });
+  const toque = (card: number, tk: string) => ({ key: `solar_cadencia_sent:${tk}:0`, value: { card, n: 0, tk, em: new Date().toISOString() } });
 
   it('quem responde PARAR a um toque da cadência entra na supressão (o PARAR é honrado)', async () => {
     carimbosCadencia = [toque(10, '3499001001')];
@@ -94,29 +94,13 @@ describe('PARAR com o prefixo novo', () => {
   });
 });
 
-describe('a regra de mudo não corta a cadência (e só ela)', () => {
-  it('carregarMudos com o prefixo da cadência devolve "ninguém é mudo", sem nem consultar o banco', async () => {
-    const { carregarMudos, PREFIXOS_FORA_DA_REGRA_DE_MUDO } = await import('../services/agents/whatsapp/silenciar');
-    const { supabase } = await import('../utils/supabase');
-    expect(PREFIXOS_FORA_DA_REGRA_DE_MUDO).toEqual(['solar_cadencia_sent:']);
-    (supabase as any).rpc.mockClear();
-    const mudo = await carregarMudos(3, 60, { estrito: true, prefixo: 'solar_cadencia_sent:' });
-    expect(mudo('34999001001')).toBe(false);
-    expect((supabase as any).rpc).not.toHaveBeenCalled();
-  });
-
-  it('para qualquer outro robô a regra continua valendo: o mesmo contato é mudo', async () => {
-    const { carregarMudos } = await import('../services/agents/whatsapp/silenciar');
-    expect((await carregarMudos(3, 60))('34999001001')).toBe(true);
-    expect((await carregarMudos(3, 60, { prefixo: 'ag5040_retomada:' }))('34999001001')).toBe(true);
-    expect((await carregarMudos(3, 60, { prefixo: 'solar_giovanna_sent:' }))('34999001001')).toBe(true);
-  });
-
-  it('o robô da cadência nunca consulta a regra de mudo (sem import de carregarMudos nem de wa_mudos)', () => {
-    for (const rel of ['services/io/solarCadenciaParados.ts', 'services/io/solarCadenciaRegras.ts']) {
-      const codigo = src(rel).split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
-      expect(codigo, rel).not.toMatch(/carregarMudos|wa_mudos/);
-    }
+describe('a cadência consulta a regra de mudo como todo robô frio', () => {
+  it('o robô lê carregarMudos(3, 60, { estrito: true }) e não há exceção por prefixo em silenciar.ts', async () => {
+    const codigo = src('services/io/solarCadenciaParados.ts').split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
+    expect(codigo).toContain('carregarMudos(3, 60, { estrito: true })');
+    const silenciar = await import('../services/agents/whatsapp/silenciar');
+    expect((silenciar as Record<string, unknown>).PREFIXOS_FORA_DA_REGRA_DE_MUDO).toBeUndefined();
+    expect(src('services/agents/whatsapp/silenciar.ts')).not.toMatch(/prefixo\?:|FORA_DA_REGRA_DE_MUDO/);
   });
 });
 

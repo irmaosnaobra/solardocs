@@ -56,7 +56,7 @@ import { supabaseGerador } from '../../utils/supabaseGerador';
 import { logger } from '../../utils/logger';
 import { sendHuman } from '../agents/zapiClient';
 import { podeFalarComLead, registrarBloqueio } from '../agents/whatsapp/pausaHumana';
-import { dentroDoTetoHorarioLinha } from '../agents/whatsapp/lineThrottle';
+import { dentroDoTetoHorarioLinha, respeitaEspacamentoLinha } from '../agents/whatsapp/lineThrottle';
 import { telefoneBonito, quandoPorExtenso } from './eletropostoAgenda';
 import { cidadeParaTexto } from './cidadeCanonica';
 import { caminhoDaFicha, CHAVE_PRIMEIRO_CONTATO, ehCardSaiu, type Caminho } from '../agenda/solarRota';
@@ -64,7 +64,7 @@ import { estaBloqueado } from '../agents/whatsapp/silenciar';
 import { agenteAtendeEste, cedeAAgente } from '../agentes5040/posse';
 import { rebaixarSaiuAMudo } from '../agentes5040/agendaSolar';
 import { STATUS_QUE_NAO_RECEBEM, SOLAR_BV_DEDUP_PREFIX } from '../agenda/solarStatus';
-import { seguraDeMadrugada } from './solarEsperaNoturna';
+import { atravessouANoite, seguraDeMadrugada } from './solarEsperaNoturna';
 
 export { SOLAR_BV_DEDUP_PREFIX };
 
@@ -477,7 +477,7 @@ export async function runSolarBoasVindasTick(opts: { dry?: boolean } = {}): Prom
 
   const telPorConsultor = await carregarConsultores();
 
-  let enviadas = 0, erros = 0, candidatos = 0, esperandoAManha = 0;
+  let enviadas = 0, erros = 0, candidatos = 0, esperandoAManha = 0, enviadasDaNoite = 0;
   const previa: PreviaBoasVindas[] = [];
   // Telefones já tratados NESTA rodada: o intake às vezes cria 2 ou 3 fichas do mesmo
   // número em minutos, e elas chegam juntas no mesmo lote.
@@ -564,6 +564,11 @@ export async function runSolarBoasVindasTick(opts: { dry?: boolean } = {}): Prom
       esperandoAManha++;
       continue;
     }
+    // A fila que se acumulou na noite sai UMA por rodada e respeita o espaçamento da linha (a resposta imediata ao quiz, até 30 min, não passa por aqui).
+    // Sem isto as fichas seguradas saem juntas às 7h, até 5 por rodada. A espera não marca nada: a próxima rodada (5 min) tenta de novo.
+    if (atravessouANoite(Date.parse(String(ficha.created_at)), agora)) {
+      if (enviadasDaNoite >= 1 || (!opts.dry && !(await respeitaEspacamentoLinha()))) { esperandoAManha++; continue; }
+    }
 
     // Teto anti-ban da linha, compartilhado com a Bia, o followup e o resto.
     // Este agente ficava FORA dele ("é transacional") — mesma decisão que, no
@@ -607,6 +612,7 @@ export async function runSolarBoasVindasTick(opts: { dry?: boolean } = {}): Prom
         bolhas,
       });
       enviadas++;
+      if (atravessouANoite(Date.parse(String(ficha.created_at)), agora)) enviadasDaNoite++;
       continue;
     }
 
@@ -654,6 +660,7 @@ export async function runSolarBoasVindasTick(opts: { dry?: boolean } = {}): Prom
       continue;
     }
     enviadas++;
+    if (atravessouANoite(Date.parse(String(ficha.created_at)), agora)) enviadasDaNoite++;
     // Só depois do envio: se ele falhasse, a outra ficha do mesmo número não pode
     // ser fechada sem ninguém ter recebido nada.
     telefonesDaRodada.add(chaveTel);

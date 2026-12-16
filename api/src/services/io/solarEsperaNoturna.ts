@@ -28,3 +28,22 @@ export function seguraDeMadrugada(ultimaAcaoDoLeadMs: number, agoraMs: number): 
   const h = horaBRT(agoraMs);
   return !(h >= JANELA_NOTURNA.de && h < JANELA_NOTURNA.ate);
 }
+
+const DIA_MS = 24 * 3_600_000;
+
+/**
+ * A ficha ATRAVESSOU a noite (fora das 7h às 21h) desde a última ação do lead e já passou de 30 min? É a que a regra segurou (ou que o teto da
+ * linha segurou até a noite). Ao abrir a janela, às 7h, essas fichas se acumulam: saem UMA por rodada e respeitam o espaçamento da linha, para a
+ * manhã não virar rajada (o tick manda até 5 por rodada). A resposta imediata ao quiz (até 30 min) fica fora: sai como sempre saiu.
+ */
+export function atravessouANoite(ultimaAcaoDoLeadMs: number, agoraMs: number): boolean {
+  if (!Number.isFinite(ultimaAcaoDoLeadMs) || !Number.isFinite(agoraMs)) return false;
+  if (agoraMs - ultimaAcaoDoLeadMs <= ATE_QUANDO_SAI_A_QUALQUER_HORA_MS) return false;
+  const h = horaBRT(ultimaAcaoDoLeadMs);
+  if (!(h >= JANELA_NOTURNA.de && h < JANELA_NOTURNA.ate)) return true;   // a própria ação foi de noite
+  // o último 21h de Brasília antes de agora: a ficha é anterior a ele?
+  const brt = new Date(agoraMs - 3 * 3_600_000);
+  let fechou = Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), JANELA_NOTURNA.ate + 3);
+  if (fechou > agoraMs) fechou -= DIA_MS;
+  return ultimaAcaoDoLeadMs < fechou;
+}

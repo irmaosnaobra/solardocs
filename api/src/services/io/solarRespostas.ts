@@ -301,7 +301,8 @@ export async function fichasDaCadencia(agora: number): Promise<{ fichas: Ficha[]
   const toque = new Map<number, string>();
   for (const l of (data ?? []) as Array<{ key: string; value?: { card?: number; em?: string } | null; updated_at?: string }>) {
     if (!String(l.key).startsWith(CADENCIA_PREFIX)) continue;
-    const id = Number(l.value?.card ?? String(l.key).slice(CADENCIA_PREFIX.length).split(':')[0]);
+    // A chave é por telefone (`solar_cadencia_sent:<DDD+8>:<n>`); o card que recebeu o toque vem no valor.
+    const id = Number(l.value?.card);
     const em = String(l.value?.em ?? l.updated_at ?? '');
     if (!Number.isInteger(id) || !em || Date.parse(em) < agora - CADENCIA_RECADO_MS) continue;
     if (em > (toque.get(id) ?? '')) toque.set(id, em);

@@ -99,9 +99,11 @@ vi.mock('../utils/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), war
 // Teto anti-ban da linha IO — compartilhado com a Bia e o resto. Foi ele que
 // faltava nos dois agentes de ficha quando o 5040 bloqueou em 04/08.
 let tetoLivre = true;
+let espacoLivre = true;
 const carimbos: string[] = [];
 vi.mock('../services/agents/whatsapp/lineThrottle', () => ({
   dentroDoTetoHorarioLinha: vi.fn(async () => tetoLivre),
+  respeitaEspacamentoLinha: vi.fn(async () => espacoLivre),
 }));
 vi.mock('../utils/supabase', () => ({
   supabase: {
@@ -167,7 +169,7 @@ function ficha(over: Partial<any> = {}) {
 const envOriginal = { ...process.env };
 beforeEach(() => {
   enviadas.length = 0; updates.length = 0; erroDoUpdate = null; rebaixo.ids.length = 0; rebaixo.falhar = false;
-  carimbos.length = 0; tetoLivre = true; estado.clear();
+  carimbos.length = 0; tetoLivre = true; espacoLivre = true; estado.clear();
   fichas = [ficha()];
   consultores = [{ nome: 'Nilce', whatsapp: '5534991516846' }, { nome: 'Diego', whatsapp: '5534991360172' }];
   delete process.env.SOLAR_BOASVINDAS_OFF;   // no ar por padrão desde a aprovação de 04/08
@@ -818,5 +820,33 @@ describe('a Duda não fala de madrugada', () => {
     const { ESPERA_MAXIMA_MS } = await import('../services/io/solarEsperaNoturna');
     expect(ESPERA_MAXIMA_MS).toBe(10 * 3_600_000);
     expect(ESPERA_MAXIMA_MS).toBeLessThan(24 * 3_600_000);
+  });
+
+  it('5 fichas seguradas pela noite, às 7h: só 1 sai na rodada (1 por rodada, sem rajada); a resposta imediata ao quiz não entra nessa conta', async () => {
+    const agora = horaBrasilia('07:00'); vi.setSystemTime(agora);
+    fichas = Array.from({ length: 5 }, (_, i) => ficha({ id: 400 + i, cliente_telefone: `553499111040${i}`, created_at: new Date(agora.getTime() - (9 + i) * 3_600_000).toISOString() }));
+    const r = await tick();
+    expect(r.enviadas).toBe(1);
+    expect(enviadas).toHaveLength(1);
+    // a rodada seguinte (5 min depois, espaçamento livre) manda mais UMA, nunca as quatro juntas
+    vi.setSystemTime(new Date(agora.getTime() + 5 * 60_000));
+    expect((await tick()).enviadas).toBe(1);
+    expect(enviadas).toHaveLength(2);
+  });
+
+  it('fichas seguradas pela noite respeitam o espaçamento da linha: com ele fechado nenhuma sai, e nada é marcado', async () => {
+    const agora = horaBrasilia('07:00'); vi.setSystemTime(agora);
+    fichas = [ficha({ id: 410, cliente_telefone: '5534991119910', created_at: new Date(agora.getTime() - 9 * 3_600_000).toISOString() })];
+    espacoLivre = false;
+    expect((await tick()).enviadas).toBe(0);
+    expect(fichas[0].boas_vindas_at).toBeNull();
+    espacoLivre = true;
+    expect((await tick()).enviadas).toBe(1);
+  });
+
+  it('as respostas imediatas ao quiz (até 30 min) continuam saindo juntas, sem o limite de 1 por rodada', async () => {
+    const agora = horaBrasilia('07:10'); vi.setSystemTime(agora);
+    fichas = Array.from({ length: 3 }, (_, i) => ficha({ id: 420 + i, cliente_telefone: `553499111042${i}`, created_at: new Date(agora.getTime() - 10 * 60_000).toISOString() }));
+    expect((await tick()).enviadas).toBe(3);
   });
 });

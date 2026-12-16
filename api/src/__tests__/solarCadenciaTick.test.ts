@@ -22,7 +22,7 @@ vi.mock('../services/agents/whatsapp/pausaHumana', () => ({
 import {
   runSolarCadenciaTick, dentroDaJanelaDaCadencia, depsReais, type DepsCadencia, type Msg,
 } from '../services/io/solarCadenciaParados';
-import { COTA_POR_DIA, type CardParado, type ToqueEnviado } from '../services/io/solarCadenciaRegras';
+import { COTA_POR_DIA, cardTiraOTelefone, type CardParado, type ToqueEnviado } from '../services/io/solarCadenciaRegras';
 
 const DIA = 24 * 3_600_000;
 // quarta-feira 16/12/2026, 12:00 de Brasília (tarde) e 10:00 (manhã)
@@ -36,11 +36,12 @@ const card = (id: number, diasParado: number, extra: Partial<CardParado> = {}): 
 });
 
 interface Cenario {
-  cards: CardParado[]; toques: Record<number, ToqueEnviado[]>; reagenda: number[]; conversas: Record<string, Msg[]>; suprimidos: string[];
+  outros: Record<string, Array<Pick<CardParado, 'status' | 'vendedor_nome' | 'created_by'>>>; outrosIlegiveis: boolean;
+  cards: CardParado[]; toques: Record<string, ToqueEnviado[]>; mudos: string[]; mudosIlegiveis: boolean; erroDeEnvio: Error | null; reagenda: number[]; conversas: Record<string, Msg[]>; suprimidos: string[];
   cota: number | null; teto: boolean; espaco: boolean; pausa: boolean; claim: 'ok' | 'ja' | 'erro'; envio: 'ok' | 'calado' | 'falha'; whats: Record<string, string>;
 }
 const novo = (): Cenario => ({
-  cards: [], toques: {}, reagenda: [], conversas: {}, suprimidos: [], cota: 0, teto: true, espaco: true, pausa: true, claim: 'ok', envio: 'ok',
+  outros: {}, outrosIlegiveis: false, cards: [], toques: {}, mudos: [], mudosIlegiveis: false, erroDeEnvio: null, reagenda: [], conversas: {}, suprimidos: [], cota: 0, teto: true, espaco: true, pausa: true, claim: 'ok', envio: 'ok',
   whats: { giovanna: '5534988887777', nilce: '5534977776666' },
 });
 const enviados: Array<{ tel: string; mensagem: string }> = [];
@@ -51,7 +52,9 @@ const conversasLidas: string[] = [];
 function deps(c: Cenario): DepsCadencia {
   return {
     cards: async () => c.cards,
-    toques: async () => new Map(Object.entries(c.toques).map(([id, t]) => [Number(id), t])),
+    vetados: async (chaves) => (c.outrosIlegiveis ? null : new Set(chaves.filter(k => (c.outros[k] ?? []).some(cardTiraOTelefone)))),
+    toques: async () => new Map(Object.entries(c.toques)),
+    mudos: async () => (c.mudosIlegiveis ? null : (tel: string) => c.mudos.includes(tel)),
     reagenda: async () => new Set(c.reagenda),
     whats: async () => new Map(Object.entries(c.whats)),
     cotaDoDia: async () => c.cota,
@@ -63,6 +66,7 @@ function deps(c: Cenario): DepsCadencia {
     claim: async (chave) => { if (c.claim === 'ok') claims.push(chave); return c.claim; },
     apagarClaim: async (chave) => { apagados.push(chave); },
     enviar: async (tel, mensagem) => {
+      if (c.erroDeEnvio) throw c.erroDeEnvio;
       if (c.envio === 'falha') throw new Error('z-api fora');
       if (c.envio === 'calado') return false;
       enviados.push({ tel, mensagem }); return true;
@@ -80,7 +84,7 @@ describe('o que sai e como sai', () => {
     expect(r).toMatchObject({ ok: true, enviou: true, vencidos: 1, candidatos: 1 });
     expect(enviados).toHaveLength(1);
     expect(enviados[0]!.mensagem).toBe('Boa tarde, Maria!\n\nSou a Duda, assistente virtual da Irmãos na Obra. Vi sua simulação de energia solar. Quem faz o seu estudo é a Giovanna, (34) 98888-7777. Ela te chama de manhã ou de tarde? Se não quiser receber estas mensagens, é só responder PARAR.');
-    expect(claims).toEqual(['solar_cadencia_sent:10:0']);
+    expect(claims).toEqual(['solar_cadencia_sent:3499001010:0']);
   });
 
   it('antes do meio-dia a saudação é Bom dia, e o card da Nilce sai com o número da Nilce', async () => {
@@ -98,9 +102,9 @@ describe('o que sai e como sai', () => {
   });
 
   it('o 2º toque (dia 3) sai com o texto 2 e o carimbo n=1', async () => {
-    const c = novo(); c.cards = [card(5, 4)]; c.toques = { 5: [{ n: 0, em: TARDE.getTime() - 3 * DIA }] };
+    const c = novo(); c.cards = [card(5, 4)]; c.toques = { '3499001005': [{ n: 0, em: TARDE.getTime() - 3 * DIA }] };
     await rodar(c);
-    expect(claims).toEqual(['solar_cadencia_sent:5:1']);
+    expect(claims).toEqual(['solar_cadencia_sent:3499001005:1']);
     expect(enviados[0]!.mensagem).toContain('Com a sua conta de luz, o estudo sai do tamanho do seu consumo');
   });
 
@@ -209,7 +213,7 @@ describe('o ritmo', () => {
     const r = await rodar(c);
     expect(r).toMatchObject({ vencidos: 3, enviou: true });
     expect(enviados).toHaveLength(1);
-    expect(claims[0]).toMatch(/^solar_cadencia_sent:2:/);
+    expect(claims[0]).toMatch(/^solar_cadencia_sent:3499001002:/);
   });
 
   it('cota própria de 10 por dia: com 10 já enviados hoje não sai; com 9 sai', async () => {
@@ -239,8 +243,8 @@ describe('o ritmo', () => {
       expect(enviados.length - antes).toBe(1);
       enviadosNoTotal++;
       // o card que saiu ganha o carimbo, como o banco faria
-      const id = Number(claims[claims.length - 1]!.split(':')[1]);
-      c.toques[id] = [{ n: 0, em: TARDE.getTime() }];
+      const chave = claims[claims.length - 1]!.split(':')[1]!;
+      c.toques[chave] = [{ n: 0, em: TARDE.getTime() }];
     }
     expect(new Set(claims).size).toBe(enviadosNoTotal);
   });
@@ -254,10 +258,10 @@ describe('o ritmo', () => {
 });
 
 describe('o claim e o envio', () => {
-  it('claim já existente (23505: outro tick pegou): não envia e passa para o próximo card', async () => {
+  it('claim já existente (23505: outra rodada pegou): não envia e PARA a rodada, sem tentar o próximo card', async () => {
     const c = novo(); c.cards = [card(1, 5), card(2, 8)]; c.claim = 'ja';
     const r = await rodar(c);
-    expect(r).toMatchObject({ enviou: false, puladas: { ja_reivindicado: 2 } });
+    expect(r).toMatchObject({ enviou: false, puladas: { ja_reivindicado: 1 } });
     expect(enviados).toEqual([]);
   });
 
@@ -267,17 +271,35 @@ describe('o claim e o envio', () => {
     expect(enviados).toEqual([]);
   });
 
-  it('se o envio falha, o claim é apagado (o toque volta para a fila) e a rodada para', async () => {
-    const c = novo(); c.cards = [card(1, 5), card(2, 8)]; c.envio = 'falha';
+  it('se o envio falha COM CERTEZA (linha em cooldown), o claim é apagado (o toque volta para a fila) e a rodada para', async () => {
+    const c = novo(); c.cards = [card(1, 5), card(2, 8)]; c.erroDeEnvio = new Error('linha em cooldown por 15 min');
     const r = await rodar(c);
     expect(r).toMatchObject({ ok: false, enviou: false, erros: 1 });
-    expect(apagados).toEqual(['solar_cadencia_sent:1:0']);
+    expect(apagados).toEqual(['solar_cadencia_sent:3499001001:0']);
+  });
+
+  it('falha CERTA (linha em cooldown, credencial ausente, 4xx do destino) apaga o claim; timeout, rede ou resposta desconhecida MANTÊM o claim e contam como enviado', async () => {
+    for (const msg of ['linha em cooldown por 15 min', 'credenciais Z-API ausentes', 'Z-API HTTP 400: phone invalid']) {
+      apagados.length = 0;
+      const c = novo(); c.cards = [card(1, 5)]; c.erroDeEnvio = new Error(msg);
+      const r = await rodar(c);
+      expect(r, msg).toMatchObject({ enviou: false, erros: 1 });
+      expect(apagados, msg).toEqual(['solar_cadencia_sent:3499001001:0']);
+    }
+    for (const msg of ['timeout de 8s', 'fetch failed', 'Z-API HTTP 502', 'resposta estranha']) {
+      apagados.length = 0; claims.length = 0;
+      const c = novo(); c.cards = [card(1, 5), card(2, 8)]; c.erroDeEnvio = new Error(msg);
+      const r = await rodar(c);
+      expect(r, msg).toMatchObject({ enviou: true, erros: 1, motivo: 'envio_incerto' });
+      expect(apagados, msg).toEqual([]);
+      expect(claims, msg).toHaveLength(1);   // a rodada para: não tenta outro card depois de um envio incerto
+    }
   });
 
   it('se o envio sai calado (pausa humana dentro do sendFrio), o claim é apagado e nada conta', async () => {
     const c = novo(); c.cards = [card(1, 5)]; c.envio = 'calado';
     expect(await rodar(c)).toMatchObject({ enviou: false, puladas: { envio_calado: 1 } });
-    expect(apagados).toEqual(['solar_cadencia_sent:1:0']);
+    expect(apagados).toEqual(['solar_cadencia_sent:3499001001:0']);
   });
 
   it('o claim real é um INSERT em system_state: 23505 vira "ja", outro erro vira "erro", e o salto fica gravado no valor', async () => {
@@ -298,6 +320,124 @@ describe('o claim e o envio', () => {
     await runSolarCadenciaTick({ agora: TARDE }, { ...deps(c), claim: async (_k, v) => { valor = v; return 'ok'; } });
     expect(valor.tk).toBe('3499001001');
     expect(JSON.stringify(valor)).not.toContain('34999001001');
+  });
+});
+
+describe('mudo: espera e sai quando libera', () => {
+  it('telefone mudo (3 toques em 60 dias sem sinal de vida) NÃO sai, não reserva nada e NÃO é descartado da cadência', async () => {
+    const c = novo(); c.cards = [card(1, 5)]; c.mudos = ['34999001001'];
+    expect(await rodar(c)).toMatchObject({ enviou: false, vencidos: 1, puladas: { mudo_espera: 1 } });
+    expect(claims).toEqual([]);
+    // a janela de 60 dias liberou: o mesmo card, no mesmo toque, sai
+    c.mudos = [];
+    expect((await rodar(c)).enviou).toBe(true);
+    expect(claims).toEqual(['solar_cadencia_sent:3499001001:0']);
+  });
+
+  it('o mudo não leva o card ao fim: o próximo da fila que não é mudo sai', async () => {
+    const c = novo(); c.cards = [card(1, 5), card(2, 9)]; c.mudos = ['34999001001'];
+    await rodar(c);
+    expect(claims[0]).toMatch(/^solar_cadencia_sent:3499001002:/);
+  });
+
+  it('mudos que não deu para ler (falha fechada): ninguém é tocado', async () => {
+    const c = novo(); c.cards = [card(1, 5)]; c.mudosIlegiveis = true;
+    expect(await rodar(c)).toMatchObject({ enviou: false, puladas: { mudo_ilegivel: 1 } });
+  });
+});
+
+describe('o mesmo telefone em vários cards', () => {
+  const dupla = (): CardParado[] => [card(1, 8, { cliente_telefone: '34999001001' }), card(2, 3, { cliente_telefone: '(34) 99900-1001' })];
+
+  it('um card por telefone (o mais recente): a lista não duplica e o T1 com PARAR sai UMA vez', async () => {
+    const c = novo(); c.cards = dupla();
+    const r = await rodar(c);
+    expect(r).toMatchObject({ candidatos: 2, vencidos: 1, enviou: true, puladas: { card_duplicado: 1 } });
+    expect(enviados).toHaveLength(1);
+    expect(claims).toEqual(['solar_cadencia_sent:3499001001:0']);
+    expect(conversasLidas).toEqual(['3499001001']);
+  });
+
+  it('o toque é contado por telefone: depois do T1, o próximo é o T2 mesmo com 2 cards, e nunca volta ao T1', async () => {
+    const c = novo(); c.cards = dupla();
+    c.toques = { '3499001001': [{ n: 0, em: TARDE.getTime() - 3 * DIA }] };
+    await rodar(c);
+    expect(claims).toEqual(['solar_cadencia_sent:3499001001:1']);
+    expect(enviados[0]!.mensagem).toContain('Com a sua conta de luz');
+    expect(enviados[0]!.mensagem).not.toContain('PARAR');
+  });
+
+  it('se o card da vez muda (o mais recente é outro), a sequência continua do toque em que estava, sem voltar ao T1', async () => {
+    const c = novo();
+    c.toques = { '3499001001': [{ n: 0, em: TARDE.getTime() - 9 * DIA }, { n: 1, em: TARDE.getTime() - 5 * DIA }] };
+    c.cards = [card(1, 20, { cliente_telefone: '34999001001' })];   // até aqui o card 1 era o da vez: T1 e T2 já saíram por ele
+    c.cards = [...c.cards, card(2, 8, { cliente_telefone: '34999001001' })];   // aparece um card mais novo do mesmo número e passa a ser o da vez
+    await rodar(c);
+    expect(claims).toEqual(['solar_cadencia_sent:3499001001:2']);
+    expect(enviados[0]!.mensagem).toContain('fotos de obras que a gente já entregou');
+    expect(enviados[0]!.mensagem).not.toContain('PARAR');
+  });
+
+  it('o card da vez leva o próprio id no valor do carimbo (o aviso de resposta à consultora usa o card)', async () => {
+    const c = novo(); c.cards = dupla();
+    let valor: any = null;
+    await runSolarCadenciaTick({ agora: TARDE }, { ...deps(c), claim: async (_k, v) => { valor = v; return 'ok'; } });
+    expect(valor).toMatchObject({ card: 2, n: 0, tk: '3499001001' });
+  });
+});
+
+describe('o telefone com outro card que o tira da cadência', () => {
+  const um = (): Cenario => { const c = novo(); c.cards = [card(1, 8, { cliente_telefone: '34999001001' })]; return c; };
+
+  it('(a) outro card em status que andou ou encerrou (fez_orcamento, fechou, perdido...) tira o telefone', async () => {
+    for (const status of ['fez_orcamento', 'proposta_apresentada', 'fechou', 'fechou_concorrente', 'sem_interesse', 'cancelado', 'perdido']) {
+      const c = um(); c.outros['3499001001'] = [{ status: 'nao_atendeu', vendedor_nome: 'Giovanna', created_by: 'lp_solar' }, { status, vendedor_nome: 'Giovanna', created_by: 'lp_solar' }];
+      const r = await rodar(c);
+      expect(r.enviou, status).toBe(false);
+      expect(r.puladas.telefone_com_outro_card, status).toBe(1);
+    }
+    expect(enviados).toHaveLength(0); expect(claims).toHaveLength(0);
+  });
+
+  it('(b) outro card com dono Thiago ou Diego tira o telefone', async () => {
+    for (const dono of ['Thiago', 'Diego']) {
+      const c = um(); c.outros['3499001001'] = [{ status: 'agendado', vendedor_nome: dono, created_by: 'lp_solar' }];
+      const r = await rodar(c);
+      expect(r.enviou, dono).toBe(false);
+      expect(r.puladas.telefone_com_outro_card, dono).toBe(1);
+    }
+    expect(enviados).toHaveLength(0);
+  });
+
+  it('(c) outro card de eletroposto (qualquer origem da família) tira o telefone', async () => {
+    for (const origem of ['lp_eletroposto', 'manychat_eletroposto', 'prosp_eletroposto']) {
+      const c = um(); c.outros['3499001001'] = [{ status: 'nao_atendeu', vendedor_nome: 'Giovanna', created_by: origem }];
+      const r = await rodar(c);
+      expect(r.enviou, origem).toBe(false);
+      expect(r.puladas.telefone_com_outro_card, origem).toBe(1);
+    }
+    expect(enviados).toHaveLength(0);
+  });
+
+  it('só duplicata parada das duas consultoras (nao_atendeu/agendado, solar) não tira: o telefone segue na cadência', async () => {
+    const c = um(); c.outros['3499001001'] = [{ status: 'agendado', vendedor_nome: 'Nilce', created_by: 'manychat' }];
+    const r = await rodar(c);
+    expect(r.enviou).toBe(true);
+  });
+
+  it('um telefone vetado não impede os outros da rodada', async () => {
+    const c = novo(); c.cards = [card(1, 8, { cliente_telefone: '34999001001' }), card(2, 8, { cliente_telefone: '34999002002' })];
+    c.outros['3499001001'] = [{ status: 'fechou', vendedor_nome: 'Giovanna', created_by: 'lp_solar' }];
+    const r = await rodar(c);
+    expect(r).toMatchObject({ enviou: true, puladas: { telefone_com_outro_card: 1 } });
+    expect(claims).toEqual(['solar_cadencia_sent:3499002002:0']);
+  });
+
+  it('leitura dos outros cards falhou (falha fechada): nada sai, nada é reivindicado', async () => {
+    const c = um(); c.outrosIlegiveis = true;
+    const r = await rodar(c);
+    expect(r).toMatchObject({ ok: false, enviou: false, motivo: 'erro_vetos' });
+    expect(enviados).toHaveLength(0); expect(claims).toHaveLength(0);
   });
 });
 

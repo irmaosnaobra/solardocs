@@ -442,8 +442,8 @@ export const CLASSE_POR_ROBO: Readonly<Record<string, MetaRobo>> = Object.freeze
   }),
   // [16/12/2026] A Duda acompanhando o card solar parado (Giovanna e Nilce) sem orçamento (io/solarCadenciaParados.ts): dias 1, 3, 7, 15 e 30 e depois a
   // cada 30 dias, até 365. 1 bolha por sendFrio (as duas do texto vão juntas), 1 envio por rodada de 10 min, cota PRÓPRIA de 10 por dia, segunda a sábado de 9h às
-  // 18h, claim solar_cadencia_sent:<card>:<n> por insert antes do envio. Cala com humano na conversa, supressão (PARAR), cliente que respondeu e linha que falou
-  // com o telefone nas últimas 48 h. Fica fora da regra de mudo de propósito (limite próprio). Thiago e Diego não entram (follow-up deles é outro sistema).
+  // 18h, claim solar_cadencia_sent:<telefone>:<n> por insert antes do envio. Cala com humano na conversa, supressão (PARAR), cliente que respondeu e linha que falou
+  // com o telefone nas últimas 48 h. Mudo espera (carregarMudos como todo frio). Thiago e Diego não entram (follow-up deles é outro sistema).
   solar_cadencia: robo('frio_p5', ['services/io/solarCadenciaParados.ts'], {
     carimbos: [frio('solar_cadencia_sent:')], subprioridade: 3, maxBolhas: 1, respeitaPausa: true,
   }),

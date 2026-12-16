@@ -59,6 +59,15 @@ export function paradoDesde(c: Pick<CardParado, 'quando' | 'created_at'>): numbe
   return Number.isFinite(cr) ? cr : null;
 }
 
+export const DONOS_QUE_TIRAM_O_TELEFONE: readonly string[] = ['thiago', 'diego'];
+
+/** Um card QUALQUER do telefone tira o número da cadência: (a) status fora de nao_atendeu/agendado (o cliente andou ou encerrou), (b) dono Thiago ou Diego (atendido pelo WhatsApp do Thiago), (c) eletroposto. */
+export function cardTiraOTelefone(c: Pick<CardParado, 'status' | 'vendedor_nome' | 'created_by'>): boolean {
+  if (!STATUS_PARADOS.includes(String(c.status ?? '').trim())) return true;
+  if (DONOS_QUE_TIRAM_O_TELEFONE.includes(String(c.vendedor_nome ?? '').trim().toLowerCase())) return true;
+  return ehOrigemEletroposto(c.created_by);
+}
+
 export type MotivoForaDaCadencia =
   | 'dona_fora' | 'nao_solar' | 'eletroposto' | 'mudo' | 'status_fora' | 'nao_parado' | 'sem_telefone' | 'sem_data';
 
@@ -95,7 +104,7 @@ export type Proximo =
 /**
  * Qual é o PRÓXIMO toque do card e quando ele vence. Não diz se já venceu: quem chama compara `venceEm` com o agora.
  *
- * O toque n vence em parado + DIAS[n]. O n vem de quantos toques da cadência já saíram. Duas travas por cima do calendário, para um
+ * O toque n vence em parado + DIAS[n]. O n vem de quantos toques da cadência já saíram PARA O TELEFONE (fichas duplicadas do mesmo número dividem a mesma sequência). Duas travas por cima do calendário, para um
  * estoque antigo não virar rajada: cada toque espera pelo menos o mesmo intervalo que a escada pede entre ele e o anterior (2, 4, 8,
  * 15 e 30 dias) contado do envio real, e o card com mais de 30 dias no primeiro toque pula a escada (toque 1 agora, depois a cada 30).
  * O toque 1 do salto é o T1 e não um mensal: é o primeiro contato da Duda com o cliente, então leva a apresentação e a linha do PARAR.
@@ -125,14 +134,14 @@ export function proximoToque(paradoMs: number, enviados: readonly ToqueEnviado[]
   return { tipo: 'proximo', n, texto, venceEm, salto };
 }
 
-/** `solar_cadencia_sent:<id>:<n>` → os dois números. Chave de outro formato devolve null. */
-export function lerChaveDoToque(key: string): { id: number; n: number } | null {
+/** `solar_cadencia_sent:<chaveContato>:<n>` → os dois. A chave é a do telefone (DDD + 8 dígitos): o toque é contado por TELEFONE, não por card. Chave de outro formato devolve null. */
+export function lerChaveDoToque(key: string): { chave: string; n: number } | null {
   if (!key.startsWith(PREFIXO_CADENCIA)) return null;
-  const m = /^(\d+):(\d+)$/.exec(key.slice(PREFIXO_CADENCIA.length));
-  return m ? { id: Number(m[1]), n: Number(m[2]) } : null;
+  const m = /^(\d{10}):(\d+)$/.exec(key.slice(PREFIXO_CADENCIA.length));
+  return m ? { chave: m[1]!, n: Number(m[2]) } : null;
 }
 
-export const chaveDoToque = (cardId: number, n: number): string => `${PREFIXO_CADENCIA}${cardId}:${n}`;
+export const chaveDoToque = (chaveContato: string, n: number): string => `${PREFIXO_CADENCIA}${chaveContato}:${n}`;
 
 /** O começo do dia de Brasília de `agora` (00:00 BRT = 03:00 UTC), o corte da cota diária. */
 export function inicioDoDiaBRT(agora: number): string {

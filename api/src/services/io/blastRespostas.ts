@@ -120,7 +120,7 @@ export async function runBlastRespostas(): Promise<ResultadoRespostas> {
   }
 
   // A cadência dos cards solares parados (solarCadenciaParados.ts, 16/12/2026) promete "é só responder PARAR" no 1º toque. O carimbo dela é
-  // `solar_cadencia_sent:<card>:<n>` (não leva o telefone na chave), então a chave de telefone sai do valor (`tk`, DDD + 8 dígitos).
+  // `solar_cadencia_sent:<DDD+8>:<n>` (por telefone); a chave de telefone sai do valor (`tk`, o mesmo DDD + 8 dígitos), que é o que o cruzamento abaixo usa.
   const { data: daCadencia } = await supabase
     .from('system_state').select('key, value')
     .like('key', 'solar_cadencia_sent:%')

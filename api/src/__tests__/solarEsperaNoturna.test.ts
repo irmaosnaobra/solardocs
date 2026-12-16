@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { seguraDeMadrugada, ATE_QUANDO_SAI_A_QUALQUER_HORA_MS, JANELA_NOTURNA } from '../services/io/solarEsperaNoturna';
+import { atravessouANoite, seguraDeMadrugada, ATE_QUANDO_SAI_A_QUALQUER_HORA_MS, JANELA_NOTURNA } from '../services/io/solarEsperaNoturna';
 
 const em = (iso: string): number => Date.parse(`${iso}-03:00`);
 
@@ -24,5 +24,19 @@ describe('seguraDeMadrugada: 7h às 21h de Brasília, depois de 30 min da últim
   it('instante inválido não segura ninguém', () => {
     expect(seguraDeMadrugada(NaN, Date.now())).toBe(false);
     expect(seguraDeMadrugada(Date.now(), NaN)).toBe(false);
+  });
+});
+
+describe('atravessouANoite: a ficha que se acumulou na noite', () => {
+  it('ação de noite, ou antes do último 21h, com mais de 30 min: atravessou', () => {
+    expect(atravessouANoite(em('2026-12-16T23:00:00'), em('2026-12-17T07:00:00'))).toBe(true);
+    expect(atravessouANoite(em('2026-12-16T20:50:00'), em('2026-12-17T07:00:00'))).toBe(true);
+    expect(atravessouANoite(em('2026-12-16T21:30:00'), em('2026-12-17T07:00:00'))).toBe(true);
+  });
+  it('ação de dia e sem noite no meio, ou até 30 min: não atravessou', () => {
+    expect(atravessouANoite(em('2026-12-17T07:10:00'), em('2026-12-17T09:00:00'))).toBe(false);
+    expect(atravessouANoite(em('2026-12-16T10:00:00'), em('2026-12-16T20:00:00'))).toBe(false);
+    expect(atravessouANoite(em('2026-12-17T06:50:00'), em('2026-12-17T07:10:00'))).toBe(false);   // 20 min: resposta imediata
+    expect(atravessouANoite(NaN, Date.now())).toBe(false);
   });
 });

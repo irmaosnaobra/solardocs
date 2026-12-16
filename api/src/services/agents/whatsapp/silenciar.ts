@@ -159,9 +159,6 @@ export async function carregarSilenciados(opts: LeituraEstrita = {}): Promise<(p
   };
 }
 
-/** Os robôs que a regra de mudo NÃO corta, pelo prefixo do carimbo deles. Só a cadência dos cards solares parados (ver `carregarMudos`). */
-export const PREFIXOS_FORA_DA_REGRA_DE_MUDO: readonly string[] = ['solar_cadencia_sent:'];
-
 /** Toques sem resposta a partir dos quais o robô para de insistir. */
 export const TOQUES_ATE_DESISTIR = Number(process.env.ANTIBAN_TOQUES_MUDO || 3);
 
@@ -188,13 +185,8 @@ export const TOQUES_ATE_DESISTIR = Number(process.env.ANTIBAN_TOQUES_MUDO || 3);
 export async function carregarMudos(
   minToques = TOQUES_ATE_DESISTIR,
   dias = 60,
-  opts: LeituraEstrita & { prefixo?: string } = {},
+  opts: LeituraEstrita = {},
 ): Promise<(phone: string) => boolean> {
-  // Exceção ÚNICA e por prefixo (16/12/2026): a cadência dos cards solares parados (`solar_cadencia_sent:`) tem limite próprio (5 toques no
-  // primeiro mês, depois 1 a cada 30 dias, e para na primeira resposta ou no PARAR). Esta regra de 3 toques sem sinal de vida a cortaria no 4º.
-  // Quem chama de dentro dela passa o prefixo e ninguém é "mudo" para ela. Os toques dela seguem contando para todos os outros robôs (a conta
-  // sai da conversa, não do prefixo), então um cliente que recebeu 3 toques da cadência continua mudo para a Bia, a Helena e as retomadas.
-  if (opts.prefixo && PREFIXOS_FORA_DA_REGRA_DE_MUDO.includes(opts.prefixo)) return () => false;
   const chaves = new Set<string>();
   try {
     if (opts.estrito) {

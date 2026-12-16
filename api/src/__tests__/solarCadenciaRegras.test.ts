@@ -131,12 +131,13 @@ describe('quem entra e quem fica de fora', () => {
 });
 
 describe('o carimbo e os textos', () => {
-  it('a chave do toque vai e volta', () => {
-    expect(chaveDoToque(77, 3)).toBe('solar_cadencia_sent:77:3');
+  it('a chave do toque é por TELEFONE (DDD + 8) e vai e volta', () => {
+    expect(chaveDoToque('3499001001', 3)).toBe('solar_cadencia_sent:3499001001:3');
     expect(PREFIXO_CADENCIA).toBe('solar_cadencia_sent:');
-    expect(lerChaveDoToque('solar_cadencia_sent:77:3')).toEqual({ id: 77, n: 3 });
-    expect(lerChaveDoToque('solar_giovanna_sent:77:3')).toBeNull();
-    expect(lerChaveDoToque('solar_cadencia_sent:77')).toBeNull();
+    expect(lerChaveDoToque('solar_cadencia_sent:3499001001:3')).toEqual({ chave: '3499001001', n: 3 });
+    expect(lerChaveDoToque('solar_giovanna_sent:3499001001:3')).toBeNull();
+    expect(lerChaveDoToque('solar_cadencia_sent:3499001001')).toBeNull();
+    expect(lerChaveDoToque('solar_cadencia_sent:77:3')).toBeNull();   // chave de card (formato antigo) não vale
   });
 
   it('a saudação: Bom dia antes das 12h, Boa tarde depois', () => {
