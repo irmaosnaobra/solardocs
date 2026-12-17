@@ -182,7 +182,9 @@ describe('ioSolar /alerta e o aviso do quiz ao dono', () => {
     expect(r.status).toBe(200);
     expect(r.body.ok).toBe(true);
     expect(h.enviados).toHaveLength(1);
-    expect(h.enviados[0].texto).toContain('Veio do quiz da /io/solar.');
+    expect(h.enviados[0].texto).toMatch(/^☀️📞 \*SOLAR · LIGUE AGORA · /);   // 17/12/2026: o aviso curto, igual para todos
+    expect(h.enviados[0].texto).toMatch(/\n📲 Toque para chamar: https:\/\/wa\.me\/55\d+/);
+    expect(h.enviados[0].texto).not.toContain('Veio do quiz da /io/solar.');
     expect(h.capi.mock.calls.map(c => c[0]).some(e => e.nome === 'Schedule')).toBe(true);
   });
 });

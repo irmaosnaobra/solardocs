@@ -760,6 +760,7 @@ describe('suporte_giovanna', () => {
     expect(h.ficha.mock.calls[0]![0]).toBe('34993396255');
     expect(String(h.ficha.mock.calls[0]![1])).toContain('SUPORTE');
     expect(String(h.ficha.mock.calls[0]![1])).toContain('Cliente quer reembolso');
+    expect(String(h.ficha.mock.calls[0]![1])).not.toContain('LIGUE AGORA');       // 17/12/2026: o suporte do SolarDoc mantém o cabeçalho próprio, sem o "LIGUE AGORA" da entrega
     expect(h.enviar).toHaveBeenCalledTimes(1);
     expect(h.enviar.mock.calls[0]![0].bolha).toBe(BOLHA_SUPORTE);
     expect(h.ficha.mock.invocationCallOrder[0]!).toBeLessThan(h.enviar.mock.invocationCallOrder[0]!);

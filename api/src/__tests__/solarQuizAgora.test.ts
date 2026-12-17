@@ -50,7 +50,7 @@ import {
   runSolarQuizAvisosTick, avisarAgora, avisarAgendado, marcarFalei, camposDeRecuperacao, CHAVES, type PedidoAvisoAgora,
 } from '../services/io/solarQuizAviso';
 import { avisoAgora, avisoSaiuSemMarcar, aberturaSugerida, listaDas7, fichaDoAviso, segundoAviso } from '../services/io/solarQuizTextos';
-import { confereRegraDoAviso, TITULO_DE_SECAO } from './_regraAvisoNilce';
+import { confereRegraDoAviso, confereAvisoCurto } from './_regraAvisoNilce';
 import { comThiagoNoSolar } from './_thiagoNoSolar';
 
 const app = express();
@@ -235,7 +235,7 @@ describe('o diagnóstico (sem preço)', () => {
   it('Grupo A nos textos: o diagnóstico sai sem economia e com "Grupo A: conferir a demanda"', () => {
     const resp = limparRespostas({ ...RESP_BOA, conta: '1200_mais', grupoa: 'sim' });
     const diag = calcularDiagnostico(resp, null);
-    const t = avisoAgora({ nome: 'Ana Souza', tel: '5534991112222', nota: 93, cidadeUf: 'Uberlândia-MG', resp, extra: limparRespostasExtra(RESP_BOA), diag, kwh: 3000 }, '14:05', 'C');
+    const t = fichaDoAviso({ nome: 'Ana Souza', tel: '5534991112222', nota: 93, cidadeUf: 'Uberlândia-MG', resp, extra: limparRespostasExtra(RESP_BOA), diag, kwh: 3000 }).join('\n');
     const linha = t.split('\n').find(l => l.startsWith('Diagnóstico:'))!;
     expect(linha).toMatch(/^Diagnóstico: a partir de \d+ placas, [\d,]+ kWp · Grupo A: conferir a demanda$/);   // 1200_mais é faixa aberta: piso
     expect(linha).not.toContain('economia');
@@ -301,51 +301,83 @@ describe('os textos dos avisos', () => {
     nome: 'Ana Souza', tel: '5534991112222', nota: 93, cidadeUf: 'Uberlândia-MG', resp, extra: limparRespostasExtra(RESP_BOA),
     diag: calcularDiagnostico(resp, null), kwh: 952, ...extra,
   });
-  it('T1: 1ª linha com nota, palavra e emoji; blocos com título; link do falei; a regra de escrita dos avisos', () => {
+  it('T1 (ligar agora, 17/12/2026): formato curto, uma linha de dado por emoji, link para chamar e link do falei', () => {
     const t = avisoAgora(dados(), '14:05', 'CODIGO123abc');
-    const linhas = t.split('\n');
-    expect(linhas[0]).toBe('🔥🔥 *NOTA 93 · MUITO QUENTE · LIGAR AGORA*');
-    expect(linhas.slice(1, 7)).toEqual(['', '*Ana Souza*', 'WhatsApp: https://wa.me/5534991112222', 'Cidade: Uberlândia-MG', 'Horário: hoje, 14:05', '']);
-    expect(linhas.filter(l => TITULO_DE_SECAO.test(l))).toEqual([
-      '🎯 *PERFIL*', '⚡ *CONTA DE LUZ*', '💡 *O QUE ELE QUER*', '💰 *COMO ELE COMPRA*', '📣 *ORIGEM*', '💬 *ABERTURA SUGERIDA*',
+    expect(t.split('\n')).toEqual([
+      '☀️📞 *SOLAR · LIGUE AGORA · NOTA 93 · MUITO QUENTE*',
+      '👤 *Ana Souza* · Uberlândia-MG',
+      '⏰ Chegou hoje, 14:05',
+      '⚡ Conta de luz: R$ 400 a R$ 800 · cerca de 952 kWh',
+      '🏠 Imóvel: Próprio · Prazo: O quanto antes, este mês',
+      '💡 Dor: A conta sobe todo ano · Quer: Viajar com a família · Travou: Achou caro',
+      '📲 Toque para chamar: https://wa.me/5534991112222',
+      '✅ Falou com o cliente? Toque aqui: https://api.solardoc.app/io/solar/falei/CODIGO123abc',
     ]);
-    expect(t).toContain('*Nota 93 de 100*');
-    expect(t).toContain('Falou com o cliente? Toque aqui: https://api.solardoc.app/io/solar/falei/CODIGO123abc');
-    confereRegraDoAviso(t);
-    expect(t).not.toContain('Qualifica visita técnica');
-    expect(t).toContain('Pensa em solar: Há alguns meses · Travou: Achou caro');
-    // A abertura sugerida segue uma frase por linha, logo depois do título.
-    const i = linhas.indexOf('💬 *ABERTURA SUGERIDA*');
-    expect(linhas.slice(i + 1, i + 4)).toEqual(['Oi, Ana!', 'Aqui é a Nilce, da Irmãos na Obra.', 'Fiz a conta com as suas respostas.']);
+    confereAvisoCurto(t);
+    // Saíram: a abertura sugerida, o diagnóstico de placas, telhado, sombra, tipo, "vai aumentar", "mais importante", decide, paga, orçamento, origem e o aviso de 1.000 kWh.
+    for (const fora of ['ABERTURA', 'Oi, Ana', 'Diagnóstico', 'placas', 'Telhado', 'Sombra', 'Tipo:', 'Vai aumentar', 'Mais importante', 'Decide', 'Paga', 'orçamento', 'ORIGEM', 'Qualifica visita']) {
+      expect(t, fora).not.toContain(fora);
+    }
   });
-  it('T1 (ligar agora): lead do Thiago leva o cabeçalho "☀️📞 SOLAR · LIGUE AGORA"; Nilce, Giovanna e sem dono ficam como estavam', () => {
-    expect(avisoAgora(dados({ dono: 'Thiago' }), '14:05', 'C').split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOTA 93 · MUITO QUENTE*');
-    for (const d of ['Nilce', 'Giovanna', undefined]) expect(avisoAgora(dados({ dono: d }), '14:05', 'C').split('\n')[0]).toBe('🔥🔥 *NOTA 93 · MUITO QUENTE · LIGAR AGORA*');
-    confereRegraDoAviso(avisoAgora(dados({ dono: 'Thiago' }), '14:05', 'C'));
+  it('T1: o lead do Thiago, da Nilce, da Giovanna e sem dono recebem o MESMO texto', () => {
+    const base = avisoAgora(dados(), '14:05', 'C');
+    for (const d of ['Thiago', 'Nilce', 'Giovanna', 'Diego', undefined]) expect(avisoAgora(dados({ dono: d }), '14:05', 'C')).toBe(base);
   });
-  it('T2 (saiu sem marcar): lead do Thiago leva o cabeçalho "☀️📞 SOLAR · LIGUE AGORA"; Nilce e Giovanna ficam como estavam', () => {
-    const t = (dono?: string | null) => avisoSaiuSemMarcar(dados(), 'whatsapp', '14:05', 'C', undefined, Date.now(), dono).split('\n')[0];
-    expect(t('Thiago')).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOTA 93 · MUITO QUENTE · SAIU SEM MARCAR*');
-    expect(avisoSaiuSemMarcar(dados({ dono: 'Thiago' }), 'whatsapp', '14:05', 'C').split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOTA 93 · MUITO QUENTE · SAIU SEM MARCAR*');
-    for (const d of ['Nilce', 'Giovanna', null, undefined]) expect(t(d)).toBe('🔥🔥 *NOTA 93 · MUITO QUENTE · SAIU SEM MARCAR · LIGAR AGORA*');
-    confereRegraDoAviso(avisoSaiuSemMarcar(dados(), 'whatsapp', '14:05', 'C', undefined, Date.now(), 'Thiago'));
+  it('T2 (saiu sem marcar): a linha 🚪 diz onde saiu, o card dá "Na sua agenda" e sem card vale "Chegou hoje"; igual para todos os donos', () => {
+    const sem = avisoSaiuSemMarcar(dados(), 'whatsapp', '14:05', 'C').split('\n');
+    expect(sem).toEqual([
+      '☀️📞 *SOLAR · LIGUE AGORA · NOTA 93 · MUITO QUENTE*',
+      '🚪 Saiu: Na tela do WhatsApp, antes de ver o diagnóstico',
+      '👤 *Ana Souza* · Uberlândia-MG',
+      '⏰ Chegou hoje, 14:05',
+      '⚡ Conta de luz: R$ 400 a R$ 800 · cerca de 952 kWh',
+      '🏠 Imóvel: Próprio · Prazo: O quanto antes, este mês',
+      '💡 Dor: A conta sobe todo ano · Quer: Viajar com a família · Travou: Achou caro',
+      '📲 Toque para chamar: https://wa.me/5534991112222',
+      '✅ Falou com o cliente? Toque aqui: https://api.solardoc.app/io/solar/falei/C',
+    ]);
+    const agora = brt('2026-10-24', '07:00');
+    const comCard = avisoSaiuSemMarcar(dados(), 'horarios', '14:05', 'C', brt('2026-10-26', '08:00'), agora).split('\n');
+    expect(comCard[1]).toBe('🚪 Saiu: Na escolha do horário, sem marcar');
+    expect(comCard[3]).toBe('📅 Na sua agenda: seg 26/10, 08:00');
+    expect(avisoSaiuSemMarcar(dados(), 'diagnostico', '14:05', 'C')).toContain('🚪 Saiu: No diagnóstico, sem clicar no especialista');
+    for (const d of ['Thiago', 'Nilce', 'Giovanna', 'Diego', undefined]) expect(avisoSaiuSemMarcar(dados({ dono: d }), 'whatsapp', '14:05', 'C')).toBe(sem.join('\n'));
+    confereAvisoCurto(sem.join('\n'));
+    confereAvisoCurto(comCard.join('\n'));
+    expect(sem.join('\n')).not.toContain('SAIU SEM MARCAR');
   });
   it('a escala da nota no cabeçalho: 90 a 100 muito quente, 80 quente, 70 bom, 60 morno, abaixo de 60 frio', () => {
     const cab = (nota: number) => avisoAgora(dados({ nota }), '14:05', 'C').split('\n')[0];
     expect([100, 90, 89, 80, 79, 70, 69, 60, 59, 0].map(cab)).toEqual([
-      '🔥🔥 *NOTA 100 · MUITO QUENTE · LIGAR AGORA*', '🔥🔥 *NOTA 90 · MUITO QUENTE · LIGAR AGORA*',
-      '🔥 *NOTA 89 · QUENTE · LIGAR AGORA*', '🔥 *NOTA 80 · QUENTE · LIGAR AGORA*',
-      '🟢 *NOTA 79 · BOM · LIGAR AGORA*', '🟢 *NOTA 70 · BOM · LIGAR AGORA*',
-      '🟡 *NOTA 69 · MORNO · LIGAR AGORA*', '🟡 *NOTA 60 · MORNO · LIGAR AGORA*',
-      '🔴 *NOTA 59 · FRIO · LIGAR AGORA*', '🔴 *NOTA 0 · FRIO · LIGAR AGORA*',
+      '☀️📞 *SOLAR · LIGUE AGORA · NOTA 100 · MUITO QUENTE*', '☀️📞 *SOLAR · LIGUE AGORA · NOTA 90 · MUITO QUENTE*',
+      '☀️📞 *SOLAR · LIGUE AGORA · NOTA 89 · QUENTE*', '☀️📞 *SOLAR · LIGUE AGORA · NOTA 80 · QUENTE*',
+      '☀️📞 *SOLAR · LIGUE AGORA · NOTA 79 · BOM*', '☀️📞 *SOLAR · LIGUE AGORA · NOTA 70 · BOM*',
+      '☀️📞 *SOLAR · LIGUE AGORA · NOTA 69 · MORNO*', '☀️📞 *SOLAR · LIGUE AGORA · NOTA 60 · MORNO*',
+      '☀️📞 *SOLAR · LIGUE AGORA · NOTA 59 · FRIO*', '☀️📞 *SOLAR · LIGUE AGORA · NOTA 0 · FRIO*',
     ]);
   });
-  it('T1: resposta que falta vira "Não respondeu"; "Travou" só aparece se a pergunta apareceu; acima de 1.000 kWh qualifica visita', () => {
-    const t = avisoAgora(dados({ extra: limparRespostasExtra({ tempo: 'agora' }), kwh: 1500 }), '14:05', 'C');
-    expect(t).toContain('Telhado: Não respondeu');
-    expect(t).toContain('Pensa em solar: Começou a pensar agora\n');
-    expect(t).not.toContain('Travou');
-    expect(t).toContain('Qualifica visita técnica, acima de 1.000 kWh');
+  it('T1: conta, imóvel e prazo sem resposta viram "Não respondeu"; dor, desejo e travou somem (e a linha, se ficar vazia); "Travou" só se a pergunta apareceu', () => {
+    const vazio = { telhado: null, sombra: null, aumento: null, dor: null, tempo: null, travou: null, desejo: null, criterio: null };
+    const t = avisoAgora(dados({ resp: limparRespostas({}), extra: vazio, kwh: null, diag: null }), '14:05', 'C');
+    expect(t.split('\n')).toEqual([
+      '☀️📞 *SOLAR · LIGUE AGORA · NOTA 93 · MUITO QUENTE*',
+      '👤 *Ana Souza* · Uberlândia-MG',
+      '⏰ Chegou hoje, 14:05',
+      '⚡ Conta de luz: Não respondeu',
+      '🏠 Imóvel: Não respondeu · Prazo: Não respondeu',
+      '📲 Toque para chamar: https://wa.me/5534991112222',
+      '✅ Falou com o cliente? Toque aqui: https://api.solardoc.app/io/solar/falei/C',
+    ]);
+    const agora = avisoAgora(dados({ extra: limparRespostasExtra({ tempo: 'agora', dor: 'sobe' }), kwh: 1500 }), '14:05', 'C');
+    expect(agora).toContain('💡 Dor: A conta sobe todo ano\n');
+    expect(agora).not.toContain('Travou');
+    expect(agora).not.toContain('Qualifica visita');
+    expect(agora).toContain('cerca de 1.500 kWh');
+  });
+  it('T1 em faixa aberta em cima: "a partir de", nunca "cerca de"', () => {
+    const resp2000 = limparRespostas({ ...RESP_BOA, conta: '2000_mais' });
+    const t = avisoAgora(dados({ resp: resp2000, kwh: 1906 }), '14:05', 'C');
+    expect(t).toContain('⚡ Conta de luz: Acima de R$ 2.000 · a partir de 1.906 kWh');
   });
   it('T1a: a abertura sai uma frase por linha, com o gancho do desejo e a pergunta da objeção', () => {
     const a = aberturaSugerida(dados());
@@ -355,29 +387,38 @@ describe('os textos dos avisos', () => {
       'Você marcou que quer viajar mais.', 'Posso te mostrar como ficaria a parcela?',
     ]);
   });
-  it('T3: uma mensagem com N clientes', () => {
+  it('T3 (lista das 07:00, 17/12/2026): uma linha por cliente, com o link para chamar; igual para todos', () => {
     const t = listaDas7([
       { nome: 'Ana', nota: 80, cidadeUf: 'Uberlândia-MG', conta: 'R$ 600 a R$ 1.050', onde: 'diagnostico', tel: '5534991112222' },
       { nome: 'Beto', nota: 70, cidadeUf: 'Araguari-MG', conta: 'Até R$ 300', onde: 'whatsapp', tel: '5534988887777' },
+      { nome: 'Cida', nota: 65, cidadeUf: 'Catalão-GO', conta: 'Até R$ 300', onde: 'horarios', tel: '5564988887777' },
     ]);
-    expect(t.split('\n')[0]).toBe('☀️ *BOM DIA · LIGAR HOJE · 2 FORA DO HORÁRIO*');
-    expect(t).toContain('Saiu: No diagnóstico, sem clicar no especialista');
-    expect(t).toContain('Saiu: Na tela do WhatsApp, antes de ver o diagnóstico');
-    // Cada cliente com o emoji da nota no cabeçalho e a cidade na linha de baixo; do de maior nota ao de menor (Ana 80, Beto 70).
-    expect(t).toContain('🔥 *Ana · NOTA 80*\nUberlândia-MG · Conta: R$ 600 a R$ 1.050\n');
-    expect(t).toContain('🟢 *Beto · NOTA 70*\nAraguari-MG · Conta: Até R$ 300\n');
-    confereRegraDoAviso(t, { lista: true });
+    expect(t.split('\n')).toEqual([
+      '☀️📞 *SOLAR · LIGUE AGORA · 3 FORA DO HORÁRIO*',
+      'Saíram do quiz fora do horário, sem marcar. Toque no link para chamar.',
+      '',
+      '🔥 *Ana* · 80 · Uberlândia-MG · Conta R$ 600 a R$ 1.050 · Saiu no diagnóstico · https://wa.me/5534991112222',
+      '🟢 *Beto* · 70 · Araguari-MG · Conta Até R$ 300 · Saiu na tela do WhatsApp · https://wa.me/5534988887777',
+      '🟡 *Cida* · 65 · Catalão-GO · Conta Até R$ 300 · Saiu na escolha do horário · https://wa.me/5564988887777',
+    ]);
+    confereAvisoCurto(t, { lista: true });
+    expect(t).not.toContain('BOM DIA');
+    expect(t).not.toContain('LIGAR HOJE');
   });
   it('T3: ordena da maior nota para a menor, e o empate fica na ordem que veio', () => {
     const it1 = (nome: string, nota: number) => ({ nome, nota, cidadeUf: 'X-MG', conta: 'Até R$ 300', onde: 'diagnostico' as const, tel: '5534991112222' });
     const t = listaDas7([it1('Baixa', 55), it1('Alta', 95), it1('Meio A', 75), it1('Meio B', 75)]);
-    const nomes = t.split('\n').filter(l => / · NOTA \d+\*$/.test(l)).map(l => l.replace(/^\S+ \*| · NOTA \d+\*$/g, ''));
+    const nomes = t.split('\n').filter(l => / · \d+ · X-MG/.test(l)).map(l => l.replace(/^\S+ \*/, '').replace(/\* · .*$/, ''));
     expect(nomes).toEqual(['Alta', 'Meio A', 'Meio B', 'Baixa']);
-    expect(t).toContain('🔴 *Baixa · NOTA 55*');
+    expect(t).toContain('🔴 *Baixa* · 55');
   });
-  it('T3: "Na sua agenda" aparece só quando o cliente já tem card', () => {
-    const t = listaDas7([{ nome: 'Ana', nota: 80, cidadeUf: 'X-MG', conta: 'Até R$ 300', onde: 'diagnostico', tel: '5534991112222', quando: brt('2026-10-26', '08:00') }], brt('2026-10-24', '07:00'));
-    expect(t).toContain('Na sua agenda: seg 26/10, 08:00');
+  it('T3: o card do cliente entra como "📅 ..." antes do link, e só quando ele já tem card; sem cidade, a cidade some', () => {
+    const t = listaDas7([
+      { nome: 'Ana', nota: 80, cidadeUf: 'X-MG', conta: 'Até R$ 300', onde: 'diagnostico', tel: '5534991112222', quando: brt('2026-10-26', '08:00') },
+      { nome: 'Beto', nota: 70, cidadeUf: '', conta: '', onde: 'diagnostico', tel: '5534988887777' },
+    ], brt('2026-10-24', '07:00'));
+    expect(t).toContain('🔥 *Ana* · 80 · X-MG · Conta Até R$ 300 · Saiu no diagnóstico · 📅 seg 26/10, 08:00 · https://wa.me/5534991112222');
+    expect(t).toContain('🟢 *Beto* · 70 · Conta Não respondeu · Saiu no diagnóstico · https://wa.me/5534988887777');
   });
   it('T4: emoji da nota, nota no título, cidade em linha própria e o link', () => {
     const t = segundoAviso({ nome: 'Ana Souza', nota: 85, cidadeUf: 'Uberlândia-MG', tel: '5534991112222' }, 'COD12345678');
@@ -582,7 +623,7 @@ describe('mais de 12 avisos por hora para a mesma pessoa viram um cartão a cada
     const r = await avisarAgora(pedido(), SEXTA_14H);
     expect(r).toEqual({ enviado: true, motivo: 'enviado' });
     expect(paraNilce()).toHaveLength(1);
-    expect(paraNilce()[0].texto).toContain('LIGAR AGORA');
+    expect(paraNilce()[0].texto).toContain('LIGUE AGORA');
     expect(h.main.tabela('system_state').some((l: any) => l.key.startsWith(CHAVES.cartaoFila))).toBe(false);
     h.enviados.length = 0;
     // O lembrete de 5 min (T4) é que vira linha de cartão, e o cartão sai (um só) na mesma rodada.
@@ -610,14 +651,14 @@ describe('o abandono (saiu sem marcar)', () => {
     await runSolarQuizAvisosTick({ agora: SEXTA_14H + 13 * MIN });
     expect(paraNilce()).toHaveLength(1);
     const t = paraNilce()[0].texto;
-    expect(t.split('\n')[0]).toBe('🔥🔥 *NOTA 93 · MUITO QUENTE · SAIU SEM MARCAR · LIGAR AGORA*');
-    confereRegraDoAviso(t);
-    expect(t.split('\n')[1]).toBe('Saiu no diagnóstico, sem clicar no especialista.');
-    expect(t).toContain('Falou com o cliente? Toque aqui:');
+    expect(t.split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOTA 93 · MUITO QUENTE*');
+    confereAvisoCurto(t);
+    expect(t.split('\n')[1]).toBe('🚪 Saiu: No diagnóstico, sem clicar no especialista');
+    expect(t).toContain('✅ Falou com o cliente? Toque aqui:');
     // Desde 27/10/2026 o lead que saiu sem marcar ganha card (sem a Duda ligada o card nasce MUDO); o aviso diz o horário dele.
     expect(h.ger.tabela('agendamentos')).toHaveLength(1);
     expect(String(h.ger.tabela('agendamentos')[0].observacao).split('\n')[0]).toBe('LP SOLAR QUIZ · SAIU SEM MARCAR · MUDO · LIGAÇÃO');
-    expect(t).toContain('(já está na sua agenda)');
+    expect(t).toMatch(/\n📅 Na sua agenda: (hoje|amanhã|\w{3} \d{2}\/\d{2}), \d{2}:\d{2}\n/);
     expect(h.capi).not.toHaveBeenCalled();                         // e não dispara Schedule
     expect(h.main.tabela('system_state').some((l: any) => l.key === CHAVES.abandono + LEAD)).toBe(true);
   });
@@ -652,7 +693,7 @@ describe('o abandono (saiu sem marcar)', () => {
     expect(h.enviados).toHaveLength(0);
     await runSolarQuizAvisosTick({ agora: SEXTA_14H + 7 * MIN });
     expect(paraNilce()).toHaveLength(1);
-    expect(paraNilce()[0].texto.split('\n')[1]).toBe('Saiu na tela do WhatsApp, antes de ver o diagnóstico.');
+    expect(paraNilce()[0].texto.split('\n')[1]).toBe('🚪 Saiu: Na tela do WhatsApp, antes de ver o diagnóstico');
   });
   it('quem tem card, quem clicou "agora", quem já foi atendido e o curioso não são abandono', async () => {
     semearLead(h.ger, 'quiz_1', { atividade: SEXTA_14H, agendado: 5 });
@@ -661,14 +702,14 @@ describe('o abandono (saiu sem marcar)', () => {
     semearLead(h.ger, 'quiz_3', { atividade: SEXTA_14H });
     h.main.tabela('system_state').push({ key: CHAVES.falei + 'quiz_3', value: {}, updated_at: new Date(SEXTA_14H).toISOString() });
     await runSolarQuizAvisosTick({ agora: SEXTA_14H + 12 * MIN });
-    expect(paraNilce().filter(e => e.texto.includes('SAIU SEM MARCAR'))).toHaveLength(0);
+    expect(paraNilce().filter(e => e.texto.includes('🚪 Saiu:'))).toHaveLength(0);
   });
   it('o curioso que deixou o WhatsApp e saiu TAMBÉM gera o aviso, com a nota na 1ª linha', async () => {
     semearLead(h.ger, 'quiz_4', { atividade: SEXTA_14H, caminho: 'curioso', resp: RESP_CURIOSA });
     h.ger.tabela('leads_meta')[0].field_data.find((c: any) => c.name === 'Pontos').values = ['5'];
     await runSolarQuizAvisosTick({ agora: SEXTA_14H + 12 * MIN });
     expect(paraNilce()).toHaveLength(1);
-    expect(paraNilce()[0].texto.split('\n')[0]).toBe('🔴 *NOTA 5 · FRIO · SAIU SEM MARCAR · LIGAR AGORA*');
+    expect(paraNilce()[0].texto.split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOTA 5 · FRIO*');
   });
   it('rascunho do quiz antigo (sem os códigos) é ignorado', async () => {
     h.ger.tabela('leads_meta').push({ lead_id: 'quiz_velho', nome: 'Velho', whatsapp: '5534991112222', cidade: 'X', agendado_id: null, form_id: 'quiz_solar',
@@ -689,12 +730,12 @@ describe('o abandono (saiu sem marcar)', () => {
     await runSolarQuizAvisosTick({ agora: brt('2026-10-24', '07:04') });
     expect(h.enviados).toHaveLength(1);
     expect(h.enviados[0].numero).toBe(TEL_AVISO['nilce']);
-    expect(h.enviados[0].texto.split('\n')[0]).toBe('☀️ *BOM DIA · LIGAR HOJE · 2 FORA DO HORÁRIO*');
-    expect(h.enviados[0].texto).toContain('🔥🔥 *Beto Lima · NOTA 93*');
-    confereRegraDoAviso(h.enviados[0].texto, { lista: true });
+    expect(h.enviados[0].texto.split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · 2 FORA DO HORÁRIO*');
+    expect(h.enviados[0].texto).toContain('🔥🔥 *Beto Lima* · 93 · Araguari-MG');
+    confereAvisoCurto(h.enviados[0].texto, { lista: true });
     expect(h.main.tabela('system_state').filter((l: any) => l.key.startsWith(CHAVES.manha) && !l.key.startsWith(CHAVES.manhaLote))).toHaveLength(0);
   });
-  it('a lista das 07:00 do Thiago sai com o cabeçalho "☀️📞 SOLAR · LIGUE AGORA"; a da Nilce continua com o "BOM DIA"', async () => {
+  it('a lista das 07:00 do Thiago sai com o mesmo texto da lista da Nilce, só muda quem recebe', async () => {
     const sexta1815 = brt('2026-10-23', '18:15');
     semearLead(h.ger, LEAD, { atividade: sexta1815 });
     semearLead(h.ger, 'quiz_3488887777', { nome: 'Beto Lima', tel: '5534988887777', atividade: sexta1815 + MIN, cidade: 'Araguari-MG' });
@@ -705,11 +746,8 @@ describe('o abandono (saiu sem marcar)', () => {
     expect(h.enviados).toHaveLength(1);
     expect(h.enviados[0].numero).toBe(TEL_AVISO['thiago']);
     expect(h.enviados[0].texto.split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · 2 FORA DO HORÁRIO*');
-  });
-  it('listaDas7: o cabeçalho do Thiago só aparece com paraThiago; sem ele, o BOM DIA de sempre', () => {
-    const it1 = { nome: 'Ana', nota: 80, cidadeUf: 'X-MG', conta: 'Até R$ 300', onde: 'diagnostico' as const, tel: '5534991112222' };
-    expect(listaDas7([it1], Date.now(), true).split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · 1 FORA DO HORÁRIO*');
-    expect(listaDas7([it1]).split('\n')[0]).toBe('☀️ *BOM DIA · LIGAR HOJE · 1 FORA DO HORÁRIO*');
+    expect(h.enviados[0].texto).not.toContain('BOM DIA');
+    confereAvisoCurto(h.enviados[0].texto, { lista: true });
   });
   it('SOLAR_QUIZ_FILA_MANHA=0: fora do horário o aviso simplesmente não sai (nem entra em fila)', async () => {
     process.env.SOLAR_QUIZ_FILA_MANHA = '0';
@@ -776,7 +814,7 @@ describe('POST /quiz/agora', () => {
     expect(card.lembrete_5min_at).toBeTruthy();
     expect(h.ger.tabela('leads_meta')[0].agendado_id).toBe(card.id);
     expect(paraNilce()).toHaveLength(1);
-    expect(paraNilce()[0].texto).toContain('LIGAR AGORA');
+    expect(paraNilce()[0].texto).toContain('LIGUE AGORA');
     const schedule = h.capi.mock.calls.map(c => c[0]).filter(e => e.nome === 'Schedule');
     expect(schedule).toHaveLength(1);
     expect(schedule[0].eventId).toBe('agd_abc123xyz');
@@ -823,7 +861,8 @@ describe('POST /quiz/agendar', () => {
     expect(card).toMatchObject({ vendedor_nome: 'Nilce', created_by: 'lp_solar' });
     expect(h.capi.mock.calls.filter(c => c[0].nome === 'Schedule')).toHaveLength(1);
     expect(paraNilce()).toHaveLength(1);
-    expect(paraNilce()[0].texto).toContain('Telhado: Cerâmica');
+    expect(paraNilce()[0].texto).toContain('💡 Dor: A conta sobe todo ano · Quer: Viajar com a família · Travou: Achou caro');
+    expect(paraNilce()[0].texto).not.toContain('Telhado');
   });
   it('horário que a vitrine nova não oferece (08:00 de domingo) é recusado com 409', async () => {
     const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-25', h: '08:00', dono: 'Nilce' }));
@@ -1126,8 +1165,8 @@ describe('POST /quiz/agendar manda o T7 à Nilce com a ficha do 5040 ligada ou n
     expect(vi.mocked(sendWhatsApp)).toHaveBeenCalledTimes(1);
     expect(paraNilce()).toHaveLength(1);
     const t = paraNilce()[0].texto;
-    expect(t.split('\n')[0]).toBe('🔥🔥 *NOTA 100 · MUITO QUENTE · NOVA LIGAÇÃO*');
-    confereRegraDoAviso(t);
+    expect(t.split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOTA 100 · MUITO QUENTE*');
+    confereAvisoCurto(t);
     const id = h.ger.tabela('agendamentos')[0].id;
     const chaves = h.main.tabela('system_state').map((l: any) => l.key as string);
     expect(chaves).toContain(`aviso_antigo:${id}`);
@@ -1138,7 +1177,7 @@ describe('POST /quiz/agendar manda o T7 à Nilce com a ficha do 5040 ligada ou n
     const r = await agendar();
     expect(r.status).toBe(200);
     expect(paraNilce()).toHaveLength(1);
-    expect(paraNilce()[0].texto.split('\n')[0]).toBe('🔥🔥 *NOTA 100 · MUITO QUENTE · NOVA LIGAÇÃO*');
+    expect(paraNilce()[0].texto.split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOTA 100 · MUITO QUENTE*');
   });
   it('linha em cooldown: o cliente marca do mesmo jeito, nada sai e nenhuma marca aviso_antigo fica (o cartão do 5040 avisa)', async () => {
     await ligada('1');
@@ -1336,7 +1375,7 @@ describe('o cartão agrupado', () => {
     for (let i = 0; i < 12; i++) h.main.tabela('system_state').push({ key: `${CHAVES.envio}nilce:agora:L${i}`, value: {}, updated_at: new Date(SEXTA_14H).toISOString() });
     semearLead(h.ger, LEAD, { atividade: SEXTA_14H });
     await runSolarQuizAvisosTick({ agora: SEXTA_14H + 11 * MIN });
-    expect(paraNilce().filter(e => e.texto.includes('SAIU SEM MARCAR'))).toHaveLength(1);
+    expect(paraNilce().filter(e => e.texto.includes('🚪 Saiu:'))).toHaveLength(1);
     expect(h.main.tabela('system_state').some((l: any) => l.key.startsWith(CHAVES.cartaoFila))).toBe(false);
   });
 });
@@ -1386,12 +1425,12 @@ describe('dois cliques "agora" do mesmo cliente em dias diferentes', () => {
 });
 
 describe('onde saiu: o horário também tem texto próprio (T2 e T3)', () => {
-  it('T2 e T3 dizem "Saiu na escolha do horário, sem marcar"', async () => {
+  it('T2 e T3 dizem onde saiu: na escolha do horário, sem marcar', async () => {
     semearLead(h.ger, LEAD, { atividade: SEXTA_14H });
     h.main.tabela('system_state').push({ key: CHAVES.saiu + LEAD, value: { em: new Date(SEXTA_14H + MIN).toISOString(), onde: 'horarios' }, updated_at: new Date(SEXTA_14H + MIN).toISOString() });
     await runSolarQuizAvisosTick({ agora: SEXTA_14H + 7 * MIN });
-    expect(paraNilce()[0].texto.split('\n')[1]).toBe('Saiu na escolha do horário, sem marcar.');
-    expect(listaDas7([{ nome: 'Ana', nota: 80, cidadeUf: 'X-MG', conta: 'Até R$ 300', onde: 'horarios', tel: '5534991112222' }])).toContain('Saiu: Na escolha do horário, sem marcar');
+    expect(paraNilce()[0].texto.split('\n')[1]).toBe('🚪 Saiu: Na escolha do horário, sem marcar');
+    expect(listaDas7([{ nome: 'Ana', nota: 80, cidadeUf: 'X-MG', conta: 'Até R$ 300', onde: 'horarios', tel: '5534991112222' }])).toContain('Saiu na escolha do horário');
   });
 });
 

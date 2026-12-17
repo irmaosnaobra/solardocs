@@ -352,7 +352,13 @@ describe('rodada viva: quem entra na fila', () => {
     h.enviar.mockImplementation(async () => ({ ok: false, motivo: 'pediu_humano' }));
     const r = await rodar();
     expect(h.ficha).toHaveBeenCalledTimes(1);
-    expect(String(h.ficha.mock.calls[0]![1])).toContain('pediu para falar com uma pessoa');
+    const texto = String(h.ficha.mock.calls[0]![1]);
+    // Sem consultor dono, o aviso de encaminhar vem antes do cabeçalho; depois dele, o motivo.
+    expect(texto.split('\n').slice(0, 3)).toEqual([
+      'Card sem consultor dono. Encaminhe esta ficha ao consultor certo.',
+      '🚨 *LIGUE AGORA · A DUDA PASSOU A CONVERSA*', '📌 Motivo: o cliente pediu para falar com uma pessoa',
+    ]);
+    expect(texto).toContain('📅 Ainda sem card na agenda');
     expect(h.enviar).toHaveBeenCalledTimes(1);                          // só a tentativa da fala; nenhuma bolha fixa
     expect(posseDe()).toMatchObject({ estado: 'passou_humano', ate_wa_id: 10, respostas: 0 });
     expect(r.decisoes[0]).toMatchObject({ resultado: 'passou_ao_humano', ficha: 'enviada', n_bolhas: 0 });

@@ -819,7 +819,7 @@ async function abandonos(agora: number, r: ResultadoTick, c: Rodada): Promise<vo
     // O dono do CARD primeiro (o card do Thiago sem vaga nasce na reserva, e o aviso vai para quem ficou com ele); sem card, o do rascunho.
     const donoDoCardGravado = cardId ? (await donosDosCards([cardId])).get(cardId) : undefined;
     const donoAviso = donoDoCardGravado || hid.dono || null;
-    const res = await enviarUm(pessoaDoDono(donoAviso) ?? 'nilce', avisoSaiuSemMarcar(hid.ficha, onde, horaBonita(agora), codigo, cardQuando, agora, donoAviso), 'abandono', lead);
+    const res = await enviarUm(pessoaDoDono(donoAviso) ?? 'nilce', avisoSaiuSemMarcar(hid.ficha, onde, horaBonita(agora), codigo, cardQuando, agora), 'abandono', lead);
     if (res !== 'enviado') {
       await apagarChave(CHAVES.abandono + lead);
       c.parou = true; r.parou = res === 'cooldown' ? 'cooldown' : 'falha';
@@ -869,7 +869,7 @@ async function soltarManha(agora: number, r: ResultadoTick, c: Rodada): Promise<
     const sufixo = pessoa === 'nilce' ? '' : `:${pessoa}`;
     const loteChave = `${CHAVES.manhaLote}${ymd}${sufixo}`;
     if ((await reivindicar(loteChave, { n: g.itens.length, em: agoraIso(agora) }, agora)) !== 'ganhou') continue;
-    const res = await enviarUm(pessoa, listaDas7(g.itens, agora, pessoa === 'thiago'), 'manha', `${ymd}${sufixo}`);
+    const res = await enviarUm(pessoa, listaDas7(g.itens, agora), 'manha', `${ymd}${sufixo}`);
     if (res !== 'enviado') {   // as linhas ficam; o próximo tick tenta de novo
       await apagarChave(loteChave);
       c.parou = true; r.parou = res === 'cooldown' ? 'cooldown' : 'falha';

@@ -4,7 +4,7 @@ import {
   avisoDaEquipe, emojiDaNota, palavraDaNota,
   type Ocupacao,
 } from '../services/io/solarQuiz';
-import { confereRegraDoAviso, TITULO_DE_SECAO } from './_regraAvisoNilce';
+import { confereAvisoCurto } from './_regraAvisoNilce';
 import { decidirCaminho, caminhoDaFicha, ocupacaoDaFichaSolar, vaiParaTreino } from '../services/agenda/solarRota';
 import { comThiagoNoSolar } from './_thiagoNoSolar';
 
@@ -150,31 +150,46 @@ describe('o aviso no celular de quem atende', () => {
     const obs = montarObservacao(r, dec, { cep: '75701-000', rua: 'Rua A', numero: '55', bairro: 'Centro' });
     return { observacao: obs, quando: Q, vendedor_nome: dec.candidatos[0], cliente_nome: 'Roberto Lima', cliente_telefone: '5534999990000', ...extra };
   };
+  const RODAPE_EQUIPE = '_A Duda já chamou o cliente com o seu nome. O que for com você, ela passa aqui._';
+  const RODAPE_THIAGO = '_A Duda não fala com este cliente. A primeira mensagem sai do seu WhatsApp (Thiago IA)._';
+  const CABECALHO = /^☀️📞 \*SOLAR · LIGUE AGORA · NOTA \d+ · (MUITO QUENTE|QUENTE|BOM|MORNO|FRIO)\*$/;
 
-  it('aviso do Thiago (16/12/2026): cabeçalho próprio "SOLAR · LIGUE AGORA", e o rodapé diz que a Duda não fala com o cliente', comThiagoNoSolar(() => {
+  it('aviso do Thiago: o mesmo formato curto, e o rodapé diz que a Duda não fala com o cliente', comThiagoNoSolar(() => {
     const f = ficha(resp({ conta: '1200_mais', cidade: 'Uberlândia', ...QUENTE }), {}, null);
     expect(f.vendedor_nome).toBe('Thiago');
-    const l = avisoDaEquipe(f).split('\n');
-    expect(l[0]).toMatch(/^☀️📞 \*SOLAR · LIGUE AGORA · NOTA \d+ · (MUITO QUENTE|QUENTE|BOM|MORNO|FRIO)\*$/);
-    expect(l.slice(-2)).toEqual([
-      '_A Duda não fala com este cliente. A primeira mensagem sai do seu WhatsApp (Thiago IA), das 7h às 17h._',
-      '_Veja no CRM: solardoc.app/gerador_',
-    ]);
-    expect(avisoDaEquipe(f)).not.toContain('Logo em seguida a Duda manda');
-    // Sem nota (ficha antiga): o título do caminho no lugar da nota.
+    const t = avisoDaEquipe(f);
+    const l = t.split('\n');
+    expect(l[0]).toMatch(CABECALHO);
+    expect(l.slice(-2)).toEqual([RODAPE_THIAGO, '_CRM: solardoc.app/gerador_']);
+    expect(t).not.toContain('Logo em seguida a Duda manda');
+    expect(t).not.toContain('Veja no CRM');
+    confereAvisoCurto(t);
+    // Sem nota (ficha antiga): o tipo do caminho, em maiúsculas, no lugar da nota.
     const antiga = avisoDaEquipe({ observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nConta de luz: R$ 2.000 a R$ 5.000', quando: Q, vendedor_nome: 'Thiago', cliente_nome: 'Ana', cliente_telefone: '5534999990000' });
-    expect(antiga.split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOVA LIGAÇÃO*');
+    expect(antiga.split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · LIGAÇÃO*');
   }));
 
-  it('aviso da Nilce e da Giovanna não muda: cabeçalho da nota e o rodapé da Duda', () => {
+  it('aviso da Nilce e da Giovanna: o mesmo "LIGUE AGORA" do Thiago, só o rodapé da Duda muda', () => {
     for (const conta of ['400_800', 'ate400', '2000_mais']) {
       const f = ficha(resp({ conta, cidade: 'Uberlândia', ...QUENTE }), {}, null);
       expect(['Nilce', 'Giovanna']).toContain(f.vendedor_nome);
       const t = avisoDaEquipe(f);
-      expect(t.split('\n')[0]).toMatch(/^🔥🔥? \*NOTA \d+ · (MUITO QUENTE|QUENTE) · NOVA LIGAÇÃO\*$/);
-      expect(t).toContain('_Logo em seguida a Duda manda a mensagem para o cliente com o seu nome e o horário, e responde o básico no 5040. O que for com você, ela te passa aqui._');
-      expect(t).not.toContain('SOLAR · LIGUE AGORA');
+      expect(t.split('\n')[0]).toMatch(CABECALHO);
+      expect(t.split('\n').slice(-2)).toEqual([RODAPE_EQUIPE, '_CRM: solardoc.app/gerador_']);
+      expect(t).not.toContain('NOVA LIGAÇÃO');
+      confereAvisoCurto(t);
     }
+  });
+
+  it('o Thiago só difere da equipe na linha do rodapé da Duda', () => {
+    const f = ficha(resp({ conta: '1200_mais', cidade: 'Uberlândia', ...QUENTE }), {}, 'Diego');
+    const equipe = avisoDaEquipe({ ...f, vendedor_nome: 'Nilce' }).split('\n');
+    const thiago = avisoDaEquipe({ ...f, vendedor_nome: 'Thiago' }).split('\n');
+    expect(thiago).toHaveLength(equipe.length);
+    const diferentes = equipe.map((l, i) => i).filter(i => equipe[i] !== thiago[i]);
+    expect(diferentes).toEqual([equipe.length - 2]);
+    expect(equipe[equipe.length - 2]).toBe(RODAPE_EQUIPE);
+    expect(thiago[thiago.length - 2]).toBe(RODAPE_THIAGO);
   });
 
   it('a faixa da nota no emoji: 90 a 100 fogo duplo, 80 a 89 fogo, 70 a 79 verde, 60 a 69 amarelo, abaixo de 60 vermelho', () => {
@@ -184,67 +199,79 @@ describe('o aviso no celular de quem atende', () => {
     ]);
   });
 
-  it('visita (cliente do Diego): nota e palavra no título, blocos com emoji, mapa, origem do anúncio e a nota explicada no fim, do menor peso ao maior', () => {
+  it('visita (cliente do Diego): nota e palavra no cabeçalho, quando e tipo, endereço, conta, imóvel e prazo, link para chamar, rodapé', () => {
     const t = avisoDaEquipe(ficha(resp({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE, decisor: 'junto' }), { utm_source: 'ig', utm_campaign: 'Solar - Quiz - Agenda' }, 'Diego'));
     const l = t.split('\n');
-    expect(l[0]).toBe('🔥🔥 *NOTA 94 · MUITO QUENTE · NOVA VISITA*');
-    expect(l[1]).toBe('Veio do quiz da /io/solar.');
-    expect(l.slice(3, 5)).toEqual(['*Roberto Lima*', 'WhatsApp: https://wa.me/5534999990000']);
-    expect(l.filter(x => TITULO_DE_SECAO.test(x))).toEqual(['📅 *O ATENDIMENTO*', '🎯 *PERFIL*', '⚡ *CONTA DE LUZ*', '📣 *ORIGEM*', '🧮 *COMO CHEGOU NA NOTA*']);
-    expect(t).toContain('Onde: Comércio ou empresa');
-    expect(t).toContain('Cidade: Catalão-GO · 108 km de Uberlândia pela estrada');
-    expect(t).toMatch(/Mapa: https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Rua%20A%2C%2055/);
-    expect(t).toContain('Com: Diego');
-    expect(l[l.indexOf('📣 *ORIGEM*') + 1]).toBe('Instagram, campanha Solar - Quiz - Agenda');
-    expect(t).toContain('Por que este caminho:');
-    expect(t).toContain('*Nota 94 de 100*');
-    const bloco = l.slice(l.indexOf('🧮 *COMO CHEGOU NA NOTA*') + 1, l.indexOf('*Soma: 94 de 100*'));
-    expect(bloco.map(x => x.split(':')[0])).toEqual(['Já tem orçamento', 'Imóvel', 'Pagamento', 'Quem decide', 'Prazo']);
-    expect(bloco[4]).toBe('Prazo: O quanto antes, este mês (35 de 35)');
-    expect(bloco[3]).toMatch(/\(14 de 20\)$/);
-    expect(l.slice(-2)).toEqual([
-      '_Logo em seguida a Duda manda a mensagem para o cliente com o seu nome e o horário, e responde o básico no 5040. O que for com você, ela te passa aqui._',
-      '_Veja no CRM: solardoc.app/gerador_',
-    ]);
-    // Regras da escrita: emoji só na 1ª linha e nos títulos de bloco, nada de travessão, toda linha com maiúscula.
-    confereRegraDoAviso(t);
+    expect(l[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOTA 94 · MUITO QUENTE*');
+    expect(l[1]).toBe('👤 *Roberto Lima* · Catalão-GO');
+    expect(l[2]).toBe('📅 Marcou ter, 13/10, 09:30 · Visita');
+    expect(l[3]).toBe('📍 Endereço: Rua A, 55, Centro, Catalão, CEP 75701-000');
+    expect(l[4]).toMatch(/^⚡ Conta de luz: .+/);
+    expect(l[5]).toBe('🏠 Imóvel: Próprio · Prazo: O quanto antes, este mês');
+    expect(l).toContain('📲 Toque para chamar: https://wa.me/5534999990000');
+    expect(l.slice(-2)).toEqual([RODAPE_EQUIPE, '_CRM: solardoc.app/gerador_']);
+    // Saíram: a moldura, os blocos com título, telhado, sombra, mapa, origem, "com quem", pagamento, decisor e orçamento.
+    for (const fora of ['Veio do quiz', 'O ATENDIMENTO', 'COMO CHEGOU NA NOTA', 'PERFIL', 'ORIGEM', 'Mapa:', 'Por que este caminho', 'Com: ', 'Pagamento', 'Decisor', 'Já tem orçamento', 'Instagram']) {
+      expect(t, fora).not.toContain(fora);
+    }
+    confereAvisoCurto(t);
   });
 
-  it('ligação no meio da tabela: amarelo, sem mapa; sem UTM diz que veio sem anúncio', () => {
-    // 3 meses 18 + junto 14 + pagamento 20 + alugado 0 + orçamento 10 = 62
+  it('ligação: sem a linha de endereço; "Marcou" e o tipo na mesma linha', () => {
     const t = avisoDaEquipe(ficha(resp({ conta: '400_800', cidade: 'Uberaba', ...MORNO, imovel: 'alugado' })));
-    expect(t.split('\n')[0]).toBe('🟡 *NOTA 62 · MORNO · NOVA LIGAÇÃO*');
-    expect(t).not.toContain('Mapa:');
-    expect(t).toContain('📣 *ORIGEM*\nSem anúncio (link direto)');
-    expect(t).toContain('*Soma: 62 de 100*');
-    confereRegraDoAviso(t);
+    const l = t.split('\n');
+    expect(l[0]).toMatch(CABECALHO);
+    expect(l[2]).toBe('📅 Marcou ter, 13/10, 09:30 · Ligação');
+    expect(t).not.toContain('Endereço');
+    confereAvisoCurto(t);
   });
 
-  it('abaixo de 60 é vermelho', () => {
+  it('abaixo de 60 é FRIO no cabeçalho', () => {
     // pesquisando 0 + junto 14 + pagamento 20 + construção 8 + orçamento 10 = 52
     const r = resp({ conta: '400_800', cidade: 'Uberaba', urgencia: 'pesquisando', decisor: 'junto', pagamento: 'naosei', imovel: 'construcao', concorrente: 'nao' });
-    expect(avisoDaEquipe(ficha(r)).split('\n')[0]).toMatch(/^🔴 \*NOTA \d+ · FRIO · NOVA LIGAÇÃO\*$/);
+    expect(avisoDaEquipe(ficha(r)).split('\n')[0]).toMatch(/^☀️📞 \*SOLAR · LIGUE AGORA · NOTA \d+ · FRIO\*$/);
   });
 
-  it('a marca QUALIFICA PARA abre o bloco do atendimento; uma linha sem valor some, e o bloco vazio some com o título', () => {
-    const t = avisoDaEquipe({
-      observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nPontuação: 80/100 (prazo 35/35)\nQUALIFICA PARA VISITA TÉCNICA', quando: Q, vendedor_nome: 'Nilce', cliente_nome: 'Ana', cliente_telefone: '5534999990000',
-    });
+  it('o tipo do caminho: Visita, Atendimento online, Ligação e Curioso; sem nota ele vai em maiúsculas no cabeçalho', () => {
+    const base = (primeira: string) => avisoDaEquipe({ observacao: `${primeira}\nConta de luz: Até R$ 300`, quando: Q, vendedor_nome: 'Giovanna', cliente_nome: 'Ana', cliente_telefone: '5534999990000' }).split('\n');
+    const casos: Array<[string, string, string]> = [
+      ['LP SOLAR QUIZ · Casa · VISTORIA PRESENCIAL', 'Visita', 'VISITA'],
+      ['LP SOLAR QUIZ · Casa · ATENDIMENTO ONLINE', 'Atendimento online', 'ATENDIMENTO ONLINE'],
+      ['LP SOLAR QUIZ · Casa · LIGAÇÃO', 'Ligação', 'LIGAÇÃO'],
+      ['LP SOLAR QUIZ · Casa · CURIOSO', 'Curioso', 'CURIOSO'],
+    ];
+    for (const [primeira, tipo, maiusculo] of casos) {
+      const l = base(primeira);
+      expect(l[0]).toBe(`☀️📞 *SOLAR · LIGUE AGORA · ${maiusculo}*`);
+      expect(l[2]).toBe(`📅 Marcou ter, 13/10, 09:30 · ${tipo}`);
+    }
+  });
+
+  it('campo sem resposta: conta, imóvel e prazo viram "Não respondeu"; dor, desejo e travou somem, e a linha some se ficar vazia', () => {
+    const t = avisoDaEquipe({ observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nPontuação: 80/100 (prazo 35/35)', quando: Q, vendedor_nome: 'Nilce', cliente_nome: 'ana', cliente_telefone: '34999990000' });
     const l = t.split('\n');
-    expect(l[l.indexOf('📅 *O ATENDIMENTO*') + 1]).toBe('*QUALIFICA PARA VISITA TÉCNICA*');
-    expect(t).not.toContain('Endereço:');
-    expect(t).not.toContain('Mapa:');
-    expect(t).not.toContain('CONTA DE LUZ');
-    expect(t).not.toContain('O QUE ELE QUER');
-    confereRegraDoAviso(t);
+    expect(l).toContain('⚡ Conta de luz: Não respondeu');
+    expect(l).toContain('🏠 Imóvel: Não respondeu · Prazo: Não respondeu');
+    expect(l).toContain('👤 *Ana*');                                     // sem cidade: só o nome
+    expect(l).toContain('📲 Toque para chamar: https://wa.me/5534999990000');   // telefone sem o 55 ganha o 55
+    expect(t).not.toContain('💡');
+    expect(t).not.toContain('Dor:');
+    const so = avisoDaEquipe({ observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nDor: Conta alta\nTravou: Achou caro', quando: Q, vendedor_nome: 'Nilce', cliente_nome: 'Ana', cliente_telefone: '5534999990000' });
+    expect(so).toContain('💡 Dor: Conta alta · Travou: Achou caro');
+    expect(so).not.toContain('Quer:');
+    confereAvisoCurto(t);
   });
 
-  it('ficha antiga, sem a linha da pontuação, ainda sai, sem inventar nota', () => {
-    const t = avisoDaEquipe({ observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nConta de luz: Até R$ 300', quando: Q, vendedor_nome: 'Giovanna', cliente_nome: 'Ana', cliente_telefone: '5534999990000' });
-    expect(t.split('\n')[0]).toBe('☀️ *NOVA LIGAÇÃO, ENERGIA SOLAR*');
-    expect(t).not.toContain('PERFIL');
-    expect(t).not.toContain('COMO CHEGOU NA NOTA');
-    confereRegraDoAviso(t);
+  it('a demanda contratada entra na linha da conta só quando a resposta foi Sim (Grupo A); o kWh do card não vai no aviso', () => {
+    const aviso = (demanda: string) => avisoDaEquipe({
+      observacao: `LP SOLAR QUIZ · Casa · LIGAÇÃO\nConta de luz: R$ 2.000 a R$ 5.000 (~2.100 kWh/mês)\nDemanda contratada: ${demanda}`, quando: Q, vendedor_nome: 'Nilce', cliente_nome: 'Ana', cliente_telefone: '5534999990000',
+    });
+    expect(aviso('Sim · GRUPO A')).toContain('⚡ Conta de luz: R$ 2.000 a R$ 5.000 · Demanda: Sim · GRUPO A');
+    for (const nao of ['Não', 'Não sabe']) {
+      expect(aviso(nao)).toContain('\n⚡ Conta de luz: R$ 2.000 a R$ 5.000\n');
+      expect(aviso(nao)).not.toContain('Demanda');
+    }
+    expect(aviso('Não')).not.toContain('kWh');
   });
 });
 

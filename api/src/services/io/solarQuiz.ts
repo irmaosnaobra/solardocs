@@ -20,6 +20,7 @@ import {
 } from '../agenda/solarRota';
 import { geracaoMensal } from '../propostaSolarData';
 import { ehFeriadoBR } from '../../utils/feriadosBR';
+import { linhaSegura } from '../../utils/linhaSegura';
 import { agendaFechadaEm, ehSocio } from '../agenda/agendaFechada';
 import { ehOrigemEletroposto } from '../agenda/origemEtiqueta';
 
@@ -531,108 +532,80 @@ export function camposDoLead(resp: Respostas, dec: Decisao, extra: { semHorario?
 // aparece em destaque na 1ª linha, com a palavra da faixa:
 //   90 a 100  🔥🔥 MUITO QUENTE     80 a 89  🔥 QUENTE     70 a 79  🟢 BOM
 //   60 a 69   🟡 MORNO              abaixo de 60  🔴 FRIO
-// Emoji só na 1ª linha e nos títulos de bloco; nada de travessão. A nota vem explicada
-// no fim, do critério de menor peso ao de maior, como na planilha do Leads Solar.
+// Desde 17/12/2026 o aviso é curto e igual para todos (ver avisoDaEquipe): cada linha de dado leva um emoji, sem travessão.
 export const emojiDaNota = (n: number): string => (n >= 90 ? '🔥🔥' : n >= 80 ? '🔥' : n >= 70 ? '🟢' : n >= 60 ? '🟡' : '🔴');
 export const palavraDaNota = (n: number): string => (n >= 90 ? 'MUITO QUENTE' : n >= 80 ? 'QUENTE' : n >= 70 ? 'BOM' : n >= 60 ? 'MORNO' : 'FRIO');
 
 export const FONTE_DO_ANUNCIO: Record<string, string> = { ig: 'Instagram', fb: 'Facebook', an: 'Audience Network', th: 'Threads', msg: 'Messenger' };
-/** [nome na linha "Pontuação", rótulo no aviso, linha da ficha], do menor peso ao maior. */
-const CRITERIOS_DA_NOTA: ReadonlyArray<[string, string, string]> = [
-  ['orçamento', 'Já tem orçamento', 'Já tem orçamento:'],
-  ['imóvel', 'Imóvel', 'Imóvel:'],
-  ['pagamento', 'Pagamento', 'Pagamento:'],
-  ['decisor', 'Quem decide', 'Decisor:'],
-  ['prazo', 'Prazo', 'Quando quer:'],
-];
 
 export interface FichaDoAviso {
   observacao?: unknown; quando?: unknown; vendedor_nome?: unknown; cliente_nome?: unknown; cliente_telefone?: unknown;
   utm_source?: unknown; utm_campaign?: unknown;
 }
 
+/** O telefone do cliente em link de WhatsApp, sempre com o 55 na frente ("https://wa.me/5534900000000"). Sem dígitos, devolve texto vazio. */
+export function linkWaDoCliente(tel: unknown): string {
+  const dig = String(tel ?? '').replace(/\D/g, '');
+  if (!dig) return '';
+  return `https://wa.me/${dig.length <= 11 ? `55${dig}` : dig}`;
+}
+
+/** 17/12/2026: a linha "💡 Dor: X · Quer: Y · Travou: Z" dos avisos curtos. Resposta que faltar some; sem nenhuma, a linha inteira some. */
+export function linhaDorQuerTravou(dor?: string | null, desejo?: string | null, travou?: string | null): string {
+  const partes = [['Dor', dor], ['Quer', desejo], ['Travou', travou]]
+    .map(([rot, v]) => [rot, String(v ?? '').trim()] as const)
+    .filter(([, v]) => v)
+    .map(([rot, v]) => `${rot}: ${v}`);
+  return partes.length ? `💡 ${partes.join(' · ')}` : '';
+}
+
+/** O rodapé do aviso do quiz que marcou horário: o que a Duda faz com o cliente. Só o do Thiago difere (ele não tem a Duda falando com o cliente). */
+export const RODAPE_DUDA_THIAGO = '_A Duda não fala com este cliente. A primeira mensagem sai do seu WhatsApp (Thiago IA)._';
+export const RODAPE_DUDA_EQUIPE = '_A Duda já chamou o cliente com o seu nome. O que for com você, ela passa aqui._';
+
+const TIPO_DO_AVISO: Record<string, string> = { vistoria: 'Visita', video: 'Atendimento online', ligacao: 'Ligação', curioso: 'Curioso' };
+const DIAS_DO_AVISO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+
+/**
+ * O aviso do quiz que MARCOU horário (17/12/2026, ordem do dono): um formato só para Nilce, Giovanna, Diego e Thiago, curto, com o link
+ * para chamar o cliente num toque. O Thiago só difere na linha de rodapé da Duda. No máximo 10 linhas, sem linha em branco.
+ */
 export function avisoDaEquipe(a: FichaDoAviso): string {
   const linhas = String(a.observacao || '').split('\n');
   const val = (rot: string) => linhas.find(l => l.startsWith(rot))?.slice(rot.length).trim() || '';
-  const caminho = caminhoDaFicha(a.observacao) || 'ligacao';
-  const tipo = (linhas[0] || '').split(' · ')[1] || '';
-  // "94/100 (prazo 35/35, decisor 14/20, pagamento 20/20, imóvel 15/15, orçamento 10/10)"
-  const pontuacao = val('Pontuação:');
-  const m = pontuacao.match(/^(\d+)\/100/);
+  const primeira = (linhas[0] || '').toUpperCase();
+  const caminho = primeira.includes('CURIOSO') ? 'curioso' : (caminhoDaFicha(a.observacao) || 'ligacao');
+  const tipo = TIPO_DO_AVISO[caminho];
+  const m = val('Pontuação:').match(/^(\d+)\/100/);
   const nota = m ? Number(m[1]) : null;
-  const partes = new Map<string, string>();
-  for (const p of pontuacao.matchAll(/(\p{L}+) (\d+)\/(\d+)/gu)) partes.set(p[1].toLowerCase(), `${p[2]} de ${p[3]}`);
 
-  const quando = new Date(String(a.quando)).toLocaleString('pt-BR', {
-    timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-  });
-  const titulo = { vistoria: 'NOVA VISITA', video: 'NOVO ATENDIMENTO ONLINE', ligacao: 'NOVA LIGAÇÃO', curioso: 'NOVO CURIOSO' }[caminho];
-  // Linha "Rótulo: valor"; sem valor, a linha some. Duas ou mais na mesma linha ficam com " · ".
-  const par = (rot: string, v: string): string => (v ? `${rot}: ${v}` : '');
-  const juntas = (...ps: string[]): string => ps.filter(Boolean).join(' · ');
-  const bloco = (emoji: string, nome: string, ls: ReadonlyArray<string | false>): string[] => {
-    const ok = ls.filter((l): l is string => typeof l === 'string' && l !== '');
-    return ok.length ? [`${emoji} *${nome}*`, ...ok] : [];
-  };
-
-  const cidade = val('Cidade:');
-  const endereco = val('Endereço:');
-  const marca = linhas.find(l => /^(QUALIFICA PARA|SEM HORÁRIO DE)/.test(l)) || '';
-  const mapa = endereco
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${endereco.replace(/ · CEP /, ', ').replace(/ · /g, ', ')}, ${cidade.split(' · ')[0]}`)}`
+  const t = Date.parse(String(a.quando));
+  const b = Number.isFinite(t) ? new Date(t - 3 * 3_600_000) : null;
+  const quando = b
+    ? `${DIAS_DO_AVISO[b.getUTCDay()]}, ${String(b.getUTCDate()).padStart(2, '0')}/${String(b.getUTCMonth() + 1).padStart(2, '0')}, ${String(b.getUTCHours()).padStart(2, '0')}:${String(b.getUTCMinutes()).padStart(2, '0')}`
     : '';
-  const fonte = String(a.utm_source || '').trim();
-  const campanha = String(a.utm_campaign || '').trim();
-  const origem = fonte || campanha
-    ? [FONTE_DO_ANUNCIO[fonte.toLowerCase()] || fonte, campanha ? `campanha ${campanha}` : ''].filter(Boolean).join(', ')
-    : 'sem anúncio (link direto)';
-  const nomeBruto = String(a.cliente_nome || '').trim();
-  const nomeCliente = nomeBruto ? nomeBruto.charAt(0).toUpperCase() + nomeBruto.slice(1) : '';
-  const zap = String(a.cliente_telefone || '').replace(/\D/g, '');
 
-  const secoes: string[][] = [
-    [
-      ...(nomeCliente ? [`*${nomeCliente}*`] : []),
-      ...[zap && `WhatsApp: https://wa.me/${zap}`, par('Cidade', cidade), par('Quando', quando), par('Com', String(a.vendedor_nome || ''))].filter((l): l is string => !!l),
-    ],
-    bloco('📅', 'O ATENDIMENTO', [
-      marca && `*${marca}*`,
-      par('Onde', tipo), par('Endereço', endereco), par('Mapa', mapa), par('Por que este caminho', val('Por que este caminho:')),
-    ]),
-    nota === null ? [] : bloco('🎯', 'PERFIL', [
-      `*Nota ${nota} de 100*`,
-      juntas(par('Telhado', val('Telhado:')), par('Sombra', val('Sombra:'))),
-    ]),
-    bloco('⚡', 'CONTA DE LUZ', [
-      par('Conta', val('Conta de luz:')), par('Demanda contratada', val('Demanda contratada:')),
-      par('Vai aumentar', val('Vai aumentar:')), par('Diagnóstico', val('Diagnóstico:')),
-    ]),
-    bloco('💡', 'O QUE ELE QUER', [
-      par('Dor', val('Dor:')), par('Desejo', val('Desejo:')), par('Pensa em solar', val('Pensa em solar:')),
-      par('Travou', val('Travou:')), par('Mais importante', val('Mais importante:')),
-    ]),
-    bloco('📣', 'ORIGEM', [origem.charAt(0).toUpperCase() + origem.slice(1)]),
-    nota === null ? [] : bloco('🧮', 'COMO CHEGOU NA NOTA', [
-      ...CRITERIOS_DA_NOTA.map(([nome, rotulo, linhaDaFicha]) => `${rotulo}: ${val(linhaDaFicha) || 'não respondeu'} (${partes.get(nome) || 'sem ponto'})`),
-      `*Soma: ${nota} de 100*`,
-    ]),
-  ];
-  const corpo = secoes.filter(b => b.length > 0).flatMap((b, i) => (i === 0 ? b : ['', ...b]));
-  // 16/12/2026 (ordem do dono): o aviso do THIAGO tem cabeçalho próprio (para ele distinguir do eletroposto) e o rodapé diz que a Duda NÃO fala com o
-  // cliente: a 1ª mensagem sai do WhatsApp pessoal dele (Thiago IA). Para Nilce e Giovanna o aviso não muda.
+  const cidade = linhaSegura(val('Cidade:').split(' · ')[0], 60);
+  const endereco = linhaSegura(val('Endereço:').replace(/ · CEP /, ', CEP ').replace(/ · /g, ', '), 120);
+  // O nome vem do cliente: uma linha só, sem formatação nem link (linhaSegura), para não forjar linha no aviso do consultor.
+  const nomeBruto = linhaSegura(a.cliente_nome, 60);
+  const nomeCliente = nomeBruto ? nomeBruto.charAt(0).toUpperCase() + nomeBruto.slice(1) : 'Cliente';
+  // "R$ 801 a R$ 1.000 (~900 kWh/mês)": o aviso curto leva só a faixa. A demanda só entra quando a resposta foi "Sim" (Grupo A).
+  const conta = val('Conta de luz:').replace(/\s*\(~?[\d.,]+\s*kWh\/mês\)\s*$/, '');
+  const demanda = /^Sim/.test(val('Demanda contratada:')) ? val('Demanda contratada:') : '';
+  const link = linkWaDoCliente(a.cliente_telefone);
   const ehThiago = String(a.vendedor_nome || '').trim() === 'Thiago';
-  const cabecalho = ehThiago
-    ? (nota === null ? `☀️📞 *SOLAR · LIGUE AGORA · ${titulo}*` : `☀️📞 *SOLAR · LIGUE AGORA · NOTA ${nota} · ${palavraDaNota(nota)}*`)
-    : (nota === null ? `☀️ *${titulo}, ENERGIA SOLAR*` : `${emojiDaNota(nota)} *NOTA ${nota} · ${palavraDaNota(nota)} · ${titulo}*`);
+
   return [
-    cabecalho,
-    'Veio do quiz da /io/solar.',
-    '',
-    ...corpo,
-    '',
-    ehThiago
-      ? '_A Duda não fala com este cliente. A primeira mensagem sai do seu WhatsApp (Thiago IA), das 7h às 17h._'
-      : '_Logo em seguida a Duda manda a mensagem para o cliente com o seu nome e o horário, e responde o básico no 5040. O que for com você, ela te passa aqui._',
-    '_Veja no CRM: solardoc.app/gerador_',
-  ].join('\n');
+    nota === null ? `☀️📞 *SOLAR · LIGUE AGORA · ${tipo.toUpperCase()}*` : `☀️📞 *SOLAR · LIGUE AGORA · NOTA ${nota} · ${palavraDaNota(nota)}*`,
+    `👤 *${nomeCliente}*${cidade ? ` · ${cidade}` : ''}`,
+    `📅 ${quando ? `Marcou ${quando} · ` : ''}${tipo}`,
+    caminho === 'vistoria' && endereco ? `📍 Endereço: ${endereco}` : '',
+    `⚡ Conta de luz: ${conta || 'Não respondeu'}${demanda ? ` · Demanda: ${demanda}` : ''}`,
+    `🏠 Imóvel: ${val('Imóvel:') || 'Não respondeu'} · Prazo: ${val('Quando quer:') || 'Não respondeu'}`,
+    linhaDorQuerTravou(val('Dor:'), val('Desejo:'), val('Travou:')),
+    link ? `📲 Toque para chamar: ${link}` : '',
+    ehThiago ? RODAPE_DUDA_THIAGO : RODAPE_DUDA_EQUIPE,
+    '_CRM: solardoc.app/gerador_',
+  ].filter(Boolean).join('\n');
 }

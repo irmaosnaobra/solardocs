@@ -189,10 +189,10 @@ export async function desfazerCardSolar(cardId: number): Promise<boolean> {
 
 /** A bolha FIXA depois da ficha do orçamento por escrito (a bolha do modelo nunca vai). Cabe nos 160 com o aviso de IA na frente. */
 export const BOLHA_ORCAMENTO_ESCRITO = 'Combinado. A consultora monta o seu orçamento por escrito e manda por aqui mesmo.';
-/** A 1ª linha da ficha: a consultora não liga, escreve. */
-export const TOPO_ORCAMENTO_ESCRITO = 'PEDIU ORÇAMENTO POR ESCRITO, NÃO LIGAR.';
+/** A 1ª linha da ficha: a consultora não liga, escreve (17/12/2026: no formato curto, com emoji e negrito). */
+export const TOPO_ORCAMENTO_ESCRITO = '✍️ *PEDIU ORÇAMENTO POR ESCRITO · NÃO LIGUE*';
 /** Com ligação já marcada no card (reunião futura), a ligação segue de pé e a consultora combina com ele. */
-export const TOPO_ORCAMENTO_COM_LIGACAO = 'PEDIU ORÇAMENTO POR ESCRITO. TEM LIGAÇÃO MARCADA: COMBINE COM ELE.';
+export const TOPO_ORCAMENTO_COM_LIGACAO = '✍️ *PEDIU ORÇAMENTO POR ESCRITO · TEM LIGAÇÃO MARCADA, COMBINE COM ELE*';
 /** O topo certo da ficha: o card tem reunião futura? */
 export const topoDoOrcamentoEscrito = (quandoDoCard: string | null | undefined, agoraMs: number): string =>
   Date.parse(String(quandoDoCard ?? '')) > agoraMs ? TOPO_ORCAMENTO_COM_LIGACAO : TOPO_ORCAMENTO_ESCRITO;
