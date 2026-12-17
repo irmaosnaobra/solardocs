@@ -3,11 +3,14 @@ import rateLimit from 'express-rate-limit';
 import { supabase } from '../utils/supabase';
 import { cidadeParaGravar } from '../services/io/cidadeCanonica';
 import { verificarWhatsapp } from '../services/nexus/verificaWhatsapp';
+import { avisarRevendedor, gravarTermo, lerAreaFechada, lerTermo } from './nexusInteresseTermo';
 
 // Cadastro de intenção da NEXUS (link da bio do Instagram): a pessoa escolhe a porta
 // (eletroposto, com as 3 perguntas do caminho dela, ou mobilidade elétrica) e deixa o contato.
-// SÓ GRAVA: nenhuma mensagem de WhatsApp (lead ou equipe), nenhum card de agenda, nenhum evento no
-// Meta. A única saída é a consulta "esse número tem WhatsApp?" (services/nexus/verificaWhatsapp.ts).
+// SÓ GRAVA, com UMA exceção: o alerta urgente de revendedor (opção "área fechada" + revenda) manda 1 mensagem ao
+// dono depois da resposta HTTP (services/nexus/revendaAviso.ts, com as travas dele). Nenhuma mensagem ao lead,
+// nenhum card de agenda, nenhum evento no Meta. A outra saída é a consulta "esse número tem WhatsApp?"
+// (services/nexus/verificaWhatsapp.ts).
 // Banco: PRINCIPAL do SolarDoc, tabela nexus_instagram_interesse, escrita pela
 // função nexus_instagram_gravar_v2 (upsert atômico, só a service role executa).
 // Leitura no /admin: listarInteressesAdmin.
@@ -219,7 +222,17 @@ export async function cadastrarInteresse(req: Request, res: Response): Promise<v
     return;
   }
 
-  const porta = lerPorta(b);
+  const modalidade = str(b.modalidade).trim();
+  if (modalidade !== '' && modalidade !== 'area_fechada') return erro(res, 'Escolha o que você procura.');
+  const area = modalidade === 'area_fechada' ? lerAreaFechada(b) : null;
+  if (area && 'frase' in area) return erro(res, area.frase);
+  const porta: Porta | { frase: string } = area
+    ? {
+      // A página manda os modelos em `mobilidade` e "Modelos: ... | recado" em `outro`: guarda, sem exigir. Sem `recurso`.
+      eletroposto: [], respostas: {}, mobilidade: lista(b.mobilidade, MOBILIDADE_VALIDOS), outro: txt(b.outro, 300),
+      objetivo: area.objetivo, investimento: null, recurso: null,
+    }
+    : lerPorta(b);
   if ('frase' in porta) return erro(res, porta.frase);
 
   const nome = str(b.nome).trim();
@@ -246,6 +259,9 @@ export async function cadastrarInteresse(req: Request, res: Response): Promise<v
   const bairro = txt(b.bairro, 80);
   const origem = txt(b.origem, 60);
   const utm = utmDe(b.utm);
+  const revenda = area?.objetivo === 'revenda';
+  const termo = lerTermo(b, !revenda);
+  if ('frase' in termo) return erro(res, termo.frase);
   const teste = RE_TELEFONE_TESTE.test(telefone);
   const { cidade, uf } = cidadeEUf(cidadeBruta, ufBruta, telefone);
 
@@ -276,12 +292,16 @@ export async function cadastrarInteresse(req: Request, res: Response): Promise<v
     });
     if (error) throw error;
     const r = (data || {}) as { posicao?: number };
+    // Aceite do termo e opção área fechada: UPDATE na mesma linha; se falhar só registra e o lead segue.
+    await gravarTermo(TABELA, telefone, termo, area);
     // Sempre novo:true: a resposta pública não revela se o telefone já estava na lista.
     // O aviso só vem quando a consulta deu que o número NÃO tem WhatsApp (o cadastro grava igual).
     res.json({
       ok: true, posicao: Number(r.posicao) || 1, novo: true,
       ...(aviso ? { aviso } : {}),
     });
+    // Alerta urgente do revendedor no WhatsApp do dono: só DEPOIS da resposta, em segundo plano. Nunca lança.
+    if (area?.faixa) await avisarRevendedor({ nome, faixa: area.faixa, cidade, uf, telefone, teste }, termo);
   } catch (err: any) {
     console.error('[nexus-interesse]', err?.code, err?.message);
     res.status(500).json({ ok: false, erro: ERRO_SALVAR });

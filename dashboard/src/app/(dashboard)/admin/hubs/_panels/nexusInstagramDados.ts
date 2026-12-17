@@ -29,6 +29,15 @@ export interface Row {
   teste: boolean;
   /** v2: true confirmado, false sem WhatsApp, null não verificado */
   whatsapp_ok?: boolean | null;
+  /** termo de ciência do minicarro (16/12/2026): slugs do local de uso, texto do "outro", aceite (hora do servidor) e versão */
+  local_uso?: string[] | null;
+  local_uso_outro?: string | null;
+  termo_ciencia_em?: string | null;
+  termo_versao?: string | null;
+  /** 'area_fechada' = opção "Minicarro sem placa para área fechada" (null = fluxo antigo) */
+  modalidade?: string | null;
+  quantidade?: number | null;
+  faixa_unidades?: string | null;
 }
 
 export const UTM_CHAVES = ['source', 'medium', 'campaign', 'content', 'term'] as const;

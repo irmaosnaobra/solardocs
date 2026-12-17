@@ -15,6 +15,9 @@ const h = vi.hoisted(() => ({
   ordens: [] as Array<[string, any]>,
   ranges: [] as Array<[number, number]>,
   froms: [] as string[],
+  updates: [] as Array<{ valores: Record<string, any>; col: string; val: any }>,
+  updateErro: null as any,
+  updateLanca: false,
 }));
 
 function consulta(tipo: 'contagem' | 'lista') {
@@ -44,6 +47,13 @@ vi.mock('../utils/supabase', () => ({
       h.froms.push(t);
       // O select de contagem do honeypot passa head:true; a lista do admin não.
       return {
+        update: (valores: Record<string, any>) => ({
+          eq: (col: string, val: any) => {
+            h.updates.push({ valores, col, val });
+            if (h.updateLanca) return Promise.reject(new Error('rede'));
+            return Promise.resolve({ error: h.updateErro });
+          },
+        }),
         select: (_c: string, o?: { head?: boolean }) => consulta(o?.head ? 'contagem' : 'lista').select(),
       };
     },
@@ -58,6 +68,14 @@ vi.mock('../services/nexus/verificaWhatsapp', () => ({
     wa.tabelas.push(o?.tabela ?? '');
     return wa.resultado === false ? { whatsappOk: false, aviso: 'sem_whatsapp' } : { whatsappOk: wa.resultado };
   },
+}));
+
+// O alerta do revendedor tem teste próprio (nexusInteresse.revenda.test.ts): aqui só o encaixe no handler.
+const al = vi.hoisted(() => ({ chamadas: [] as Array<Record<string, any>> }));
+vi.mock('../services/nexus/revendaAviso', () => ({
+  FAIXA_UNIDADES_VALIDAS: ['menos_10', '10_19', '20_29', '30_49', '50_99', '100_mais'],
+  outroLimpo: (v: unknown) => String(v ?? ''),
+  alertarRevendedor: (a: Record<string, any>) => { al.chamadas.push(a); return Promise.resolve('enviado'); },
 }));
 
 import { cadastrarInteresse } from '../routes/nexusInteresse';
@@ -77,6 +95,8 @@ const base = {
   email: 'Maria@Exemplo.com',
   cidade: 'Uberlândia',
   uf: 'mg',
+  local_uso: ['area_rural'],
+  termo_ciencia: true,
 };
 const post = (b: object) => request(app).post('/nexus-interesse').send(b);
 const { investimento: _i, objetivo: _o, recurso: _r, mobilidade: _m, porta: _p, ...contato } = base;
@@ -95,6 +115,10 @@ beforeEach(() => {
   h.ordens.length = 0;
   h.ranges.length = 0;
   h.froms.length = 0;
+  h.updates.length = 0;
+  al.chamadas.length = 0;
+  h.updateErro = null;
+  h.updateLanca = false;
   wa.resultado = null;
   wa.chamadas.length = 0;
   wa.tabelas.length = 0;
@@ -269,6 +293,162 @@ describe('POST /nexus-interesse: validação', () => {
   it('corpo vazio é 400', async () => {
     const r = await request(app).post('/nexus-interesse').send({});
     expect(r.status).toBe(400);
+  });
+});
+
+describe('POST /nexus-interesse: termo de ciência e local de uso', () => {
+  it('sem termo_ciencia === true é 400', async () => {
+    for (const termo_ciencia of [undefined, false, 'true', 1, null]) {
+      const r = await recusa({ ...base, termo_ciencia });
+      expect(r.body.erro).toBe('Confirme que você leu e está ciente do termo.');
+    }
+  });
+
+  it('local_uso ausente, vazio, não array ou com slug inválido é 400', async () => {
+    for (const local_uso of [undefined, [], 'area_rural', ['quintal'], ['area_rural', 'rua'], [5], { a: 1 }]) {
+      const r = await recusa({ ...base, local_uso });
+      expect(r.body.erro).toBe('Escolha onde pretende usar o minicarro.');
+    }
+  });
+
+  it('outro sem texto (ou só espaços, ou acima de 80) é 400', async () => {
+    for (const local_uso_outro of [undefined, '', '   ', 'x'.repeat(81), { a: 1 }]) {
+      const r = await recusa({ ...base, local_uso: ['outro'], local_uso_outro });
+      expect(r.body.erro).toBe('Conte em até 80 letras onde vai usar.');
+    }
+  });
+
+  it('caso válido grava e faz o UPDATE depois da rpc, pelo telefone normalizado', async () => {
+    const r = await post({
+      ...base, local_uso: ['condominio', 'outro', 'condominio'], local_uso_outro: '  sítio da família ',
+      termo_ciencia_em: '2000-01-01T00:00:00Z', // o cliente não decide a hora
+    });
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ ok: true, posicao: 7, novo: true });
+    expect(h.rpcChamadas).toHaveLength(1);
+    expect(h.updates).toHaveLength(1);
+    const u = h.updates[0];
+    expect([u.col, u.val]).toEqual(['telefone', '5534999990001']);
+    expect(u.valores).toMatchObject({
+      local_uso: ['condominio', 'outro'], local_uso_outro: 'sítio da família', termo_versao: '2026-12-16',
+    });
+    expect(Date.now() - new Date(u.valores.termo_ciencia_em).getTime()).toBeLessThan(5000);
+  });
+
+  it('local_uso_outro é ignorado sem "outro" e a versão enviada vale', async () => {
+    const r = await post({ ...base, local_uso: ['industria', 'logistica'], local_uso_outro: 'lixo', termo_versao: ' v2 ' });
+    expect(r.status).toBe(200);
+    expect(h.updates[0].valores).toMatchObject({ local_uso: ['industria', 'logistica'], local_uso_outro: null, termo_versao: 'v2' });
+    h.rpcChamadas.length = 0;
+    await recusa({ ...base, termo_versao: 'x'.repeat(21) });
+  });
+
+  it('as 14 opções válidas passam e as 3 que saíram dão 400', async () => {
+    const todas = ['condominio', 'hotelaria', 'parque', 'comercio', 'eventos', 'clube', 'area_rural',
+      'industria', 'logistica', 'aeroporto', 'saude', 'educacao', 'religioso', 'outro'];
+    for (const velho of ['area_lazer', 'fabrica', 'ronda_empresa']) await recusa({ ...base, local_uso: [velho] });
+    expect((await post({ ...base, local_uso: todas, local_uso_outro: 'pista' })).status).toBe(200);
+  });
+
+  it('UPDATE com erro ou exceção: loga sem telefone e devolve sucesso', async () => {
+    h.updateErro = { code: 'XX009', message: 'coluna não existe' };
+    const r = await post(base);
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ ok: true, posicao: 7, novo: true });
+    expect(console.error).toHaveBeenCalledWith('[nexus-interesse] termo', 'XX009', 'coluna não existe');
+    h.updateErro = null;
+    h.updateLanca = true;
+    expect((await post(base)).status).toBe(200);
+    expect(JSON.stringify((console.error as any).mock.calls)).not.toMatch(/5534|maria@/i);
+  });
+
+  it('rpc falhou: não faz UPDATE', async () => {
+    h.rpcResposta = { data: null, error: { code: 'XX001', message: 'boom' } };
+    expect((await post(base)).status).toBe(500);
+    expect(h.updates).toHaveLength(0);
+  });
+});
+
+describe('POST /nexus-interesse: opção área fechada (modalidade)', () => {
+  const { porta: _p1, mobilidade: _m1, investimento: _i1, recurso: _r1, ...semPorta } = base;
+  const AF = { ...semPorta, modalidade: 'area_fechada', local_uso: ['clube'] }; // como a página manda: sem recurso, sem investimento
+  const USAR = { ...AF, objetivo: 'proprio', quantidade: 3, mobilidade: ['carro_compacto', 'nave'], outro: ' Modelos: Beetle, EV5 | recado ' };
+  const REVENDER = { ...AF, local_uso: undefined, objetivo: 'revenda', faixa_unidades: '20_29' };
+
+  it('USAR válido grava objetivo proprio e quantidade, sem alerta', async () => {
+    const r = await post(USAR);
+    expect(r.status).toBe(200);
+    expect(h.rpcChamadas[0].args).toMatchObject({
+      p_objetivo: 'proprio', p_investimento: null, p_recurso: null, p_eletroposto: [], p_mobilidade: ['carro_compacto'],
+      p_outro: 'Modelos: Beetle, EV5 | recado',
+    });
+    expect(h.updates[0].valores).toMatchObject({
+      modalidade: 'area_fechada', quantidade: 3, faixa_unidades: null, local_uso: ['clube'],
+    });
+    expect(al.chamadas).toHaveLength(0);
+    expect((await post({ ...USAR, quantidade: '9999' })).status).toBe(200);
+  });
+
+  it('USAR sem quantidade, zero, negativa, decimal, acima de 9999 ou texto é 400', async () => {
+    for (const quantidade of [undefined, 0, -1, 1.5, 10000, 'dez', '', null, [3]]) await recusa({ ...USAR, quantidade });
+  });
+
+  it('USAR sem local_uso ou com local inválido é 400', async () => {
+    await recusa({ ...USAR, local_uso: undefined });
+    await recusa({ ...USAR, local_uso: [] });
+    await recusa({ ...USAR, local_uso: ['quintal'] });
+  });
+
+  it('sem termo é 400 também na área fechada', async () => {
+    await recusa({ ...USAR, termo_ciencia: false });
+    await recusa({ ...REVENDER, termo_ciencia: undefined });
+  });
+
+  it('REVENDER sem faixa ou com faixa inválida é 400', async () => {
+    for (const faixa_unidades of [undefined, '', '5', 'menos_5', '100', 20, ['10_19']]) await recusa({ ...REVENDER, faixa_unidades });
+  });
+
+  it('REVENDER válido (local_uso opcional) grava, responde e dispara o alerta com os dados certos', async () => {
+    for (const faixa_unidades of ['menos_10', '10_19', '20_29', '30_49', '50_99', '100_mais']) {
+      al.chamadas.length = 0;
+      expect((await post({ ...REVENDER, faixa_unidades })).status).toBe(200);
+      expect(al.chamadas[0]).toMatchObject({ faixa: faixa_unidades });
+    }
+    h.updates.length = 0;
+    al.chamadas.length = 0;
+    const r = await post({ ...REVENDER, local_uso: ['clube', 'outro'], local_uso_outro: 'marina própria', quantidade: 50, recurso: 'cripto', investimento: 'x' });
+    expect(r.status).toBe(200);
+    expect(h.rpcChamadas[h.rpcChamadas.length - 1].args).toMatchObject({ p_objetivo: 'revenda', p_recurso: null, p_investimento: null });
+    expect(h.updates[0].valores).toMatchObject({ modalidade: 'area_fechada', quantidade: null, faixa_unidades: '20_29' });
+    expect(al.chamadas).toEqual([{
+      nome: 'Maria Souza', faixa: '20_29', cidade: 'Uberlândia', uf: 'MG', telefone: '5534999990001', teste: false,
+      paraQuem: 'Clube, marina ou hípica, Outro: marina própria',
+    }]);
+  });
+
+  it('REVENDER com local_uso inválido é 400; sem local_uso passa e o alerta não leva a linha', async () => {
+    await recusa({ ...REVENDER, local_uso: ['quintal'] });
+    await recusa({ ...REVENDER, local_uso: ['outro'] });
+    expect((await post(REVENDER)).status).toBe(200);
+    expect(al.chamadas[0].paraQuem).toBe('');
+  });
+
+  it('telefone de teste manda o alerta marcado como teste', async () => {
+    await post({ ...REVENDER, telefone: '5534900000012' });
+    expect(al.chamadas[0]).toMatchObject({ teste: true });
+  });
+
+  it('modalidade desconhecida é 400 e o cadastro sem modalidade segue o fluxo antigo', async () => {
+    await recusa({ ...base, modalidade: 'rua' });
+    expect((await post(base)).status).toBe(200);
+    expect(h.updates[0].valores).toMatchObject({ modalidade: null, quantidade: null, faixa_unidades: null });
+    expect(al.chamadas).toHaveLength(0);
+  });
+
+  it('rpc falhou: não alerta', async () => {
+    h.rpcResposta = { data: null, error: { code: 'XX001', message: 'boom' } };
+    expect((await post(REVENDER)).status).toBe(500);
+    expect(al.chamadas).toHaveLength(0);
   });
 });
 

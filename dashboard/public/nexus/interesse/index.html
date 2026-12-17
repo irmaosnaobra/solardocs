@@ -7,7 +7,14 @@
      Minicarros elétricos NEXUS e o triciclo GTS. Telas sem recarregar:
      1 modelos (múltipla, com foto; "Ainda não sei" avança no toque),
      2 para quê, 3 quanto investir (só frota e revenda; "Para mim" pula),
-     4 como pagar, 5 dados. Resposta única avança no toque.
+     4 como pagar, 5 onde vai rodar + termo de ciência (16/12/2026, todos os perfis;
+     manda local_uso, local_uso_outro, termo_ciencia e termo_versao), 6 dados.
+     Resposta única avança no toque.
+     PRIMEIRA TELA (16/12/2026): destaque "Minicarros para lugares reservados" (Para usar / Para revender
+     entram na opção área fechada), faixa "Onde ele é usado" e as portas "Minicarros para a rua"
+     (o fluxo acima) e "Produtos". Links: ?op=area-fechada, ?op=rua e ?op=produtos.
+     ÁREA FECHADA: modalidade:"area_fechada", objetivo proprio|revenda, quantidade (usar) ou
+     faixa_unidades (revender), local_uso, local_uso_outro, termo_ciencia, termo_versao; sem recurso.
      Tela final: "Recebemos." e o botão principal Seguir @nexusimportacoes_
      (o objetivo é a pessoa seguir e voltar ao feed). NENHUM número de fila
      aparece: a API ainda devolve `posicao` e a página ignora.
@@ -40,22 +47,22 @@
      Pixel: o mesmo de antes (id no fim da página). Nunca track('Lead') aqui: o evento é custom.
 
      Todo asset com caminho absoluto: o servidor tira a barra final e ./ quebra. -->
-<title>Minicarros elétricos NEXUS | Escolha o seu modelo</title>
-<meta name="description" content="Beetle, EV5, Yoyo, EV2, ZHI e o triciclo GTS. Escolha os minicarros elétricos NEXUS que quer conhecer, responda poucas perguntas e a equipe fala com você pelo WhatsApp.">
+<title>Minicarros para lugares reservados | NEXUS</title>
+<meta name="description" content="Minicarros elétricos NEXUS sem placa, para local particular e controlado: condomínio, hotel, fazenda, indústria, parque e outros. Para usar ou revender. A equipe fala com você pelo WhatsApp.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://solardoc.app/nexus/interesse">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="NEXUS">
 <meta property="og:url" content="https://solardoc.app/nexus/interesse">
-<meta property="og:title" content="NEXUS: minicarros elétricos e kit de mergulho">
-<meta property="og:description" content="Escolha o que você quer conhecer. A equipe responde pelo WhatsApp.">
-<meta property="og:image" content="https://solardoc.app/nexus/interesse/og.jpg">
+<meta property="og:title" content="NEXUS: minicarros para lugares reservados e produtos">
+<meta property="og:description" content="Minicarros elétricos sem placa, para usar ou revender em local particular, com acesso controlado. Também produtos NEXUS. A equipe responde pelo WhatsApp.">
+<meta property="og:image" content="https://solardoc.app/nexus/interesse/og-reservados.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Minicarros elétricos NEXUS: Yoyo, Beetle, EV5 e ZHI em fotos reais.">
+<meta property="og:image:alt" content="Minicarros para lugares reservados: dois minicarros EV2 dentro de um galpão. Uso em local particular e controlado.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://solardoc.app/nexus/interesse/og.jpg">
+<meta name="twitter:image" content="https://solardoc.app/nexus/interesse/og-reservados.jpg">
 <meta name="theme-color" content="#0B1A2B">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/nexus/favicon.ico" sizes="any">
@@ -354,7 +361,7 @@ body:not([data-porta=produtos]) .so-prod{display:none!important}
 .porta-b{height:44px;border-radius:9px;font-size:14.5px;font-weight:700;color:var(--suave);transition:color .15s,background-color .15s,box-shadow .15s}
 .porta-b:hover{color:var(--texto)}
 .porta-b[aria-pressed=true]{color:var(--texto);background:var(--azul-fundo);box-shadow:inset 0 0 0 1.5px var(--azul)}
-body:not([data-porta=produtos])[data-ctela]:not([data-ctela=modelos]):not([data-ctela=fim]) .portas{display:none}
+body:not([data-porta=produtos])[data-ctela]:not([data-ctela=fim]) .portas{display:none}
 body[data-porta=produtos][data-ptela=dados] .portas{display:none}
 
 /* ---------- porta Produtos ---------- */
@@ -405,6 +412,92 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
 .resp-box .pedido{padding:12px 14px}
 .resumo .pedido{margin:0}
 
+/* ---------- aviso de uso (tela 1) e passo "Onde vai rodar" (16/12/2026) ---------- */
+.uso{display:flex;gap:11px;align-items:flex-start;margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid var(--alerta-borda);background:var(--alerta-fundo);font-size:14px;line-height:1.45;color:#C9D5E2;text-wrap:pretty}
+.uso svg{width:20px;height:20px;flex:none;margin-top:1px;fill:none;stroke:var(--alerta);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.uso b{display:block;margin-bottom:1px;font-size:15px;font-weight:700;color:var(--texto);text-wrap:balance}
+.locais{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:18px}
+.local{position:relative;display:block;cursor:pointer;-webkit-user-select:none;user-select:none}
+.local input,.termo input{position:absolute;opacity:0;width:1px;height:1px}
+.local-cx{
+  display:flex;align-items:flex-start;gap:12px;height:100%;min-height:52px;padding:11px 14px 11px 12px;
+  border:1px solid var(--linha);border-radius:var(--r);background:var(--tinta-2);
+  transition:border-color .18s,background-color .18s,transform .18s var(--ease);
+}
+.local:hover .local-cx{border-color:var(--linha-2)}
+.local:active .local-cx{transform:scale(.985)}
+.local input:focus-visible+.local-cx{outline:2px solid var(--azul);outline-offset:3px}
+.local input:checked+.local-cx{border-color:var(--azul);background:var(--azul-fundo)}
+.local .rot{flex:1;min-width:0;font-size:15px;font-weight:700;line-height:1.3}
+.local .rot small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:var(--suave);line-height:1.4;text-wrap:pretty}
+.local .ck{margin-top:-1px}
+.ck{width:24px;height:24px;flex:none;border-radius:6px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px rgba(255,255,255,.4);transition:background-color .18s,box-shadow .18s}
+.ck svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.4);transition:opacity .18s,transform .25s var(--ease)}
+.local input:checked+.local-cx .ck,.termo input:checked+.ck{background:var(--azul);box-shadow:inset 0 0 0 2px var(--azul)}
+.local input:checked+.local-cx .ck svg,.termo input:checked+.ck svg{opacity:1;transform:none}
+.local-outro{margin-top:14px}
+.termo-tit{margin-top:22px}
+.termo{
+  position:relative;display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:14px;cursor:pointer;
+  border:1px solid var(--linha-2);border-radius:12px;background:var(--tinta-2);
+  font-size:14px;line-height:1.5;color:var(--texto);text-wrap:pretty;transition:border-color .18s,background-color .18s;
+}
+.termo:hover{border-color:rgba(255,255,255,.34)}
+.termo .ck{margin-top:1px}
+.termo:has(input:checked){border-color:var(--azul);background:var(--azul-fundo)}
+.termo:has(input:focus-visible){outline:2px solid var(--azul);outline-offset:3px}
+.termo.ruim,.locais.ruim .local-cx{border-color:var(--erro)}
+#seguirLocal.vazio svg,#seguirQtd.vazio svg{display:none}
+
+/* ---------- opção "área fechada" (16/12/2026) ---------- */
+.af-faixa{display:none}
+body[data-modo=af] .af-faixa{
+  display:inline-block;margin:6px 0 14px;padding:5px 10px 6px;border-radius:4px;background:var(--placa);color:var(--placa-tinta);
+  font-size:12px;font-weight:900;letter-spacing:.04em;line-height:1.1;text-transform:uppercase;
+}
+body[data-modo=af]:not([data-ctela=fim]) .portas,body[data-modo=af] #avisoUso,body[data-modo=af] .fato-km,body[data-modo=af] [data-tela=local] .escolha{display:none}
+.qtds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.qtds .opcao{justify-content:center;min-height:76px;padding:10px;text-align:center}
+.qtds .rot{flex:none;font-size:15.5px}
+.qtds .rot.num{font-size:28px;font-weight:800;line-height:1}
+.af-qtd{margin-top:18px}
+.af-qtd input{max-width:200px}
+
+/* ---------- primeira tela (16/12/2026) ---------- */
+.ini-foto{position:relative;margin-top:10px;border-radius:14px;overflow:hidden;aspect-ratio:16/10;background:#2A3542}
+.ini-foto img{width:100%;height:100%;object-fit:cover;object-position:50% 85%}
+.ini-foto figcaption{position:absolute;left:12px;top:12px;padding:6px 11px 7px;border-radius:4px;background:var(--placa);color:var(--placa-tinta);font-size:14px;font-weight:900;letter-spacing:.02em;line-height:1;text-transform:uppercase}
+.ini-tit{margin-top:18px;font-size:31px}
+.ini-sub{max-width:44ch;color:#C9D5E2}
+.ini-acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+.ini-acoes .btn{padding:0 12px}
+.ini-onde{margin-top:30px;padding-top:22px;border-top:1px solid var(--linha)}
+.ini-h2{font-size:19px;font-weight:800;letter-spacing:-.015em}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips li{list-style:none;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:6px 12px;border-radius:999px;background:var(--tinta-2);box-shadow:inset 0 0 0 1px var(--linha-2);font-size:13px;font-weight:600;line-height:1.25;color:var(--texto)}
+.chips li::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:var(--placa)}
+.ini-nota{margin-top:12px;font-size:12.5px;line-height:1.45;color:var(--suave)}
+.ini-portas{margin-top:30px;padding-bottom:8px}
+.ini-portas-tit{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
+.ini-portas-g{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:10px}
+.ini-porta{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:10px 14px 10px 10px;text-align:left;
+  border:1px solid var(--linha);border-radius:12px;background:var(--tinta-2);
+  transition:border-color .18s,transform .18s var(--ease);
+}
+.ini-porta:hover{border-color:var(--linha-2)}
+.ini-porta:active{transform:scale(.985)}
+.ini-porta img{width:64px;height:48px;flex:none;border-radius:6px;object-fit:cover;background:#D9DEE4}
+.ini-porta .rot{flex:1;min-width:0;font-size:15px;font-weight:700;line-height:1.25}
+.ini-porta .rot small{display:block;margin-top:3px;font-size:12.5px;font-weight:500;line-height:1.35;color:var(--suave)}
+.ini-porta:hover .seta{transform:translateX(3px)}
+/* cartões dos modelos menores (só dentro dos fluxos) */
+.modelos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mod-placa{flex-wrap:wrap;row-gap:1px;padding:5px 7px 6px}
+.mod-nome{font-size:16px}
+.mod-tipo{font-size:9.5px}
+.mod-ck{top:6px;right:6px;width:24px;height:24px}
+
 /* ---------- computador ---------- */
 @media (min-width:960px){
   .portas{margin-top:30px}
@@ -437,12 +530,21 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
   .trilho{margin-top:30px;margin-bottom:10px}
   .fim{padding-top:72px}
   .modelos{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+  .mod-nome{font-size:19px}
+  .ini-foto{display:none}
+  .inicio{padding-top:72px}
+  .ini-tit{margin-top:0;font-size:44px;letter-spacing:-.03em}
+  .ini-sub{font-size:16px}
+  .ini-acoes .btn{height:58px;font-size:17px}
+  .ini-portas-g{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .locais{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fatos,.fatos-fonte{display:none}
 }
 @media (max-width:359px){
   :root{--pad:16px}
   .tit{font-size:25px}
-  .mod-nome{font-size:19px}
+  .mod-nome{font-size:14px}
+  .ini-tit{font-size:27px}
   .linha-cep{grid-template-columns:1fr}
   .linha-cep .cep-st{padding-bottom:0}
   .fim-tit{font-size:28px}
@@ -483,9 +585,9 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
       <img class="marca" src="/nexus/interesse/logo-nexus.webp" width="320" height="48" alt="NEXUS">
       <p class="painel-h">Minicarros elétricos NEXUS</p>
       <ul class="painel-fatos" aria-label="Sobre os modelos">
-        <li><span data-qtd>6</span>&nbsp;modelos</li><li>Até 200 km por carga</li><li>Bateria com 7 anos de garantia</li><li>Recarga de 4 a 6 horas</li>
+        <li><span data-qtd>6</span>&nbsp;modelos</li><li>Bateria com 7 anos de garantia, segundo o fornecedor</li><li>Recarga de 4 a 6 horas</li>
       </ul>
-      <p class="painel-leg">Autonomia segundo o fornecedor. Tempo de recarga conforme o modelo.</p>
+      <p class="painel-leg">Tempo de recarga conforme o modelo.</p>
     </div>
   </aside>
 
@@ -510,6 +612,7 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
         </button>
         <p class="passoN num" id="passoN">Passo 1 de 5</p>
       </div>
+      <p class="af-faixa">Minicarro sem placa para lugares reservados</p>
     </div>
 
     <form id="f" novalidate autocomplete="on">
@@ -519,10 +622,52 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
         <input id="site" name="site" type="text" tabindex="-1" autocomplete="off" value="">
       </div>
 
+      <!-- PRIMEIRA TELA (dono, 16/12/2026): destaque "lugares reservados" com Para usar / Para revender,
+           a faixa "Onde ele é usado" e duas portas menores (rua e Produtos). Sem grade de carros. -->
+      <section class="passo inicio" data-tela="inicio" aria-labelledby="t-inicio" hidden>
+        <figure class="ini-foto">
+          <img src="/nexus/interesse/galpao-ev2-800.webp" srcset="/nexus/interesse/galpao-160.webp 160w, /nexus/interesse/galpao-ev2-800.webp 800w" sizes="(min-width:960px) 1px, calc(100vw - 40px)" width="800" height="640" alt="Dois minicarros EV2, um branco e um preto, num galpão" fetchpriority="high" decoding="async">
+          <figcaption>Sem placa</figcaption>
+        </figure>
+        <h1 class="tit ini-tit" id="t-inicio" tabindex="-1">Minicarros para lugares reservados</h1>
+        <p class="sub ini-sub">Sem placa, para rodar em área particular e controlada: condomínio, hotel, fazenda, indústria, parque e outros.</p>
+        <div class="ini-acoes">
+          <button type="button" class="btn btn-acao" data-af="usar"><span>Para usar</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <button type="button" class="btn btn-acao" data-af="revender"><span>Para revender</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </div>
+
+        <div class="ini-onde">
+          <h2 class="ini-h2" id="t-onde">Onde ele é usado</h2>
+          <ul class="chips" id="chips" aria-labelledby="t-onde"></ul>
+          <p class="ini-nota">Sempre em local particular, com autorização do responsável pelo local.</p>
+        </div>
+
+        <div class="ini-portas">
+          <p class="ini-portas-tit">Também na NEXUS</p>
+          <div class="ini-portas-g">
+            <button type="button" class="ini-porta" id="irRua">
+              <img src="/nexus/interesse/carros/beetle-360.webp" width="360" height="270" alt="" loading="lazy" decoding="async">
+              <span class="rot">Minicarros para a rua<small>Aguardando a liberação. Deixe seu interesse.</small></span>
+              <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+            <button type="button" class="ini-porta" id="irProd">
+              <img src="/nexus/interesse/produtos/mergulho-scooter-360.webp" width="360" height="270" alt="" loading="lazy" decoding="async">
+              <span class="rot">Produtos<small>Kit de mergulho. Peça o preço.</small></span>
+              <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
       <!-- TELA 1: os modelos (múltipla) -->
       <section class="passo" data-tela="modelos" aria-labelledby="t-modelos">
-        <h1 class="tit" id="t-modelos" tabindex="-1">Qual modelo você quer conhecer?</h1>
-        <p class="sub">Toque em um ou mais.</p>
+        <h2 class="tit" id="t-modelos" tabindex="-1">Qual modelo você quer conhecer?</h2>
+        <!-- Aviso de uso (dono, 16/12/2026): antes de a pessoa gastar tempo. Sem prazo, sem motivo técnico. -->
+        <p class="uso" id="avisoUso">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/></svg>
+          <span><b>Sem liberação para rodar na rua.</b> Ele deve ser usado só em local particular, com acesso controlado e autorização do responsável.</span>
+        </p>
+        <p class="sub" id="subMod">Toque em um ou mais.</p>
         <!-- cartões montados pelo script a partir de MODELOS -->
         <fieldset class="modelos" id="modelos" aria-labelledby="t-modelos"></fieldset>
         <!-- O pé vem ANTES de "Ainda não sei": grudado no fundo, só passa por cima dos
@@ -536,8 +681,8 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
           <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
         </button>
         <ul class="fatos" aria-label="Sobre os modelos">
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/></svg><span><b>Até 200 km</b> por carga, segundo o fornecedor</span></li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M21.5 10.5v3"/><path d="M11.8 9.4 9.8 12.2h3l-2 2.8"/></svg><span>Bateria com <b>7 anos de garantia</b></span></li>
+          <li class="fato-km"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/></svg><span><b>Até 200 km</b> por carga, segundo o fornecedor</span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M21.5 10.5v3"/><path d="M11.8 9.4 9.8 12.2h3l-2 2.8"/></svg><span>Bateria com <b>7 anos de garantia</b>, segundo o fornecedor</span></li>
           <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Recarga de <b>4 a 6 horas</b>, conforme o modelo</span></li>
         </ul>
       </section>
@@ -604,7 +749,83 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
         </div>
       </section>
 
-      <!-- TELA 5: dados -->
+      <!-- ÁREA FECHADA, passo 1: para quê -->
+      <section class="passo" data-tela="af_objetivo" aria-labelledby="t-af_objetivo" hidden>
+        <h2 class="tit" id="t-af_objetivo" tabindex="-1">Para quê?</h2>
+        <p class="sub">Ele deve ser usado só em local particular, com acesso controlado e autorização do responsável.</p>
+        <div class="opcoes" role="group" aria-labelledby="t-af_objetivo" data-campo="afObj">
+          <button type="button" class="opcao" data-v="usar">
+            <span class="quadro" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.7-3.4 3.1-5.2 6-5.2s5.3 1.8 6 5.2"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6"/><path d="M18 14.9c1.6.7 2.7 2.4 3 5.1"/></svg></span>
+            <span class="rot">Para usar<small>Eu, minha família ou minha empresa</small></span>
+            <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+          <button type="button" class="opcao" data-v="revender">
+            <span class="quadro" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 12.6V5c0-.8.7-1.5 1.5-1.5h7.6l7.9 7.9c.6.6.6 1.5 0 2.1l-7 7c-.6.6-1.5.6-2.1 0Z"/><circle cx="8" cy="8" r="1.5"/></svg></span>
+            <span class="rot">Para revender<small>Pedido de várias unidades</small></span>
+            <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- ÁREA FECHADA, USAR: quantos -->
+      <section class="passo" data-tela="af_qtd" aria-labelledby="t-af_qtd" hidden>
+        <h2 class="tit" id="t-af_qtd" tabindex="-1">Quantos minicarros?</h2>
+        <p class="sub">Toque em uma opção.</p>
+        <div class="opcoes qtds" role="group" aria-labelledby="t-af_qtd" data-campo="qtdEscolha">
+          <button type="button" class="opcao" data-v="1"><span class="rot num">1</span></button>
+          <button type="button" class="opcao" data-v="2"><span class="rot num">2</span></button>
+          <button type="button" class="opcao" data-v="3mais" aria-controls="w-afQtd"><span class="rot">3 ou mais</span></button>
+        </div>
+        <div class="campo af-qtd" id="w-afQtd" hidden>
+          <label for="afQtd">Quantos minicarros?</label>
+          <input id="afQtd" name="quantidade" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Ex.: 5" maxlength="4" spellcheck="false" aria-describedby="m-afQtd">
+          <p class="msg" id="m-afQtd" role="alert"></p>
+        </div>
+        <div class="pe pe-fluxo" id="peQtd" hidden>
+          <button type="button" class="btn btn-acao vazio" id="seguirQtd" aria-disabled="true"><span id="seguirQtdTxt">Escreva a quantidade</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </div>
+      </section>
+
+      <!-- ÁREA FECHADA, REVENDER: quantas unidades (faixas de FAIXAS_REV) -->
+      <section class="passo" data-tela="af_faixa" aria-labelledby="t-af_faixa" hidden>
+        <h2 class="tit" id="t-af_faixa" tabindex="-1">Quantas unidades você quer pedir?</h2>
+        <p class="sub">Uma ideia já ajuda. Toque em uma faixa.</p>
+        <div class="opcoes faixas" role="group" aria-labelledby="t-af_faixa" data-campo="faixaUnidades" id="faixasRev"></div>
+      </section>
+
+      <!-- TELA 5: onde vai rodar + termo de ciência (dono, 16/12/2026). Todos os perfis.
+           Múltipla escolha; o botão só segue com 1 local marcado, o outro local escrito
+           (se marcou "outro") e a caixa do termo marcada. Slugs fixos: a API valida. -->
+      <section class="passo" data-tela="local" aria-labelledby="t-local" hidden>
+        <div class="escolha" data-escolha></div>
+        <h2 class="tit" id="t-local" tabindex="-1">Onde o minicarro vai rodar?</h2>
+        <p class="sub" id="subLocal">Marque um ou mais locais.</p>
+        <!-- opções montadas pelo script a partir de LOCAIS_USO -->
+        <fieldset class="locais" id="locais" aria-labelledby="t-local" aria-describedby="m-local"></fieldset>
+        <p class="msg" id="m-local" role="alert" style="margin-top:8px"></p>
+        <div class="campo local-outro" id="w-localOutro" hidden>
+          <label for="localOutro">Qual local?</label>
+          <input id="localOutro" name="local_uso_outro" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="Ex.: pousada, haras, galpão" maxlength="80" aria-describedby="m-localOutro">
+          <p class="msg" id="m-localOutro" role="alert"></p>
+        </div>
+
+        <div id="termoLocal">
+        <p class="bloco-tit termo-tit" id="t-termo">Termo de ciência</p>
+        <label class="termo" id="w-termo">
+          <input type="checkbox" id="termo" name="termo_ciencia" aria-describedby="m-termo">
+          <span class="ck" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>
+          <span>Estou ciente de que o minicarro não tem liberação para rodar em ruas, avenidas e estradas. Vou usar só em local particular, com acesso controlado e com autorização do responsável pelo local, como condomínio fechado, hotel, parque, clube, fazenda, indústria ou centro logístico.</span>
+        </label>
+        <p class="msg" id="m-termo" role="alert" style="margin-top:8px"></p>
+        </div>
+
+        <!-- pé no fluxo (sem sticky): nunca tampa o termo -->
+        <div class="pe pe-fluxo">
+          <button type="button" class="btn btn-acao vazio" id="seguirLocal" aria-disabled="true"><span id="seguirLocalTxt">Marque onde vai rodar</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </div>
+      </section>
+
+      <!-- TELA 6: dados -->
       <section class="passo" data-tela="contato" aria-labelledby="t-contato" hidden>
         <h2 class="tit" id="t-contato" tabindex="-1">Seus dados</h2>
         <p class="sub">A equipe NEXUS fala com você pelo WhatsApp.</p>
@@ -676,6 +897,17 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
             <textarea id="nota" name="nota" maxlength="250" rows="3" placeholder="Ex.: uma dúvida sobre o modelo ou a recarga" autocomplete="off" aria-describedby="contaNota"></textarea>
             <span class="conta num" id="contaNota" aria-live="polite">0 de 250</span>
           </div>
+
+          <!-- termo da opção área fechada: obrigatório, antes do Enviar -->
+          <div id="termoAfBox" hidden>
+            <p class="bloco-tit">Termo de ciência</p>
+            <label class="termo" id="w-termoAf">
+              <input type="checkbox" id="termoAf" name="termo_ciencia_af" aria-describedby="m-termoAf">
+              <span class="ck" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>
+              <span>Estou ciente de que o minicarro não tem liberação para rodar em ruas, avenidas e estradas. Vou usar só em local particular, com acesso controlado e com autorização do responsável pelo local, como condomínio fechado, hotel, parque, clube, fazenda, indústria ou centro logístico.</span>
+            </label>
+            <p class="msg" id="m-termoAf" role="alert" style="margin-top:8px"></p>
+          </div>
         </div>
 
         <div class="pe">
@@ -722,7 +954,7 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
       </div>
       <div class="fim-links">
         <button type="button" class="fim-link" id="compartilhar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg><span>Mandar o link para alguém</span></button>
-        <button type="button" class="fim-link" id="mudar">Escolher outros modelos</button>
+        <button type="button" class="fim-link" id="mudar">Ver as outras opções</button>
       </div>
       <p class="copiado" id="copiado" aria-live="polite"></p>
     </section>
@@ -849,7 +1081,7 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
 
   var LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   /* Porta aberta já na chegada (sem piscar os carros): ?p=<produto> ou ?ver=produtos. O segundo script decide o resto. */
-  document.body.setAttribute('data-porta', /[?&](p=[a-z0-9_]|ver=produtos)/.test(location.search) ? 'produtos' : 'carros');
+  document.body.setAttribute('data-porta', /[?&](p=[a-z0-9_]|ver=produtos|op=produtos)/.test(location.search) ? 'produtos' : 'carros');
   function naPortaCarros() { return document.body.getAttribute('data-porta') !== 'produtos'; }
   var SIMULA_SEM_WHATS = LOCAL && /[?&]simular=semwhats\b/.test(location.search);
   var SIMULA_JA_ESTAVA = LOCAL && /[?&]simular=jaestava\b/.test(location.search);
@@ -858,6 +1090,35 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
   var CH_RASCUNHO = 'nexus_interesse_rascunho_v5';
   var CH_FEITO = 'nexus_interesse_feito_v4';
   var CH_UTM = 'nexus_interesse_utm';
+  /* Onde vai rodar (dono, 16/12/2026). LOCAIS_USO: [slug que a API aceita em local_uso,
+     rótulo, exemplos em letra menor]. "outro" abre o campo de texto (até 80). */
+  var LOCAIS_USO = [
+    ['condominio', 'Condomínio ou loteamento fechado', 'Horizontal, vertical de grande porte, vila residencial, náutico, aeronáutico', 'Condomínio'],
+    ['hotelaria', 'Hotel, resort ou pousada', 'Hotel-fazenda, spa, eco-resort, glamping, camping', 'Hotel e pousada'],
+    ['parque', 'Parque ou atração', 'Aquático, temático, ecológico, de diversão, zoológico, jardim botânico, aquário', 'Parque e atração'],
+    ['comercio', 'Shopping ou centro comercial', 'Outlet, galeria, feirão de carros, pátio de leilão', 'Shopping'],
+    ['eventos', 'Eventos, arena ou pista', 'Centro de convenções, estádio, autódromo, kartódromo, pista off-road, espaço de festas, estúdio de cinema e TV', 'Arena e pista'],
+    ['clube', 'Clube, marina ou hípica', 'Clube de campo, iate clube, campo de golfe, haras, jóquei', 'Clube e marina'],
+    ['area_rural', 'Fazenda, sítio ou chácara', 'Estância, viveiro, vinícola, alambique, fazenda de café, turismo rural', 'Fazenda e sítio'],
+    ['industria', 'Indústria, usina ou mineração', 'Fábrica, montadora, usina solar, parque eólico, pedreira, madeireira', 'Indústria e usina'],
+    ['logistica', 'Galpão ou centro logístico', 'Centro de distribuição, armazém, pátio de contêineres, porto seco, entreposto', 'Centro logístico'],
+    ['aeroporto', 'Hangar ou aeródromo privado', 'Pátio aeroportuário privado', 'Hangar e aeródromo'],
+    ['saude', 'Hospital ou residencial sênior', 'Clínica de reabilitação, casa de repouso', 'Hospital e residencial sênior'],
+    ['educacao', 'Campus ou centro de treinamento', 'Universidade, colégio interno, escola de trânsito, centro esportivo', 'Campus e centro de treinamento'],
+    ['religioso', 'Cemitério parque, santuário ou retiro', 'Jardim memorial, mosteiro', 'Cemitério parque e retiro'],
+    ['outro', 'Outro local particular', 'Você escreve qual é', '']
+  ];
+  var LOCAIS = LOCAIS_USO.map(function (l) { return l[0]; });
+  /* Opção "Minicarro sem placa para área fechada" (dono, 16/12/2026). ?op=area-fechada abre direto nela.
+     Usar: quantos -> onde vai rodar (obrigatório) -> modelos (opcional) -> dados + termo.
+     Revender: faixa de unidades -> tipo de lugar (opcional) -> modelos (opcional) -> dados + termo.
+     O corpo vai com modalidade:"area_fechada" e objetivo proprio (usar) ou revenda (revender). */
+  var OP = (new URLSearchParams(location.search).get('op') || '');
+  var OP_AF = OP === 'area-fechada', OP_RUA = OP === 'rua'; // ?op=produtos fica com o segundo script
+  var FAIXAS_REV = [['menos_10', 'Menos de 10'], ['10_19', 'De 10 a 19'], ['20_29', 'De 20 a 29'], ['30_49', 'De 30 a 49'], ['50_99', 'De 50 a 99'], ['100_mais', '100 ou mais']];
+  function rotFaixaRev(v) { for (var i = 0; i < FAIXAS_REV.length; i++) if (FAIXAS_REV[i][0] === v) return FAIXAS_REV[i][1]; return ''; }
+  function qtdOk(n) { return typeof n === 'number' && n % 1 === 0 && n >= 1 && n <= 9999; }
+  var TERMO_VERSAO = '2026-12-16';
   var MOVE = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   /* ================= DADOS QUE O DONO TROCA (uma edição só) =================
@@ -911,9 +1172,10 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
   /* Os passos reais do perfil: sem faixa, a tela de investimento não existe.
      Antes de escolher o perfil, conta com ela (o número só pode diminuir). */
   function seq() {
+    if (estado.modo === 'af') return ['af_objetivo', estado.afObj === 'revender' ? 'af_faixa' : 'af_qtd', 'local', 'modelos', 'contato'];
     var s = ['modelos', 'objetivo'];
     if (!PERFIS[estado.objetivo] || faixasDe(estado.objetivo)) s.push('investimento');
-    s.push('recurso', 'contato');
+    s.push('recurso', 'local', 'contato');
     return s;
   }
 
@@ -971,7 +1233,10 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
 
   /* ---------- estado ---------- */
   function vazio() {
-    return { modelos: [], naoSei: false, nota: '', objetivo: '', investimento: '', recurso: '' };
+    return {
+      modelos: [], naoSei: false, nota: '', objetivo: '', investimento: '', recurso: '', local: [], localOutro: '', termo: false,
+      modo: '', afObj: '', qtdEscolha: '', quantidade: 0, faixaUnidades: '', termoAf: false
+    };
   }
   var estado = vazio();
   var CAMPOS = ['nome', 'tel', 'email', 'cep', 'endereco', 'bairro', 'cidade', 'uf'];
@@ -1010,22 +1275,29 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
   function respondeu(campo) {
     if (campo === 'objetivo') return !!PERFIS[estado.objetivo];
     if (campo === 'investimento') return !!rotFaixa(estado.objetivo, estado.investimento);
+    if (campo === 'local') return !faltaLocal();
+    if (campo === 'modelos') return estado.modo === 'af' || temModelo();
+    if (campo === 'af_objetivo') return estado.afObj === 'usar' || estado.afObj === 'revender';
+    if (campo === 'af_qtd') return qtdOk(estado.quantidade);
+    if (campo === 'af_faixa') return !!rotFaixaRev(estado.faixaUnidades);
     return !!estado[campo];
   }
   function valida(t) {
+    if (t === 'inicio') return 'inicio';
     var S = seq(), i = S.indexOf(t);
-    if (i < 0) i = t === 'investimento' ? S.indexOf('recurso') : 0; // perfil sem faixa
-    if (i <= 0) return 'modelos';
-    if (!temModelo()) return 'modelos';
-    for (var j = 1; j < i; j++) if (!respondeu(S[j])) return S[j];
+    var TROCA = { investimento: 'recurso', af_qtd: 'af_faixa', af_faixa: 'af_qtd' }; // tela que não é deste perfil
+    if (i < 0) i = Math.max(0, S.indexOf(TROCA[t]));
+    for (var j = 0; j < i; j++) if (!respondeu(S[j])) return S[j];
     return S[i];
   }
   function mostrar(t, opts) {
     opts = opts || {};
     t = valida(t);
     tela = t;
+    var af = estado.modo === 'af';
     document.body.setAttribute('data-ctela', t);
-    $('f').hidden = false; $('fim').hidden = true; $('trilho').hidden = false;
+    document.body.setAttribute('data-modo', af ? 'af' : 'classico');
+    $('f').hidden = false; $('fim').hidden = true; $('trilho').hidden = t === 'inicio';
     secoes.forEach(function (s) {
       var eu = s.getAttribute('data-tela') === t;
       s.hidden = !eu;
@@ -1038,19 +1310,26 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
     [].slice.call(barras.children).forEach(function (b, i) { b.classList.toggle('on', i < n); });
     $('passoN').textContent = 'Passo ' + n + ' de ' + S.length;
     if (t === 'investimento') pintaFaixas();
-    $('voltar').hidden = t === 'modelos';
-    $('trilhoRot').hidden = t !== 'modelos';
-    if (t !== 'modelos') pintaEscolha();
+    if (t === 'local') pintaLocal();
+    if (t === 'af_qtd') pintaQtd();
+    if (t === 'modelos') {
+      $('t-modelos').textContent = af ? 'Quais modelos você quer conhecer?' : 'Qual modelo você quer conhecer?';
+      $('subMod').textContent = af ? 'Opcional. Toque em um ou mais, ou em “Ainda não sei”.' : 'Toque em um ou mais.';
+    }
+    if (t === 'contato') { $('termoAfBox').hidden = !af; $('termoAf').checked = estado.termoAf === true; }    $('voltar').hidden = t === 'inicio';
+    $('trilhoRot').hidden = true;
+    if (t !== 'modelos' && t !== 'inicio') pintaEscolha();
     marcar();
     if (!opts.semFoco) {
       var tit = $('t-' + t);
       if (tit) tit.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
-    if (naPortaCarros()) evt('interesse_passo', { passo: n, tela: t, porta: 'mobilidade', caminho: '' });
+    if (naPortaCarros()) evt('interesse_passo', { passo: n, tela: t, porta: 'mobilidade', caminho: af ? 'area_fechada' : '' });
   }
   function ir(t) {
-    try { history.pushState({ tela: t }, '', location.search ? location.pathname + location.search : location.pathname); } catch (e) {}
+    var n = (history.state && history.state.n) || 0;
+    try { history.pushState({ tela: t, modo: estado.modo, n: n + 1 }, '', location.search ? location.pathname + location.search : location.pathname); } catch (e) {}
     mostrar(t);
   }
   function seguir() { var S = seq(); ir(S[S.indexOf(tela) + 1] || 'contato'); }
@@ -1058,10 +1337,39 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
   window.addEventListener('popstate', function (e) {
     if (e.state && e.state.porta === 'produtos') return; // estado da porta Produtos: o segundo script cuida
     if (!$('fim').hidden) return;
-    mostrar(e.state && typeof e.state.tela === 'string' ? e.state.tela : 'modelos');
+    if (e.state && typeof e.state.modo === 'string') estado.modo = e.state.modo;
+    mostrar(e.state && typeof e.state.tela === 'string' ? e.state.tela : 'inicio');
   });
   try { history.replaceState({ tela: 'modelos' }, ''); } catch (e) {}
-  $('voltar').addEventListener('click', function () { if (tela !== 'modelos') history.back(); });
+  /* Voltar: com histórico da página, volta nele; sem (entrou por link direto), vai à tela anterior
+     do fluxo e, da primeira, à tela inicial. */
+  $('voltar').addEventListener('click', function () {
+    var st = history.state;
+    if (st && st.n > 0) { history.back(); return; }
+    var S = seq(), i = S.indexOf(tela), antes = i > 0 ? S[i - 1] : 'inicio';
+    try { history.replaceState({ tela: antes, modo: estado.modo, n: 0 }, ''); } catch (e) {}
+    mostrar(antes);
+  });
+
+  /* ---------- tela inicial ---------- */
+  (function () {
+    var ul = $('chips');
+    LOCAIS_USO.forEach(function (l) { if (!l[3]) return; var li = document.createElement('li'); li.textContent = l[3]; ul.appendChild(li); });
+  })();
+  todos('[data-af]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-af');
+      estado.modo = 'af'; estado.afObj = v; guardar();
+      evt('area_fechada_aberta', { para: v });
+      ir(v === 'revender' ? 'af_faixa' : 'af_qtd');
+    });
+  });
+  $('irRua').addEventListener('click', function () {
+    estado.modo = ''; guardar();
+    evt('rua_aberta', {});
+    ir('modelos');
+  });
+  $('irProd').addEventListener('click', function () { $('abaProd').click(); });
 
   /* marca o que já foi escolhido em cada tela (aria-pressed + .on) */
   function liga(el, on) { el.classList.toggle('on', on); el.setAttribute('aria-pressed', on ? 'true' : 'false'); }
@@ -1116,9 +1424,9 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
       var im = document.createElement('img');
       im.src = base + m.k + '-360.webp';
       im.srcset = base + m.k + '-360.webp 360w, ' + base + m.k + '-640.webp 640w';
-      im.sizes = '(min-width:960px) 200px, calc(50vw - 25px)';
+      im.sizes = '(min-width:960px) 200px, calc(33vw - 18px)';
       im.width = 360; im.height = 270; im.alt = ''; im.decoding = 'async';
-      if (i < 2) im.setAttribute('fetchpriority', 'high');
+      im.loading = 'lazy'; // a grade só aparece dentro dos fluxos
       ft.appendChild(im);
       var pl = document.createElement('span'); pl.className = 'mod-placa';
       var nm = document.createElement('span'); nm.className = 'mod-nome'; nm.setAttribute('translate', 'no'); nm.textContent = m.nome;
@@ -1145,7 +1453,7 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
   $('seguirMod').addEventListener('click', function () {
     lerModelos();
     if (!estado.modelos.length) return;
-    ir('objetivo');
+    seguir();
   });
   /* "Ainda não sei": resposta única, desmarca os modelos e avança no toque */
   $('todos').addEventListener('click', function () {
@@ -1153,12 +1461,19 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
     lerModelos();
     estado.naoSei = true;
     marcar(); guardar();
-    depoisDoToque(function () { ir('objetivo'); });
+    depoisDoToque(seguir);
   });
 
   /* ---------- para quê, quanto, como pagar (um toque avança) ---------- */
   /* Perfil fora de PERFIS não aparece. */
   todos('[data-campo="objetivo"] .opcao').forEach(function (o) { if (!PERFIS[o.getAttribute('data-v')]) o.remove(); });
+  FAIXAS_REV.forEach(function (f) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'opcao'; b.setAttribute('data-v', f[0]); b.setAttribute('aria-pressed', 'false');
+    var r = document.createElement('span'); r.className = 'rot num'; r.textContent = f[1];
+    b.appendChild(r); b.insertAdjacentHTML('beforeend', '<svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>');
+    $('faixasRev').appendChild(b);
+  });
   /* As faixas mudam com o perfil: a tela é montada de PERFIS a cada visita. */
   var SETA = '<svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   function pintaFaixas() {
@@ -1186,10 +1501,123 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
       /* trocou o perfil: a faixa de antes é de outra régua e sai */
       if (campo === 'objetivo' && v !== estado.objetivo) estado.investimento = '';
       estado[campo] = v;
+      if (campo === 'qtdEscolha') {
+        if (v === '3mais') { estado.quantidade = lerQtd(); marcar(); guardar(); pintaQtd(true); return; }
+        estado.quantidade = parseInt(v, 10);
+        pintaQtd();
+      }
       marcar(); guardar();
       depoisDoToque(seguir);
     });
   });
+
+  /* ---------- onde vai rodar + termo de ciência ----------
+     Múltipla escolha. Segue só com 1 local, o "outro" escrito (se marcado) e o termo
+     marcado. Enquanto falta algo, o botão fica neutro e diz o que falta; o toque nele
+     mostra a mensagem no lugar certo. O local NÃO vai para o pixel. */
+  (function () {
+    var fs = $('locais');
+    var CKL = '<span class="ck" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>';
+    LOCAIS_USO.forEach(function (l) {
+      var lb = document.createElement('label'); lb.className = 'local' + (l[0] === 'outro' ? ' local-o' : '');
+      var inp = document.createElement('input'); inp.type = 'checkbox'; inp.name = 'local_uso'; inp.value = l[0];
+      if (l[0] === 'outro') inp.setAttribute('aria-controls', 'w-localOutro');
+      var cx = document.createElement('span'); cx.className = 'local-cx';
+      cx.insertAdjacentHTML('beforeend', CKL);
+      var rot = document.createElement('span'); rot.className = 'rot'; rot.textContent = l[1];
+      var sm = document.createElement('small'); sm.textContent = l[2]; rot.appendChild(sm);
+      cx.appendChild(rot); lb.appendChild(inp); lb.appendChild(cx); fs.appendChild(lb);
+    });
+  })();
+  var caixasLocal = todos('input[name="local_uso"]');
+  function faltaLocal() {
+    var af = estado.modo === 'af', opcional = af && estado.afObj === 'revender';
+    if (!estado.local.length && !opcional) return 'local';
+    if (estado.local.indexOf('outro') >= 0 && String(estado.localOutro || '').trim().length < 2) return 'outro';
+    if (!af && estado.termo !== true) return 'termo'; // na área fechada o termo fica na tela de dados
+    return '';
+  }
+  var FALTA_TXT = { local: 'Marque onde vai rodar', outro: 'Escreva qual é o outro local', termo: 'Marque o termo para seguir' };
+  function botaoLocal() {
+    var f = faltaLocal(), b = $('seguirLocal');
+    b.classList.toggle('vazio', !!f);
+    b.setAttribute('aria-disabled', f ? 'true' : 'false');
+    $('seguirLocalTxt').textContent = f ? FALTA_TXT[f] : 'Continuar';
+  }
+  function limpaLocal() {
+    $('locais').classList.remove('ruim'); $('m-local').textContent = '';
+    $('w-termo').classList.remove('ruim'); $('m-termo').textContent = ''; $('termo').removeAttribute('aria-invalid');
+    limpar('localOutro');
+  }
+  function pintaLocal() {
+    var af = estado.modo === 'af', rev = af && estado.afObj === 'revender';
+    $('t-local').textContent = rev ? 'Para que tipo de lugar você vai revender?' : 'Onde o minicarro vai rodar?';
+    $('subLocal').textContent = rev ? 'Opcional. Marque um ou mais, ou siga sem marcar.' : 'Marque um ou mais locais.';
+    $('termoLocal').hidden = af;
+    caixasLocal.forEach(function (c) { c.checked = estado.local.indexOf(c.value) >= 0; });
+    $('w-localOutro').hidden = estado.local.indexOf('outro') < 0;
+    if ($('localOutro').value !== estado.localOutro) $('localOutro').value = estado.localOutro || '';
+    $('termo').checked = estado.termo === true;
+    botaoLocal();
+  }
+  caixasLocal.forEach(function (c) {
+    c.addEventListener('change', function () {
+      estado.local = LOCAIS.filter(function (v) { return caixasLocal.some(function (x) { return x.value === v && x.checked; }); });
+      $('locais').classList.remove('ruim'); $('m-local').textContent = '';
+      if (estado.local.indexOf('outro') < 0) limpar('localOutro');
+      pintaLocal(); guardar();
+    });
+  });
+  $('localOutro').addEventListener('input', function () {
+    estado.localOutro = this.value.slice(0, 80);
+    limpar('localOutro'); botaoLocal(); guardar();
+  });
+  $('localOutro').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
+  $('termo').addEventListener('change', function () {
+    estado.termo = this.checked;
+    $('w-termo').classList.remove('ruim'); $('m-termo').textContent = ''; this.removeAttribute('aria-invalid');
+    botaoLocal(); guardar();
+  });
+  $('seguirLocal').addEventListener('click', function () {
+    var f = faltaLocal();
+    if (!f) { limpaLocal(); seguir(); return; }
+    if (f === 'local') {
+      $('locais').classList.add('ruim'); $('m-local').textContent = 'Marque pelo menos um local.';
+      caixasLocal[0].focus();
+    } else if (f === 'outro') {
+      ruim('localOutro', 'Escreva qual é o outro local.'); $('localOutro').focus();
+    } else {
+      $('w-termo').classList.add('ruim'); $('termo').setAttribute('aria-invalid', 'true');
+      $('m-termo').textContent = 'Para seguir, marque que está ciente.';
+      $('termo').focus();
+    }
+  });
+
+  /* ---------- área fechada: "3 ou mais" abre o número (inteiro de 1 a 9999) ---------- */
+  function lerQtd() { var d = $('afQtd').value.replace(/\D/g, ''); return d ? parseInt(d, 10) : 0; }
+  function botaoQtd() {
+    var ok = qtdOk(estado.quantidade), b = $('seguirQtd');
+    b.classList.toggle('vazio', !ok); b.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    $('seguirQtdTxt').textContent = ok ? 'Continuar' : 'Escreva a quantidade';
+  }
+  function pintaQtd(foca) {
+    var mais = estado.qtdEscolha === '3mais';
+    $('w-afQtd').hidden = !mais; $('peQtd').hidden = !mais;
+    if (mais && !$('afQtd').value && qtdOk(estado.quantidade)) $('afQtd').value = String(estado.quantidade);
+    botaoQtd();
+    if (mais && foca) $('afQtd').focus();
+  }
+  $('afQtd').addEventListener('input', function () {
+    var d = this.value.replace(/\D/g, '').slice(0, 4);
+    if (this.value !== d) this.value = d;
+    estado.quantidade = lerQtd(); limpar('afQtd'); botaoQtd(); guardar();
+  });
+  $('afQtd').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('seguirQtd').click(); } });
+  $('seguirQtd').addEventListener('click', function () {
+    if (qtdOk(estado.quantidade)) { limpar('afQtd'); seguir(); return; }
+    ruim('afQtd', 'Escreva um número de 1 a 9999.'); $('afQtd').focus();
+  });
+  $('termoAf').addEventListener('change', function () { estado.termoAf = this.checked; limpar('termoAf'); guardar(); });
 
   /* ---------- tela de dados ---------- */
   /* O pé do Enviar é fixo no fundo: campo que recebe foco atrás dele sobe até
@@ -1326,6 +1754,9 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
     if (cep && cep.length !== 8) primeiro = primeiro || ruim('cep', 'O CEP tem 8 dígitos. Ou deixe em branco.');
     if (cidade.length < 2) primeiro = primeiro || ruim('cidade', 'Diga a sua cidade.');
     else if (!uf) primeiro = primeiro || ruim('cidade', 'Escolha o estado.', 'uf');
+    var af = estado.modo === 'af';
+    limpar('termoAf');
+    if (af && estado.termoAf !== true) primeiro = primeiro || ruim('termoAf', 'Para enviar, marque que está ciente.');
     if (primeiro) { $(primeiro).focus(); return; }
 
     estado.nota = $('nota').value;
@@ -1342,13 +1773,26 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
       site: $('site').value
     };
     /* só frota e revenda têm faixa; "Para mim" vai sem o campo */
-    if (rotFaixa(estado.objetivo, estado.investimento)) corpo.investimento = estado.investimento;
+    if (!af && rotFaixa(estado.objetivo, estado.investimento)) corpo.investimento = estado.investimento;
+    if (af) {
+      /* área fechada: objetivo com os slugs do fluxo antigo (proprio / revenda), sem recurso */
+      corpo.modalidade = 'area_fechada';
+      corpo.objetivo = estado.afObj === 'revender' ? 'revenda' : 'proprio';
+      delete corpo.recurso;
+      if (estado.afObj === 'revender') corpo.faixa_unidades = estado.faixaUnidades;
+      else corpo.quantidade = estado.quantidade;
+    }
     if (cep) corpo.cep = cep;
     var end = $('endereco').value.trim().replace(/[\s,]+$/, '');
     if (end) corpo.endereco = end.slice(0, 160);
     var bairro = $('bairro').value.trim();
     if (bairro) corpo.bairro = bairro.slice(0, 80);
     if (/[?&]teste=1\b/.test(location.search)) corpo.teste = true;
+    /* onde vai rodar + termo (a API recusa com 400 sem termo_ciencia:true ou sem local_uso) */
+    corpo.local_uso = estado.local.filter(function (v) { return LOCAIS.indexOf(v) >= 0; });
+    if (corpo.local_uso.indexOf('outro') >= 0) corpo.local_uso_outro = String(estado.localOutro || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    corpo.termo_ciencia = af ? estado.termoAf === true : estado.termo === true;
+    corpo.termo_versao = TERMO_VERSAO;
 
     carregando(true);
     enviar(corpo).then(function (j) {
@@ -1357,7 +1801,8 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
       var feito = {
         ok: true, novo: j.novo !== false,
         modelos: estado.naoSei ? [] : estado.modelos.slice(), naoSei: !!estado.naoSei,
-        objetivo: corpo.objetivo, investimento: corpo.investimento || '', recurso: corpo.recurso
+        objetivo: corpo.objetivo, investimento: corpo.investimento || '', recurso: corpo.recurso || '',
+        modo: af ? 'af' : '', afObj: af ? estado.afObj : '', quantidade: corpo.quantidade || 0, faixaUnidades: corpo.faixa_unidades || ''
       };
       try { localStorage.setItem(CH_FEITO, JSON.stringify(feito)); sessionStorage.removeItem(CH_RASCUNHO); } catch (e) {}
       var px = {
@@ -1366,6 +1811,7 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
         objetivo: corpo.objetivo, recurso: corpo.recurso
       };
       if (corpo.investimento) px.investimento = corpo.investimento;
+      if (af) { px.modalidade = 'area_fechada'; px.caminho = 'area_fechada'; delete px.recurso; } // quantidade e local não vão para o pixel
       if (window.fbq) window.fbq('trackCustom', 'NexusInteresse', px);
       px.novo = feito.novo; px.sem_whatsapp = j.aviso === 'sem_whatsapp';
       evt('interesse_concluido', px);
@@ -1459,16 +1905,29 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
     $('tFim').textContent = 'Recebemos.';
     var txt = $('fimTxt'); txt.textContent = '';
     if (agora && !feito.novo) txt.appendChild(document.createTextNode('Somamos o que você respondeu agora ao que já estava lá. '));
-    txt.appendChild(document.createTextNode('A equipe NEXUS fala com você '));
-    var b = document.createElement('b'); b.textContent = 'pelo WhatsApp'; txt.appendChild(b);
-    txt.appendChild(document.createTextNode(' sobre o que você respondeu.'));
+    var afF = feito.modo === 'af', revF = afF && feito.afObj === 'revender';
+    var b = document.createElement('b'); b.textContent = 'pelo WhatsApp';
+    if (revF) {
+      txt.appendChild(document.createTextNode('Pedido de revenda tem prioridade: a equipe da NEXUS fala com você '));
+      txt.appendChild(b); txt.appendChild(document.createTextNode('.'));
+    } else {
+      txt.appendChild(document.createTextNode('A equipe NEXUS fala com você '));
+      txt.appendChild(b);
+      txt.appendChild(document.createTextNode(' sobre o que você respondeu.'));
+    }
 
     var ks = feito.naoSei ? [] : (feito.modelos || []).filter(function (k) { return NOME[k]; });
     var box = $('fimEscolha'); box.textContent = '';
     var e = escolhaHTML({ modelos: ks, naoSei: !ks.length });
     while (e.firstChild) box.appendChild(e.firstChild);
     var dl = $('resp'); dl.textContent = '';
-    var perfil = PERFIS[feito.objetivo];
+    var perfil = afF ? null : PERFIS[feito.objetivo];
+    if (afF) {
+      linhaResp(dl, 'Opção', 'Sem placa, para lugares reservados');
+      linhaResp(dl, 'Para quê', revF ? 'Para revender' : 'Para usar');
+      if (revF && rotFaixaRev(feito.faixaUnidades)) linhaResp(dl, 'Unidades', rotFaixaRev(feito.faixaUnidades));
+      if (!revF && qtdOk(feito.quantidade)) linhaResp(dl, 'Quantos', String(feito.quantidade));
+    }
     if (perfil) linhaResp(dl, 'Para quê', perfil.nome);
     var fx = rotFaixa(feito.objetivo, feito.investimento);
     if (fx) linhaResp(dl, 'Quanto investir', fx);
@@ -1482,9 +1941,7 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
   $('seguir').addEventListener('click', function () { evt('interesse_seguir', {}); });
   $('compartilhar').addEventListener('click', function () {
     var url = LINK + '?utm_source=compartilhamento';
-    var nomes = MODELOS.map(function (m) { return m.tipo ? 'o ' + m.tipo.toLowerCase() + ' ' + m.nome : m.nome; });
-    var lista = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes.join('');
-    var dados = { title: 'Minicarros elétricos NEXUS', text: 'Minicarros elétricos NEXUS: ' + lista + '. Escolha o seu.', url: url };
+    var dados = { title: 'Minicarros para lugares reservados | NEXUS', text: 'Minicarros elétricos NEXUS sem placa, para uso em local particular, com acesso controlado: condomínio, hotel, fazenda, indústria e outros.', url: url };
     evt('interesse_compartilhar', {});
     if (navigator.share) { navigator.share(dados).catch(function () {}); return; }
     copiar(url);
@@ -1510,6 +1967,13 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
     Object.keys(estado).forEach(function (k) { if (e && e[k] != null) estado[k] = e[k]; });
     if (!Array.isArray(estado.modelos)) estado.modelos = [];
     estado.modelos = estado.modelos.filter(function (k) { return NOME[k]; });
+    if (!Array.isArray(estado.local)) estado.local = [];
+    estado.local = LOCAIS.filter(function (v) { return estado.local.indexOf(v) >= 0; });
+    estado.localOutro = String(estado.localOutro || '').slice(0, 80);
+    estado.termo = estado.termo === true;
+    estado.termoAf = estado.termoAf === true;
+    estado.modo = estado.modo === 'af' ? 'af' : '';
+    estado.quantidade = typeof estado.quantidade === 'number' ? estado.quantidade : 0;
     caixasMod.forEach(function (c) { c.checked = estado.modelos.indexOf(c.value) >= 0; });
     $('nota').value = estado.nota || ''; $('contaNota').textContent = ($('nota').value.length) + ' de 250';
   }
@@ -1518,14 +1982,14 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
     aplicar(null);
     ultimoCorpo = null;
     lerModelos();
-    try { history.replaceState({ tela: 'modelos' }, ''); } catch (e) {}
-    mostrar('modelos');
+    try { history.replaceState({ tela: 'inicio', modo: '', n: 0 }, ''); } catch (e) {}
+    mostrar('inicio');
   });
 
   /* ---------- volta de onde parou ---------- */
   var feito = null;
   try { feito = JSON.parse(localStorage.getItem(CH_FEITO) || 'null'); } catch (e) {}
-  if (feito && feito.ok) {
+  if (feito && feito.ok && !((OP_AF && feito.modo !== 'af') || (OP_RUA && feito.modo === 'af'))) {
     feito.novo = false;
     final(feito, false);
   } else {
@@ -1538,7 +2002,13 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
     }
     lerModelos();
     if (naoSei && !estado.modelos.length) { estado.naoSei = true; marcar(); }
-    mostrar('modelos', { semAnim: true, semFoco: true });
+    if (OP_AF) estado.modo = 'af';
+    if (OP_RUA) estado.modo = '';
+    $('afQtd').value = estado.qtdEscolha === '3mais' && qtdOk(estado.quantidade) ? String(estado.quantidade) : '';
+    /* sem ?op= a pessoa cai na tela inicial; ?op=area-fechada e ?op=rua abrem o fluxo */
+    var inicio = OP_AF || OP_RUA ? seq()[0] : 'inicio';
+    try { history.replaceState({ tela: inicio, modo: estado.modo, n: 0 }, ''); } catch (e) {}
+    mostrar(inicio, { semAnim: true, semFoco: true });
   }
 
   /* o que a porta Produtos (segundo script) usa daqui */
@@ -1637,7 +2107,7 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
   }
   function busca(ajuste) {
     var q = new URLSearchParams(location.search);
-    q.delete('p'); q.delete('ver');
+    q.delete('p'); q.delete('ver'); q.delete('op');
     if (ajuste) ajuste(q);
     var s = q.toString();
     return location.pathname + (s ? '?' + s : '');
@@ -2077,7 +2547,7 @@ body[data-porta=produtos][data-ptela=dados] .portas{display:none}
     }
   } catch (e) {}
   var q = new URLSearchParams(location.search), pk = q.get('p'), ver = q.get('ver');
-  if (pk || ver === 'produtos') {
+  if (pk || ver === 'produtos' || q.get('op') === 'produtos') {
     setPorta('produtos');
     if (pk && POR[pk] && est.produto !== pk) { est.produto = pk; est.itens = {}; }
     var t0 = pk && POR[pk] ? (feitos[pk] ? 'fim' : 'produto') : 'catalogo';
