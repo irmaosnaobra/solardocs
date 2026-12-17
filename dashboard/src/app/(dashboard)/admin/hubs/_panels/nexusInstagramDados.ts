@@ -1,7 +1,7 @@
 // NEXUS INSTAGRAM (19/11/2026): tipos e funções puras do painel.
 // Os rótulos ficam em nexusInstagramRotulos.ts (os mesmos da página solardoc.app/nexus/interesse).
 import {
-  CAMINHO, MOB, OBJ, REC, WHATS, acima100, invDe, respostasDe, textoRespostas, whatsDe,
+  CAMINHO, MOB, OBJ, REC, WHATS, acima100, ehAreaFechada, invDe, localUsoTexto, respostasDe, textoRespostas, unidadesTexto, whatsDe,
 } from './nexusInstagramRotulos';
 
 export interface Row {
@@ -79,16 +79,19 @@ function celula(v: unknown): string {
 export function baixarCsv(rows: Row[]) {
   const cab = ['Data', 'Nome', 'WhatsApp', 'Situação do WhatsApp', 'E-mail', 'CEP', 'Endereço', 'Bairro', 'Cidade', 'UF',
     'Eletroposto', 'Caminho', 'Respostas do eletroposto', 'Mobilidade', 'Outro', 'Objetivo', 'Faixa', 'Recurso', 'Origem',
-    'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'Atualizado em', 'Teste'];
+    'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'Atualizado em', 'Teste',
+    'Modalidade', 'Unidades', 'Local de uso', 'Termo aceito em', 'Versão do termo'];
   const linhas = rows.map((r) => [
     fmtData(r.criado_em), r.nome, r.telefone, WHATS[whatsDe(r)], r.email, fmtCep(r.cep), r.endereco, r.bairro, r.cidade, r.uf,
     lista(r.eletroposto).map((k) => rot(CAMINHO, k)).join(', '),
     respostasDe(r).map((x) => rot(CAMINHO, x.caminho)).join(', '),
     textoRespostas(r),
     lista(r.mobilidade).map((k) => rot(MOB, k)).join(', '),
-    r.outro, rot(OBJ, r.objetivo), invDe(r), rot(REC, r.recurso), r.origem,
+    // Área fechada não tem faixa de investimento: vazio, e não o "Sem faixa (uso próprio)" que enganaria.
+    r.outro, rot(OBJ, r.objetivo), ehAreaFechada(r) ? '' : invDe(r), rot(REC, r.recurso), r.origem,
     ...UTM_CHAVES.map((k) => r.utm?.[k] ?? ''),
     fmtData(r.atualizado_em), r.teste ? 'sim' : '',
+    ehAreaFechada(r) ? 'Área fechada' : '', unidadesTexto(r), localUsoTexto(r), fmtData(r.termo_ciencia_em ?? null), r.termo_versao ?? '',
   ].map(celula).join(';'));
   const csv = '\uFEFF' + [cab.join(';'), ...linhas].join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));

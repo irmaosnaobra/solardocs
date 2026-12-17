@@ -27,15 +27,24 @@ export interface Termo {
   localUso: string[] | null;
   localUsoOutro: string | null;
   versao: string;
+  /** Página antiga em cache (sem `modalidade` nem `termo_versao`) dentro do prazo: sem termo e sem local; o UPDATE não escreve esses campos. */
+  semTermo?: boolean;
 }
 
+/** Fim de 19/12/2026 em Brasília: até aqui a página antiga em cache (sem caixa do termo) ainda cadastra, como o legado v1 de `lerPortaV1`. */
+export const FIM_PAGINA_EM_CACHE_MS = Date.parse('2026-12-20T03:00:00Z');
 const FRASE_LOCAL = 'Escolha onde pretende usar o minicarro.';
 
 // Termo de ciência: `termo_ciencia` tem de ser exatamente true; `local_uso` é array com ao menos 1 slug,
 // todos válidos (slug fora da lista é 400; repetido vira um só); `local_uso_outro` (1 a 80 letras) é obrigatório
 // com `outro` e ignorado sem ele; `termo_versao` vazia vira a versão padrão.
 // `localObrigatorio` falso (área fechada, revenda): local_uso ausente ou [] vira null, mas se vier é validado.
-export function lerTermo(b: Record<string, unknown>, localObrigatorio = true): Termo | { frase: string } {
+// PÁGINA ANTIGA EM CACHE (sem `modalidade` nem `termo_versao`, `termo_ciencia` diferente de true): até FIM_PAGINA_EM_CACHE_MS
+// aceita sem termo e sem local (`semTermo`), para o lead não se perder; depois disso, 400 como sempre. Com `termo_versao`
+// presente, termo diferente de true segue 400. `agora` existe para o teste não depender do relógio real.
+export function lerTermo(b: Record<string, unknown>, localObrigatorio = true, agora: number = Date.now()): Termo | { frase: string } {
+  const paginaAntiga = b.termo_ciencia !== true && str(b.modalidade).trim() === '' && str(b.termo_versao).trim() === '';
+  if (paginaAntiga && agora < FIM_PAGINA_EM_CACHE_MS) return { localUso: null, localUsoOutro: null, versao: '', semTermo: true };
   if (b.termo_ciencia !== true) return { frase: 'Confirme que você leu e está ciente do termo.' };
   const ausente = b.local_uso === undefined || b.local_uso === null || (Array.isArray(b.local_uso) && b.local_uso.length === 0);
   let localUso: string[] | null = null;
@@ -78,19 +87,29 @@ export function lerAreaFechada(b: Record<string, unknown>): AreaFechada | { fras
 }
 
 
-/** UPDATE pós-gravação na mesma linha (telefone já normalizado): hora do servidor, sempre sobrescreve. Falhou? Só registra (sem telefone). */
+/**
+ * UPDATE pós-gravação na mesma linha (telefone já normalizado). Falhou? Só registra (sem telefone).
+ * Termo e local de uso: hora do servidor, sempre sobrescreve (recadastro aceita de novo); página antiga sem termo não escreve esses campos.
+ * Área fechada: grava também `objetivo` (a função faz coalesce e o antigo ficaria num recadastro), modalidade e unidades.
+ * Fluxo antigo: NÃO leva modalidade, quantidade nem faixa_unidades (não apaga o dado de um cadastro anterior de área fechada).
+ */
 export async function gravarTermo(tabela: string, telefone: string, termo: Termo, area: AreaFechada | null): Promise<void> {
+  const campos: Record<string, unknown> = {};
+  if (!termo.semTermo) {
+    campos.local_uso = termo.localUso;
+    campos.local_uso_outro = termo.localUsoOutro;
+    campos.termo_versao = termo.versao;
+    campos.termo_ciencia_em = new Date().toISOString();
+  }
+  if (area) {
+    campos.objetivo = area.objetivo;
+    campos.modalidade = 'area_fechada';
+    campos.quantidade = area.quantidade;
+    campos.faixa_unidades = area.faixa;
+  }
+  if (Object.keys(campos).length === 0) return;
   try {
-    const { error } = await supabase.from(tabela).update({
-      local_uso: termo.localUso,
-      local_uso_outro: termo.localUsoOutro,
-      termo_versao: termo.versao,
-      termo_ciencia_em: new Date().toISOString(),
-      // Sem `modalidade` (fluxo antigo) grava null: quem se cadastra de novo pelo fluxo antigo limpa a modalidade antiga.
-      modalidade: area ? 'area_fechada' : null,
-      quantidade: area?.quantidade ?? null,
-      faixa_unidades: area?.faixa ?? null,
-    }).eq('telefone', telefone);
+    const { error } = await supabase.from(tabela).update(campos).eq('telefone', telefone);
     if (error) throw error;
   } catch (e: any) {
     console.error('[nexus-interesse] termo', e?.code, e?.message);

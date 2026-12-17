@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 
@@ -97,6 +97,7 @@ const base = {
   uf: 'mg',
   local_uso: ['area_rural'],
   termo_ciencia: true,
+  termo_versao: '2026-12-16', // a página nova sempre manda; sem ela o corpo seria o de uma página antiga em cache
 };
 const post = (b: object) => request(app).post('/nexus-interesse').send(b);
 const { investimento: _i, objetivo: _o, recurso: _r, mobilidade: _m, porta: _p, ...contato } = base;
@@ -441,14 +442,60 @@ describe('POST /nexus-interesse: opção área fechada (modalidade)', () => {
   it('modalidade desconhecida é 400 e o cadastro sem modalidade segue o fluxo antigo', async () => {
     await recusa({ ...base, modalidade: 'rua' });
     expect((await post(base)).status).toBe(200);
-    expect(h.updates[0].valores).toMatchObject({ modalidade: null, quantidade: null, faixa_unidades: null });
+    // Fluxo antigo: o UPDATE leva só termo e local; não apaga modalidade, quantidade, faixa_unidades nem objetivo de antes.
+    const v = h.updates[0].valores;
+    expect(v).toMatchObject({ local_uso: ['area_rural'], termo_versao: '2026-12-16' });
+    for (const k of ['modalidade', 'quantidade', 'faixa_unidades', 'objetivo']) expect(v).not.toHaveProperty(k);
     expect(al.chamadas).toHaveLength(0);
+  });
+
+  it('recadastro como área fechada revenda: o UPDATE leva objetivo revenda (a função mantém o antigo)', async () => {
+    // A linha já existia com objetivo 'proprio'; a função faz coalesce(t.objetivo, excluded.objetivo) e o deixa como está.
+    const r = await post({ ...REVENDER, objetivo: 'revenda' });
+    expect(r.status).toBe(200);
+    expect(h.updates[0].valores).toMatchObject({ objetivo: 'revenda', modalidade: 'area_fechada', quantidade: null, faixa_unidades: '20_29' });
+    h.updates.length = 0;
+    await post(USAR);
+    expect(h.updates[0].valores).toMatchObject({ objetivo: 'proprio', modalidade: 'area_fechada', quantidade: 3, faixa_unidades: null });
   });
 
   it('rpc falhou: não alerta', async () => {
     h.rpcResposta = { data: null, error: { code: 'XX001', message: 'boom' } };
     expect((await post(REVENDER)).status).toBe(500);
     expect(al.chamadas).toHaveLength(0);
+  });
+});
+
+describe('POST /nexus-interesse: página antiga em cache (sem termo) até 19/12/2026', () => {
+  const { termo_ciencia: _tc, termo_versao: _tv, local_uso: _lu, ...antigo } = base;
+  const antes = Date.parse('2026-12-20T02:59:59Z'); // 23:59:59 de 19/12 em Brasília
+  const depois = Date.parse('2026-12-20T03:00:00Z');
+  afterEach(() => { vi.useRealTimers(); });
+  const relogio = (ms: number) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(ms); };
+
+  it('antes do prazo: aceita sem termo e sem local, e o UPDATE não escreve termo nem local', async () => {
+    relogio(antes);
+    const r = await post(antigo);
+    expect(r.status).toBe(200);
+    expect(h.rpcChamadas).toHaveLength(1);
+    expect(h.updates).toHaveLength(0); // nada a escrever: não apaga um aceite anterior
+  });
+
+  it('depois do prazo: 400 como sempre', async () => {
+    relogio(depois);
+    const r = await recusa(antigo);
+    expect(r.body.erro).toBe('Confirme que você leu e está ciente do termo.');
+  });
+
+  it('com termo_versao presente, termo diferente de true segue 400 mesmo antes do prazo', async () => {
+    relogio(antes);
+    await recusa({ ...antigo, termo_versao: '2026-12-16' });
+    await recusa({ ...antigo, termo_versao: '2026-12-16', termo_ciencia: false, local_uso: ['clube'] });
+  });
+
+  it('com modalidade presente (página nova) o termo é exigido mesmo antes do prazo', async () => {
+    relogio(antes);
+    await recusa({ ...antigo, modalidade: 'area_fechada', objetivo: 'proprio', quantidade: 3, local_uso: ['clube'] });
   });
 });
 

@@ -1589,7 +1589,9 @@ body[data-modo=af]:not([data-ctela=fim]) .portas,body[data-modo=af] #avisoUso,bo
     } else {
       $('w-termo').classList.add('ruim'); $('termo').setAttribute('aria-invalid', 'true');
       $('m-termo').textContent = 'Para seguir, marque que está ciente.';
-      $('termo').focus();
+      /* a caixa inteira (texto, caixinha e mensagem) vai para o meio da tela: a mensagem não fica atrás do botão fixo do pé */
+      $('termoLocal').scrollIntoView({ block: 'center' });
+      $('termo').focus({ preventScroll: true });
     }
   });
 
@@ -1757,7 +1759,12 @@ body[data-modo=af]:not([data-ctela=fim]) .portas,body[data-modo=af] #avisoUso,bo
     var af = estado.modo === 'af';
     limpar('termoAf');
     if (af && estado.termoAf !== true) primeiro = primeiro || ruim('termoAf', 'Para enviar, marque que está ciente.');
-    if (primeiro) { $(primeiro).focus(); return; }
+    if (primeiro) {
+      /* termo: a caixa inteira vai para o meio da tela, para a mensagem de erro não ficar atrás do botão fixo do pé */
+      if (primeiro === 'termoAf') { $('termoAfBox').scrollIntoView({ block: 'center' }); $(primeiro).focus({ preventScroll: true }); }
+      else $(primeiro).focus();
+      return;
+    }
 
     estado.nota = $('nota').value;
     var u = utm();

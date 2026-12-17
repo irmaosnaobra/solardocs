@@ -57,7 +57,8 @@ export const FAIXA_UNIDADES: Record<string, string> = {
 };
 /** Opção "Minicarro sem placa para área fechada": revenda = faixa de unidades; uso = quantidade. */
 export const ehAreaFechada = (r: Pick<Row, 'modalidade'>) => r.modalidade === 'area_fechada';
-export const ehRevenda = (r: Pick<Row, 'modalidade' | 'objetivo'>) => ehAreaFechada(r) && r.objetivo === 'revenda';
+export const ehRevenda = (r: Pick<Row, 'modalidade' | 'objetivo' | 'faixa_unidades'>) =>
+  ehAreaFechada(r) && (r.objetivo === 'revenda' || r.faixa_unidades != null);
 export function unidadesTexto(r: Pick<Row, 'quantidade' | 'faixa_unidades'>): string {
   if (r.faixa_unidades) return `${FAIXA_UNIDADES[r.faixa_unidades] ?? r.faixa_unidades} unidades`;
   if (r.quantidade) return `${r.quantidade.toLocaleString('pt-BR')} ${r.quantidade === 1 ? 'unidade' : 'unidades'}`;
