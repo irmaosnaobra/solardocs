@@ -57,10 +57,10 @@ describe('os grupos pela conta em reais', () => {
   it('a tabela: uma pessoa por faixa, o Diego fora de todos os grupos, reserva por pessoa', () => {
     expect(GRUPOS_SOLAR.ate400).toEqual({ Giovanna: 100 });
     expect(GRUPOS_SOLAR['400_800']).toEqual({ Nilce: 100 });
-    expect(GRUPOS_SOLAR.meio).toEqual({ Thiago: 100 });
-    expect(GRUPOS_SOLAR.alto).toEqual({ Thiago: 100 });
+    expect(GRUPOS_SOLAR.meio).toEqual({ Nilce: 100 });
+    expect(GRUPOS_SOLAR.alto).toEqual({ Nilce: 100 });
     expect(Object.keys(GRUPOS_SOLAR)).toEqual(['ate400', '400_800', 'meio', 'alto']);
-    expect(RESERVA_DO_GRUPO).toEqual({ ate400: 'Nilce', '400_800': 'Giovanna', meio: 'Nilce', alto: 'Nilce' });
+    expect(RESERVA_DO_GRUPO).toEqual({ ate400: 'Nilce', '400_800': 'Giovanna', meio: 'Giovanna', alto: 'Giovanna' });
     expect([...DONOS_DE_SOLAR].sort()).toEqual(['Diego', 'Giovanna', 'Nilce', 'Thiago']);   // Diego segue dono válido de card antigo
     for (const g of Object.keys(GRUPOS_SOLAR) as Array<keyof typeof GRUPOS_SOLAR>) expect(Object.keys(GRUPOS_SOLAR[g]), g).not.toContain('Diego');
     expect(candidatosPadrao('alto')).not.toContain('Diego');
@@ -149,15 +149,15 @@ describe('a escolha por déficit', () => {
   it('sem nenhum card, vale a ordem da tabela; um nome só por grupo', () => {
     expect(ordenarPorDeficit('ate400', {})).toEqual(['Giovanna']);
     expect(ordenarPorDeficit('400_800', {})).toEqual(['Nilce']);
-    expect(ordenarPorDeficit('meio', {})).toEqual(['Thiago']);
-    expect(ordenarPorDeficit('alto', {})).toEqual(['Thiago']);
+    expect(ordenarPorDeficit('meio', {})).toEqual(['Nilce']);
+    expect(ordenarPorDeficit('alto', {})).toEqual(['Nilce']);
   });
 
   it('sem rodízio: nenhuma contagem tira o dono da faixa da frente, e a reserva nunca entra no déficit', () => {
     expect(ordenarPorDeficit('ate400', { Giovanna: 9, Nilce: 0 })).toEqual(['Giovanna']);
     expect(ordenarPorDeficit('400_800', { Nilce: 9, Giovanna: 0 })).toEqual(['Nilce']);
-    expect(ordenarPorDeficit('meio', { Thiago: 9, Nilce: 0, Diego: 0 })).toEqual(['Thiago']);
-    expect(ordenarPorDeficit('alto', { Thiago: 9, Diego: 5 })).toEqual(['Thiago']);
+    expect(ordenarPorDeficit('meio', { Thiago: 9, Nilce: 0, Diego: 0 })).toEqual(['Nilce']);
+    expect(ordenarPorDeficit('alto', { Thiago: 9, Diego: 5 })).toEqual(['Nilce']);
   });
 
   it('girando um a um, o dono da faixa recebe 100%', () => {
@@ -173,24 +173,24 @@ describe('a escolha por déficit', () => {
     const c = contarCards([
       card('Giovanna', 'Menos de R$ 400'), card('Nilce', 'Menos de R$ 400'),      // a Nilce não está na tabela do ate400
       card('Nilce', 'R$ 400 a R$ 800'), card('Giovanna', 'R$ 400 a R$ 800'),    // a Giovanna não está na tabela do 400_800
-      card('Thiago', 'R$ 800 a R$ 1.200'), card('Nilce', 'R$ 800 a R$ 1.200'),  // a Nilce é só reserva no meio
-      card('Thiago', 'R$ 2.000 a R$ 5.000'), card('Diego', 'R$ 2.000 a R$ 5.000'),   // o Diego saiu
-      card('Thiago', 'R$ 800 a R$ 1.200', { status: 'cancelado' }),
-      { vendedor_nome: 'Thiago', observacao: 'LP SOLAR QUIZ · SAIU SEM MARCAR · Casa · LIGAÇÃO\nConta de luz: R$ 800 a R$ 1.200', status: 'agendado' },
+      card('Thiago', 'R$ 800 a R$ 1.200'), card('Nilce', 'R$ 800 a R$ 1.200'),  // o Thiago saiu da tabela do meio (temporário 17/12/2026); a Nilce conta
+      card('Nilce', 'R$ 2.000 a R$ 5.000'), card('Diego', 'R$ 2.000 a R$ 5.000'),   // o Diego saiu
+      card('Nilce', 'R$ 800 a R$ 1.200', { status: 'cancelado' }),
+      { vendedor_nome: 'Nilce', observacao: 'LP SOLAR QUIZ · SAIU SEM MARCAR · Casa · LIGAÇÃO\nConta de luz: R$ 800 a R$ 1.200', status: 'agendado' },
       card('Luma', 'R$ 400 a R$ 800'),
     ]);
     expect(c.ate400).toEqual({ Giovanna: 1 });
     expect(c['400_800']).toEqual({ Nilce: 1 });
-    expect(c.meio).toEqual({ Thiago: 1 });
-    expect(c.alto).toEqual({ Thiago: 1 });
+    expect(c.meio).toEqual({ Nilce: 1 });
+    expect(c.alto).toEqual({ Nilce: 1 });
   });
 
   it('o alto só conta card criado depois do seu início; card sem data conta; os outros grupos não têm esse início', () => {
     const ini = Date.parse(SOLAR_DIVISAO_INICIO_ALTO);
     const antes = new Date(ini - 60_000).toISOString();
-    expect(contarCards([card('Thiago', ALTO_TXT, { created_at: antes })]).alto).toEqual({});
-    expect(contarCards([card('Thiago', ALTO_TXT, { created_at: DEPOIS_DO_ALTO })]).alto).toEqual({ Thiago: 1 });
-    expect(contarCards([card('Thiago', ALTO_TXT)]).alto).toEqual({ Thiago: 1 });
+    expect(contarCards([card('Nilce', ALTO_TXT, { created_at: antes })]).alto).toEqual({});
+    expect(contarCards([card('Nilce', ALTO_TXT, { created_at: DEPOIS_DO_ALTO })]).alto).toEqual({ Nilce: 1 });
+    expect(contarCards([card('Nilce', ALTO_TXT)]).alto).toEqual({ Nilce: 1 });
     expect(contarCards([card('Nilce', 'R$ 400 a R$ 800', { created_at: new Date(ini - 86_400_000).toISOString() })])['400_800']).toEqual({ Nilce: 1 });
   });
 
@@ -200,26 +200,26 @@ describe('a escolha por déficit', () => {
 });
 
 describe('a escolha no banco (cache, reserva, freio)', () => {
-  it('uma pessoa por faixa, com a reserva no fim: Giovanna/Nilce, Nilce/Giovanna, Thiago/Nilce', async () => {
+  it('uma pessoa por faixa, com a reserva no fim: Giovanna/Nilce, Nilce/Giovanna, Nilce/Giovanna (temporário 17/12/2026)', async () => {
     expect(await candidatosPorFaixa('ate400')).toEqual(['Giovanna', 'Nilce']);
     expect(await candidatosPorFaixa('400_800')).toEqual(['Nilce', 'Giovanna']);
-    for (const f of ['800_1200', '1200_2000', '2000_mais', '1200_mais', '2000_5000']) expect(await candidatosPorFaixa(f), f).toEqual(['Thiago', 'Nilce']);
+    for (const f of ['800_1200', '1200_2000', '2000_mais', '1200_mais', '2000_5000']) expect(await candidatosPorFaixa(f), f).toEqual(['Nilce', 'Giovanna']);
   });
 
   it('a contagem não muda a ordem (sem rodízio), e o Diego nunca aparece, mesmo com cards antigos dele', async () => {
     linhasDoBanco = [...muitosAlto('Diego', 3), ...muitosAlto('Thiago', 9), ...muitos('Nilce', 'R$ 400 a R$ 800', 9), ...muitos('Giovanna', 'Menos de R$ 400', 9)];
     for (const f of ['ate400', '400_800', '800_1200', '2000_mais']) expect(await candidatosPorFaixa(f), f).not.toContain('Diego');
-    expect((await candidatosPorFaixa('800_1200'))[0]).toBe('Thiago');
-    expect((await candidatosPorFaixa('2000_mais'))[0]).toBe('Thiago');
+    expect((await candidatosPorFaixa('800_1200'))[0]).toBe('Nilce');
+    expect((await candidatosPorFaixa('2000_mais'))[0]).toBe('Nilce');
     expect((await candidatosPorFaixa('400_800'))[0]).toBe('Nilce');
     expect((await candidatosPorFaixa('ate400'))[0]).toBe('Giovanna');
   });
 
   it('Meta (kWh) e ManyChat (reais) usam a mesma tabela, pelo grupo da conta', async () => {
-    expect(await candidatosPorKwh('2.000 a 2.400')).toEqual(['Thiago', 'Nilce']);
-    expect(await candidatosPorReais('R$ 3.000')).toEqual(['Thiago', 'Nilce']);
-    expect(await candidatosPorKwh('1.000 a 1.400')).toEqual(['Thiago', 'Nilce']);
-    expect(await candidatosPorKwh('700 a 900')).toEqual(['Thiago', 'Nilce']);          // R$ 840
+    expect(await candidatosPorKwh('2.000 a 2.400')).toEqual(['Nilce', 'Giovanna']);
+    expect(await candidatosPorReais('R$ 3.000')).toEqual(['Nilce', 'Giovanna']);
+    expect(await candidatosPorKwh('1.000 a 1.400')).toEqual(['Nilce', 'Giovanna']);
+    expect(await candidatosPorKwh('700 a 900')).toEqual(['Nilce', 'Giovanna']);          // R$ 840
     expect(await candidatosPorKwh('500 a 700')).toEqual(['Nilce', 'Giovanna']);        // R$ 630
     expect(await candidatosPorKwh('200 a 300')).toEqual(['Giovanna', 'Nilce']);        // R$ 262
     expect(await candidatosPorKwh('')).toEqual(['Nilce', 'Giovanna']);                 // sem valor: o grupo da Nilce
@@ -238,7 +238,7 @@ describe('a escolha no banco (cache, reserva, freio)', () => {
   });
 
   it('com `reservar`, o dono da faixa continua na frente e a reserva fica sempre no fim', async () => {
-    const esperado = { ate400: ['Giovanna', 'Nilce'], '400_800': ['Nilce', 'Giovanna'], meio: ['Thiago', 'Nilce'], alto: ['Thiago', 'Nilce'] } as const;
+    const esperado = { ate400: ['Giovanna', 'Nilce'], '400_800': ['Nilce', 'Giovanna'], meio: ['Nilce', 'Giovanna'], alto: ['Nilce', 'Giovanna'] } as const;
     for (const g of ['ate400', '400_800', 'meio', 'alto'] as const) {
       for (let i = 0; i < 4; i++) expect(await candidatosDoGrupo(g, { reservar: true }), g).toEqual(esperado[g]);
     }
@@ -249,8 +249,8 @@ describe('a escolha no banco (cache, reserva, freio)', () => {
     const original = (supabaseGerador as { from: unknown }).from;
     (supabaseGerador as { from: unknown }).from = () => { throw new Error('banco fora'); };
     try {
-      expect(await candidatosDoGrupo('alto')).toEqual(['Thiago', 'Nilce']);
-      expect(await candidatosDoGrupo('meio')).toEqual(['Thiago', 'Nilce']);
+      expect(await candidatosDoGrupo('alto')).toEqual(['Nilce', 'Giovanna']);
+      expect(await candidatosDoGrupo('meio')).toEqual(['Nilce', 'Giovanna']);
       expect(await candidatosDoGrupo('400_800')).toEqual(['Nilce', 'Giovanna']);
       expect(await candidatosDoGrupo('ate400')).toEqual(['Giovanna', 'Nilce']);
     }
@@ -280,11 +280,11 @@ describe('lead novo de solar: ligação, com o dono da divisão', () => {
   const casos = [
     { rotulo: 'conta menor que R$ 400', conta: 'ate400', lista: ['Giovanna', 'Nilce'] },
     { rotulo: 'conta de R$ 400 a R$ 800', conta: '400_800', lista: ['Nilce', 'Giovanna'] },
-    { rotulo: 'conta de R$ 800 a R$ 1.200', conta: '800_1200', lista: ['Thiago', 'Nilce'] },
-    { rotulo: 'conta de R$ 1.200 a R$ 2.000', conta: '1200_2000', lista: ['Thiago', 'Nilce'] },
-    { rotulo: 'conta acima de R$ 2.000', conta: '2000_mais', lista: ['Thiago', 'Nilce'] },
-    { rotulo: 'conta acima de R$ 1.200 (faixa antiga)', conta: '1200_mais', lista: ['Thiago', 'Nilce'] },
-    { rotulo: 'conta de R$ 2.000 a R$ 5.000', conta: '2000_5000', lista: ['Thiago', 'Nilce'] },
+    { rotulo: 'conta de R$ 800 a R$ 1.200', conta: '800_1200', lista: ['Nilce', 'Giovanna'] },
+    { rotulo: 'conta de R$ 1.200 a R$ 2.000', conta: '1200_2000', lista: ['Nilce', 'Giovanna'] },
+    { rotulo: 'conta acima de R$ 2.000', conta: '2000_mais', lista: ['Nilce', 'Giovanna'] },
+    { rotulo: 'conta acima de R$ 1.200 (faixa antiga)', conta: '1200_mais', lista: ['Nilce', 'Giovanna'] },
+    { rotulo: 'conta de R$ 2.000 a R$ 5.000', conta: '2000_5000', lista: ['Nilce', 'Giovanna'] },
   ];
 
   for (const c of casos) {

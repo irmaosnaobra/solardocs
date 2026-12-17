@@ -145,27 +145,27 @@ describe('formulário do Meta: lead novo, dividido por conta de luz', () => {
     expect(db.leads_meta.map(l => l.consultor)).toEqual(['Nilce', 'Nilce']);
   });
 
-  it('conta de 2.200 kWh com cards antigos do Diego: o card é do Thiago, não do Diego nem da Nilce', async () => {
+  it('conta de 2.200 kWh com cards antigos do Diego: o card é da Nilce (temporário 17/12/2026), não do Diego nem do Thiago', async () => {
     db.agendamentos = [4, 5, 6].map(i => cardMeta('Diego', '2.000 a 2.400', i, DEPOIS_DO_ALTO));
     seqId = 700;
     h.leadsDoForm = [leadDoForm('l1', '5534988200001', '2.000 a 2.400')];
     await syncLeadsMeta();
-    expect(db.leads_meta[0]?.consultor).toBe('Thiago');
+    expect(db.leads_meta[0]?.consultor).toBe('Nilce');
   });
 
-  it('conta do meio (1.000 a 1.400 e + 1200 kWh): o card é do Thiago', async () => {
+  it('conta do meio (1.000 a 1.400 e + 1200 kWh): o card é da Nilce (temporário 17/12/2026)', async () => {
     h.leadsDoForm = [leadDoForm('l1', '5534988200011', '1.000 a 1.400'), leadDoForm('l2', '5534988200012', '+ 1200')];
     await syncLeadsMeta();
-    expect(db.leads_meta.map(l => l.consultor)).toEqual(['Thiago', 'Thiago']);
+    expect(db.leads_meta.map(l => l.consultor)).toEqual(['Nilce', 'Nilce']);
   });
 
-  it('o horário do sócio sai da grade encaixada dele (nunca 10:00 nem 11:00)', async () => {
+  it('o horário do card de conta alta sai da grade da dona (Nilce, temporário 17/12/2026)', async () => {
     db.agendamentos = [4, 5, 6].map(i => cardMeta('Diego', '2.000 a 2.400', i, DEPOIS_DO_ALTO));
     seqId = 700;
     h.leadsDoForm = [leadDoForm('l1', '5534988200002', '2.000 a 2.400')];
     await syncLeadsMeta();
     const novo = db.agendamentos.find(a => a.cliente_telefone === '5534988200002')!;
-    expect(novo.vendedor_nome).toBe('Thiago');
+    expect(novo.vendedor_nome).toBe('Nilce');
     const hhmm = new Date(novo.quando).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
     expect(['08:00', '08:30', '09:00', '09:30', '10:30', '11:30', '13:30', '14:30', '15:30', '16:30', '17:30', '18:30']).toContain(hhmm);
   });

@@ -143,11 +143,11 @@ describe('aindaLivreSolar', () => {
 });
 
 describe('consultoraDaFaixa', () => {
-  it('é o donoDaFaixa de solarRota: desde 16/12/2026 uma pessoa por faixa (ate400 Giovanna, 400_800 Nilce, de R$ 800 para cima Thiago)', () => {
+  it('é o donoDaFaixa de solarRota: desde 16/12/2026 uma pessoa por faixa (ate400 Giovanna, 400_800 Nilce, de R$ 800 para cima Nilce, temporário desde 17/12/2026: celular do Thiago bloqueado)', () => {
     expect(consultoraDaFaixa(200)).toBe('Giovanna');
     expect(consultoraDaFaixa(600)).toBe('Nilce');
-    expect(consultoraDaFaixa(1500)).toBe('Thiago');
-    expect(consultoraDaFaixa(2500)).toBe('Thiago');
+    expect(consultoraDaFaixa(1500)).toBe('Nilce');
+    expect(consultoraDaFaixa(2500)).toBe('Nilce');
     expect(consultoraDaFaixa(null)).toBe('Nilce');
   });
 });
