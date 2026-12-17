@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 import api from '@/services/api';
 import { useDashboard } from '@/contexts/DashboardContext';
 import { baixarCsv, calcularResumo, filtrarLinhas, rot, FILTROS_VAZIOS, type Filtros, type Row } from './nexusInstagramDados';
-import { CAMINHO, MOB, OBJ, INV, INV_ATUAIS, REC, type Whats } from './nexusInstagramRotulos';
+import { CAMINHO, MOB, MODALIDADE, OBJ, INV, INV_ATUAIS, REC, type Whats } from './nexusInstagramRotulos';
 import NexusInstagramLinha from './NexusInstagramLinha';
 import NexusProdutosSecao from './NexusProdutosSecao';
 import styles from './NexusInstagramPanel.module.css';
@@ -95,7 +95,8 @@ export default function NexusInstagramPanel() {
       <div className={styles.numeros}>
         <Numero rotulo="Na lista" valor={rows.length} />
         <Numero rotulo="Últimos 7 dias" valor={resumo.ultimos} />
-        <Numero rotulo="Com eletroposto" valor={resumo.comEp} destaque onClick={() => muda('caminho', '*')} />
+        <Numero rotulo="Sem placa" sub="Área restrita" valor={resumo.semPlaca} destaque="placa" onClick={() => muda('modalidade', 'sem_placa')} />
+        <Numero rotulo="Com eletroposto" valor={resumo.comEp} destaque="ep" onClick={() => muda('caminho', '*')} />
         <Numero rotulo="Querem revender" valor={resumo.revenda} onClick={() => muda('objetivo', 'revenda')} />
         <Numero rotulo="Acima de R$ 100 mil" valor={resumo.acima} onClick={() => muda('faixa', 'acima_100')} />
       </div>
@@ -161,6 +162,8 @@ export default function NexusInstagramPanel() {
             placeholder="Buscar nome, contato, cidade, empresa…" autoComplete="off" spellCheck={false}
           />
         </label>
+        <Escolha rotulo="Modalidade" valor={f.modalidade} onChange={(v) => muda('modalidade', v)} vazio="Toda modalidade"
+          opcoes={Object.entries(MODALIDADE)} />
         <Escolha rotulo="Caminho do eletroposto" valor={f.caminho} onChange={(v) => muda('caminho', v)} vazio="Todo caminho"
           opcoes={[['*', 'Qualquer caminho'], ...Object.entries(CAMINHO)]} />
         <Escolha rotulo="Mobilidade" valor={f.item} onChange={(v) => muda('item', v)} vazio="Toda mobilidade"
@@ -220,15 +223,19 @@ function Escolha({ rotulo, valor, onChange, vazio, opcoes }: {
   );
 }
 
-function Numero({ rotulo, valor, destaque, onClick }: { rotulo: string; valor: number; destaque?: boolean; onClick?: () => void }) {
+const DESTAQUE = { ep: styles.numeroEp, placa: styles.numeroPlaca } as const;
+
+function Numero({ rotulo, sub, valor, destaque, onClick }: {
+  rotulo: string; sub?: string; valor: number; destaque?: keyof typeof DESTAQUE; onClick?: () => void;
+}) {
   const corpo = (
     <>
-      <span className={styles.numRot}>{rotulo}</span>
+      <span className={styles.numRot}>{rotulo}{sub && <><span className={styles.sr}>, </span><span className={styles.numSub}>{sub}</span></>}</span>
       <span className={styles.numVal}>{valor.toLocaleString('pt-BR')}</span>
     </>
   );
-  const cls = `${styles.numero} ${destaque ? styles.numeroEp : ''}`;
+  const cls = `${styles.numero} ${destaque ? DESTAQUE[destaque] : ''}`;
   return onClick
-    ? <button type="button" className={cls} onClick={onClick} title={`Filtrar: ${rotulo}`}>{corpo}</button>
+    ? <button type="button" className={cls} onClick={onClick} title={`Filtrar: ${sub ? `${rotulo} (${sub.toLowerCase()})` : rotulo}`}>{corpo}</button>
     : <div className={cls}>{corpo}</div>;
 }

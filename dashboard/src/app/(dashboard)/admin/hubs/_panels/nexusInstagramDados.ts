@@ -1,7 +1,8 @@
 // NEXUS INSTAGRAM (19/11/2026): tipos e funções puras do painel.
 // Os rótulos ficam em nexusInstagramRotulos.ts (os mesmos da página solardoc.app/nexus/interesse).
 import {
-  CAMINHO, MOB, OBJ, REC, WHATS, acima100, ehAreaFechada, invDe, localUsoTexto, respostasDe, textoRespostas, unidadesTexto, whatsDe,
+  CAMINHO, MOB, OBJ, REC, SEM_PLACA, WHATS, acima100, ehAreaFechada, ehRevenda, invDe, localUsoTexto, modalidadeDe, respostasDe,
+  textoRespostas, unidadesTexto, whatsDe,
 } from './nexusInstagramRotulos';
 
 export interface Row {
@@ -87,11 +88,13 @@ export function baixarCsv(rows: Row[]) {
     respostasDe(r).map((x) => rot(CAMINHO, x.caminho)).join(', '),
     textoRespostas(r),
     lista(r.mobilidade).map((k) => rot(MOB, k)).join(', '),
-    // Área fechada não tem faixa de investimento: vazio, e não o "Sem faixa (uso próprio)" que enganaria.
-    r.outro, rot(OBJ, r.objetivo), ehAreaFechada(r) ? '' : invDe(r), rot(REC, r.recurso), r.origem,
+    // Sem placa: objetivo pela própria pergunta da opção; a faixa só se a pessoa também respondeu a da rua
+    // (nunca o "Sem faixa (uso próprio)", que enganaria).
+    r.outro, ehAreaFechada(r) ? (ehRevenda(r) ? 'Para revender' : 'Para usar') : rot(OBJ, r.objetivo),
+    ehAreaFechada(r) ? (r.investimento ? invDe(r) : '') : invDe(r), rot(REC, r.recurso), r.origem,
     ...UTM_CHAVES.map((k) => r.utm?.[k] ?? ''),
     fmtData(r.atualizado_em), r.teste ? 'sim' : '',
-    ehAreaFechada(r) ? 'Área fechada' : '', unidadesTexto(r), localUsoTexto(r), fmtData(r.termo_ciencia_em ?? null), r.termo_versao ?? '',
+    ehAreaFechada(r) ? SEM_PLACA : '', unidadesTexto(r), localUsoTexto(r), fmtData(r.termo_ciencia_em ?? null), r.termo_versao ?? '',
   ].map(celula).join(';'));
   const csv = '\uFEFF' + [cab.join(';'), ...linhas].join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -108,23 +111,27 @@ export function baixarCsv(rows: Row[]) {
  * caminho: '' | '*' (qualquer caminho do eletroposto) | slug do caminho.
  * item: '' | 'mob:*' | 'mob:<slug>' | 'outro:*'.
  * whats: '' | 'ok' | 'sem' | 'nv'.
+ * modalidade: '' | 'sem_placa' | 'rua' (ver modalidadeDe).
  */
 export interface Filtros {
-  busca: string; caminho: string; item: string; objetivo: string; faixa: string; recurso: string; whats: string;
+  busca: string; modalidade: string; caminho: string; item: string; objetivo: string; faixa: string; recurso: string; whats: string;
 }
-export const FILTROS_VAZIOS: Filtros = { busca: '', caminho: '', item: '', objetivo: '', faixa: '', recurso: '', whats: '' };
+export const FILTROS_VAZIOS: Filtros = {
+  busca: '', modalidade: '', caminho: '', item: '', objetivo: '', faixa: '', recurso: '', whats: '',
+};
 
 export function calcularResumo(rows: Row[], agora: number) {
   const seteDias = agora - 7 * 86400e3;
   const contaEp: Record<string, number> = {};
   const contaMob: Record<string, number> = {};
   const contaWhats = { ok: 0, sem: 0, nv: 0 };
-  let ultimos = 0, comEp = 0, revenda = 0, acima = 0, comOutro = 0;
+  let ultimos = 0, comEp = 0, revenda = 0, acima = 0, comOutro = 0, semPlaca = 0;
   for (const r of rows) {
     if (new Date(r.criado_em).getTime() >= seteDias) ultimos++;
     const ep = lista(r.eletroposto);
     if (ep.length) comEp++;
     if (r.objetivo === 'revenda') revenda++;
+    if (ehAreaFechada(r)) semPlaca++;
     if (acima100(r)) acima++;
     if (r.outro && r.outro.trim()) comOutro++;
     contaWhats[whatsDe(r)]++;
@@ -133,7 +140,7 @@ export function calcularResumo(rows: Row[], agora: number) {
   }
   const rankEp = Object.keys(CAMINHO).map((k) => ({ k, n: contaEp[k] ?? 0 })).sort((a, b) => b.n - a.n);
   const rankMob = Object.entries(contaMob).map(([k, n]) => ({ k, n })).sort((a, b) => b.n - a.n).slice(0, 8);
-  return { ultimos, comEp, revenda, acima, comOutro, contaWhats, rankEp, rankMob };
+  return { ultimos, comEp, revenda, acima, comOutro, semPlaca, contaWhats, rankEp, rankMob };
 }
 
 export function filtrarLinhas(rows: Row[], f: Filtros): Row[] {
@@ -144,6 +151,7 @@ export function filtrarLinhas(rows: Row[], f: Filtros): Row[] {
         r.eletroposto_respostas?.parceiro?.empresa].filter(Boolean).join(' '));
       if (!alvo.includes(q)) return false;
     }
+    if (f.modalidade && modalidadeDe(r) !== f.modalidade) return false;
     const ep = lista(r.eletroposto);
     if (f.caminho === '*' ? !ep.length : f.caminho && !ep.includes(f.caminho)) return false;
     if (f.item) {

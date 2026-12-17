@@ -57,6 +57,19 @@ export const FAIXA_UNIDADES: Record<string, string> = {
 };
 /** Opção "Minicarro sem placa para área fechada": revenda = faixa de unidades; uso = quantidade. */
 export const ehAreaFechada = (r: Pick<Row, 'modalidade'>) => r.modalidade === 'area_fechada';
+/** Passou pela porta mobilidade (para quê, quanto, como pagar). */
+export const temMobilidade = (r: Pick<Row, 'objetivo' | 'investimento' | 'recurso'>) => !!(r.objetivo || r.investimento || r.recurso);
+// Nas palavras do dono (17/12/2026). Os nomes internos (area_fechada, ehAreaFechada) não mudam.
+export const SEM_PLACA = 'Sem placa (área restrita)';
+/** Chip da linha em três partes: o ponto médio do meio fica fora do leitor de tela. */
+export const SEM_PLACA_CHIP = ['Sem placa', ' · ', 'área restrita'] as const;
+export const RUA = 'Para a rua (aguardando liberação)';
+/** Filtro de modalidade: sem_placa = área restrita; rua = porta mobilidade de quem não é sem placa. */
+export const MODALIDADE: Record<string, string> = { sem_placa: SEM_PLACA, rua: RUA };
+export function modalidadeDe(r: Row): 'sem_placa' | 'rua' | '' {
+  if (ehAreaFechada(r)) return 'sem_placa';
+  return temMobilidade(r) ? 'rua' : '';
+}
 export const ehRevenda = (r: Pick<Row, 'modalidade' | 'objetivo' | 'faixa_unidades'>) =>
   ehAreaFechada(r) && (r.objetivo === 'revenda' || r.faixa_unidades != null);
 export function unidadesTexto(r: Pick<Row, 'quantidade' | 'faixa_unidades'>): string {
