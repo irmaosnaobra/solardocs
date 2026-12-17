@@ -167,7 +167,9 @@ describe('formulário do Meta: lead novo, dividido por conta de luz', () => {
     const novo = db.agendamentos.find(a => a.cliente_telefone === '5534988200002')!;
     expect(novo.vendedor_nome).toBe('Nilce');
     const hhmm = new Date(novo.quando).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
-    expect(['08:00', '08:30', '09:00', '09:30', '10:30', '11:30', '13:30', '14:30', '15:30', '16:30', '17:30', '18:30']).toContain(hhmm);
+    // A Nilce não tem eletroposto: o horário dela é de 15 em 15 min no expediente inteiro, não a grade
+    // dos sócios (GRADE_SOCIOS_SOLAR). Não fixa a hora exata: o primeiro livre depende de quando o teste roda.
+    expect(hhmm).toMatch(/^(0[89]|1[0-8]):(00|15|30|45)$/);
   });
 
   it('com o freio SOLAR_DIVISAO_OFF=1, todo lead novo é da Nilce', async () => {
