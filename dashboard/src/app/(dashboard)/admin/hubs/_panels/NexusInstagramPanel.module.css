@@ -1,6 +1,8 @@
 /* NEXUS Instagram (lista de interesse). Visual claro do /admin: cor só pelos
    tokens do app (--color-*). O azul NEXUS (#0060C7) marca o Eletroposto. */
-.painel { --nx: #0060C7; --nx-fundo: #EAF2FC; --nx-borda: #BCD5F3; font-variant-numeric: tabular-nums; }
+.painel { --nx: #0060C7; --nx-fundo: #EAF2FC; --nx-borda: #BCD5F3; font-variant-numeric: tabular-nums;
+  /* Amarelo da etiqueta "Sem placa" da página pública (--placa e --placa-tinta): 12:1 de contraste. */
+  --placa: #FFD400; --placa-tinta: #0B1A2B; --placa-fundo: #FFF7CC; --placa-borda: #E8C400; }
 .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* topo */
@@ -21,14 +23,21 @@
 .erro { margin-bottom: 14px; padding: 10px 14px; border-radius: 8px; background: #FDECEC; border: 1px solid #F5C2C2; color: #A12A2A; font-size: 13px; font-weight: 600; }
 
 /* números */
-.numeros { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-.numero { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; text-align: left; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; }
+.numeros { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.numero { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 16px 18px; text-align: left; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; }
 button.numero { cursor: pointer; transition: border-color .15s; }
 button.numero:hover { border-color: var(--color-border-strong); }
 .numeroEp { border-color: var(--nx-borda); background: var(--nx-fundo); }
 button.numeroEp:hover { border-color: var(--nx); }
 .numRot { font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--color-text-muted); }
 .numeroEp .numRot { color: var(--nx); }
+/* Sem placa (área restrita): o cartão que o dono procura primeiro. */
+.numeroPlaca { border-color: var(--placa-borda); background: var(--placa-fundo); }
+button.numeroPlaca:hover { border-color: var(--placa-tinta); }
+/* Rótulo em duas linhas de propósito: "SEM PLACA" e, embaixo, "Área restrita". */
+.numeroPlaca .numRot { display: grid; grid-template-columns: 14px 1fr; column-gap: 6px; align-items: center; color: var(--placa-tinta); }
+.numeroPlaca .numRot::before { content: ""; width: 14px; height: 10px; border-radius: 2px; background: var(--placa); box-shadow: inset 0 0 0 1px rgba(11, 26, 43, .35); }
+.numSub { grid-column: 2; margin-top: 2px; font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .numVal { font-size: 30px; font-weight: 700; line-height: 1; }
 
 /* WhatsApp: contadores que filtram */
@@ -117,6 +126,9 @@ button.numeroEp:hover { border-color: var(--nx); }
 .chip, .chipEp { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
 .chip { background: var(--color-surface-2); border: 1px solid var(--color-border-strong); color: var(--color-text); }
 .chipEp { background: var(--nx-fundo); border: 1px solid var(--nx-borda); color: var(--nx); }
+.chipSemPlaca { display: inline-block; padding: 2px 9px; border-radius: 4px; border: 1px solid var(--placa-tinta); background: var(--placa); color: var(--placa-tinta); font-size: 11.5px; font-weight: 800; letter-spacing: .2px; line-height: 1.5; white-space: nowrap; }
+.locais { margin-top: 6px; max-width: 360px; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--color-text); }
+.locais span { font-weight: 500; color: var(--color-text-muted); }
 .perfil { min-width: 190px; }
 .perfil strong { display: block; font-weight: 700; }
 .faixa { display: block; margin-top: 2px; white-space: nowrap; font-weight: 600; }
