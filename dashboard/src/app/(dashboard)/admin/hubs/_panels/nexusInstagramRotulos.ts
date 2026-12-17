@@ -43,6 +43,34 @@ export const REC: Record<string, string> = {
   proprio: 'Recurso próprio', financiamento: 'Financiamento', os_dois: 'Os dois', naosei: 'Não sabe',
 };
 
+export const LOCAL_USO: Record<string, string> = {
+  condominio: 'Condomínio ou loteamento fechado', hotelaria: 'Hotel, resort ou pousada',
+  parque: 'Parque ou atração', comercio: 'Shopping ou centro comercial', eventos: 'Eventos, arena ou pista',
+  clube: 'Clube, marina ou hípica', area_rural: 'Fazenda, sítio ou chácara',
+  industria: 'Indústria, usina ou mineração', logistica: 'Galpão ou centro logístico',
+  aeroporto: 'Hangar ou aeródromo privado', saude: 'Hospital ou residencial sênior',
+  educacao: 'Campus ou centro de treinamento', religioso: 'Cemitério parque, santuário ou retiro', outro: 'Outro',
+};
+export const FAIXA_UNIDADES: Record<string, string> = {
+  menos_10: 'Menos de 10', '10_19': 'De 10 a 19', '20_29': 'De 20 a 29',
+  '30_49': 'De 30 a 49', '50_99': 'De 50 a 99', '100_mais': '100 ou mais',
+};
+/** Opção "Minicarro sem placa para área fechada": revenda = faixa de unidades; uso = quantidade. */
+export const ehAreaFechada = (r: Pick<Row, 'modalidade'>) => r.modalidade === 'area_fechada';
+export const ehRevenda = (r: Pick<Row, 'modalidade' | 'objetivo' | 'faixa_unidades'>) =>
+  ehAreaFechada(r) && (r.objetivo === 'revenda' || r.faixa_unidades != null);
+export function unidadesTexto(r: Pick<Row, 'quantidade' | 'faixa_unidades'>): string {
+  if (r.faixa_unidades) return `${FAIXA_UNIDADES[r.faixa_unidades] ?? r.faixa_unidades} unidades`;
+  if (r.quantidade) return `${r.quantidade.toLocaleString('pt-BR')} ${r.quantidade === 1 ? 'unidade' : 'unidades'}`;
+  return '';
+}
+export function localUsoTexto(r: Pick<Row, 'local_uso' | 'local_uso_outro'>): string {
+  const itens = Array.isArray(r.local_uso) ? r.local_uso : [];
+  return itens
+    .map((k) => (k === 'outro' && r.local_uso_outro ? `Outro: ${r.local_uso_outro}` : (LOCAL_USO[k] ?? k)))
+    .join(', ');
+}
+
 // c = rótulo curto (tabela, detalhe e CSV); o = valor -> texto
 interface Pergunta { k: string; c: string; o: Record<string, string> }
 const RECURSO_EP: Pergunta = { k: 'recurso', c: 'Como investir', o: {

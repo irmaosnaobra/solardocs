@@ -181,8 +181,9 @@ export async function showTyping(phone: string, durationMs = 1500, instance: Zap
   await sleep(durationMs);
 }
 
-export async function sendWhatsApp(phone: string, message: string, instance: ZapiInstance = 'solardoc'): Promise<void> {
-  await zapiPost('send-text', { phone: fmtPhone(phone), message }, 2, instance);
+// `retries` (padrão 2, o que todo chamador antigo já recebia): 0 = uma tentativa só, sem reenvio em 5xx, timeout, rede, 429 e 408.
+export async function sendWhatsApp(phone: string, message: string, instance: ZapiInstance = 'solardoc', retries = 2): Promise<void> {
+  await zapiPost('send-text', { phone: fmtPhone(phone), message }, retries, instance);
 }
 
 // Envia figurinha (sticker) do WhatsApp. `sticker` é URL pública de imagem

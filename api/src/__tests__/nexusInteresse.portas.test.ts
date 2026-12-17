@@ -16,6 +16,7 @@ vi.mock('../utils/supabase', () => ({
       h.rpcChamadas.push({ nome, args });
       return Promise.resolve({ data: { posicao: 7, novo: true }, error: null });
     },
+    from: () => ({ update: () => ({ eq: () => Promise.resolve({ error: null }) }) }),
   },
 }));
 vi.mock('../services/nexus/verificaWhatsapp', () => ({
@@ -44,6 +45,8 @@ const base = {
   email: 'Maria@Exemplo.com',
   cidade: 'Uberlândia',
   uf: 'mg',
+  local_uso: ['area_rural'],
+  termo_ciencia: true,
 };
 const { investimento: _i, objetivo: _o, recurso: _r, mobilidade: _m, porta: _p, ...contato } = base;
 const ELE = { ...contato, porta: 'eletroposto', caminho: 'cotista', respostas: { local: 'meu', capital: '100', recurso: 'proprio' } };

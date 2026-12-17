@@ -4,7 +4,7 @@
 // No celular (até 760 px) a linha vira cartão pelo CSS: cada célula leva data-rotulo.
 import { Fragment } from 'react';
 import { UTM_CHAVES, fmtData, fmtTel, fmtCep, waLink, rot, lista, type Row } from './nexusInstagramDados';
-import { CAMINHO, MOB, OBJ, REC, WHATS, invDe, par, respostasDe, whatsDe, type Whats } from './nexusInstagramRotulos';
+import { CAMINHO, MOB, OBJ, REC, WHATS, ehAreaFechada, ehRevenda, invDe, localUsoTexto, par, unidadesTexto, respostasDe, whatsDe, type Whats } from './nexusInstagramRotulos';
 import styles from './NexusInstagramPanel.module.css';
 
 const SELO_CLASSE: Record<Whats, string> = { ok: styles.seloOk, sem: styles.seloSem, nv: styles.seloNv };
@@ -62,14 +62,21 @@ export default function NexusInstagramLinha({ r, aberto, onAlternar }: { r: Row;
           {r.outro && <p className={styles.outro} title={r.outro}>Escreveu: “{r.outro}”</p>}
         </td>
         <td className={styles.perfil} data-rotulo="Perfil">
-          {temMob && (
+          {ehAreaFechada(r) && (
+            <>
+              <strong>Área fechada{ehRevenda(r) && <span className={styles.tagRevenda}>Revenda</span>}</strong>
+              <span className={styles.faixa}>{unidadesTexto(r) || 'Sem quantidade'}</span>
+              <span className={styles.sob}>{ehRevenda(r) ? 'Quer revender' : 'Quer usar'}</span>
+            </>
+          )}
+          {!ehAreaFechada(r) && temMob && (
             <>
               <strong>{rot(OBJ, r.objetivo)}</strong>
               <span className={styles.faixa}>{invDe(r)}</span>
               <span className={styles.sob}>{rot(REC, r.recurso)}</span>
             </>
           )}
-          {respostas.slice(0, temMob ? 0 : 1).map((x) => (
+          {respostas.slice(0, temMob || ehAreaFechada(r) ? 0 : 1).map((x) => (
             <ul key={x.caminho} className={styles.respCurta}>
               {x.itens.map(([c, v]) => <li key={c}><span>{par(c, v).slice(0, -v.length).trim()}</span> {v}</li>)}
             </ul>
@@ -96,6 +103,9 @@ export default function NexusInstagramLinha({ r, aberto, onAlternar }: { r: Row;
               <div><dt>WhatsApp</dt><dd>{WHATS[whatsDe(r)]}</dd></div>
               <div><dt>Origem</dt><dd>{r.origem || 'Não informado'}</dd></div>
               <div><dt>Atualizado em</dt><dd>{fmtData(r.atualizado_em) || fmtData(r.criado_em)}</dd></div>
+              {ehAreaFechada(r) && <div><dt>Modalidade</dt><dd>Área fechada · {unidadesTexto(r) || '—'}{ehRevenda(r) ? ' · Revenda' : ''}</dd></div>}
+              <div><dt>Termo</dt><dd>{fmtData(r.termo_ciencia_em ?? null) || '—'}</dd></div>
+              <div><dt>Local de uso</dt><dd>{localUsoTexto(r) || '—'}</dd></div>
               {UTM_CHAVES.map((k) => (
                 <div key={k}><dt>utm_{k}</dt><dd>{r.utm?.[k] || '-'}</dd></div>
               ))}
