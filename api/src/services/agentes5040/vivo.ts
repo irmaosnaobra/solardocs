@@ -69,7 +69,7 @@ import { chaveContato, silenciarContato } from '../agents/whatsapp/silenciar';
 import { podeFalarComLead } from '../agents/whatsapp/pausaHumana';
 import {
   acharVaga, alvoDaAgenda, BOLHA_ORCAMENTO_ESCRITO, bolhaLigarAgoraOk, cardSolarDe, citaAHora, dadosDoLeadParaFicha, desfazerCardSolar,
-  destinoDaRecusa, horariosPorExtenso, kwhDoLead, lerCardParaFicha, linhasDoOrcamentoEscrito, observacaoDoCardDaDuda, ofertaDeHorarios,
+  destinoDaRecusa, horariosPorExtenso, kwhDoLead, lerCardParaFicha, observacaoDoCardDaDuda, ofertaDeHorarios,
   primeiroNome, situacaoDoCard, topoDoOrcamentoEscrito, type Oferta,
 } from './acoesVivo';
 import { avisosDaCarla, planejarCarla, planoDoPixResolvido, type PlanoCarla } from './carlaVivo';
@@ -84,7 +84,7 @@ import { anuncioDaMensagem } from './anuncioDoLead';
 import { origemDoCardDaAgente } from '../rastreio/origemCard';
 import { lerCandidatas, ultimoBlocoDoLead, type Candidata } from './ensaio';
 import {
-  blocoSeguro, fichaDeCampos, montarFicha, produtoDoCard, quandoBR, textoDaMensagem, type CardDaFicha,
+  blocoSeguro, fichaDeCampos, montarFicha, produtoDoCard, quandoBR, textoDaEntrega, textoDaMensagem, type CardDaFicha,
 } from './ficha';
 import {
   carregarTelefonesConsultores, enviarFichaAoConsultor, erroProvaQueNaoSaiu, leadEhDeTeste, linhaIoEmCooldown, telefoneDoConsultor,
@@ -1427,8 +1427,18 @@ function textoDaFicha(p: PedidoHumano, card: CardResumo | null, destinoDono: str
         observacao: card.observacao, created_by: card.created_by, created_at: card.created_at, status: card.status }
     : { id: 0, vendedor_nome: null, quando: null, cliente_nome: p.nome, cidade: null, observacao: null, created_by: 'lp_solar' };
   const base = p.motivo.startsWith('ferramenta:') ? `o cliente pediu algo que só a consultora faz (${p.motivo.slice('ferramenta:'.length)})` : (MOTIVO_LEGIVEL[p.motivo] ?? p.motivo);
+  // 17/12/2026: a ficha da DUDA ao consultor é curta, com emoji e o link para chamar o cliente (textoDaEntrega). A Helena (eletroposto), a Carla e
+  // as outras donas seguem no texto de sempre.
+  if (p.posse.dona === 'duda') {
+    const topo = p.acao === 'orcamento_escrito'
+      ? [topoDoOrcamentoEscrito(card?.quando, Date.now())]
+      : [`🚨 *LIGUE AGORA · A ${NOME_DA_DONA[p.posse.dona]!.toUpperCase()} PASSOU A CONVERSA*`, `📌 Motivo: ${base}`];
+    return textoDaEntrega({
+      cabecalho: topo, card: card ? cardDaFichaDe(card) : null, nome: p.nome, dados: p.dados, resumo: p.resumo, tel: p.tel, prefixo: destinoDono,
+    });
+  }
   const extra = [
-    `Conversa passada pela ${p.posse.dona === 'duda' || p.posse.dona === 'helena' ? NOME_DA_DONA[p.posse.dona] : 'agente'}: ${base}`,
+    `Conversa passada pela ${p.posse.dona === 'helena' ? NOME_DA_DONA[p.posse.dona] : 'agente'}: ${base}`,
     ...(semCard ? ['Ainda sem card na agenda'] : []),
     ...(p.resumo ? [`Resumo: ${p.resumo}`] : []),
     ...Object.entries(p.dados ?? {}).slice(0, 4).map(([k, v]) => `${k}: ${v}`),
@@ -1937,8 +1947,12 @@ async function acaoOrcamentoEscrito(A: ContextoAcao): Promise<Seguir> {
     : { id: 0, vendedor_nome: null, quando: null, cliente_nome: nome || null, cidade: dados['Cidade'] ?? null, observacao: null, created_by: 'lp_solar' };
   const temFoto = ctx0.msgs.some(m => m.autor === 'lead' && (m.tipo === 'image' || m.tipo === 'imagem'));
   const { destino, prefixoDono } = await destinoDaFicha(alvo.dono, chave);
-  const linhas = fichaDeCampos(cardFicha, linhasDoOrcamentoEscrito({ dados, temFoto, comLigacaoMarcada: Date.parse(String(card?.quando ?? '')) > g.agoraEnvio().getTime() })).linhas.filter(l => !(!card && l.startsWith('Conversa completa:')));
-  const texto = textoDaMensagem(blocoSeguro(linhas), tel, [topoDoOrcamentoEscrito(card?.quando, g.agoraEnvio().getTime()), prefixoDono].filter(Boolean).join(' '));
+  // 17/12/2026: mesmo formato curto da entrega (textoDaEntrega), com o cabeçalho do orçamento por escrito; a foto da conta vai no Resumo.
+  const texto = textoDaEntrega({
+    cabecalho: [topoDoOrcamentoEscrito(card?.quando, g.agoraEnvio().getTime())],
+    card: card ? cardFicha : null, nome, cidade: dados['Cidade'] ?? null, dados,
+    resumo: temFoto ? 'Mandou a foto da conta de luz na conversa' : 'Não mandou a foto da conta de luz', tel, prefixo: prefixoDono,
+  });
   const rf = await enviarFichaVivo(g, {
     chave, acao: 'orcamento', cardId: card?.id ?? 0, n: String(L.id), reserva: `ag5040_orcamento:${hmac}:${L.id}`, destino, texto,
   });

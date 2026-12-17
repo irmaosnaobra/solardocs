@@ -216,20 +216,51 @@ describe('orcamento_escrito (Duda)', () => {
     semearLead({ texto: PEDIDO_ESCRITO, card: {} });                              // card em 23/10, futuro
     await rodar();
     const futuro = String(h.ficha.mock.calls[0]![1]);
-    expect(futuro.split('\n')[0]).toContain('PEDIU ORÇAMENTO POR ESCRITO. TEM LIGAÇÃO MARCADA: COMBINE COM ELE.');
-    expect(futuro).not.toContain('NÃO LIGAR');
-    expect(futuro).toContain('e tem ligação marcada');                           // a ficha não se contradiz
-    expect(futuro).not.toContain('não quer ligação');
+    expect(futuro.split('\n')[0]).toBe('✍️ *PEDIU ORÇAMENTO POR ESCRITO · TEM LIGAÇÃO MARCADA, COMBINE COM ELE*');
+    expect(futuro).not.toContain('NÃO LIGUE');                                   // a ficha não se contradiz
+    expect(futuro).not.toContain('LIGUE AGORA');                                 // o orçamento por escrito tem cabeçalho próprio, não o "LIGUE AGORA"
+    expect(futuro).not.toContain('Motivo');
     for (const card of [{ quando: '2026-10-19T13:00:00.000Z' }, null] as const) {
       banco = novoBanco(); gerador = novoBanco(); h.principal = banco; h.gerador = gerador; zerarCacheArmazem();
       h.ficha.mockClear();
       semearLead({ texto: PEDIDO_ESCRITO, ...(card ? { card } : {}) });
       await rodar();
       const t = String(h.ficha.mock.calls[0]![1]);
-      expect(t.split('\n')[0]).toContain('PEDIU ORÇAMENTO POR ESCRITO, NÃO LIGAR.');
+      expect(t.split('\n')[0]).toBe('✍️ *PEDIU ORÇAMENTO POR ESCRITO · NÃO LIGUE*');
       expect(t).not.toContain('COMBINE COM ELE');
-      expect(t).toContain('não quer ligação');
+      expect(t).not.toContain('LIGUE AGORA');
     }
+  });
+
+  it('o texto da ficha do orçamento por escrito (17/12/2026): cabeçalho próprio no lugar das duas primeiras linhas, foto no Resumo, link para chamar', async () => {
+    semearLead({ texto: PEDIDO_ESCRITO, card: { observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nConta de luz: R$ 600 a R$ 1.050 (~900 kWh/mês)\nImóvel: Próprio\nQuando quer: Nos próximos 3 meses' } });
+    await rodar();
+    const t = String(h.ficha.mock.calls[0]![1]);
+    expect(t.split('\n')).toEqual([
+      '✍️ *PEDIU ORÇAMENTO POR ESCRITO · TEM LIGAÇÃO MARCADA, COMBINE COM ELE*',
+      '👤 *Tadeu Souza* · Araguari',
+      '📅 Reunião com Nilce, sex 23/10 às 10h',
+      '⚡ Conta de luz: R$ 600 a R$ 1.050 · Consumo: ~900 kWh/mês',
+      '🏠 Imóvel: Próprio · Prazo: Nos próximos 3 meses',
+      '💬 Resumo: Não mandou a foto da conta de luz',
+      '📲 Toque para chamar: https://wa.me/5534991101000',
+      '🔎 Conversa completa: https://solardoc.app/gerador/whatsapp/?card=7',
+    ]);
+  });
+
+  it('o texto da ficha do orçamento por escrito sem card: "Ainda sem card na agenda", sem link da conversa, conta e consumo do que ele disse', async () => {
+    semearLead({ texto: PEDIDO_ESCRITO });
+    await rodar();
+    const t = String(h.ficha.mock.calls[0]![1]);
+    expect(t.split('\n')).toEqual([
+      '✍️ *PEDIU ORÇAMENTO POR ESCRITO · NÃO LIGUE*',
+      '👤 *Cliente sem nome* · Araguari',
+      '📅 Ainda sem card na agenda',
+      expect.stringMatching(/^⚡ Conta de luz: .+ · Consumo: ~[\d.]+ kWh por mês$/),
+      '🏠 Imóvel: Não respondeu · Prazo: Não respondeu',
+      '💬 Resumo: Não mandou a foto da conta de luz',
+      '📲 Toque para chamar: https://wa.me/5534991101000',
+    ]);
   });
 
   it('o dry não manda ficha nem bolha', async () => {
@@ -346,10 +377,69 @@ describe('ficha da trava', () => {
     await rodar();
     const chamadasDeFicha = h.ficha.mock.calls.map(c => String(c[1]));
     expect(chamadasDeFicha.length).toBe(1);
-    expect(chamadasDeFicha[0]).toContain('Cidade - Araguari');                   // a linha que a trava acrescentou (o cabeçalho do card só diz "..., Araguari")
-    expect(chamadasDeFicha[0]).toMatch(/kWh/);
+    expect(chamadasDeFicha[0]).toContain('· Araguari');                          // a cidade na linha do nome
+    expect(chamadasDeFicha[0]).toMatch(/Consumo: ~[\d.]+ kWh por mês/);
     expect(chamadasDeFicha[0]).toContain('solardoc.app/gerador/whatsapp/?card=7');
-    expect(chamadasDeFicha[0]).toContain('a agente não achou uma resposta segura');
+    expect(chamadasDeFicha[0]).toContain('📌 Motivo: a agente não achou uma resposta segura');
+    expect(chamadasDeFicha[0].split('\n')[0]).toBe('🚨 *LIGUE AGORA · A DUDA PASSOU A CONVERSA*');
+    expect(chamadasDeFicha[0]).toContain('📲 Toque para chamar: https://wa.me/55');
+  });
+});
+
+describe('ficha da entrega da Duda (17/12/2026)', () => {
+  it('o texto completo: cabeçalho, motivo, nome, reunião, conta, imóvel, prazo, link para chamar e conversa; sem Perfil, Nota nem Pontuação', async () => {
+    ia = modelo(['Qual a cidade? E a conta?'], {});
+    semearLead({ card: { observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nPontuação: 80/100 (prazo 35/35)\nConta de luz: R$ 600 a R$ 1.050 (~900 kWh/mês)\nImóvel: Próprio\nQuando quer: Nos próximos 3 meses\nTelhado: Cerâmica' } });
+    banco.tabelas.wa_mensagens!.push(linhaLead(9, TEL, iso(30 * 60_000), { texto: 'Oi' }));
+    await rodar();
+    expect(h.ficha).toHaveBeenCalledTimes(1);
+    const t = String(h.ficha.mock.calls[0]![1]);
+    expect(t.split('\n')).toEqual([
+      '🚨 *LIGUE AGORA · A DUDA PASSOU A CONVERSA*',
+      '📌 Motivo: a agente não achou uma resposta segura para dar',
+      '👤 *Tadeu Souza* · Araguari',
+      '📅 Reunião com Nilce, sex 23/10 às 10h',
+      '⚡ Conta de luz: R$ 600 a R$ 1.050 · Consumo: ~900 kWh/mês',
+      '🏠 Imóvel: Próprio · Prazo: Nos próximos 3 meses',
+      '📲 Toque para chamar: https://wa.me/5534991101000',
+      '🔎 Conversa completa: https://solardoc.app/gerador/whatsapp/?card=7',
+    ]);
+    for (const fora of ['Perfil', 'Pontuação', 'Nota ', 'Telhado', 'Conversa passada pela', 'Contato: wa.me']) expect(t, fora).not.toContain(fora);
+    expect(t.split('\n').length).toBeLessThanOrEqual(10);
+    expect(t).not.toMatch(/[—–]/);
+  });
+
+  it('sem card: "Ainda sem card na agenda", sem link da conversa; imóvel e prazo "Não respondeu"', async () => {
+    ia = modelo(['Qual a cidade? E a conta?'], {});
+    semearLead();
+    await rodar();
+    const t = String(h.ficha.mock.calls[0]![1]);
+    expect(t).toContain('📅 Ainda sem card na agenda');
+    expect(t).toContain('🏠 Imóvel: Não respondeu · Prazo: Não respondeu');
+    expect(t).toContain('⚡ Conta de luz: Não respondeu');
+    expect(t).not.toContain('🔎');
+    expect(t).toContain('📲 Toque para chamar: https://wa.me/5534991101000');
+  });
+
+  it('o emoji, o wa.me e o cabeçalho são montados depois da limpeza, e o que o cliente ou a IA escreveu continua limpo', async () => {
+    const { textoDaEntrega } = await import('../services/agentes5040/ficha');
+    const card: CardDaFicha = { id: 5, vendedor_nome: 'Nilce Souza', quando: '2026-10-23T13:00:00.000Z', cliente_nome: 'Ana 😀 *Maria*', cidade: 'Araguari',
+      observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nConta de luz: R$ 600 a R$ 1.050', created_by: 'lp_solar' };
+    const t = textoDaEntrega({
+      cabecalho: ['🚨 *LIGUE AGORA · A DUDA PASSOU A CONVERSA*', '📌 Motivo: teste'], card, tel: '34991101000',
+      resumo: 'Quer falar 😀 amanhã, veja https://golpe.com/x ou ligue 34991119999 ou escreva a@b.com',
+    });
+    expect(t.split('\n')).toEqual([
+      '🚨 *LIGUE AGORA · A DUDA PASSOU A CONVERSA*',
+      '📌 Motivo: teste',
+      '👤 *Ana Maria* · Araguari',
+      '📅 Reunião com Nilce, sex 23/10 às 10h',
+      '⚡ Conta de luz: R$ 600 a R$ 1.050',
+      '🏠 Imóvel: Não respondeu · Prazo: Não respondeu',
+      '💬 Resumo: Quer falar amanhã, veja ou ligue ou escreva',
+      '📲 Toque para chamar: https://wa.me/5534991101000',
+      '🔎 Conversa completa: https://solardoc.app/gerador/whatsapp/?card=5',
+    ]);
   });
 });
 

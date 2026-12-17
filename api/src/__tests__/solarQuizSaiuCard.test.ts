@@ -138,8 +138,9 @@ describe('o card que FALA: todas as condições do chefe valem', () => {
     expect(h.capi).not.toHaveBeenCalled();                                        // o cliente não agendou: sem Schedule
     expect(paraNilce()).toHaveLength(1);
     const t = paraNilce()[0].texto;
-    expect(t.split('\n')[0]).toContain('SAIU SEM MARCAR');
-    expect(t).toContain('Horário: hoje, 14:20 (já está na sua agenda)');
+    expect(t.split('\n')[0]).toMatch(/^☀️📞 \*SOLAR · LIGUE AGORA · NOTA \d+ · /);
+    expect(t.split('\n')[1]).toMatch(/^🚪 Saiu: /);
+    expect(t).toContain('📅 Na sua agenda: hoje, 14:20');
     expect(t).not.toMatch(/[—–]/);
   });
 
@@ -161,7 +162,7 @@ describe('o card que FALA: todas as condições do chefe valem', () => {
     expect(chave(`aviso_antigo:${c.id}`)).toBeTruthy();
     await tick(brt('2026-10-24', '07:02'));            // sábado
     expect(paraNilce()).toHaveLength(1);
-    expect(paraNilce()[0].texto).toContain('Na sua agenda: seg 26/10, 08:00');
+    expect(paraNilce()[0].texto).toContain('📅 seg 26/10, 08:00');            // a lista das 07:00 diz o horário do card
     expect(cartoes()).toHaveLength(1);
   });
 
@@ -227,7 +228,7 @@ describe('o card MUDO: cada condição do A que falha', () => {
     expect(Date.parse(c.quando)).not.toBe(quandoDoAgora(agora));
     expect(c.observacao).toContain('Curioso (');
     // O aviso à Nilce continua (ordem do dono) e diz o horário do card.
-    expect(paraNilce()[0].texto).toContain('Horário: hoje, 15:00 (já está na sua agenda)');
+    expect(paraNilce()[0].texto).toContain('📅 Na sua agenda: hoje, 15:00');
   });
 
   it('o 2º lead na mesma vaga cai na vaga seguinte (índice único), e o minuto ocupado do "agora" empurra +5 min (com o freio SOLAR_DIVISAO_OFF=1: todos na mesma agenda, a da Nilce)', async () => {
@@ -284,8 +285,8 @@ describe('o card MUDO: cada condição do A que falha', () => {
     expect(donos).toEqual(['Thiago', 'Thiago']);
     const paraThiago = h.enviados.filter(e => e.numero === TEL_AVISO['thiago']);
     expect(paraThiago.length).toBeGreaterThan(0);                       // o aviso vai para a pessoa 'thiago' (o dono do card)
-    // 16/12/2026: o aviso do Thiago sai com o cabeçalho padrão "☀️📞 SOLAR · LIGUE AGORA" (e continua dizendo que saiu sem marcar).
-    expect(paraThiago.every(e => e.texto.split('\n')[0].startsWith('☀️📞 *SOLAR · LIGUE AGORA · NOTA') && e.texto.split('\n')[0].includes('SAIU SEM MARCAR'))).toBe(true);
+    // 17/12/2026: o aviso do Thiago é o mesmo dos outros: "☀️📞 SOLAR · LIGUE AGORA" e a linha 🚪 dizendo onde saiu.
+    expect(paraThiago.every(e => e.texto.split('\n')[0].startsWith('☀️📞 *SOLAR · LIGUE AGORA · NOTA') && e.texto.split('\n')[1].startsWith('🚪 Saiu: '))).toBe(true);
     expect(h.enviados.filter(e => e.numero === TEL_AVISO['diego'])).toHaveLength(0);
     expect(paraNilce()).toHaveLength(0);
     // 16/12/2026: o card do Thiago nasce MUDO (sem abertura da Duda): nada vai ao cliente, só a equipe é avisada.
@@ -293,7 +294,7 @@ describe('o card MUDO: cada condição do A que falha', () => {
   }));
 
   // Temporário desde 17/12/2026: celular do Thiago bloqueado. Reverter quando o dono mandar (este teste sai junto com o envelope comThiagoNoSolar).
-  it('card SAIU de conta acima de R$ 800 é da Nilce: aviso normal só para ela, nada para o Thiago, e a Duda segue falando', async () => {
+  it('card SAIU de conta acima de R$ 800 é da Nilce: o mesmo "LIGUE AGORA" do Thiago só para ela, nada para o Thiago, e a Duda segue falando', async () => {
     h.duda = true;
     const l = leadsDeN(5);
     semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '2000_mais' } });
@@ -301,7 +302,7 @@ describe('o card MUDO: cada condição do A que falha', () => {
     expect(cartoes().map((x: any) => x.vendedor_nome)).toEqual(['Nilce']);
     expect(r.cards).toEqual({ falam: 1, mudos: 0 });
     expect(paraNilce().length).toBeGreaterThan(0);
-    expect(paraNilce().some(e => e.texto.includes('LIGUE AGORA'))).toBe(false);
+    expect(paraNilce().every(e => e.texto.startsWith('☀️📞 *SOLAR · LIGUE AGORA · NOTA '))).toBe(true);   // desde 17/12/2026 todos recebem o mesmo cabeçalho
     expect(h.enviados.filter(e => e.numero === TEL_AVISO['thiago'])).toHaveLength(0);
     expect(h.enviados.filter(e => e.numero === TEL_AVISO['diego'])).toHaveLength(0);
   });
@@ -352,7 +353,7 @@ describe('quando o card nasce, e quando NÃO nasce', () => {
     expect(c.quando).toBe(new Date(brt('2026-10-26', '08:00')).toISOString());   // lead mais velho que a janela: próxima vaga
     expect(chave(`aviso_antigo:${c.id}`)).toBeTruthy();                // o `abandono:` já existia: a ficha não manda um 2º aviso
     expect(paraNilce()).toHaveLength(1);
-    expect(paraNilce()[0].texto).toContain('Na sua agenda: seg 26/10, 08:00');
+    expect(paraNilce()[0].texto).toContain('📅 seg 26/10, 08:00');            // a lista das 07:00 diz o horário do card
   });
 
   it('duas rodadas do tick (e duas ao mesmo tempo): um card só', async () => {
@@ -431,7 +432,7 @@ describe('quando o card nasce, e quando NÃO nasce', () => {
     expect(paraNilce()).toHaveLength(1);
     await tick(SEXTA_14H + 12 * MIN);
     expect(paraNilce()).toHaveLength(2);                               // o outro aviso na rodada seguinte, com o horário do card dele
-    expect(paraNilce().every(e => e.texto.includes('(já está na sua agenda)'))).toBe(true);
+    expect(paraNilce().every(e => e.texto.includes('📅 Na sua agenda: '))).toBe(true);
   });
 
   it('SOLAR_QUIZ_AVISOS_OFF=1 cala os AVISOS à equipe, mas o card continua nascendo (o lead cai na agenda de qualquer jeito)', async () => {
@@ -655,7 +656,7 @@ describe('o cliente volta ao quiz e marca: cancela o card SAIU SEM MARCAR e cria
     expect(lead().agendado_id).toBe(novo.id);
     expect(schedules()).toHaveLength(1);
     expect(paraNilce()).toHaveLength(1);
-    expect(paraNilce()[0].texto.split('\n')[0]).toContain('LIGAR AGORA');
+    expect(paraNilce()[0].texto.split('\n')[0]).toContain('LIGUE AGORA');
   });
 
   it('se o card novo não nasce (horário tomado, 409), o card SAIU continua "agendado" (nunca foi cancelado) e o lead segue ligado a ele', async () => {
@@ -1010,12 +1011,12 @@ describe('rascunho gravado com a chave de conta antiga (23/11/2026)', () => {
 });
 
 describe('os textos com o horário do card', () => {
-  it('quandoDoCardTexto: hoje, amanhã e outro dia; e o T2 sem horário de card continua como antes', () => {
+  it('quandoDoCardTexto: hoje, amanhã e outro dia; e o T2 sem horário de card diz "Chegou hoje"', () => {
     expect(quandoDoCardTexto(brt('2026-10-23', '14:20'), SEXTA_14H)).toBe('hoje, 14:20');
     expect(quandoDoCardTexto(brt('2026-10-24', '08:00'), SEXTA_14H)).toBe('amanhã, 08:00');
     expect(quandoDoCardTexto(brt('2026-10-26', '08:00'), SEXTA_14H)).toBe('seg 26/10, 08:00');
     const hid = { nome: 'Ana', tel: TEL, nota: 80, cidadeUf: 'Uberlândia-MG', resp: limparRespostas(RESP_BOA), extra: limparRespostasExtra(RESP_BOA), diag: null, kwh: null };
-    expect(avisoSaiuSemMarcar(hid as never, 'diagnostico', '14:11', 'codigo12345')).toContain('Horário: hoje, 14:11');
+    expect(avisoSaiuSemMarcar(hid as never, 'diagnostico', '14:11', 'codigo12345')).toContain('⏰ Chegou hoje, 14:11');
   });
   it('as vagas do solar para o lead novo seguem a grade :00/:30 (a mesma que o tick usa)', async () => {
     const v = await vagasSolar({ dono: 'Nilce', caminho: 'ligacao', n: 3, agora: SEXTA_14H + 11 * MIN, faixa: 'novo' });

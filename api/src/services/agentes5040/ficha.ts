@@ -29,6 +29,7 @@ import { carimboBR } from './relogio';
 import type { ClienteIA } from './ia';
 import type { ContextoLead } from './tipos';
 import { MAX_CARACTERES_FICHA } from './chaves';
+import { linhaSegura } from '../../utils/linhaSegura';
 
 export const MARCA_INI = 'FICHA 5040';
 export const MARCA_FIM = 'FIM DA FICHA';
@@ -385,4 +386,82 @@ export function textoDaMensagem(linhasSeguras: readonly string[], telefoneDoClie
   const montar = (): string => [...(prefixo ? [prefixo] : []), ...corpo, ...contato, ...(link ? [link] : [])].join('\n');
   while (montar().length > MAX_CARACTERES_FICHA && corpo.length > 2) corpo.pop();
   return montar();
+}
+
+// ── a ficha da ENTREGA (17/12/2026) ──────────────────────────────────────────
+
+export interface EntregaDaConversa {
+  /** As linhas do topo, já prontas: `🚨 *LIGUE AGORA · A DUDA PASSOU A CONVERSA*` + `📌 Motivo: ...`, ou o cabeçalho do orçamento por escrito. */
+  cabecalho: readonly string[];
+  /** O card da agenda; null = ainda sem card ("📅 Ainda sem card na agenda", sem link da conversa). */
+  card: CardDaFicha | null;
+  nome?: string | null;
+  /** Cidade já escolhida por quem chama; sem ela, a do card e depois a de `dados`. */
+  cidade?: string | null;
+  /** O que o lead já disse (cidade, conta, consumo_kwh; também as chaves `Cidade`, `Conta de luz`, `Consumo`). Só preenche o que o card não tem. */
+  dados?: Readonly<Record<string, string>>;
+  resumo?: string | null;
+  /** O telefone do cliente: vira o link wa.me (sempre com o 55). */
+  tel: string | null | undefined;
+  /** Aviso solto antes do cabeçalho (consultor sem telefone, número de teste). */
+  prefixo?: string;
+}
+
+/**
+ * A ficha que o consultor recebe quando a Duda passa a conversa: uma bolha curta, uma linha de dado por emoji.
+ * O texto que veio do cliente ou do modelo (nome, cidade, conta, resumo) passa por limparLinha e por linhaSegura (uma linha só, sem link,
+ * telefone, e-mail, emoji nem formatação dele); o emoji, o cabeçalho e o wa.me são montados aqui, DEPOIS da limpeza. O que vai para o card
+ * (blocoSeguro) não muda. O total fica abaixo de MAX_CARACTERES_FICHA (o envio recusa mais que isso): corta o resumo primeiro.
+ */
+export function textoDaEntrega(p: EntregaDaConversa): string {
+  const limpo = (v: unknown, max = 220): string => linhaSegura(limparLinha(v), max);
+  const d = p.dados ?? {};
+  const doLead = (...chaves: string[]): string => { for (const k of chaves) { const v = limpo(d[k]); if (v) return v; } return ''; };
+  const obs = p.card ? semBloco(p.card.observacao).split('\n').map(l => l.trim()) : [];
+  const val = (rot: string): string => limpo(obs.find(l => l.startsWith(rot))?.slice(rot.length));
+
+  const nome = limpo(p.card?.cliente_nome || p.nome, 60) || 'Cliente sem nome';
+  const cidade = limpo(p.cidade || p.card?.cidade, 60) || doLead('Cidade', 'cidade');
+
+  // "R$ 801 a R$ 1.000 (~900 kWh/mês)": a faixa vai em "Conta de luz" e o consumo em "Consumo".
+  const contaDoCard = val('Conta de luz:');
+  const m = contaDoCard.match(/^(.*?)\s*\(\s*(~?[\d.,]+\s*kWh\/mês)\s*\)$/);
+  const conta = (m ? m[1]!.trim() : contaDoCard) || doLead('Conta de luz', 'conta') || 'Não respondeu';
+  const kwhDoLead = limpo(d['consumo_kwh']);
+  const consumo = (m ? m[2]!.trim() : '') || val('Consumo:') || doLead('Consumo')
+    || (kwhDoLead ? `~${Number.isFinite(Number(kwhDoLead)) ? Number(kwhDoLead).toLocaleString('pt-BR') : kwhDoLead} kWh por mês` : '');
+  // linhaSegura tira o "~" do cliente; o do consumo é nosso ("~900 kWh/mês"): volta na frente de todo consumo que começa em número.
+  const consumoTxt = /^\d/.test(consumo) ? `~${consumo}` : consumo;
+  const imovel = val('Imóvel:') || 'Não respondeu';
+  const prazo = val('Quando quer:') || 'Não respondeu';
+
+  const quem = primeiroNome(p.card?.vendedor_nome);
+  const quando = quandoBR(p.card?.quando);
+  const reuniao = !p.card ? '📅 Ainda sem card na agenda'
+    : quem || quando ? `📅 Reunião${quem ? ` com ${quem}` : ''}${quando ? `, ${quando}` : ''}` : '';
+
+  const dig = String(p.tel ?? '').replace(/\D/g, '');
+  const resumo = limpo(p.resumo);
+  const montar = (resumoTxt: string, campo: number): string => {
+    const c = (v: string): string => (campo < 220 ? Array.from(v).slice(0, campo).join('').trim() : v);
+    return [
+      ...(p.prefixo ? [p.prefixo] : []),
+      ...p.cabecalho,
+      `👤 *${nome}*${cidade ? ` · ${cidade}` : ''}`,
+      reuniao,
+      `⚡ Conta de luz: ${c(conta)}${consumoTxt ? ` · Consumo: ${c(consumoTxt)}` : ''}`,
+      `🏠 Imóvel: ${c(imovel)} · Prazo: ${c(prazo)}`,
+      resumoTxt ? `💬 Resumo: ${resumoTxt}` : '',
+      dig.length >= 10 ? `📲 Toque para chamar: https://wa.me/${dig.length <= 11 ? `55${dig}` : dig}` : '',
+      p.card ? `🔎 Conversa completa: ${linkDaConversa(p.card.id)}` : '',
+    ].filter(Boolean).join('\n');
+  };
+  let texto = montar(resumo, 220);
+  if (texto.length > MAX_CARACTERES_FICHA) {
+    // 1º o resumo (corta no que sobra), 2º os campos de conta, imóvel e prazo.
+    const sobra = MAX_CARACTERES_FICHA - montar('', 220).length - '\n💬 Resumo: '.length;
+    texto = montar(sobra >= 20 ? Array.from(resumo).slice(0, sobra).join('').trim() : '', 220);
+    if (texto.length > MAX_CARACTERES_FICHA) texto = montar('', 60);
+  }
+  return texto;
 }

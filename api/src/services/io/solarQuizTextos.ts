@@ -1,9 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // OS TEXTOS DOS AVISOS DO QUIZ SOLAR (redator, 24/10/2026). Arquivo PURO: monta texto, não lê banco e não envia.
 //
-// Regras de escrita da casa: toda linha começa com maiúscula, sem travessão, resposta que faltar vira "Não respondeu".
-// O telefone entra sempre com o 55 na frente. Nestes avisos (T1, T2, T3, T4 e T7 da equipe) o emoji vale na 1ª linha e no
-// título de seção (`<emoji> *TÍTULO EM MAIÚSCULAS*`, sozinho na linha); linha de dado nunca leva emoji (27/10/2026).
+// Regras de escrita da casa: sem travessão, resposta que faltar vira "Não respondeu" (ou a linha some, no que não é conta, imóvel e prazo).
+// O telefone entra sempre com o 55 na frente. Desde 17/12/2026 os avisos T1, T2 e T3 (o "agora", o "saiu sem marcar" e a lista das 07:00)
+// são curtos e iguais para Nilce, Giovanna, Diego e Thiago: uma bolha, cada linha de dado com um emoji e o link `https://wa.me/55...` para
+// chamar o cliente num toque. O T4 em diante (lembretes, cartão agrupado, página do "falei") segue como estava.
 //
 //   T1  aviso "agora" para a Nilce (1 mensagem só)      T5  aviso de 10 min para o Thiago
 //   T1a abertura sugerida                               T6  cartão agrupado (mais de 12 por hora)
@@ -12,8 +13,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { rotuloDaFaixa, ehFaixaPiso, KWH_VISITA } from '../agenda/solarRota';
+import { linhaSegura } from '../../utils/linhaSegura';
 import {
-  emojiDaNota, palavraDaNota, FONTE_DO_ANUNCIO, nomeEUfDaCidade, rotuloDaResposta, rotExtra, brl0, linhaDoDiagnostico,
+  emojiDaNota, palavraDaNota, FONTE_DO_ANUNCIO, nomeEUfDaCidade, rotuloDaResposta, rotExtra, brl0, linhaDoDiagnostico, linhaDorQuerTravou, linkWaDoCliente,
   type Respostas, type RespostasExtra, type Diagnostico,
 } from './solarQuiz';
 
@@ -175,73 +177,57 @@ export function fichaDoAviso(d: DadosDaFicha): string[] {
 export const linkFalei = (codigo: string, base = (process.env.API_URL || 'https://api.solardoc.app')): string =>
   `${base.replace(/\/+$/, '')}/io/solar/falei/${codigo}`;
 
-/** O fim do T1 e do T2: a abertura sugerida e o link do "falei". */
-const fimDoAviso = (d: DadosDaFicha, codigo: string): string[] => [
-  ...secao('💬', 'ABERTURA SUGERIDA', [aberturaSugerida(d)]),
-  '',
-  `Falou com o cliente? Toque aqui: ${linkFalei(codigo)}`,
-];
+/** 17/12/2026: o cabeçalho igual para todos. Sem `dono`: Nilce, Giovanna, Diego e Thiago leem o mesmo "LIGUE AGORA". */
+const cabecalhoLigue = (nota: number): string => `☀️📞 *SOLAR · LIGUE AGORA · NOTA ${nota} · ${palavraDaNota(nota)}*`;
 
-/** O cabeçalho do cliente do T1 e do T2. */
-const quemLigar = (d: DadosDaFicha, horario: string): string[] => [
-  `*${maiuscula(d.nome)}*`,
-  `WhatsApp: ${linkWa(d.tel)}`,
-  `Cidade: ${d.cidadeUf || NAO_RESPONDEU}`,
-  `Horário: ${horario}`,
-];
-
-/** T1. `horaTexto` é a hora da ligação ("14:35"). */
-export function avisoAgora(d: DadosDaFicha, horaTexto: string, codigo: string): string {
-  // 16/12/2026: lead do Thiago leva o cabeçalho padrão "☀️📞 SOLAR · LIGUE AGORA"; Nilce e Giovanna não mudam.
-  const ehThiago = String(d.dono ?? '').trim().toLowerCase() === 'thiago';
+/** As linhas de dado do "agora" e do "saiu sem marcar": nome, conta com kWh, imóvel e prazo, dor, o link para chamar e o do "falei". */
+function corpoCurto(d: DadosDaFicha, quando: string, codigo: string, antesDoNome: readonly string[] = []): string {
+  const { resp, extra } = d;
+  const kwh = d.kwh ?? d.diag?.kwh_mes ?? null;
+  const conta = rotuloDaFaixa(resp.conta) ?? NAO_RESPONDEU;
   return [
-    ehThiago
-      ? `☀️📞 *SOLAR · LIGUE AGORA · NOTA ${d.nota} · ${palavraDaNota(d.nota)}*`
-      : `${emojiDaNota(d.nota)} *NOTA ${d.nota} · ${palavraDaNota(d.nota)} · LIGAR AGORA*`,
-    '',
-    ...quemLigar(d, `hoje, ${horaTexto}`),
-    '',
-    ...fichaDoAviso(d),
-    '',
-    ...fimDoAviso(d, codigo),
-  ].join('\n');
+    cabecalhoLigue(d.nota),
+    ...antesDoNome,
+    `👤 *${maiuscula(linhaSegura(d.nome, 60))}*${linhaSegura(d.cidadeUf, 60) ? ` · ${linhaSegura(d.cidadeUf, 60)}` : ''}`,
+    quando,
+    `⚡ Conta de luz: ${conta}${kwh !== null ? ` · ${ehFaixaPiso(resp.conta) ? 'a partir de' : 'cerca de'} ${kwh.toLocaleString('pt-BR')} kWh` : ''}`,
+    `🏠 Imóvel: ${o('imovel', resp.imovel)} · Prazo: ${o('urgencia', resp.urgencia)}`,
+    // "Travou" só existe se a pergunta apareceu (tempo diferente de "agora").
+    linhaDorQuerTravou(rotExtra('dor', extra.dor), rotExtra('desejo', extra.desejo), extra.tempo && extra.tempo !== 'agora' ? rotExtra('travou', extra.travou) : null),
+    linkWaDoCliente(d.tel) ? `📲 Toque para chamar: ${linkWaDoCliente(d.tel)}` : '',
+    `✅ Falou com o cliente? Toque aqui: ${linkFalei(codigo)}`,
+  ].filter(Boolean).join('\n');
 }
 
-/** T2. Com `cardQuandoMs` (27/10/2026) o aviso diz o horário do card que já está na agenda dela; sem ele, a hora do aviso, como antes. */
-export function avisoSaiuSemMarcar(d: DadosDaFicha, onde: OndeSaiu, horaTexto: string, codigo: string, cardQuandoMs?: number, agoraMs = Date.now(), dono?: string | null): string {
-  const longo = ONDE_SAIU_LONGO[onde];
-  // 16/12/2026: lead do Thiago leva o cabeçalho padrão "☀️📞 SOLAR · LIGUE AGORA" (o dono reconhece pelo emoji); Nilce e Giovanna não mudam.
-  const ehThiago = String(dono ?? d.dono ?? '').trim().toLowerCase() === 'thiago';
-  return [
-    ehThiago
-      ? `☀️📞 *SOLAR · LIGUE AGORA · NOTA ${d.nota} · ${palavraDaNota(d.nota)} · SAIU SEM MARCAR*`
-      : `${emojiDaNota(d.nota)} *NOTA ${d.nota} · ${palavraDaNota(d.nota)} · SAIU SEM MARCAR · LIGAR AGORA*`,
-    longo.endsWith('.') ? longo : `${longo}.`,
-    '',
-    ...quemLigar(d, cardQuandoMs ? `${quandoDoCardTexto(cardQuandoMs, agoraMs)} (já está na sua agenda)` : `hoje, ${horaTexto}`),
-    '',
-    ...fichaDoAviso(d),
-    '',
-    ...fimDoAviso(d, codigo),
-  ].join('\n');
+/** T1. `horaTexto` é a hora da ligação ("14:35"). Formato curto e igual para todos (17/12/2026). */
+export function avisoAgora(d: DadosDaFicha, horaTexto: string, codigo: string): string {
+  return corpoCurto(d, `⏰ Chegou hoje, ${horaTexto}`, codigo);
+}
+
+/** T2. Com `cardQuandoMs` o aviso diz o horário do card que já está na agenda dela; sem ele, a hora do aviso ("Chegou hoje"). */
+export function avisoSaiuSemMarcar(d: DadosDaFicha, onde: OndeSaiu, horaTexto: string, codigo: string, cardQuandoMs?: number, agoraMs = Date.now()): string {
+  const quando = cardQuandoMs ? `📅 Na sua agenda: ${quandoDoCardTexto(cardQuandoMs, agoraMs)}` : `⏰ Chegou hoje, ${horaTexto}`;
+  // A linha 🚪 vem logo depois do cabeçalho, antes do nome.
+  return corpoCurto(d, quando, codigo, [`🚪 Saiu: ${ONDE_SAIU_CURTO[onde]}`]);
 }
 
 /** `quando` = o horário do card dele na agenda (27/10/2026), se já existe. */
 export interface ItemDaLista { nome: string; nota: number; cidadeUf: string; conta: string; onde: OndeSaiu; tel: string; quando?: number }
 
-/** T3: uma mensagem com N clientes, do de maior nota ao de menor (empate: a ordem que veio). */
-export function listaDas7(itens: readonly ItemDaLista[], agoraMs = Date.now(), paraThiago = false): string {
+const ONDE_SAIU_NA_LISTA: Record<OndeSaiu, string> = { diagnostico: 'no diagnóstico', whatsapp: 'na tela do WhatsApp', horarios: 'na escolha do horário' };
+
+/** T3: uma mensagem com N clientes, do de maior nota ao de menor (empate: a ordem que veio). Uma linha por cliente, com o link para chamar. */
+export function listaDas7(itens: readonly ItemDaLista[], agoraMs = Date.now()): string {
   const ordem = itens.map((i, pos) => ({ i, pos })).sort((a, b) => b.i.nota - a.i.nota || a.pos - b.pos).map(e => e.i);
-  const blocos = ordem.map(i => [
-    `${emojiDaNota(i.nota)} *${maiuscula(i.nome)} · NOTA ${i.nota}*`,
-    `${i.cidadeUf || NAO_RESPONDEU} · Conta: ${i.conta || NAO_RESPONDEU}`,
-    `Saiu: ${ONDE_SAIU_CURTO[i.onde]}`,
-    ...(i.quando ? [`Na sua agenda: ${quandoDoCardTexto(i.quando, agoraMs)}`] : []),
-    `WhatsApp: ${linkWa(i.tel)}`,
-  ].join('\n'));
-  // 16/12/2026: a lista do Thiago leva o cabeçalho padrão "☀️📞 SOLAR · LIGUE AGORA"; Nilce e Giovanna não mudam.
-  const cabecalho = paraThiago ? `☀️📞 *SOLAR · LIGUE AGORA · ${itens.length} FORA DO HORÁRIO*` : `☀️ *BOM DIA · LIGAR HOJE · ${itens.length} FORA DO HORÁRIO*`;
-  return [cabecalho, 'Estes clientes saíram do quiz fora do horário, sem marcar.', '', blocos.join('\n\n')].join('\n');
+  const linhas = ordem.map(i => [
+    `${emojiDaNota(i.nota)} *${maiuscula(linhaSegura(i.nome, 60))}* · ${i.nota}`,
+    linhaSegura(i.cidadeUf, 60),
+    `Conta ${linhaSegura(i.conta, 60) || NAO_RESPONDEU}`,
+    `Saiu ${ONDE_SAIU_NA_LISTA[i.onde]}`,
+    ...(i.quando ? [`📅 ${quandoDoCardTexto(i.quando, agoraMs)}`] : []),
+    linkWa(i.tel),
+  ].filter(Boolean).join(' · '));
+  return [`☀️📞 *SOLAR · LIGUE AGORA · ${itens.length} FORA DO HORÁRIO*`, 'Saíram do quiz fora do horário, sem marcar. Toque no link para chamar.', '', ...linhas].join('\n');
 }
 
 export interface DadosCurtos { nome: string; nota: number; cidadeUf: string; tel: string; conta?: string }
