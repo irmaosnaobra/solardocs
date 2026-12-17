@@ -20,7 +20,7 @@
 import { supabase } from '../../utils/supabase';
 
 /** Lista única dos nomes: o tipo, o leitor do mapa e o painel (rota) saem daqui. */
-export const NOMES_INTERRUPTORES = ['ensaio', 'replay', 'ficha', 'sentinela', 'duda_vivo', 'helena_vivo', 'carla_vivo', 'qualidade', 'respostas_dono'] as const;
+export const NOMES_INTERRUPTORES = ['ensaio', 'replay', 'ficha', 'sentinela', 'duda_vivo', 'helena_vivo', 'carla_vivo', 'qualidade', 'respostas_dono', 'confirma_ligacao'] as const;
 export type NomeInterruptor = typeof NOMES_INTERRUPTORES[number];
 
 /**
@@ -28,8 +28,11 @@ export type NomeInterruptor = typeof NOMES_INTERRUPTORES[number];
  * `qualidade` (a nota diária das conversas) e `respostas_dono` (as respostas do dono entram no conhecimento da
  * agente) nascem LIGADOS: o botão do painel continua mandando, e ninguém precisa de env. Erro de LEITURA do banco
  * também cai neste padrão, porque as duas peças só leem e escrevem notas e filas, nunca falam com o lead.
+ * `confirma_ligacao` (17/12/2026) também nasce LIGADO: a Duda pergunta ao cliente "pode confirmar a ligação?" uns minutos antes do horário e só
+ * então o consultor recebe o aviso de ligar. Chave ausente = ligado. `false` na chave (ou AGENTES5040_CONFIRMA_LIGACAO=0) volta ao "Oi, como vai?"
+ * de 5 minutos e a nenhuma captura de confirmação, sem deploy.
  */
-export const PADRAO_LIGADO: Readonly<Partial<Record<NomeInterruptor, boolean>>> = Object.freeze({ qualidade: true, respostas_dono: true });
+export const PADRAO_LIGADO: Readonly<Partial<Record<NomeInterruptor, boolean>>> = Object.freeze({ qualidade: true, respostas_dono: true, confirma_ligacao: true });
 export const padraoDe = (nome: NomeInterruptor): boolean => PADRAO_LIGADO[nome] === true;
 
 export type DonaViva = 'duda' | 'helena' | 'carla';
