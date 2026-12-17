@@ -511,7 +511,8 @@ describe('ligar_agora', () => {
     expect(h.gravar.mock.calls[0]![1]).toEqual({ ligarAgora: true });
     expect(h.ficha).toHaveBeenCalledTimes(1);
     expect(h.ficha.mock.calls[0]![0]).toBe('34991516846');
-    expect(String(h.ficha.mock.calls[0]![1])).toContain('LIGAR AGORA');
+    expect(String(h.ficha.mock.calls[0]![1])).toContain('LIGUE AGORA · ELE PEDIU A LIGAÇÃO');   // 17/12/2026: a ficha curta (o texto antigo "LIGAR AGORA: ligue para este cliente..." saiu)
+    expect(String(h.ficha.mock.calls[0]![1])).not.toContain('LIGAR AGORA');
     expect(String(h.ficha.mock.calls[0]![1])).toContain(`wa.me/${TEL}`);
     expect(h.teto).toHaveBeenCalledTimes(1);
     expect(h.enviar).toHaveBeenCalledTimes(1);
@@ -1240,7 +1241,8 @@ describe('correção 15: lead de número de teste só manda ficha ao celular do 
     semearLead(); alvo([hmacDe(CHAVE)!]);
     await rodar();
     expect(h.ficha.mock.calls[0]![0]).toBe(DONO);
-    expect(String(h.ficha.mock.calls[0]![1])).toContain('LIGAR AGORA');
+    expect(String(h.ficha.mock.calls[0]![1])).toContain('LIGUE AGORA · ELE PEDIU A LIGAÇÃO');   // 17/12/2026: a ficha curta (o texto antigo "LIGAR AGORA: ligue para este cliente..." saiu)
+    expect(String(h.ficha.mock.calls[0]![1])).not.toContain('LIGAR AGORA');
     // suporte (nunca à Giovanna)
     recomecar(); h.teste = teste;
     ia = modelo([{ bolhas: ['Entendi. Passei os seus dados para a Giovanna e ela fala com você por aqui mesmo.'], extra: { acao: 'suporte_giovanna', resumo: 'Cliente quer reembolso' } }]);
@@ -1346,7 +1348,8 @@ describe('passagem por regra: antes do modelo', () => {
     const r = await rodar();
     expect(ia.chamadas).toHaveLength(0);
     expect(h.ficha).toHaveBeenCalledTimes(1);
-    expect(String(h.ficha.mock.calls[0]![1])).toContain('LIGAR AGORA');
+    expect(String(h.ficha.mock.calls[0]![1])).toContain('LIGUE AGORA · ELE PEDIU A LIGAÇÃO');   // 17/12/2026: a ficha curta (o texto antigo "LIGAR AGORA: ligue para este cliente..." saiu)
+    expect(String(h.ficha.mock.calls[0]![1])).not.toContain('LIGAR AGORA');
     expect(h.enviar.mock.calls[0]![0].bolha).toBe(bolhaLigarAgoraOk('Nilce'));
     expect(h.ficha.mock.invocationCallOrder[0]!).toBeLessThan(h.enviar.mock.invocationCallOrder[0]!);
     expect(posseDe().regra).toMatchObject({ motivo: 'pessoa' });

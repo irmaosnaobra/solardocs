@@ -77,6 +77,16 @@
 //     envio: não dá pra decidir isso com o retrato do começo do dia.
 //
 // Kill-switch: SOLAR_GIOVANNA_OFF=1 (mata os dois toques das duas, sem deploy).
+//
+// ── 17/12/2026: O "OI" DE 5 MINUTOS VIROU A PERGUNTA "PODE CONFIRMAR A LIGAÇÃO?" (etapa 1) ───────────────────────────────────────────
+// Ordem do dono: a Duda pergunta ao cliente, uns minutos antes do horário, "pode confirmar a ligação?", e SÓ quando ele confirma o
+// consultor recebe a mensagem de ligar (a captura da resposta mora no vivo.ts, acaoConfirmarLigacao). Com o interruptor `confirma_ligacao`
+// ligado (padrão), o toque de 5 min deixa de ser "Oi, como vai?" e passa a ser a pergunta, com a MESMA janela (10 min antes a 2 min depois),
+// os mesmos cards (agora com o Diego, que já entrava pelo SOCIOS_COM_TOQUE) e as mesmas exclusões (card "agora" do quiz, MUDO, teste,
+// eletroposto, atendido pela Nilce, resposta da Duda em curso, pausa humana, teto 18/h e 200/dia). Muda uma regra: quem já respondeu o bom dia
+// TAMBÉM recebe a pergunta (ele já conversou com a Duda: variante A, sem apresentação). Grava a pendência `solar_confirma_pend:<card>:<quando>`
+// ANTES de enviar (a pergunta sai uma vez por card e horário) e o carimbo `lembrete_5min_at` como sempre. Desligado, volta o "oi" de hoje.
+// Cliente do Thiago não entra: a Duda fica calada nos leads dele (a consulta nem os lê).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { supabase } from '../../utils/supabase';
@@ -86,12 +96,26 @@ import { sendHuman } from '../agents/zapiClient';
 import { podeFalarComLead, registrarBloqueio } from '../agents/whatsapp/pausaHumana';
 import { dentroDoTetoHorarioLinha } from '../agents/whatsapp/lineThrottle';
 import { chaveContato } from '../agents/whatsapp/silenciar';
-import { lerConversa } from '../agentes5040/contexto';
+import { cardSolarDaLista, lerCards, lerConversa } from '../agentes5040/contexto';
 import { ehOrigemEletroposto } from '../agenda/origemEtiqueta';
-import { ehCardMudo } from '../agenda/solarRota';
+import { caminhoDaFicha, ehCardMudo } from '../agenda/solarRota';
 import { agendaFechadaNoIso } from '../agenda/agendaFechada';
 import { INSTANCE_ID_IO } from './solarRespostas';
 import { SOLAR_ORIGENS } from './solarBoasVindas';
+import {
+  PREFIXO_PENDENCIA, chaveConfirmou, chaveLigarDoDia, chavePendencia, confirmaLigacaoLigada, dentroDaJanelaDaResposta, dudaRecebeAResposta,
+  perguntaDeConfirmacao, quandoIsoDoCard,
+} from '../agentes5040/confirmaLigacao';
+
+/**
+ * A pergunta "vai te ligar às X" só vale para ligação: visita presencial e videochamada do quiz (caminhoDaFicha) seguem com o "oi" de sempre.
+ * Giovanna e Nilce: card sem a marca do quiz vale como ligação. Diego (sócio): só com a marca do quiz E o caminho 'ligacao'; sem marca, o "oi".
+ */
+const ehCardDeLigacao = (f: { observacao?: unknown; vendedor_nome?: string | null }): boolean => {
+  const c = caminhoDaFicha(f.observacao);
+  if (SOCIOS_COM_TOQUE.includes(String(f.vendedor_nome))) return c === 'ligacao';
+  return c === null || c === 'ligacao';
+};
 
 /** De quem são as carteiras. Corte por NOME, igual ao `ehSocio` do agendaFechada:
  *  quando a regra é sobre uma pessoa, o corte é o nome dela. A Nilce entrou em
@@ -277,6 +301,88 @@ const minutosAteFimDaManha = (agora: number): number => {
   return MANHA.ate * 60 - (d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60);
 };
 
+// ── a pergunta "pode confirmar a ligação?" (etapa 1, 17/12/2026) ─────────────────────────────────────────────────────────────────────
+/** Já existe mensagem do cliente ou nossa para este telefone? Sim = variante A (sem apresentação). Na dúvida (leitura que falha) também A: nunca finge primeiro contato. */
+async function jaHouveConversa(f: Ficha, tel: string): Promise<boolean> {
+  if (f.bomdia_at) return true;
+  try {
+    const ck = chaveContato(tel);
+    if (!ck) return true;
+    const c = await lerConversa(ck);
+    return !c.completa || c.msgs.length > 0;
+  } catch {
+    return true;
+  }
+}
+
+/** Reserva a pendência por INSERT: uma pergunta por card e horário. 'ja_existe' = já saiu; 'erro' = não manda sem a pendência gravada. */
+async function reservarPendencia(chave: string, valor: Record<string, unknown>, agoraIso: string): Promise<'reservada' | 'ja_existe' | 'erro'> {
+  try {
+    const { error } = await supabase.from('system_state').insert({ key: chave, value: { ...valor, em: agoraIso }, updated_at: agoraIso });
+    if (!error) return 'reservada';
+    return String((error as { code?: string }).code ?? '') === '23505' ? 'ja_existe' : 'erro';
+  } catch {
+    return 'erro';
+  }
+}
+
+/**
+ * (d) Pergunta que ficou sem confirmação: passada a janela de 40 min depois do horário, sem `solar_confirmou` e sem "ligar agora" do dia,
+ * registra UMA vez no log e marca a pendência. Nada vai ao consultor e nenhum status muda. Nunca lança; leitura que falha = nada.
+ */
+export async function registrarSemConfirmacao(agoraMs: number): Promise<number> {
+  try {
+    const desde = new Date(agoraMs - 6 * 3_600_000).toISOString();
+    const { data, error } = await supabase.from('system_state').select('key, value').like('key', `${PREFIXO_PENDENCIA}%`).gte('updated_at', desde).limit(100);
+    if (error || !Array.isArray(data)) return 0;
+    const vencidas: Array<{ key: string; value: Record<string, unknown>; cardId: number; quandoIso: string }> = [];
+    for (const r of data as Array<{ key: string; value?: Record<string, unknown> | null }>) {
+      if (r.value?.sem_confirmacao_em || r.value?.resolvida_em) continue;
+      const resto = String(r.key).slice(PREFIXO_PENDENCIA.length);
+      const i = resto.indexOf(':');
+      const cardId = Number(resto.slice(0, i)), quandoIso = resto.slice(i + 1);
+      if (!Number.isFinite(cardId) || i < 0) continue;
+      const q = Date.parse(quandoIso);
+      if (!Number.isFinite(q) || dentroDaJanelaDaResposta(quandoIso, agoraMs) || agoraMs < q) continue;   // ainda vale ou o horário nem chegou
+      vencidas.push({ key: r.key, value: r.value ?? {}, cardId, quandoIso });
+    }
+    if (!vencidas.length) return 0;
+    const chaves = vencidas.flatMap(v => [chaveConfirmou(v.cardId, v.quandoIso), chaveLigarDoDia(v.cardId, diaBRT(v.quandoIso))]);
+    const { data: achadas, error: e2 } = await supabase.from('system_state').select('key').in('key', chaves);
+    if (e2) return 0;
+    const existentes = new Set((achadas ?? []).map((x: { key: string }) => x.key));
+    const agoraIso = new Date(agoraMs).toISOString();
+    let semConfirmacao = 0;
+    for (const v of vencidas) {
+      const resolvida = existentes.has(chaveConfirmou(v.cardId, v.quandoIso)) || existentes.has(chaveLigarDoDia(v.cardId, diaBRT(v.quandoIso)));
+      if (!resolvida) {
+        semConfirmacao++;
+        logger.info('solar-giovanna', `confirma_ligacao: o cliente do card ${v.cardId} não confirmou a ligação; nada foi ao consultor e o card não mudou`, { card: v.cardId, quando: v.quandoIso });
+      }
+      await supabase.from('system_state').update({ value: { ...v.value, ...(resolvida ? { resolvida_em: agoraIso } : { sem_confirmacao_em: agoraIso }) } }).eq('key', v.key)
+        .then(undefined, (e: unknown) => logger.warn('solar-giovanna', 'marcar a pendência vencida falhou', { erro: String(e) }));
+    }
+    return semConfirmacao;
+  } catch (e) {
+    logger.warn('solar-giovanna', 'olhar as pendências vencidas falhou', { erro: String(e) });
+    return 0;
+  }
+}
+
+/** Algum dos cards já tem uma pendência `solar_confirma_pend:<card>:*` (a pergunta já saiu, em qualquer horário)? Leitura que falha: sim (na dúvida não pergunta de novo). */
+async function outrosComPendencia(ids: number[]): Promise<boolean> {
+  for (const id of ids) {
+    try {
+      const { data, error } = await supabase.from('system_state').select('key').like('key', `${PREFIXO_PENDENCIA}${id}:%`).limit(1);
+      if (error) return true;
+      if ((data ?? []).length) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
 type Ficha = {
   id: number;
   cliente_nome: string | null;
@@ -363,6 +469,9 @@ export async function runSolarAgendaGiovannaTick(
 
   const agora = Date.now();
   const hojeBRT = diaBRT(agora);
+  // Etapa 1 da confirmação da ligação (17/12/2026): ligado (padrão), o toque de 5 min é a pergunta "pode confirmar a ligação?".
+  const confirma = await confirmaLigacaoLigada();
+  if (confirma && !dry && horaBrasilia() >= 7 && horaBrasilia() < 21) await registrarSemConfirmacao(agora);
 
   // Só a agenda DELAS, só o que ainda está de pé, e só de hoje pra frente (o
   // recorte de -15 min existe pro toque de 5 min sobreviver a um tick atrasado).
@@ -406,7 +515,36 @@ export async function runSolarAgendaGiovannaTick(
     const m = (new Date(f.quando).getTime() - agora) / 60_000;
     return m <= MIN_5MIN.ate && m >= MIN_5MIN.de;
   };
-  const precisamDoInbox = fichas.filter(f => naJanelaDos5(f) && !!f.bomdia_at);
+  // Quem recebe a PERGUNTA no lugar do "oi" (17/12/2026): só card de ligação (nunca visita ou vídeo do quiz) cuja resposta a Duda recebe (a Duda
+  // atende o lead e a conversa não tem outra dona). Quem respondeu o bom dia TAMBÉM a recebe. Todo o resto segue com o "oi" de sempre.
+  const perguntam = new Set<number>();
+  /** Cards que NÃO levam a pergunta: o card que a captura lê (cardSolarDaLista) é outro da mesma pessoa que está na agenda de hoje, ou a pergunta/o toque do telefone já saiu. Ficam quietos. */
+  const semPerguntaDuplicada = new Set<number>();
+  if (confirma) {
+    const fichasDeHoje = new Map(fichas.map(x => [x.id, x]));
+    for (const f of fichas.filter(naJanelaDos5)) {
+      if (!ehCardDeLigacao(f)) continue;
+      const telF = String(f.cliente_telefone || '').replace(/\D/g, '');
+      if (!(await dudaRecebeAResposta(telF))) continue;
+      // A captura do "sim" procura a pendência no card que a Duda enxerga como o do solar (o mais novo não cancelado, que não seja de eletroposto):
+      // a pergunta só sai nesse card. Outro card da mesma pessoa que também está na agenda de hoje só fecha o carimbo (sem 2ª pergunta);
+      // leitura que falha, ou o escolhido não ser um card de hoje, deixa o "oi" de sempre.
+      const chaveF = chaveContato(telF);
+      if (!chaveF) continue;
+      let escolhido: number | null = null;
+      try { escolhido = cardSolarDaLista(await lerCards(chaveF))?.id ?? null; } catch { continue; }
+      if (escolhido === f.id) {
+        // Entre rodadas: outro card do mesmo telefone que já tem pendência ou toque de 5 min de hoje (a pergunta ou o "oi" já saiu).
+        const kF = telKey(f.cliente_telefone);
+        const outros = fichas.filter(x => x.id !== f.id && kF && telKey(x.cliente_telefone) === kF);
+        const jaTocado = outros.some(x => x.lembrete_5min_at && diaBRT(x.lembrete_5min_at) === hojeBRT) || (await outrosComPendencia(outros.map(x => x.id)));
+        if (jaTocado) semPerguntaDuplicada.add(f.id); else perguntam.add(f.id);
+      } else if (escolhido !== null && fichasDeHoje.has(escolhido)) {
+        semPerguntaDuplicada.add(f.id);
+      }
+    }
+  }
+  const precisamDoInbox = fichas.filter(f => naJanelaDos5(f) && !!f.bomdia_at && !perguntam.has(f.id) && !semPerguntaDuplicada.has(f.id));
   const falou = precisamDoInbox.length ? await quemFalouDepoisDoBomDia(precisamDoInbox) : new Map<string, string>();
   /** Leitura do inbox falhou: nesta rodada ninguém recebe o toque de 5 min. */
   const cegoParaRespostas = falou === null;
@@ -424,6 +562,7 @@ export async function runSolarAgendaGiovannaTick(
   }
 
   const previa: ToquePrevisto[] = [];
+  const perguntouTel = new Set<string>();
   let bomDia = 0, cincoMin = 0, jaResponderam = 0, segurados = 0, esperando = 0, erros = 0, toques = 0;
 
   /** Manda a bolha, carimba o teto da linha e grava a flag na ficha. */
@@ -454,6 +593,44 @@ export async function runSolarAgendaGiovannaTick(
     await supabaseGerador.from('agendamentos').update({ [campo]: agoraIso }).eq('id', f.id);
   };
 
+  /** A pergunta de confirmação: pendência gravada ANTES (uma por card e horário), envio, carimbo do teto e `lembrete_5min_at`. true = saiu. */
+  const entregarPergunta = async (f: Ficha, tel: string, bolha: string, quandoIso: string): Promise<boolean> => {
+    if (dry) {
+      previa.push({ id: f.id, cliente: String(f.cliente_nome || '—'), dona: String(f.vendedor_nome), toque: '5min', quando: String(f.quando), bolha });
+      return true;
+    }
+    if (!(await podeFalarComLead(tel)).pode) {
+      await registrarBloqueio(tel, 'solar-giovanna');
+      segurados++;
+      return false;
+    }
+    const agoraIso = new Date().toISOString();
+    const chave = chavePendencia(f.id, quandoIso);
+    const reserva = await reservarPendencia(chave, { quando: quandoIso, consultor: String(f.vendedor_nome) }, agoraIso);
+    if (reserva === 'ja_existe') {
+      // Esta pergunta já saiu para este card e horário (o carimbo da ficha ficou para trás): só fecha o carimbo, sem repetir.
+      await supabaseGerador.from('agendamentos').update({ lembrete_5min_at: agoraIso }).eq('id', f.id);
+      return false;
+    }
+    if (reserva === 'erro') {
+      logger.error('solar-giovanna', 'gravar a pendência da confirmação falhou: a pergunta não sai', { id: f.id });
+      erros++;
+      return false;
+    }
+    try {
+      await sendHuman(tel, [bolha], INSTANCE, { maxBolhas: 1 });
+    } catch (e) {
+      // O envio falhou: a pendência volta (o próximo tick tenta de novo, como o "oi" de sempre).
+      await supabase.from('system_state').delete().eq('key', chave).then(undefined, () => undefined);
+      throw e;
+    }
+    await supabase.from('system_state')
+      .upsert({ key: `${SOLAR_GIOVANNA_PREFIX}${f.id}:confirma`, value: { em: agoraIso }, updated_at: agoraIso }, { onConflict: 'key' })
+      .then(undefined, (e: unknown) => logger.error('solar-giovanna', 'carimbo do teto da linha falhou', { id: f.id, erro: String(e) }));
+    await supabaseGerador.from('agendamentos').update({ lembrete_5min_at: agoraIso }).eq('id', f.id);
+    return true;
+  };
+
   for (const f of fichas) {
     if (toques >= MAX_TOQUES_POR_TICK) break;
     const tel = String(f.cliente_telefone || '').replace(/\D/g, '');
@@ -466,6 +643,31 @@ export async function runSolarAgendaGiovannaTick(
     // horas de janela e pode esperar o próximo tick; este, não.
     if (!f.lembrete_5min_at && minutos <= MIN_5MIN.ate && minutos >= MIN_5MIN.de) {
       if (cincoMin >= CINCO_POR_TICK) continue;
+      // Outro card da mesma pessoa leva (ou já levou) a pergunta: este fica quieto (sem mensagem e sem carimbo, para o carimbo valer só como "já tocou").
+      if (semPerguntaDuplicada.has(f.id)) continue;
+      if (perguntam.has(f.id)) {
+        // A pergunta "pode confirmar a ligação?" (17/12/2026). As exclusões de sempre, menos a de quem respondeu o bom dia.
+        if (semOi.has(f.id)) continue;
+        // No máximo UMA pergunta por telefone por rodada (só o card que a captura lê entra em `perguntam`; a trava é cinto e suspensório).
+        const kPergunta = telKey(f.cliente_telefone);
+        if (kPergunta && perguntouTel.has(kPergunta)) continue;
+        if (minutos >= 4 && await respostaEmCurso(tel, agora)) { esperando++; continue; }
+        if (!dry && !(await dentroDoTetoHorarioLinha({ transacional: true, pisoHora: TETO_HORA, pisoDia: TETO_DIA }))) {
+          segurados++;
+          continue;
+        }
+        const quandoIso = quandoIsoDoCard(f.quando);
+        const bolhaPergunta = perguntaDeConfirmacao({ nome: f.cliente_nome, consultor: f.vendedor_nome, quando: quandoIso, jaFalou: await jaHouveConversa(f, tel) });
+        if (!quandoIso || !bolhaPergunta) continue;
+        try {
+          if (await entregarPergunta(f, tel, bolhaPergunta, quandoIso)) { cincoMin++; toques++; if (kPergunta) perguntouTel.add(kPergunta); }
+        } catch (e) {
+          logger.error('solar-giovanna', 'falha na pergunta de confirmação', { id: f.id, erro: String(e) });
+          erros++;
+          break;   // o laço PARA no 1º erro de envio (23/11/2026): o que não saiu tenta no próximo tick
+        }
+        continue;
+      }
       // Só pra quem NÃO respondeu o bom dia (ordem do Thiago, 11/09). Quem
       // respondeu está em conversa, a dona da ficha já foi avisada, e a frase
       // seria a mesma que a pessoa acabou de responder. Não carimba nada: se o

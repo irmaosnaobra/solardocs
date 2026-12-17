@@ -73,6 +73,11 @@ import {
   primeiroNome, situacaoDoCard, topoDoOrcamentoEscrito, type Oferta,
 } from './acoesVivo';
 import { avisosDaCarla, planejarCarla, planoDoPixResolvido, type PlanoCarla } from './carlaVivo';
+import {
+  blocoEhSimCurto, blocoEhSoTexto, bolhaConfirmado, chaveConfirmou, chaveReservaDaFicha, confirmaLigacaoLigada, estadoDaConfirmacao, fatoDaConfirmacao,
+  pendenciaAberta, quandoIsoDoCard, temNegacaoOuCondicao, type PendenciaDeConfirmacao,
+} from './confirmaLigacao';
+import { textoDaLigacaoCurta } from './avisoLigacao';
 import { PIX_LINK } from './personas/carla';
 import { juntarBase, lerBaseDaPosse, pareceOptOut, patchDoEstacionar, pedeParaPararDeReceber, planejarEstacionar, type PlanoEstacionar } from './baseRegras';
 import { bolhaDeConfirmacao, chaveFila, enfileirarAgenda, type TipoAgenda } from './agendaEnvio';
@@ -190,7 +195,7 @@ export const BOLHA_PASSAGEM_CURTA = 'Vou chamar a consultora, que te responde po
 export const BOLHA_PASSAGEM_CURTA_EP = 'Vou chamar o consultor, que te responde por aqui em breve.';
 const ACOES_DE_AGENDA: readonly string[] = ['marcar_horario', 'remarcar_horario'];
 /** As ações que a Duda executa de verdade na B1d-2c (o resto de ACOES_COM_FERRAMENTA segue virando ficha e passagem). */
-const ACOES_DA_DUDA_COM_AGENDA: readonly string[] = ['marcar_horario', 'ligar_agora', 'suporte_giovanna', 'orcamento_escrito'];
+const ACOES_DA_DUDA_COM_AGENDA: readonly string[] = ['marcar_horario', 'ligar_agora', 'suporte_giovanna', 'orcamento_escrito', 'confirmar_ligacao'];
 const bolhaDaPassagem = (acao?: string, dona?: string, apresentada = true): string => {
   if (!apresentada) return dona === 'helena' ? BOLHA_PASSAGEM_CURTA_EP : BOLHA_PASSAGEM_CURTA;
   const agenda = !!acao && ACOES_DE_AGENDA.includes(acao);
@@ -973,6 +978,11 @@ async function processar(c: Candidata, posse: DadosPosse, g: G): Promise<Seguir>
         ofertaH.vagas = ofertaH.dono ? await vagasDoConsultor(ofertaH.dono, g.agoraEnvio().getTime()) : [];
       }
     }
+    // A CONFIRMAÇÃO DA LIGAÇÃO (17/12/2026, etapa 1): a Duda perguntou "pode confirmar a ligação?" a este cliente e ele ainda não confirmou. Enquanto a
+    // pendência valer, o fato vai ao modelo (e o "sim" curto é capturado por regra, mais abaixo). Interruptor `confirma_ligacao` desligado = nada disto.
+    let pendConfirma: PendenciaDeConfirmacao | null = null;
+    if (dona === 'duda' && await confirmaLigacaoLigada()) pendConfirma = await pendenciaAberta(cardSolarDoCtx(ctx0), L.momment);
+    const avisosDaConfirmacao = (): string[] => (pendConfirma ? [fatoDaConfirmacao(String(cardSolarDoCtx(ctx0)?.vendedor_nome ?? ''), pendConfirma.quandoIso)] : []);
     const avisosDaHelena = (): string[] => (dona !== 'helena' || !preparoH ? [] : [
       AVISO_HELENA_VIVA,
       ...(preparoH.semCard && ofertaH.vagas.length ? [AVISO_HELENA_MARCAR] : []),
@@ -982,6 +992,7 @@ async function processar(c: Candidata, posse: DadosPosse, g: G): Promise<Seguir>
       horariosLivres: horariosPorExtenso(dona === 'helena' ? ofertaH.vagas : oferta.vagas, ctx0.agora),
       ...(dona === 'helena' ? { avisosDoSistema: avisosDaHelena() } : {}),
       ...(dona === 'carla' ? { avisosDoSistema: avisosDaCarla(posse, g.agoraEnvio()) } : {}),
+      ...(dona === 'duda' && pendConfirma ? { avisosDoSistema: avisosDaConfirmacao() } : {}),
       // A retomada: a situação da conta (o Pix é sempre o automático, sem modo a ler), para a persona continuar pura.
       ...(contaRetomada ? { contaRetomada, nome: ctx0.nome ?? contaRetomada.primeiro_nome } : {}),
     };
@@ -1160,6 +1171,17 @@ async function processar(c: Candidata, posse: DadosPosse, g: G): Promise<Seguir>
       if ((dona === 'duda' && ACOES_DA_DUDA_COM_AGENDA.includes(saida.acao)) || (dona === 'carla' && saida.acao === 'suporte_giovanna')) {
         const A: ContextoAcao = {
           g, chave, tel, L, posse, hmac, ctx0, anuncioId: anuncio.anuncio?.adId ?? null, oferta: ofertaDaVez, dadosAnt, resultado, saida, base2, dec, registrar, soltar,
+          // O que ele disse NESTE bloco, com o áudio já transcrito nesta rodada (cache + mídias novas): "sim, mas só às 16h" dito em áudio também barra.
+          textosDoBloco: (() => {
+            const doBloco = new Set(entrada.map(m => m.id));
+            const midiasDoBloco = [...cacheMidia.values(), ...resultado.midiasNovas].filter(b => doBloco.has(b.msgId));
+            return textosDoLead(comTranscricoes(entrada, cacheMidia), midiasDoBloco);
+          })(),
+          // `confirmar_ligacao` sem pendência vale como `continuar`: o modelo responde de novo (uma vez) com bolha; na segunda, humano.
+          reperguntar: async (aviso: string): Promise<Seguir> => {
+            if (volta === 1) return A.humano(`ferramenta:${saida.acao}`, 'segunda_tentativa');
+            return tratar(await pensar({ ...ctx, avisosDoSistema: [...(ctx.avisosDoSistema ?? []), aviso] }), 1, ofertaDaVez);
+          },
           refazer: async (aviso: string, n = 4): Promise<Seguir> => {
             if (volta === 1) return A.humano(`ferramenta:${saida.acao}`, 'segunda_tentativa');
             const alvo = ofertaDaVez.alvo ?? alvoDaAgenda(cardSolarDoCtx(ctx0), kwhDoLead({ ...dadosAnt, ...saida.dados }, resultado.valoresDaPessoa));
@@ -1179,6 +1201,7 @@ async function processar(c: Candidata, posse: DadosPosse, g: G): Promise<Seguir>
         };
         if (saida.acao === 'suporte_giovanna') return acaoSuporte(A);
         if (saida.acao === 'orcamento_escrito') return acaoOrcamentoEscrito(A);
+        if (saida.acao === 'confirmar_ligacao') return acaoConfirmarLigacao(A);
         if (volta === 1) return A.humano(`ferramenta:${saida.acao}`, 'segunda_tentativa');
         return saida.acao === 'marcar_horario' ? acaoMarcar(A) : acaoLigarAgora(A);
       }
@@ -1340,6 +1363,36 @@ async function processar(c: Candidata, posse: DadosPosse, g: G): Promise<Seguir>
     // caminho de depois do modelo (releitura, ação, ficha antes da bolha, reservas, adiada e incerta). Sem motivo, ou com a regra
     // sem condição de agir (Carla/Helena no pedido de pessoa, fora do horário, sem nome da consultora), o modelo decide como sempre.
     const textosRegra = textosDoLead(comTranscricoes(entrada, cacheMidia));
+    // 6a. O "SIM" CURTO à pergunta "pode confirmar a ligação?" (17/12/2026): decidido por código, sem gastar o modelo. A saída sintética segue pelo
+    // MESMO caminho de depois do modelo (releitura, a ação confirmar_ligacao: a ficha ao consultor ANTES da bolha, reserva própria, adiada e incerta).
+    // Qualquer outra resposta (dúvida, condição, "pode sim, obrigado") vai ao modelo com o fato da pendência no contexto.
+    // Só vale com o bloco TODO em texto digitado: um "sim" com áudio, foto ou outra mídia junto vai ao modelo (que vê a mídia).
+    if (pendConfirma && blocoEhSoTexto(entrada) && blocoEhSimCurto(textosRegra)) {
+      if (!dry) {
+        const esp = await espacamentoDoEnvio(g.agoraEnvio());
+        if (esp !== 'ok') {
+          await soltar();
+          r.parou = 'espacamento';
+          dec({ resultado: 'espacamento', motivo: `confirma_ligacao:${esp}` });
+          return 'parar';
+        }
+        if (await linhaLivre(g.agoraEnvio()) !== 'sim') {
+          await soltar();
+          soma(r.puladas, 'confirma_linha_pausada');
+          dec({ resultado: 'recusada', motivo: 'confirma_ligacao:linha_pausada' });
+          return 'seguir';
+        }
+      }
+      const saidaConfirma: SaidaAgente = {
+        bolhas: [], acao: 'confirmar_ligacao', peca: null, dados: {},
+        resumo: 'O cliente confirmou a ligação marcada com uma resposta curta de sim.', sabe_contexto: true,
+      };
+      const feitaPorConfirma: ResultadoTurno = {
+        pensamento: { falou: true, saida: saidaConfirma, modelo: 'regra:confirma_ligacao', stop_reason: null, uso: { entrada: 0, cache_criado: 0, cache_lido: 0, saida: 0 } },
+        qualificado: false, valoresDaPessoa: [], midiasNovas: [],
+      };
+      return await tratar(feitaPorConfirma, 0, oferta);
+    }
     const valoresRegra = dona === 'duda' ? valoresDaPessoaDe(textosDoLead(comTranscricoes(msgs, cacheMidia)), dadosAnt) : [];
     let regra = motivoDePassagem(textosRegra.join(' '), dona as Persona, g.agoraEnvio());
     let bolhaRegra = '';
@@ -1567,6 +1620,10 @@ interface ContextoAcao {
   refazer: (aviso: string, n?: number) => Promise<Seguir>;
   /** Ficha ao consultor e a bolha fixa de passagem (a de sempre). */
   humano: (motivo: string, detalhe?: string) => Promise<Seguir>;
+  /** Só a Duda: chama o modelo de novo, uma vez, com um aviso do sistema (a ação pedida não vale agora e a conversa segue com `continuar`). */
+  reperguntar?: (aviso: string) => Promise<Seguir>;
+  /** O que o cliente disse neste bloco (texto e áudio transcrito). Só a Duda. */
+  textosDoBloco?: string[];
   /** Só a Helena (B2): o que as regras dela decidiram, o consultor e as vagas desta tentativa, e o que o lead escreveu. */
   ep?: { preparo: Extract<Veredicto, { tipo: 'seguir' }>; dono: string | null; vagas: string[]; textos: string[] };
 }
@@ -1799,6 +1856,17 @@ async function acaoLigarAgora(A: ContextoAcao): Promise<Seguir> {
   const kwh = kwhDoLead({ ...dadosAnt, ...saida.dados }, resultado.valoresDaPessoa);
   const alvo = A.oferta.alvo ?? alvoDaAgenda(cardSol, kwh);
   if (!alvo) return A.humano('ferramenta:ligar_agora', 'sem_gasto');
+  // O cliente JÁ confirmou a ligação deste card e horário (a ficha está com o consultor) e agora pede "pode ligar agora": nenhuma 2ª ficha e nenhum
+  // silêncio. Ele recebe a mesma bolha do fechamento. Confirmação sem ficha entregue (incerta, já avisada) segue pelo caminho de sempre (humano).
+  const cardConf = situacao === 'remarcavel' ? cardSolarDe(cardSol) : null;
+  const quandoConf = cardConf ? quandoIsoDoCard(cardConf.quando) : '';
+  if (cardConf && quandoConf && (await estadoDaConfirmacao(cardConf.id, quandoConf)) === 'enviada') {
+    const bolhaConf = bolhaConfirmado(cardConf.vendedor_nome);
+    if (bolhaConf) {
+      if (dry) { dec({ resultado: 'ligar_agora_ja_confirmado', ...A.base2, sairia: [bolhaConf] }); return 'seguir'; }
+      return enviarBolhaDeFechamento(A, bolhaConf, 'ligar_agora_ja_confirmado', 'ligar_bolha_recusada');
+    }
+  }
   const agoraE = g.agoraEnvio();
   const bolha = saida.bolhas[0] || bolhaLigarAgoraOk(alvo.dono) || '';
   if (!horarioComercial(agoraE)) {
@@ -1832,12 +1900,16 @@ async function acaoLigarAgora(A: ContextoAcao): Promise<Seguir> {
   }
 
   const { destino, prefixoDono } = await destinoDaFicha(alvo.dono, chave);
-  const extras = ['Pedido: o cliente aceitou receber a ligação AGORA e espera o telefone tocar', ...linhasDoModelo(saida)];
-  const texto = textoDaMensagem(
-    blocoSeguro(fichaDeCampos(cardFicha, extras).linhas), tel,
-    ['LIGAR AGORA: ligue para este cliente em instantes.', prefixoDono].filter(Boolean).join(' '),
-  );
-  const rf = await enviarFichaVivo(g, {
+  // 17/12/2026: a ficha é a curta (a mesma da confirmação da ligação, com "Pediu para ligar agora"). Some o texto antigo "LIGAR AGORA: ligue para este cliente...".
+  const texto = textoDaLigacaoCurta({
+    tipo: 'pediu', card: cardFicha, nome: ctx0.nome, dados: { ...dadosAnt, ...saida.dados }, kwh, tel, ...(prefixoDono ? { prefixo: prefixoDono } : {}),
+  });
+  // Uma ficha só por card e horário: se o cliente já confirmou a ligação deste card (ag5040_confirma), a ficha "ligue agora" já está com o consultor.
+  const quandoDoCard = card ? quandoIsoDoCard(card.quando) : '';
+  const jaConfirmou = card && !criado && quandoDoCard
+    ? (await estadoDaConfirmacao(card.id, quandoDoCard)) !== 'nenhuma'
+    : false;
+  const rf: ResultadoFicha = jaConfirmou === true ? 'ja_avisada' : await enviarFichaVivo(g, {
     chave, acao: 'ligar', cardId, n: String(L.id), reserva: `ag5040_ligar:${cardId}:${diaBRT(agoraE)}`, destino, texto,
   });
   const avisadoEm = agoraE.toISOString();
@@ -1908,6 +1980,106 @@ async function acaoLigarAgora(A: ContextoAcao): Promise<Seguir> {
     }
   } catch (err) {
     logger.error(LOG, `conversa ${L.id}: erro depois da ficha do ligar agora (${codigoDe(err)})`);
+    soma(r.puladas, 'erro_depois_de_gravar');
+    await atualizarPosse(chave, { ate_wa_id: L.id });
+  }
+  if (parar) { r.parou = parar; return 'parar'; }
+  return 'seguir';
+}
+
+const AVISO_SEM_CONFIRMACAO = 'AVISO DO SISTEMA: não há confirmação de ligação pendente para este cliente agora. Não use confirmar_ligacao. Responda ao que ele disse numa bolha curta e use a ação continuar.';
+
+/**
+ * confirmar_ligacao (17/12/2026, etapa 1): o cliente respondeu SIM à pergunta "pode confirmar a ligação?". Vale só com a pendência
+ * (solar_confirma_pend) em aberto, na janela e sem confirmação nem "ligar agora" do dia; senão vira `continuar` (o modelo responde de novo).
+ * Sem horário comercial: o horário já foi escolhido dentro da grade. A ficha curta "CLIENTE CONFIRMOU" sai ANTES da bolha, com reserva PRÓPRIA por card
+ * e horário (ag5040_confirma:<card>:<quando>); só se ela saiu a bolha "Fechado!" promete a ligação. Ficha que PROVOU não sair (adiada): nada é
+ * confirmado ao cliente e a vez é solta (a próxima rodada tenta, dentro dos 15 min). Ficha INCERTA ou já avisada: a conversa passa ao humano, sem bolha.
+ * Grava `solar_confirmou:<card>:<quando>` quando a ficha saiu (ou pode ter saído). Nenhum status de card muda.
+ */
+async function acaoConfirmarLigacao(A: ContextoAcao): Promise<Seguir> {
+  const { g, saida, ctx0, chave, tel, L, posse, dec } = A;
+  const { r, dry } = g;
+  const semPendencia = (): Promise<Seguir> => (A.reperguntar ? A.reperguntar(AVISO_SEM_CONFIRMACAO) : A.humano('ferramenta:confirmar_ligacao', 'sem_pendencia'));
+  const cardSol = cardSolarDoCtx(ctx0);
+  const card = cardSolarDe(cardSol);
+  if (!card || situacaoDoCard(cardSol) !== 'remarcavel' || !(await confirmaLigacaoLigada())) return semPendencia();
+  const pend = await pendenciaAberta(card, L.momment);
+  if (!pend) return semPendencia();
+  // A ação veio do MODELO e o cliente trouxe negação, condição, dúvida ou horário ("sim, mas só depois das 16h"): não é confirmação. Vale como continuar.
+  if (A.resultado.pensamento.modelo !== 'regra:confirma_ligacao' && temNegacaoOuCondicao(A.textosDoBloco ?? [])) {
+    return A.reperguntar ? A.reperguntar(AVISO_CONFIRMACAO_CONDICIONADA) : A.humano('ferramenta:confirmar_ligacao', 'condicao');
+  }
+  const bolha = bolhaConfirmado(card.vendedor_nome);
+  if (!bolha) return A.humano('ferramenta:confirmar_ligacao', 'sem_consultor');
+  if (dry) { dec({ resultado: 'confirmaria', ...A.base2, ficha: 'ficharia', sairia: [bolha] }); return 'seguir'; }
+
+  const agoraE = g.agoraEnvio();
+  const cardFicha = await lerCardParaFicha(card.id);
+  const { destino, prefixoDono } = await destinoDaFicha(card.vendedor_nome, chave);
+  if (!cardFicha) {
+    // Sem o card não há ficha: nada saiu, a vez é solta e a próxima rodada tenta.
+    await A.soltar();
+    soma(r.puladas, 'confirma_card_ilegivel');
+    dec({ resultado: 'confirma_ficha_nao_saiu', ...A.base2, ficha: 'adiada', motivo: 'card_ilegivel' });
+    return 'seguir';
+  }
+  const kwh = kwhDoLead({ ...A.dadosAnt, ...saida.dados }, A.resultado.valoresDaPessoa);
+  const texto = textoDaLigacaoCurta({
+    tipo: 'confirmou', card: cardFicha, nome: ctx0.nome, dados: { ...A.dadosAnt, ...saida.dados }, kwh, tel, quando: pend.quandoIso,
+    ...(prefixoDono ? { prefixo: prefixoDono } : {}),
+  });
+  const rf = await enviarFichaVivo(g, {
+    chave, acao: 'confirmar', cardId: card.id, n: pend.quandoIso, reserva: chaveReservaDaFicha(card.id, pend.quandoIso), destino, texto,
+  });
+  if (rf === 'adiada') {
+    await A.soltar();
+    soma(r.puladas, 'confirma_ficha_nao_saiu');
+    dec({ resultado: 'confirma_ficha_nao_saiu', ...A.base2, ficha: 'adiada' });
+    return 'seguir';
+  }
+  // A ficha saiu (ou pode ter saído): o cliente está confirmado, e uma 2ª ficha para o mesmo card e horário nunca sai.
+  await reservarChave(chaveConfirmou(card.id, pend.quandoIso), { estado: rf === 'enviada' ? 'ficha_enviada' : `ficha_${rf}` }, g.agora);
+  if (rf !== 'enviada') {
+    // INCERTA (5xx, timeout) ou já avisada: o consultor pode ter a ficha. Nenhuma promessa sai: passa ao humano, sem bolha.
+    try {
+      await atualizarPosse(chave, { estado: 'passou_humano', ate_wa_id: L.id });
+      await A.registrar(false, `confirma_ficha_${rf}`);
+    } catch (err) {
+      logger.error(LOG, `conversa ${L.id}: erro depois da ficha incerta da confirmação (${codigoDe(err)})`);
+      soma(r.puladas, 'erro_depois_de_gravar');
+    }
+    soma(r.puladas, `confirma_ficha_${rf}`);
+    dec({ resultado: 'passou_ao_humano', ...A.base2, ficha: rf === 'ja_avisada' ? 'lead_ja_avisado' : 'falhou', motivo: `confirma_ficha_${rf}` });
+    return 'seguir';
+  }
+
+  // A FICHA SAIU: o consultor foi avisado. Daqui nada solta a vez.
+  return enviarBolhaDeFechamento(A, bolha, 'confirmou_ligacao', 'confirma_bolha_recusada');
+}
+
+const AVISO_CONFIRMACAO_CONDICIONADA = 'AVISO DO SISTEMA: o cliente trouxe uma condição, uma dúvida, um horário ou uma negação: isso não é confirmar a ligação. Não use confirmar_ligacao. Responda ao que ele disse numa bolha curta e use a ação continuar.';
+
+/**
+ * A bolha "Fechado! {A|O} {Consultor} já te liga..." depois de a ficha estar com o consultor (a da confirmação, ou a que já tinha saído quando o cliente
+ * pediu "ligar agora"). Nunca manda ficha. Recusa de erro_linha ou espacamento para a rodada.
+ */
+async function enviarBolhaDeFechamento(A: ContextoAcao, bolha: string, nomeOk: string, nomeRecusada: string): Promise<Seguir> {
+  const { g, chave, tel, L, posse, dec } = A;
+  const { r } = g;
+  let parar: 'erro_linha' | 'espacamento' | null = null;
+  try {
+    const res: ResultadoEnvio = await enviarAoLead(chave, posse, { dona: 'duda', telefone: tel, waIdAlvo: L.id, momentoFalaLead: L.momment, bolha, dry: false }, g.agoraEnvio());
+    await atualizarPosse(chave, { ate_wa_id: L.id, ...(res.ok ? { respostas: posse.respostas + 1 } : {}) });
+    await A.registrar(res.ok, res.ok ? undefined : `acao_recusada:${res.motivo}`);
+    if (res.ok) { r.enviadas++; dec({ resultado: nomeOk, ...A.base2, n_bolhas: 1, tamanho: bolha.length, ficha: 'enviada' }); }
+    else {
+      soma(r.puladas, `acao_recusa_${res.motivo}`);
+      dec({ resultado: nomeRecusada, ...A.base2, ficha: 'enviada', motivo: res.detalhe ? `${res.motivo}:${res.detalhe}` : res.motivo });
+      if (res.motivo === 'erro_linha' || res.motivo === 'espacamento') parar = res.motivo;
+    }
+  } catch (err) {
+    logger.error(LOG, `conversa ${L.id}: erro depois da ficha da confirmação (${codigoDe(err)})`);
     soma(r.puladas, 'erro_depois_de_gravar');
     await atualizarPosse(chave, { ate_wa_id: L.id });
   }

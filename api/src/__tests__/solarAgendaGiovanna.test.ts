@@ -151,8 +151,11 @@ beforeEach(() => {
   conversa = { msgs: [], completa: true }; conversaFalha = 'nao'; conversaLida.length = 0; estadoSys.clear();
   tetoLivre = true; falhaEnvio = false; diaFechado = null;
   delete process.env.SOLAR_GIOVANNA_OFF;
+  // Esta suíte prova o "Oi, como vai?" de 5 min de sempre, que é o que o interruptor `confirma_ligacao` DESLIGADO devolve (17/12/2026).
+  // A pergunta "pode confirmar a ligação?" (interruptor ligado, o padrão) tem a suíte própria: solarConfirmaLigacaoTick.test.ts.
+  process.env.AGENTES5040_CONFIRMA_LIGACAO = '0';
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); delete process.env.AGENTES5040_CONFIRMA_LIGACAO; });
 
 describe('bom dia das 7h', () => {
   it('sai pra quem tem ligação hoje, numa bolha só', async () => {

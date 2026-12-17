@@ -409,6 +409,7 @@ describe('controles do sócio: interruptores e comandos', () => {
       // Nascem LIGADOS (PADRAO_LIGADO): sem env e sem chave no banco, o painel mostra ligado.
       qualidade: { banco: null, env: null, ligado: true },
       respostas_dono: { banco: null, env: null, ligado: true },
+      confirma_ligacao: { banco: null, env: null, ligado: true },
     });
     expect(JSON.stringify(res.body)).not.toContain('valor-secreto');
   });
