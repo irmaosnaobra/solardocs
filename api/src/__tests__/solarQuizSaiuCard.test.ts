@@ -57,6 +57,7 @@ import { TEL_AVISO } from '../services/io/solarEquipe';
 import { quandoDoCardTexto, avisoSaiuSemMarcar } from '../services/io/solarQuizTextos';
 import { ehCardMudo, ehCardSaiu, caminhoDaFicha } from '../services/agenda/solarRota';
 import { etiquetaDeLead } from '../services/agenda/origemEtiqueta';
+import { comThiagoNoSolar } from './_thiagoNoSolar';
 
 const app = express();
 app.set('trust proxy', true);
@@ -259,8 +260,8 @@ describe('o card MUDO: cada condição do A que falha', () => {
     expect(novos.map((x: any) => hhmmBRT(x.quando)).sort()).toEqual(['14:20', '14:25']);
   });
 
-  it('o dono do card SAIU pela faixa: ate400 Giovanna, 400_800 Nilce, 800_1200, 1200_2000 e 2000_mais Thiago; o Diego nunca', async () => {
-    const casos: Array<[string, string]> = [['ate400', 'Giovanna'], ['400_800', 'Nilce'], ['800_1200', 'Thiago'], ['1200_2000', 'Thiago'], ['2000_mais', 'Thiago']];
+  it('o dono do card SAIU pela faixa: ate400 Giovanna, 400_800 Nilce, 800_1200, 1200_2000 e 2000_mais Nilce (temporário 17/12/2026); o Diego nunca', async () => {
+    const casos: Array<[string, string]> = [['ate400', 'Giovanna'], ['400_800', 'Nilce'], ['800_1200', 'Nilce'], ['1200_2000', 'Nilce'], ['2000_mais', 'Nilce']];
     for (let i = 0; i < casos.length; i++) {
       const l = leadsDeN(i + 1);
       semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: casos[i][0] } });
@@ -273,7 +274,7 @@ describe('o card MUDO: cada condição do A que falha', () => {
     expect(cartoes().map((x: any) => x.vendedor_nome)).not.toContain('Diego');
   });
 
-  it('o card SAIU de conta de R$ 800 para cima é do Thiago e o aviso (WhatsApp) vai para o Thiago, não para o Diego nem para a Nilce', async () => {
+  it('o card SAIU de conta de R$ 800 para cima é do Thiago e o aviso (WhatsApp) vai para o Thiago, não para o Diego nem para a Nilce', comThiagoNoSolar(async () => {
     for (const [i, conta] of [['5', '800_1200'], ['6', '2000_mais']] as const) {
       const l = leadsDeN(Number(i));
       semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta } });
@@ -289,6 +290,20 @@ describe('o card MUDO: cada condição do A que falha', () => {
     expect(paraNilce()).toHaveLength(0);
     // 16/12/2026: o card do Thiago nasce MUDO (sem abertura da Duda): nada vai ao cliente, só a equipe é avisada.
     expect(cartoes().every((x: any) => ehCardMudo(x.observacao) && x.boas_vindas_at)).toBe(true);
+  }));
+
+  // Temporário desde 17/12/2026: celular do Thiago bloqueado. Reverter quando o dono mandar (este teste sai junto com o envelope comThiagoNoSolar).
+  it('card SAIU de conta acima de R$ 800 é da Nilce: aviso normal só para ela, nada para o Thiago, e a Duda segue falando', async () => {
+    h.duda = true;
+    const l = leadsDeN(5);
+    semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '2000_mais' } });
+    const r = await tick(SEXTA_14H + 12 * MIN);
+    expect(cartoes().map((x: any) => x.vendedor_nome)).toEqual(['Nilce']);
+    expect(r.cards).toEqual({ falam: 1, mudos: 0 });
+    expect(paraNilce().length).toBeGreaterThan(0);
+    expect(paraNilce().some(e => e.texto.includes('LIGUE AGORA'))).toBe(false);
+    expect(h.enviados.filter(e => e.numero === TEL_AVISO['thiago'])).toHaveLength(0);
+    expect(h.enviados.filter(e => e.numero === TEL_AVISO['diego'])).toHaveLength(0);
   });
 
   it('o card da Nilce com a Duda ligada segue FALANDO (a regra do Thiago não muda nada para ela)', async () => {
@@ -299,7 +314,7 @@ describe('o card MUDO: cada condição do A que falha', () => {
     expect(ehCardMudo(cartoes()[0].observacao)).toBe(false);
   });
 
-  it('Thiago sem horário no card SAIU: o card cai na Nilce (a reserva) e o aviso vai para ela', async () => {
+  it('Thiago sem horário no card SAIU: o card cai na Nilce (a reserva) e o aviso vai para ela', comThiagoNoSolar(async () => {
     const l = leadsDeN(7);
     semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '2000_mais' } });
     h.ger.tabela('agenda_bloqueios').push({ id: 1, vendedor_nome: 'Thiago', inicio: new Date(SEXTA_14H - 86_400_000).toISOString(), fim: new Date(SEXTA_14H + 40 * 86_400_000).toISOString() });
@@ -308,9 +323,9 @@ describe('o card MUDO: cada condição do A que falha', () => {
     expect(h.enviados.filter(e => e.numero === TEL_AVISO['thiago'])).toHaveLength(0);
     expect(h.enviados.filter(e => e.numero === TEL_AVISO['diego'])).toHaveLength(0);
     expect(paraNilce().length).toBeGreaterThan(0);                      // o aviso vai para a Nilce, a dona do card
-  });
+  }));
 
-  it('dono gravado no rascunho (Thiago) sem horário: o card nasce com a reserva da faixa (Nilce), em vez de repetir a rodada sem card', async () => {
+  it('dono gravado no rascunho (Thiago) sem horário: o card nasce com a reserva da faixa (Nilce), em vez de repetir a rodada sem card', comThiagoNoSolar(async () => {
     const l = leadsDeN(8);
     semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '2000_mais' } });
     h.ger.tabela('leads_meta').find((x: any) => x.lead_id === l.id).consultor = 'Thiago';
@@ -319,7 +334,7 @@ describe('o card MUDO: cada condição do A que falha', () => {
     expect(cartoes().find((x: any) => x.cliente_telefone === l.tel)?.vendedor_nome).toBe('Nilce');
     expect(h.enviados.filter(e => e.numero === TEL_AVISO['thiago'])).toHaveLength(0);
     expect(paraNilce().length).toBeGreaterThan(0);
-  });
+  }));
 });
 
 describe('quando o card nasce, e quando NÃO nasce', () => {

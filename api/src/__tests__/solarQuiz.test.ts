@@ -6,6 +6,7 @@ import {
 } from '../services/io/solarQuiz';
 import { confereRegraDoAviso, TITULO_DE_SECAO } from './_regraAvisoNilce';
 import { decidirCaminho, caminhoDaFicha, ocupacaoDaFichaSolar, vaiParaTreino } from '../services/agenda/solarRota';
+import { comThiagoNoSolar } from './_thiagoNoSolar';
 
 // Segunda-feira, 12/10/2026, 07:00 de Brasília. (12/10 é feriado nacional:
 // Nossa Senhora Aparecida, então o primeiro dia útil é a terça 13/10.)
@@ -35,11 +36,11 @@ describe('a vitrine', () => {
     expect(dias[0].horas.every(x => x.dono === 'Nilce')).toBe(true);
     expect(dias[0].horas).toHaveLength(18);   // 08:00 a 16:30 em :00 e :30 (09/10)
   });
-  it('lead novo de 2.000 kWh em Catalão: ligação do grupo do meio (Thiago, a Nilce de reserva), nada de visita do Diego (16/12/2026)', () => {
+  it('lead novo de 2.000 kWh em Catalão: ligação do grupo do meio (Nilce, a Giovanna de reserva; temporário 17/12/2026), nada de visita do Diego (16/12/2026)', () => {
     const dec = decidirCaminho({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE });
-    expect(dec).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'], qualifica: 'vistoria' });
+    expect(dec).toMatchObject({ caminho: 'ligacao', candidatos: ['Nilce', 'Giovanna'], qualifica: 'vistoria' });
     expect(dec.candidatos).not.toContain('Diego');
-    expect(montarVitrine(dec, [], AGORA)[0].horas.every(x => ['Thiago', 'Nilce'].includes(x.dono))).toBe(true);
+    expect(montarVitrine(dec, [], AGORA)[0].horas.every(x => ['Nilce', 'Giovanna'].includes(x.dono))).toBe(true);
   });
   it('visita em Catalão (cliente que já é do Diego): uma chegada por manhã, com o Diego saindo de Uberlândia', () => {
     const dec = decidirCaminho({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE }, 'Diego');
@@ -72,10 +73,10 @@ describe('a vitrine', () => {
   });
   it('lead novo: nunca desce a escada de reservas, o 1º da lista tem horário e fica com a vitrine', () => {
     const r = resp({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE });
-    const sociosCheios: Ocupacao[] = ['Thiago', 'Diego'].map(dono => ({ dono, ini: AGORA, fim: AGORA + 20 * 86_400_000 }));
+    const sociosCheios: Ocupacao[] = ['Nilce', 'Diego'].map(dono => ({ dono, ini: AGORA, fim: AGORA + 20 * 86_400_000 }));
     const a = decidirEMontar(r, null, sociosCheios, AGORA);
-    // O Thiago sem horário: a vitrine cai na Nilce, a reserva da faixa dele. O Diego nunca entra na lista.
-    expect(a).toMatchObject({ semHorario: false, dono: 'Nilce', dec: { caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'], qualifica: 'vistoria' } });
+    // A Nilce sem horário (dona da faixa desde 17/12/2026): a vitrine cai na Giovanna, a reserva. O Diego nunca entra na lista.
+    expect(a).toMatchObject({ semHorario: false, dono: 'Giovanna', dec: { caminho: 'ligacao', candidatos: ['Nilce', 'Giovanna'], qualifica: 'vistoria' } });
     // A visita que ele faria vai escrita na ficha, só como informação para quem atende.
     expect(montarObservacao(r, a.dec, null)).toContain('QUALIFICA PARA VISITA DO DIEGO');
   });
@@ -150,7 +151,7 @@ describe('o aviso no celular de quem atende', () => {
     return { observacao: obs, quando: Q, vendedor_nome: dec.candidatos[0], cliente_nome: 'Roberto Lima', cliente_telefone: '5534999990000', ...extra };
   };
 
-  it('aviso do Thiago (16/12/2026): cabeçalho próprio "SOLAR · LIGUE AGORA", e o rodapé diz que a Duda não fala com o cliente', () => {
+  it('aviso do Thiago (16/12/2026): cabeçalho próprio "SOLAR · LIGUE AGORA", e o rodapé diz que a Duda não fala com o cliente', comThiagoNoSolar(() => {
     const f = ficha(resp({ conta: '1200_mais', cidade: 'Uberlândia', ...QUENTE }), {}, null);
     expect(f.vendedor_nome).toBe('Thiago');
     const l = avisoDaEquipe(f).split('\n');
@@ -163,10 +164,10 @@ describe('o aviso no celular de quem atende', () => {
     // Sem nota (ficha antiga): o título do caminho no lugar da nota.
     const antiga = avisoDaEquipe({ observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nConta de luz: R$ 2.000 a R$ 5.000', quando: Q, vendedor_nome: 'Thiago', cliente_nome: 'Ana', cliente_telefone: '5534999990000' });
     expect(antiga.split('\n')[0]).toBe('☀️📞 *SOLAR · LIGUE AGORA · NOVA LIGAÇÃO*');
-  });
+  }));
 
   it('aviso da Nilce e da Giovanna não muda: cabeçalho da nota e o rodapé da Duda', () => {
-    for (const conta of ['400_800', 'ate400']) {
+    for (const conta of ['400_800', 'ate400', '2000_mais']) {
       const f = ficha(resp({ conta, cidade: 'Uberlândia', ...QUENTE }), {}, null);
       expect(['Nilce', 'Giovanna']).toContain(f.vendedor_nome);
       const t = avisoDaEquipe(f);
@@ -283,7 +284,7 @@ describe('o treino da Giovanna (09/10) ACABOU em 24/10/2026; desde 23/11/2026 o 
     expect(decidirCaminho(pequena, null, normal).candidatos).toEqual(['Giovanna', 'Nilce']);
     expect(decidirCaminho(pequena, null, treino).candidatos).toEqual(['Giovanna', 'Nilce']);
     expect(decidirCaminho(media, null, treino).candidatos).toEqual(['Nilce', 'Giovanna']);
-    for (const c of ['800_1200', '1200_2000', '2000_mais', '1200_mais']) expect(decidirCaminho(resp({ conta: c, cidade: 'Uberaba', ...MORNO }), null, treino).candidatos, c).toEqual(['Thiago', 'Nilce']);
+    for (const c of ['800_1200', '1200_2000', '2000_mais', '1200_mais']) expect(decidirCaminho(resp({ conta: c, cidade: 'Uberaba', ...MORNO }), null, treino).candidatos, c).toEqual(['Nilce', 'Giovanna']);
   });
 
   it('com horário logo, a vitrine é do 1º da lista (a Nilce)', () => {

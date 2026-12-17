@@ -81,8 +81,10 @@ export const SOLAR_DIVISAO_INICIO_ALTO: string = process.env.SOLAR_DIVISAO_INICI
 export const GRUPOS_SOLAR = {
   ate400: { Giovanna: 100 },
   '400_800': { Nilce: 100 },
-  meio: { Thiago: 100 },
-  alto: { Thiago: 100 },
+  // Temporário desde 17/12/2026: celular do Thiago bloqueado. Reverter quando o dono mandar.
+  // Voltar ao normal: meio e alto → { Thiago: 100 } aqui e reserva DONA_SOLAR (Nilce) em RESERVA_DO_GRUPO.
+  meio: { Nilce: 100 },
+  alto: { Nilce: 100 },
 } as const;
 export type GrupoSolar = keyof typeof GRUPOS_SOLAR;
 /** O grupo de quem não tem a conta legível: o da Nilce (400_800). */
@@ -98,7 +100,8 @@ export const KWH_CORTE_ALTO = Math.floor(CORTE_ALTO_REAIS / TARIFA_KWH);
 /** Quem pode ser dono de lead solar (a união dos grupos). O Diego fica de fora dos grupos, mas segue dono válido de card antigo. */
 export const DONOS_DE_SOLAR: readonly string[] = ['Nilce', 'Giovanna', 'Thiago', 'Diego'];
 /** Quem atende o grupo quando o dono da faixa não tem horário. Vai no FIM da lista e nunca entra no déficit. */
-export const RESERVA_DO_GRUPO: Readonly<Record<GrupoSolar, string | null>> = { ate400: DONA_SOLAR, '400_800': 'Giovanna', meio: DONA_SOLAR, alto: DONA_SOLAR };
+// Temporário desde 17/12/2026: celular do Thiago bloqueado. Reverter quando o dono mandar (meio e alto voltam a DONA_SOLAR).
+export const RESERVA_DO_GRUPO: Readonly<Record<GrupoSolar, string | null>> = { ate400: DONA_SOLAR, '400_800': 'Giovanna', meio: 'Giovanna', alto: 'Giovanna' };
 /** O início próprio da contagem de um grupo (só o alto tem: a regra dele nasceu em 03/12/2026). */
 export const INICIO_DO_GRUPO: Readonly<Partial<Record<GrupoSolar, string>>> = { alto: SOLAR_DIVISAO_INICIO_ALTO };
 /** Como cada grupo aparece no texto. */

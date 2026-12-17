@@ -207,28 +207,28 @@ describe('lead de DM/formulário: quem recebe o card', () => {
     db.agenda_bloqueios = nomes.map((nome, i) => ({ id: i + 1, vendedor_nome: nome, inicio: new Date(agora - 86_400_000).toISOString(), fim: new Date(agora + 40 * 86_400_000).toISOString() }));
   };
 
-  // 16/12/2026 (ordem do dono): uma pessoa por faixa, sem rodízio. ate400 Giovanna; 400_800 Nilce; de R$ 800 para cima Thiago; o Diego sai.
+  // 16/12/2026 (ordem do dono): uma pessoa por faixa, sem rodízio. ate400 Giovanna; 400_800 Nilce; de R$ 800 para cima Nilce (temporário desde 17/12/2026: celular do Thiago bloqueado; antes Thiago); o Diego sai.
   it('ManyChat: um caso por faixa, e a contagem não vira rodízio', async () => {
     const donos = async (faixa: string, n: number) => { const o: string[] = []; for (let i = 0; i < n; i++) o.push((await leadSolar(faixa)).consultor as string); return o; };
     expect(await donos('R$ 200 a R$ 400', 3)).toEqual(['Giovanna', 'Giovanna', 'Giovanna']);   // meio R$ 300: abaixo de R$ 400
     expect(await donos('R$ 400 a R$ 800', 3)).toEqual(['Nilce', 'Nilce', 'Nilce']);
-    expect(await donos('R$ 800 a R$ 1.200', 3)).toEqual(['Thiago', 'Thiago', 'Thiago']);
-    expect(await donos('R$ 1.200 a R$ 2.000', 3)).toEqual(['Thiago', 'Thiago', 'Thiago']);
-    expect(await donos(ALTA, 3)).toEqual(['Thiago', 'Thiago', 'Thiago']);
+    expect(await donos('R$ 800 a R$ 1.200', 3)).toEqual(['Nilce', 'Nilce', 'Nilce']);
+    expect(await donos('R$ 1.200 a R$ 2.000', 3)).toEqual(['Nilce', 'Nilce', 'Nilce']);
+    expect(await donos(ALTA, 3)).toEqual(['Nilce', 'Nilce', 'Nilce']);
     expect(db.leads_meta_state[0].rodizio_idx).toBe(0);   // o contador não gira
     expect(donosDosCards()).not.toContain('Diego');
   });
 
-  it('a faixa de R$ 800 a R$ 1.500 é do meio: só o Thiago (a Nilce de reserva)', async () => {
-    expect((await leadSolar('R$ 800 a R$ 1.500')).consultor).toBe('Thiago');
-    expect((await leadSolar('R$ 800 a R$ 1.500')).consultor).toBe('Thiago');
-    expect((await leadSolar('R$ 800 a R$ 1.500')).consultor).toBe('Thiago');
+  it('a faixa de R$ 800 a R$ 1.500 é do meio: só a Nilce (a Giovanna de reserva; temporário 17/12/2026)', async () => {
+    expect((await leadSolar('R$ 800 a R$ 1.500')).consultor).toBe('Nilce');
+    expect((await leadSolar('R$ 800 a R$ 1.500')).consultor).toBe('Nilce');
+    expect((await leadSolar('R$ 800 a R$ 1.500')).consultor).toBe('Nilce');
     expect(db.leads_meta_state[0].rodizio_idx).toBe(0);   // o contador não gira mais
   });
 
-  it('os cortes: R$ 399 Giovanna, R$ 400 Nilce, R$ 799 Nilce, R$ 800 e R$ 2.000 exatos Thiago, R$ 2.001 Thiago', async () => {
+  it('os cortes: R$ 399 Giovanna, R$ 400 Nilce, R$ 799 Nilce, R$ 800 e R$ 2.000 exatos Nilce, R$ 2.001 Nilce', async () => {
     const limpa = () => { _limparCacheDivisao(); db.agendamentos = []; db.leads_meta = []; };
-    for (const [faixa, dono] of [['R$ 399', 'Giovanna'], ['R$ 400', 'Nilce'], ['R$ 799', 'Nilce'], ['R$ 800', 'Thiago'], ['R$ 2.000', 'Thiago'], ['R$ 2.001', 'Thiago']] as const) {
+    for (const [faixa, dono] of [['R$ 399', 'Giovanna'], ['R$ 400', 'Nilce'], ['R$ 799', 'Nilce'], ['R$ 800', 'Nilce'], ['R$ 2.000', 'Nilce'], ['R$ 2.001', 'Nilce']] as const) {
       expect((await leadSolar(faixa)).consultor, faixa).toBe(dono);
       limpa();
     }
@@ -238,43 +238,43 @@ describe('lead de DM/formulário: quem recebe o card', () => {
     expect((await leadSolar('')).consultor).toBe('Nilce');
   });
 
-  it('conta alta é toda do Thiago, sem Nilce, Giovanna nem Diego', async () => {
+  it('conta alta é toda da Nilce, sem Thiago, Giovanna nem Diego', async () => {
     const donos: string[] = [];
     for (let i = 0; i < 10; i++) donos.push((await leadSolar(ALTA)).consultor as string);
-    expect(donos).toEqual(Array(10).fill('Thiago'));
+    expect(donos).toEqual(Array(10).fill('Nilce'));
     expect(donosDosCards()).toEqual(donos);
   });
 
-  it('conta do meio é toda do Thiago', async () => {
+  it('conta do meio é toda da Nilce', async () => {
     const donos: string[] = [];
     for (let i = 0; i < 5; i++) donos.push((await leadSolar(MEIO)).consultor as string);
-    expect(donos).toEqual(['Thiago', 'Thiago', 'Thiago', 'Thiago', 'Thiago']);
+    expect(donos).toEqual(['Nilce', 'Nilce', 'Nilce', 'Nilce', 'Nilce']);
   });
 
-  it('o Diego com cards antigos no alto não tira a vez do Thiago (sem rodízio)', async () => {
+  it('o Diego com cards antigos no alto não tira a vez da Nilce (sem rodízio)', async () => {
     const depois = new Date(iniAlto + 3_600_000).toISOString();
     const card = (v: string, i: number) => ({ id: 900 + i, vendedor_nome: v, cliente_telefone: '55349800' + String(1000 + i), quando: depois, status: 'agendado', created_by: 'manychat', created_at: depois, observacao: 'Consumo: R$ 2.500 a R$ 3.000' });
     db.agendamentos = [card('Diego', 4), card('Diego', 5), card('Diego', 6)];
-    expect((await leadSolar(ALTA)).consultor).toBe('Thiago');
-  });
-
-  it('card do Thiago no alto criado antes do início da contagem do alto não muda nada: ele segue o primeiro', async () => {
-    const antes = new Date(iniAlto - 86_400_000).toISOString();
-    const card = (i: number) => ({ id: 900 + i, vendedor_nome: 'Thiago', cliente_telefone: '55349800' + String(1000 + i), quando: antes, status: 'agendado', created_by: 'manychat', created_at: antes, observacao: 'Consumo: R$ 2.500 a R$ 3.000' });
-    db.agendamentos = [card(1), card(2), card(3), card(4), card(5)];
-    expect((await leadSolar(ALTA)).consultor).toBe('Thiago');
-  });
-
-  it('Thiago sem horário nos próximos 14 dias: o card cai na Nilce (a reserva), nunca no Diego', async () => {
-    bloquear('Thiago');
     expect((await leadSolar(ALTA)).consultor).toBe('Nilce');
-    expect((await leadSolar(MEIO)).consultor).toBe('Nilce');
-    expect(db.agendamentos.map(a => a.vendedor_nome)).toEqual(['Nilce', 'Nilce']);
   });
 
-  it('Thiago e Nilce sem horário: a conta alta fica com o Thiago (o 1º da lista, sem ninguém para passar)', async () => {
-    bloquear('Thiago', 'Nilce');
-    expect((await leadSolar(ALTA)).consultor).toBe('Thiago');
+  it('card da Nilce no alto criado antes do início da contagem do alto não muda nada: ele segue o primeiro', async () => {
+    const antes = new Date(iniAlto - 86_400_000).toISOString();
+    const card = (i: number) => ({ id: 900 + i, vendedor_nome: 'Nilce', cliente_telefone: '55349800' + String(1000 + i), quando: antes, status: 'agendado', created_by: 'manychat', created_at: antes, observacao: 'Consumo: R$ 2.500 a R$ 3.000' });
+    db.agendamentos = [card(1), card(2), card(3), card(4), card(5)];
+    expect((await leadSolar(ALTA)).consultor).toBe('Nilce');
+  });
+
+  it('Nilce sem horário nos próximos 14 dias: o card cai na Giovanna (a reserva), nunca no Diego', async () => {
+    bloquear('Nilce');
+    expect((await leadSolar(ALTA)).consultor).toBe('Giovanna');
+    expect((await leadSolar(MEIO)).consultor).toBe('Giovanna');
+    expect(db.agendamentos.map(a => a.vendedor_nome)).toEqual(['Giovanna', 'Giovanna']);
+  });
+
+  it('Nilce e Giovanna sem horário: a conta alta fica com a Nilce (o 1º da lista, sem ninguém para passar)', async () => {
+    bloquear('Nilce', 'Giovanna');
+    expect((await leadSolar(ALTA)).consultor).toBe('Nilce');
   });
 
   it('Giovanna sem horário na faixa dela: o card cai na Nilce (a reserva)', async () => {
@@ -341,12 +341,12 @@ describe('lead de DM/formulário: quem recebe o card', () => {
     expect(volta.consultor).toBe('Diego');
   });
 
-  it('lead novo: ate400 só da Giovanna, 400_800 só da Nilce, de R$ 800 para cima só do Thiago; o Diego nunca recebe', async () => {
+  it('lead novo: ate400 só da Giovanna, 400_800 só da Nilce, de R$ 800 para cima só da Nilce (temporário 17/12/2026); o Diego nunca recebe', async () => {
     const pega = async (faixa: string) => { const o: string[] = []; for (let i = 0; i < 6; i++) o.push((await leadSolar(faixa)).consultor as string); return new Set(o); };
     expect(await pega('R$ 200 a R$ 400')).toEqual(new Set(['Giovanna']));
     expect(await pega('R$ 400 a R$ 800')).toEqual(new Set(['Nilce']));
-    expect(await pega(ALTA)).toEqual(new Set(['Thiago']));
-    expect(await pega(MEIO)).toEqual(new Set(['Thiago']));
+    expect(await pega(ALTA)).toEqual(new Set(['Nilce']));
+    expect(await pega(MEIO)).toEqual(new Set(['Nilce']));
     expect(donosDosCards()).not.toContain('Diego');
   });
 

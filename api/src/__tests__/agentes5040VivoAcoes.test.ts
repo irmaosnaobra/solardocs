@@ -186,13 +186,13 @@ describe('as peças puras das ações', () => {
     expect(kwhDoLead({ cidade: 'Uberaba' }, [])).toBeNull();
   });
 
-  it('consultora pela faixa da conta (16/12/2026): ate400 Giovanna, 400_800 Nilce, de R$ 800 para cima Thiago, nunca o Diego; card remarcável manda o vendedor dele', () => {
+  it('consultora pela faixa da conta (16/12/2026): ate400 Giovanna, 400_800 Nilce, de R$ 800 para cima Nilce (temporário 17/12/2026), nunca o Diego; card remarcável manda o vendedor dele', () => {
     expect(alvoDaAgenda(null, 267)).toEqual({ dono: 'Giovanna', faixa: 'novo', origem: 'gasto' });   // R$ 280
     expect(alvoDaAgenda(null, 571)).toEqual({ dono: 'Nilce', faixa: 'novo', origem: 'gasto' });      // R$ 600
     expect(alvoDaAgenda(null, 700)).toMatchObject({ dono: 'Nilce' });                                // R$ 735
-    expect(alvoDaAgenda(null, 762)).toMatchObject({ dono: 'Thiago' });                               // R$ 800
-    expect(alvoDaAgenda(null, 1429)).toMatchObject({ dono: 'Thiago' });
-    expect(alvoDaAgenda(null, 2500)).toMatchObject({ dono: 'Thiago' });
+    expect(alvoDaAgenda(null, 762)).toMatchObject({ dono: 'Nilce' });                               // R$ 800
+    expect(alvoDaAgenda(null, 1429)).toMatchObject({ dono: 'Nilce' });
+    expect(alvoDaAgenda(null, 2500)).toMatchObject({ dono: 'Nilce' });
     expect(alvoDaAgenda(null, null)).toBeNull();
     const card = { id: 7, status: 'agendado', quando: V3, vendedor_nome: 'Nilce', cliente_nome: 'T', cidade: null, observacao: null, created_by: 'lp_solar', created_at: null };
     expect(alvoDaAgenda(card, 267)).toEqual({ dono: 'Nilce', faixa: 'remarcacao', origem: 'card' });
@@ -296,8 +296,8 @@ describe('marcar_horario', () => {
     expect(h.gravar.mock.calls[0]![0].adId).toBeUndefined();
   });
 
-  it('a faixa da conta decide a consultora (16/12/2026): R$ 280 Giovanna, R$ 700 Nilce, R$ 1.500 e R$ 3.000 Thiago, nunca o Diego', async () => {
-    for (const [texto, dono] of [['Minha conta vem R$ 280 por mês', 'Giovanna'], ['Minha conta vem R$ 700 por mês', 'Nilce'], ['Minha conta vem R$ 1.500 por mês', 'Thiago'], ['Minha conta vem R$ 3.000 por mês', 'Thiago']] as const) {
+  it('a faixa da conta decide a consultora (16/12/2026): R$ 280 Giovanna, R$ 700 Nilce, R$ 1.500 e R$ 3.000 Nilce (temporário 17/12/2026), nunca o Diego', async () => {
+    for (const [texto, dono] of [['Minha conta vem R$ 280 por mês', 'Giovanna'], ['Minha conta vem R$ 700 por mês', 'Nilce'], ['Minha conta vem R$ 1.500 por mês', 'Nilce'], ['Minha conta vem R$ 3.000 por mês', 'Nilce']] as const) {
       banco = novoBanco(); gerador = novoBanco(); h.principal = banco; h.gerador = gerador;
       h.vagas.mockClear(); h.gravar.mockClear();
       semearLead({ texto }); alvo([hmacDe(CHAVE)!]);
