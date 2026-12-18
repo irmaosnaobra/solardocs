@@ -92,7 +92,7 @@ describe.each(CASOS)('persona $def.persona', ({ def, exemplos, arquivo, proibico
   });
 
   it('o fonte não escreve preço à mão (vem do conhecimento)', () => {
-    const src = fonte(arquivo);
+    const src = [arquivo, ...(arquivo === 'duda.ts' ? ['dudaExemplos.ts'] : [])].map(fonte).join('\n');
     expect(src).not.toMatch(/R\$\s*\d/);
     expect(src).not.toMatch(/\b(?:19|27|67|97|135|145|195)\b/);
     expect(src).not.toMatch(/\b(?:18|72)x\b/);
