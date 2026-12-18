@@ -489,6 +489,18 @@ describe('trava: ligar agora só em horário comercial', () => {
     expect(ligar(['Posso pedir pra Nilce te ligar agora?'], undefined).join()).toMatch(/sem horário de referência/);
   });
 
+  it('a janela de 17h30 vale só para a Duda: às 17h40 de terça a Duda é barrada e a Carla e a Helena seguem na regra de 8h às 18h', () => {
+    const terca1740 = '2026-10-20T20:40:00Z';   // terça, 17h40 em Brasília
+    const terca1805 = '2026-10-20T21:05:00Z';   // terça, 18h05 em Brasília
+    const com = (p: ParametrosTrava, agora: string) => validarFala(saida(['Pode deixar, te ligo agora.']), conversaDoLead(), { ...p, agora });
+    expect(com(duda, terca1740).join()).toMatch(/fora do horário comercial \(8h às 17h30/);
+    expect(com(carla, terca1740)).toEqual([]);
+    expect(com(helena, terca1740)).toEqual([]);
+    expect(com(carla, terca1805).join()).toMatch(/fora do horário comercial \(8h às 18h/);
+    expect(com(helena, terca1805).join()).toMatch(/fora do horário comercial \(8h às 18h/);
+    expect(com(duda, '2026-10-20T20:29:00Z')).toEqual([]);   // 17h29: ainda dentro da janela da Duda
+  });
+
   it('oferecer horário do próximo dia útil não é ligar agora', () => {
     expect(ligar(['Amanhã às 9h ou às 10h30, qual fica melhor?'], terca20h)).toEqual([]);
   });

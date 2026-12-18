@@ -93,12 +93,14 @@ import { supabase } from '../../utils/supabase';
 import { supabaseGerador } from '../../utils/supabaseGerador';
 import { logger } from '../../utils/logger';
 import { sendHuman } from '../agents/zapiClient';
+import { erroProvaQueNaoSaiu } from '../agentes5040/fichaEnvio';
 import { podeFalarComLead, registrarBloqueio } from '../agents/whatsapp/pausaHumana';
 import { dentroDoTetoHorarioLinha } from '../agents/whatsapp/lineThrottle';
 import { chaveContato } from '../agents/whatsapp/silenciar';
-import { cardSolarDaLista, lerCards, lerConversa } from '../agentes5040/contexto';
+import { cardSolarDaLista, lerCards, lerConversa, type ConversaLida } from '../agentes5040/contexto';
 import { ehOrigemEletroposto } from '../agenda/origemEtiqueta';
 import { caminhoDaFicha, ehCardMudo } from '../agenda/solarRota';
+import { consultoraComArtigo, primeiroNomeParaCliente } from '../agentes5040/nomesParaCliente';
 import { agendaFechadaNoIso } from '../agenda/agendaFechada';
 import { INSTANCE_ID_IO } from './solarRespostas';
 import { SOLAR_ORIGENS } from './solarBoasVindas';
@@ -136,22 +138,62 @@ const INSTANCE = 'io' as const;
  *  senão este agente gasta a linha sem aparecer na conta. */
 export const SOLAR_GIOVANNA_PREFIX = 'solar_giovanna_sent:';
 
-// ── A COPY, como o Thiago escreveu ───────────────────────────────────────────
-/** Bom dia das 7h, com o nome de quem vai ligar. Uma bolha, duas linhas (ver o
- *  cabeçalho). */
-export const bolhaBomDia = (dona: string): string =>
-  `Oi, como vai?\nSou ${SOCIOS_DO_SOLAR.includes(dona) ? 'o' : 'a'} ${dona} da energia solar, vou fazer seu atendimento e trazer a melhor solução.`;
+// ── A COPY ───────────────────────────────────────────────────────────────────
+// 17/12/2026 (caso real do Mauro): a Duda abriu a conversa ("Sou a Duda... Nilce te liga hoje às 14h50") e, na manhã seguinte,
+// o bom dia se apresentou de novo como "Giovanna da energia solar", e o lembrete era só "Oi, como vai?". Parecia telemarketing.
+// Agora: quem JÁ recebeu fala da Duda nesta linha não ouve uma segunda apresentação; o bom dia e o lembrete dizem o nome do
+// cliente, a hora e quem liga. Quem a Duda nunca falou segue com o bom dia da consultora, agora com nome e hora.
 
-/** O texto exato de 11/09, na carteira da Giovanna. */
-export const BOLHA_BOM_DIA = bolhaBomDia('Giovanna');
+/** A hora do card em Brasília, no jeito de falar: "14h50", "9h". */
+function horaFalada(iso: string | null | undefined): string {
+  const t = Date.parse(String(iso ?? ''));
+  if (!Number.isFinite(t)) return '';
+  const d = new Date(t - 3 * 3_600_000);
+  const m = d.getUTCMinutes();
+  return `${d.getUTCHours()}h${m ? String(m).padStart(2, '0') : ''}`;
+}
 
-/** Toque de 5 minutos antes. SÓ vai pra quem não respondeu o bom dia (ordem do
- *  Thiago, 11/09/2026) — ver `quemFalouDepoisDoBomDia`.
- *
- *  ATENÇÃO: veio assim, e é igual à primeira linha do bom dia que a mesma pessoa
- *  recebeu às 7h da manhã. Está aqui numa constante própria justamente pra trocar
- *  em uma linha quando o texto definitivo chegar. */
+export type OpcoesBomDia = {
+  /** Nome do cliente como veio na ficha (a bolha limpa e capitaliza; inválido vira bom dia sem nome). */
+  nome?: string | null;
+  /** O horário do card (ISO). Sem ele a bolha não cita a hora. */
+  quando?: string | null;
+  /** A Duda já falou com este cliente nesta linha: o bom dia não se apresenta de novo. */
+  dudaJaFalou?: boolean;
+};
+
+/** Bom dia das 7h. Uma bolha (ver o cabeçalho).
+ *  - A Duda já falou: "Bom dia, Mauro! Hoje às 14h50 a Nilce te liga pra entender sua conta." (sem apresentação)
+ *  - A Duda nunca falou: o bom dia da consultora, com nome e hora (duas linhas, uma bolha). */
+export const bolhaBomDia = (dona: string, o: OpcoesBomDia = {}): string => {
+  const n = primeiroNomeParaCliente(o.nome);
+  const hora = horaFalada(o.quando);
+  if (o.dudaJaFalou) {
+    return `Bom dia${n ? `, ${n}` : ''}!${hora ? ` Hoje às ${hora} ${consultoraComArtigo(dona)} te liga pra entender sua conta.` : ` ${consultoraComArtigo(dona, { maiuscula: true })} te liga hoje pra entender sua conta.`}`;
+  }
+  return `Oi${n ? `, ${n}` : ''}, como vai?\nSou ${consultoraComArtigo(dona)} da energia solar.${hora ? ` Hoje às ${hora} vou` : ' Vou'} fazer seu atendimento e trazer a melhor solução.`;
+};
+
+/** O "oi" de 5 minutos de sempre (ordem do Thiago, 11/09/2026). É o que sai quando a pergunta de confirmação não vale (interruptor `confirma_ligacao`
+ *  desligado, visita presencial e videochamada) e a Duda ainda não falou com o cliente. Com a Duda já na conversa e card de ligação, vale `bolhaCincoMin`. */
 export const BOLHA_CINCO_MIN = 'Oi, como vai?';
+
+/** Toque de 5 minutos antes, só para ligação e só depois de a Duda já ter falado com o cliente: "Mauro, a Nilce te liga daqui a 5 minutos." SÓ vai pra quem não respondeu o bom dia (ordem do
+ *  Thiago, 11/09/2026) — ver `quemFalouDepoisDoBomDia`. A janela do toque vai de 10 min antes a 2 min depois da hora, então o
+ *  prazo dito é o que falta de verdade (arredondado), nunca um "5 minutos" fixo que seria mentira aos 10 minutos. */
+export const bolhaCincoMin = (dona: string, nome: string | null | undefined, minutosAteLigar: number = 5): string => {
+  const n = primeiroNomeParaCliente(nome);
+  const m = Math.round(minutosAteLigar);
+  const prazo = m <= 0 ? 'agora' : m === 1 ? 'daqui a 1 minuto' : `daqui a ${Math.min(m, 10)} minutos`;
+  return `${n ? `${n}, ${consultoraComArtigo(dona)}` : consultoraComArtigo(dona, { maiuscula: true })} te liga ${prazo}.`;
+};
+
+/** Há quanto tempo, no máximo, uma fala da Duda ainda conta como "acabou de falar": o bom dia não sai por cima (3 h). */
+const FALA_DA_DUDA_RECENTE_MS = 3 * 3_600_000;
+/** O quiz marca a abertura da Duda como pendente (boas_vindas_at nulo) por até isto depois de o card nascer. */
+const ABERTURA_PENDENTE_MS = 3 * 3_600_000;
+/** O texto do nosso próprio bom dia de outro dia não é "fala da Duda". */
+const ehNossoBomDia = (t: string | null | undefined): boolean => /da energia solar/i.test(String(t ?? '')) && /atendimento/i.test(String(t ?? ''));
 
 // ── Janelas ──────────────────────────────────────────────────────────────────
 /** O bom dia sai a partir das 7h. Janela e não horário cravado: o tick atrasa, e
@@ -267,12 +309,21 @@ const FALAS_DO_LEAD_LIDAS = 5;
  *   - uma fala nossa chegou há menos de 2 min.
  * Leitura que falha (chave inválida, conversa incompleta, erro): falso, o toque sai como sempre.
  */
-export async function respostaEmCurso(tel: string, agora: number = Date.now()): Promise<boolean> {
+/** A conversa do contato na linha IO, lida UMA vez. null = não deu para ler (chave inválida, conversa incompleta ou erro): quem usa trata como "não sei". */
+async function conversaDoContato(tel: string): Promise<ConversaLida | null> {
   try {
     const ck = chaveContato(tel);
-    if (!ck) return false;
+    if (!ck) return null;
     const conversa = await lerConversa(ck);
-    if (!conversa.completa) return false;
+    return conversa.completa ? conversa : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A mesma conferência de respostaEmCurso, sobre uma conversa já lida. */
+async function respostaSaindoNa(conversa: ConversaLida, agora: number): Promise<boolean> {
+  try {
     const ms = (m: { momment: string }): number => Date.parse(m.momment);
     if (conversa.msgs.some(m => m.from_me && Number.isFinite(ms(m)) && agora - ms(m) < FALA_NOSSA_RECENTE_MS)) return true;
     const leads = conversa.msgs.filter(m => !m.from_me && Number.isFinite(ms(m)) && agora - ms(m) < FALA_DO_LEAD_RECENTE_MS).slice(-FALAS_DO_LEAD_LIDAS);
@@ -294,6 +345,22 @@ export async function respostaEmCurso(tel: string, agora: number = Date.now()): 
     return false;
   }
 }
+
+export async function respostaEmCurso(tel: string, agora: number = Date.now()): Promise<boolean> {
+  const conversa = await conversaDoContato(tel);
+  return conversa ? respostaSaindoNa(conversa, agora) : false;
+}
+
+/** Falas da Duda (robô da linha) nesta conversa, sem contar o nosso próprio bom dia de outro dia. */
+const falasDaDuda = (conversa: ConversaLida | null) =>
+  (conversa?.msgs ?? []).filter(m => m.from_me && m.autor === 'robo' && !ehNossoBomDia(m.texto));
+
+/** A Duda já falou com este cliente nesta linha (abertura ou conversa), em qualquer data. */
+export const dudaJaFalouNa = (conversa: ConversaLida | null): boolean => falasDaDuda(conversa).length > 0;
+
+/** A Duda falou com este cliente há menos de 3 h: o bom dia não sai por cima. */
+export const dudaFalouHaPouco = (conversa: ConversaLida | null, agora: number): boolean =>
+  falasDaDuda(conversa).some(m => { const t = Date.parse(m.momment); return Number.isFinite(t) && agora - t < FALA_DA_DUDA_RECENTE_MS && agora - t > -60_000; });
 
 /** Minutos de Brasília até as 11h (a borda da janela do bom dia). Negativo = já passou. */
 const minutosAteFimDaManha = (agora: number): number => {
@@ -395,6 +462,8 @@ type Ficha = {
   lembrete_5min_at: string | null;
   observacao?: string | null;
   created_at?: string | null;
+  /** Carimbo da abertura da Duda (quiz). Nulo no card do quiz = a abertura ainda não saiu. */
+  boas_vindas_at?: string | null;
 };
 
 export type ToquePrevisto = {
@@ -478,7 +547,7 @@ export async function runSolarAgendaGiovannaTick(
   // O fim do dia sai do próprio filtro em JS: um `lte` em ISO erraria a virada.
   const { data, error } = await supabaseGerador
     .from('agendamentos')
-    .select('id, cliente_nome, cliente_telefone, vendedor_nome, quando, status, created_by, bomdia_at, lembrete_5min_at, observacao, created_at')
+    .select('id, cliente_nome, cliente_telefone, vendedor_nome, quando, status, created_by, bomdia_at, lembrete_5min_at, observacao, created_at, boas_vindas_at')
     // O sócio só entra com card de origem solar: o filtro vai na consulta, senão os cards de eletroposto deles (muitos) ocupariam as 200 linhas.
     .or(`vendedor_nome.in.(${DONAS.join(',')}),and(vendedor_nome.in.(${SOCIOS_COM_TOQUE.join(',')}),created_by.in.(${SOLAR_ORIGENS.join(',')}))`)
     .eq('status', 'agendado')
@@ -565,14 +634,24 @@ export async function runSolarAgendaGiovannaTick(
   const perguntouTel = new Set<string>();
   let bomDia = 0, cincoMin = 0, jaResponderam = 0, segurados = 0, esperando = 0, erros = 0, toques = 0;
 
-  /** Manda a bolha, carimba o teto da linha e grava a flag na ficha. */
-  const entregar = async (f: Ficha, toque: ToquePrevisto['toque'], tel: string, bolha: string, campo: string) => {
+  /**
+   * Reserva o toque NO CARD, manda a bolha, carimba o teto da linha. Devolve false quando o toque não saiu porque outro
+   * tick (ou outra instância) já reservou este card (idempotência, 17/12/2026).
+   *
+   * POR QUE RESERVAR ANTES (17/12/2026): este tick roda no /process-messages E no /master, e no minuto :00 os dois leem a mesma
+   * fila com `bomdia_at` nulo e os dois mandam: o cliente recebeu o MESMO bom dia duas vezes com 5 s de diferença (14/12). O
+   * carimbo antigo vinha DEPOIS do envio, e o UPDATE não conferia erro nenhum: um erro ao gravar também repetia o toque no tick
+   * seguinte. Agora o UPDATE `campo = agora WHERE id = ? AND campo IS NULL` é a reserva (atômica no banco: só um tick recebe a
+   * linha de volta) e só quem reservou manda. Se o envio falhar com erro que PROVA que nada saiu (cooldown, credencial ausente), a reserva é devolvida (campo volta a nulo) para o próximo tick; com erro ambíguo (timeout, 5xx) ela fica.
+   * Se a devolução também falhar, o toque se perde: entre perder e repetir, perde.
+   */
+  const entregar = async (f: Ficha, toque: ToquePrevisto['toque'], tel: string, bolha: string, campo: string): Promise<boolean> => {
     if (dry) {
       previa.push({
         id: f.id, cliente: String(f.cliente_nome || '—'), dona: String(f.vendedor_nome),
         toque, quando: String(f.quando), bolha,
       });
-      return;
+      return true;
     }
     // Conversa com humano dentro não recebe bom dia nem "oi" de robô. A carteira
     // daqui é justamente a da Giovanna e da Nilce: se elas já estão falando com a
@@ -580,17 +659,38 @@ export async function runSolarAgendaGiovannaTick(
     if (!(await podeFalarComLead(tel)).pode) {
       await registrarBloqueio(tel, 'solar-giovanna');
       segurados++;
-      return;
+      return false;
     }
 
-    await sendHuman(tel, [bolha], INSTANCE, { maxBolhas: 1 });
     const agoraIso = new Date().toISOString();
+    const reserva = await supabaseGerador.from('agendamentos')
+      .update({ [campo]: agoraIso }).eq('id', f.id).is(campo, null).select('id');
+    if (reserva.error) throw new Error(`reservar ${campo} falhou: ${String((reserva.error as { message?: string }).message ?? reserva.error)}`);
+    if (!reserva.data || !reserva.data.length) {
+      logger.info('solar-giovanna', `toque ${toque} do card ${f.id} já reservado por outro tick: não repete`);
+      return false;
+    }
+
+    try {
+      await sendHuman(tel, [bolha], INSTANCE, { maxBolhas: 1 });
+    } catch (e) {
+      // Só o erro que PROVA que nada saiu (cooldown, credencial ausente) devolve a reserva. Timeout ou 5xx podem ter entregado: devolver
+      // aqui faria o tick seguinte reenviar o mesmo toque (a duplicata de 14/12). Em dúvida, o carimbo fica e o toque se perde.
+      if (!erroProvaQueNaoSaiu(e)) {
+        logger.error('solar-giovanna', `envio do toque ${toque} do card ${f.id} deu erro que não prova que nada saiu: reserva mantida, sem reenvio`, { id: f.id, toque, erro: String(e) });
+        throw e;
+      }
+      // Não saiu: devolve a reserva (só a que é nossa: o valor tem que ser o que gravamos).
+      await supabaseGerador.from('agendamentos').update({ [campo]: null }).eq('id', f.id).eq(campo, agoraIso)
+        .then(undefined, (e2: unknown) => logger.error('solar-giovanna', 'devolver a reserva falhou', { id: f.id, erro: String(e2) }));
+      throw e;
+    }
     await supabase.from('system_state')
       .upsert({ key: `${SOLAR_GIOVANNA_PREFIX}${f.id}:${toque}`, value: { em: agoraIso }, updated_at: agoraIso },
         { onConflict: 'key' })
       .then(undefined, (e: unknown) =>
         logger.error('solar-giovanna', 'carimbo do teto da linha falhou', { id: f.id, erro: String(e) }));
-    await supabaseGerador.from('agendamentos').update({ [campo]: agoraIso }).eq('id', f.id);
+    return true;
   };
 
   /** A pergunta de confirmação: pendência gravada ANTES (uma por card e horário), envio, carimbo do teto e `lembrete_5min_at`. true = saiu. */
@@ -687,9 +787,12 @@ export async function runSolarAgendaGiovannaTick(
         segurados++;
         continue;
       }
+      // 17/12/2026: o "Oi, como vai?" depois da apresentação da Duda parecia telemarketing (caso do Mauro): com a Duda já na conversa e card de
+      // LIGAÇÃO, o lembrete diz quem liga e quando. Sem fala da Duda (ou visita e videochamada, onde "te liga" seria falso), segue o "oi" de sempre.
+      const bolha5 = ehCardDeLigacao(f) && dudaJaFalouNa(await conversaDoContato(tel))
+        ? bolhaCincoMin(String(f.vendedor_nome), f.cliente_nome, minutos) : BOLHA_CINCO_MIN;
       try {
-        await entregar(f, '5min', tel, BOLHA_CINCO_MIN, 'lembrete_5min_at');
-        cincoMin++; toques++;
+        if (await entregar(f, '5min', tel, bolha5, 'lembrete_5min_at')) { cincoMin++; toques++; }
       } catch (e) {
         logger.error('solar-giovanna', 'falha no toque de 5 min', { id: f.id, erro: String(e) });
         erros++;
@@ -703,16 +806,27 @@ export async function runSolarAgendaGiovannaTick(
       if (bomDia >= MANHA_POR_TICK) continue;
       const kBomDia = telKey(f.cliente_telefone);
       if (kBomDia && bomDiaDeHoje.has(kBomDia)) continue;   // este telefone já levou o bom dia hoje
+      // A conversa do contato, lida UMA vez: serve para a Duda "saindo agora", para "a Duda já falou" e para escolher o texto.
+      const conv = await conversaDoContato(tel);
+      // 17/12/2026: a Duda falou com este cliente há menos de 3 h (a abertura do quiz, por exemplo): o bom dia não vem logo atrás.
+      // Só espera (não carimba): passadas as 3 h ele sai, com o texto sem apresentação. A janela do bom dia fecha às 11h.
+      if (dudaFalouHaPouco(conv, agora)) { esperando++; continue; }
+      // Card do quiz cuja abertura da Duda ainda não saiu (boas_vindas_at nulo, card nascido há menos de 3 h): o bom dia espera
+      // a abertura, para não chegar antes dela nem colado nela.
+      if (f.created_by === 'lp_solar' && !f.boas_vindas_at && Date.parse(String(f.created_at ?? '')) > agora - ABERTURA_PENDENTE_MS) { esperando++; continue; }
       // Idem: com o próximo tick ainda servindo (>= 4 min para as 30 min mínimos de antecedência e 4 min antes das 11h), espera 1 tick.
-      if (minutos >= MANHA_ANTECEDENCIA_MIN + 4 && minutosAteFimDaManha(agora) >= 4 && await respostaEmCurso(tel, agora)) { esperando++; continue; }
+      if (conv && minutos >= MANHA_ANTECEDENCIA_MIN + 4 && minutosAteFimDaManha(agora) >= 4 && await respostaSaindoNa(conv, agora)) { esperando++; continue; }
       if (!dry && !(await dentroDoTetoHorarioLinha({ transacional: true, pisoHora: TETO_HORA_BOM_DIA, pisoDia: TETO_DIA }))) {
         segurados++;
         continue;
       }
+      // Conversa que não deu para ler: na dúvida, o texto SEM apresentação (nunca contradiz uma fala da Duda que não vimos).
+      const dudaJaFalou = conv ? dudaJaFalouNa(conv) : true;
       try {
-        await entregar(f, 'bom_dia', tel, bolhaBomDia(String(f.vendedor_nome)), 'bomdia_at');
-        bomDia++; toques++;
-        if (kBomDia) bomDiaDeHoje.add(kBomDia);
+        if (await entregar(f, 'bom_dia', tel, bolhaBomDia(String(f.vendedor_nome), { nome: f.cliente_nome, quando: f.quando, dudaJaFalou }), 'bomdia_at')) {
+          bomDia++; toques++;
+          if (kBomDia) bomDiaDeHoje.add(kBomDia);
+        }
       } catch (e) {
         logger.error('solar-giovanna', 'falha no bom dia', { id: f.id, erro: String(e) });
         erros++;

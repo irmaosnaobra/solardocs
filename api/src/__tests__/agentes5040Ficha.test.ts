@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
   falhaEnvio: false,
   erroEnvio: 'z-api fora',
   leituras: 0,
+  linhaCheia: 0,
   aoLer: null as null | ((n: number) => void),
   cooldown: false,
   eqObs: [] as string[],
@@ -31,7 +32,7 @@ const h = vi.hoisted(() => ({
 }));
 
 function builderEstado() {
-  let op = 'select'; let payload: any = null; let retorna = false; let unico = false;
+  let op = 'select'; let payload: any = null; let retorna = false; let unico = false; let ou = false;
   const filtros: Array<(k: string, r: { value: any; updated_at: string }) => boolean> = [];
   const q: any = {
     select: () => { retorna = true; return q; },
@@ -42,6 +43,10 @@ function builderEstado() {
     eq: (c: string, v: any) => { filtros.push((k, r) => (c === 'key' ? k === v : (r as any)[c] === v)); return q; },
     in: (_c: string, lista: string[]) => { filtros.push((k) => !h.escondeReservas && lista.includes(k)); return q; },
     lt: (c: string, v: any) => { filtros.push((_k, r) => String((r as any)[c]) < String(v)); return q; },
+    like: (_c: string, p: string) => { const ini = p.replace(/%$/, ''); filtros.push(k => k.startsWith(ini)); return q; },
+    limit: () => q,
+    or: () => { ou = true; return q; },
+    gte: () => q, order: () => q, range: () => q,
     maybeSingle: () => { unico = true; return q; },
     then: (ok: (v: any) => any, ko?: (e: any) => any) => {
       const casa = [...h.estado.entries()].filter(([k, r]) => filtros.every(f => f(k, r)));
@@ -65,6 +70,8 @@ function builderEstado() {
       } else if (op === 'delete') {
         for (const [k] of casa) h.estado.delete(k);
         res = { data: null, error: null };
+      } else if (ou) {
+        res = { data: Array.from({ length: h.linhaCheia }, (_, i) => ({ key: `x:${i}` })), error: null };
       } else {
         const rows = casa.map(([k, r]) => ({ key: k, value: r.value, updated_at: r.updated_at }));
         res = { data: unico ? (rows[0] ?? null) : rows, error: null };
@@ -76,8 +83,9 @@ function builderEstado() {
 }
 
 function builderGerador(tabela: string) {
-  let op = 'select'; let patch: any = null; let unico = false; let max = 1000;
+  let op = 'select'; let patch: any = null; let unico = false; let max = 1000; let de = 0;
   const filtros: Array<(r: Linha) => boolean> = [];
+  const ordens: Array<{ c: string; asc: boolean }> = [];
   const q: any = {
     select: () => q,
     update: (p: any) => { op = 'update'; patch = p; return q; },
@@ -87,8 +95,10 @@ function builderGerador(tabela: string) {
     in: (c: string, lista: any[]) => { filtros.push(r => lista.includes(r[c])); return q; },
     gte: (c: string, v: any) => { filtros.push(r => String(r[c]) >= String(v)); return q; },
     lt: (c: string, v: any) => { filtros.push(r => String(r[c]) < String(v)); return q; },
-    order: () => q,
+    ilike: (c: string, p: string) => { const t = p.replace(/%/g, '').toLowerCase(); filtros.push(r => String(r[c] ?? '').toLowerCase().includes(t)); return q; },
+    order: (c: string, o?: { ascending?: boolean }) => { ordens.push({ c, asc: o?.ascending !== false }); return q; },
     limit: (n: number) => { max = n; return q; },
+    range: (a: number, b: number) => { de = a; max = b - a + 1; return q; },
     maybeSingle: () => { unico = true; return q; },
     then: (ok: (v: any) => any, ko?: (e: any) => any) => {
       let res: any;
@@ -108,7 +118,9 @@ function builderGerador(tabela: string) {
         if (casa.length && 'observacao' in patch) h.eventos.push('grava_card');
         res = { data: casa.map(r => ({ id: r.id })), error: null };
       } else {
-        const rows = h.agend.filter(r => filtros.every(f => f(r))).slice(0, max).map(r => ({ ...r }));
+        const achados = h.agend.filter(r => filtros.every(f => f(r)));
+        if (ordens.length) achados.sort((x, y) => { for (const o of ordens) { const a = x[o.c], b = y[o.c]; if (a !== b) return ((typeof a === 'number' ? a < b : String(a) < String(b)) ? -1 : 1) * (o.asc ? 1 : -1); } return 0; });
+        const rows = achados.slice(de, de + max).map(r => ({ ...r }));
         h.leituras++; const hook = h.aoLer; if (hook) hook(h.leituras);
         res = { data: unico ? (rows[0] ?? null) : rows, error: null };
       }
@@ -132,6 +144,9 @@ vi.mock('../services/agents/zapiClient', () => ({
     h.enviados.push({ tel, texto, inst });
   }),
 }));
+// O teto de emergência da linha (carregado só por quem o chama): a conta é contada no banco falso (h.linhaCheia linhas na última hora).
+vi.mock('../services/agents/whatsapp/lineThrottle', () => ({ prefixosDaLinha: () => ['ficha_lead:'], PREFIXOS_AGENDA: [], PREFIXOS_RESPOSTA_AGENTES: [] }));
+vi.mock('../services/agentes5040/vivoEnvio', () => ({ LIMITES: { tetoLinhaHora: 60, tetoLinhaDia: 450 } }));
 vi.mock('../utils/anthropicClient', () => ({
   novoAnthropic: () => ({
     messages: {
@@ -156,12 +171,15 @@ import {
   LIMITE_OBSERVACAO_NA_URL, aplicarBloco, blocoSeguro, camposDoCard, escreverFichaNoCard, fichaDeCampos, linkDaConversa, lerRespostaFicha,
   montarFicha, semBloco, textoDaMensagem, LINK_BASE,
 } from '../services/agentes5040/ficha';
-import { TELEFONES_DE_RESERVA } from '../services/agentes5040/fichaEnvio';
-import { runFichaConsultorTick, sondaFichaNoCard, enviarFichaDeTeste, LINHAS_DA_SONDA } from '../services/agentes5040/fichaTick';
+import { TELEFONES_DE_RESERVA, telefoneDoDono } from '../services/agentes5040/fichaEnvio';
+import { logger } from '../utils/logger';
+import { runFichaConsultorTick, sondaFichaNoCard, enviarFichaDeTeste, LINHAS_DA_SONDA, chaveRemarcadaPendente } from '../services/agentes5040/fichaTick';
 import { CHAVE_VIVO_ALVO, zerarCacheInterruptores } from '../services/agentes5040/interruptores';
 import { hmacDe, idChaveHmac } from '../services/agentes5040/hmac';
 import { leadEhDeTeste } from '../services/agentes5040/fichaEnvio';
 import { fichaConsultorLigada, fichaCobre, fichaSubstituiAviso, ORIGENS_COM_FICHA } from '../services/agentes5040/chaves';
+import { dadosDoQuizNoCard, topoDaLigacao } from '../services/agentes5040/ficha';
+import { ehCardNovoDaDuda, ehCardDaDudaForaDaJanela } from '../services/agentes5040/fichaTick';
 
 const AGORA = new Date('2026-10-20T15:00:00.000Z');
 const ATRAS = (min: number): string => new Date(AGORA.getTime() - min * 60_000).toISOString();
@@ -183,7 +201,7 @@ const reservadoComoTratado = (id: number): boolean => h.estado.has(`ficha_card:$
 
 beforeEach(() => {
   h.estado.clear(); h.agend.length = 0; h.eventos.length = 0; h.enviados.length = 0;
-  h.emVoo = 0; h.maxEmVoo = 0; h.falhaEnvio = false; h.erroEnvio = 'z-api fora'; h.cooldown = false; h.eqObs.length = 0; h.leituras = 0; h.aoLer = null; h.escondeReservas = false; h.antesDoUpdate = null;
+  h.emVoo = 0; h.maxEmVoo = 0; h.falhaEnvio = false; h.erroEnvio = 'z-api fora'; h.cooldown = false; h.eqObs.length = 0; h.leituras = 0; h.linhaCheia = 0; h.aoLer = null; h.escondeReservas = false; h.antesDoUpdate = null;
   h.ia.modo = 'fora'; h.ia.texto = ''; h.ia.chamadas = 0; h.ia.ultimoPedido = ''; h.gatilho = 'nenhum';
   h.conversa.msgs = []; h.conversa.completa = true;
   h.consultores = [
@@ -194,6 +212,7 @@ beforeEach(() => {
   process.env.AGENTES5040_FICHA = '1';
   delete process.env.FICHA_5040_IA_OFF;
   zerarCacheInterruptores();
+  vi.mocked(logger.error).mockClear();
 });
 afterEach(() => { delete process.env.AGENTES5040_FICHA; delete process.env.AGENTES5040_HMAC; });
 
@@ -1105,5 +1124,439 @@ describe('número de TESTE: a ficha vai só ao celular do dono (correção 15 do
     expect(await leadEhDeTeste('3400000000')).toBe(false);
     expect(await leadEhDeTeste('')).toBe(false);
     expect(await leadEhDeTeste(null)).toBe(false);
+  });
+});
+
+
+// ── 17/12/2026: o aviso de LIGAÇÃO IMEDIATA é direto (cidade, nota e simulação no alto) ────────────────────────────────
+
+const OBS_QUIZ = [
+  'LP SOLAR QUIZ · Casa · Ligação',
+  'Conta de luz: R$ 400 a R$ 600 (~520 kWh/mês)',
+  'Pontuação: 85/100 (Conta 25/30, Prazo 20/25, Pagamento 15/20, Decisor 15/15, Cidade 10/10)',
+  'Cidade: Araguari-MG · 32 km de Uberlândia pela estrada',
+  'Imóvel: Próprio',
+  'Quando quer: Até 3 meses',
+  'Pagamento: Financiado',
+  'Decisor: Eu decido',
+  'Telhado: Cerâmico',
+  'Pensa em solar: Neste mês',
+  'Diagnóstico: 12 placas, 6,6 kWp, economia de cerca de R$ 450 por mês',
+  'Por que este caminho: ligação',
+].join('\n');
+const OBS_DUDA = 'LP SOLAR QUIZ · LIGAÇÃO\nOrigem: conversa com a Duda no WhatsApp\nConsumo: ~400 kWh/mês';
+const cardDeLigacao = (obs: string, extra: Linha = {}): any => novoCard(70, {
+  created_by: 'lp_solar', cliente_nome: 'Paulo Alves', cidade: 'Araguari', vendedor_nome: 'Nilce', observacao: obs, ...extra,
+});
+
+describe('ficha de ligação: o formato direto (B2)', () => {
+  it('card do quiz: cidade, NOTA e SIMULAÇÃO vêm logo no alto, antes da conta de luz', () => {
+    const f = fichaDeCampos(cardDeLigacao(OBS_QUIZ), ['Resumo: quer reduzir a conta'], { ligacao: true });
+    expect(f.linhas.slice(0, 6)).toEqual([
+      'Ficha Solar · Paulo Alves',
+      'Cidade: Araguari-MG · 32 km de Uberlândia pela estrada',
+      'NOTA 85 · QUENTE',
+      'Simulação: 12 placas, 6,6 kWp, economia de cerca de R$ 450 por mês',
+      'Quem liga: Nilce',
+      'Conta de luz: R$ 400 a R$ 600 (~520 kWh/mês)',
+    ]);
+    expect(f.linhas[6]).toBe('Pensa em solar: Neste mês');
+    expect(f.linhas[7]).toBe('Resumo: quer reduzir a conta');
+    expect(f.linhas.join('\n')).not.toMatch(/Reunião com|Pedido:|Sem quiz/);
+    // a nota e a simulação não repetem no resto do card
+    expect(f.linhas.filter(l => /Pontua|Diagn|^Cidade/.test(l))).toHaveLength(1);
+    expect(f.linhas[f.linhas.length - 1]).toBe('Conversa completa: https://solardoc.app/gerador/whatsapp/?card=70');
+  });
+
+  it('card que a Duda criou (sem quiz): nada de nota ou simulação inventada; diz que não há quiz e traz o consumo', () => {
+    const f = fichaDeCampos(cardDeLigacao(OBS_DUDA), [], { ligacao: true });
+    expect(f.linhas.slice(0, 5)).toEqual([
+      'Ficha Solar · Paulo Alves', 'Cidade: Araguari', 'Sem quiz: sem nota nem simulação', 'Quem liga: Nilce', 'Conta de luz: ~400 kWh/mês',
+    ]);
+    const txt = f.linhas.join('\n');
+    expect(txt).not.toMatch(/NOTA|Simulação:|Pontua|Diagn|Reunião com|Origem:/);
+  });
+
+  it('o texto final: 1ª linha é o aviso direto, o contato e o link no fim, e os dados do alto sobrevivem ao corte', () => {
+    const extras = ['Resumo: ' + 'x'.repeat(300), ...Array.from({ length: 4 }, (_, i) => `dado${i}: ${'y'.repeat(300)}`)];
+    const seguras = blocoSeguro(fichaDeCampos(cardDeLigacao(OBS_QUIZ + '\n' + Array.from({ length: 20 }, (_, i) => `Campo ${i}: ${'a'.repeat(150)}`).join('\n')), extras, { ligacao: true }).linhas);
+    const texto = textoDaMensagem(seguras, '5534991516846', 'LIGAÇÃO IMEDIATA: o cliente disse SIM agora e espera o telefone tocar. Ligue já, não é para depois.');
+    const linhas = texto.split('\n');
+    expect(linhas[0]).toMatch(/^LIGAÇÃO IMEDIATA: o cliente disse SIM agora/);
+    expect(linhas[0]).toContain('não é para depois');
+    expect(texto).toContain('NOTA 85 · QUENTE');
+    expect(texto).toContain('Simulação: 12 placas');
+    expect(texto).toContain('Cidade - Araguari-MG');
+    expect(linhas[linhas.length - 2]).toBe('Contato: wa.me/5534991516846');
+    expect(linhas[linhas.length - 1]).toBe('Conversa completa: https://solardoc.app/gerador/whatsapp/?card=70');
+    expect(seguras.length).toBeLessThanOrEqual(14);
+    expect(texto.length).toBeLessThanOrEqual(1400);
+    for (const l of linhas.slice(1)) expect(l.length).toBeLessThanOrEqual(230);
+  });
+
+  it('dadosDoQuizNoCard e topoDaLigacao: lê só o que existe', () => {
+    expect(dadosDoQuizNoCard(cardDeLigacao(OBS_QUIZ))).toMatchObject({ nota: 85, cidade: 'Araguari-MG · 32 km de Uberlândia pela estrada', pensa: 'Neste mês' });
+    expect(dadosDoQuizNoCard(cardDeLigacao(OBS_DUDA))).toMatchObject({ nota: null, simulacao: null, cidade: 'Araguari', conta: '~400 kWh/mês' });
+    expect(topoDaLigacao(cardDeLigacao('LP SOLAR QUIZ · LIGAÇÃO', { cidade: null, vendedor_nome: null }))).toEqual(['Ficha Solar · Paulo Alves', 'Sem quiz: sem nota nem simulação']);
+  });
+});
+
+// ── 17/12/2026: card da Duda criado fora da janela (B3) ────────────────────────────────────────────────────────────────
+
+const BRT = (dia: string, hm: string): Date => new Date(`${dia}T${hm}:00-03:00`);
+const cardDaDuda = (id: number, criado: Date, quando: Date, extra: Linha = {}): Linha => novoCard(id, {
+  created_by: 'lp_solar', cliente_nome: 'Paulo Alves', cliente_telefone: `55349911${String(10000 + id).slice(1)}`, cidade: 'Araguari', vendedor_nome: 'Diego',
+  created_at: criado.toISOString(), quando: quando.toISOString(), observacao: OBS_DUDA, ...extra,
+});
+
+describe('card novo da Duda criado fora da janela: a ficha sai às 8h00 do próximo dia útil', () => {
+  it('reconhece o card novo da Duda e não o do quiz destravado pela Duda', () => {
+    expect(ehCardNovoDaDuda({ observacao: OBS_DUDA })).toBe(true);
+    expect(ehCardNovoDaDuda({ observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nOrigem: conversa com a Duda no WhatsApp' })).toBe(false);
+    expect(ehCardNovoDaDuda({ observacao: OBS_QUIZ })).toBe(false);
+    expect(ehCardDaDudaForaDaJanela({ observacao: OBS_DUDA, created_at: BRT('2026-10-20', '19:00').toISOString() })).toBe(true);
+    expect(ehCardDaDudaForaDaJanela({ observacao: OBS_DUDA, created_at: BRT('2026-10-20', '10:00').toISOString() })).toBe(false);
+    expect(ehCardDaDudaForaDaJanela({ observacao: OBS_DUDA, created_at: BRT('2026-10-20', '17:30').toISOString() })).toBe(true);
+    expect(ehCardDaDudaForaDaJanela({ observacao: OBS_DUDA, created_at: BRT('2026-10-20', '17:29').toISOString() })).toBe(false);
+  });
+
+  it('criado às 19h de terça: não sai à noite nem às 7h59; sai quarta às 8h00 com o horário combinado na 1ª linha, e não duplica', async () => {
+    h.agend.push(cardDaDuda(1, BRT('2026-10-20', '19:00'), BRT('2026-10-22', '09:00')));
+    for (const quando of [BRT('2026-10-20', '19:05'), BRT('2026-10-21', '01:30'), BRT('2026-10-21', '07:59')]) {
+      expect((await rodar({ agora: quando })).itens).toEqual([]);
+    }
+    expect(h.enviados).toEqual([]);
+    expect(h.estado.has('ficha_card:1')).toBe(false);
+    expect(h.estado.has('ficha_perdido:1')).toBe(false);
+    const r = await rodar({ agora: BRT('2026-10-21', '08:00') });
+    expect(r.itens).toEqual([{ id: 1, resultado: 'enviada', origem_da_ficha: 'campos', card_gravado: true, destino: 'consultor' }]);
+    expect(h.enviados).toHaveLength(1);
+    const linhas = h.enviados[0]!.texto.split('\n');
+    expect(linhas[0]).toBe('LIGAR amanhã, quinta, 22/10, às 9h: horário combinado com o cliente.');
+    expect(h.enviados[0]!.texto).toContain('Sem quiz: sem nota nem simulação');
+    expect(h.enviados[0]!.texto).toContain('Cidade - Araguari');
+    expect(h.enviados[0]!.tel).toBe('34991172222');
+    // não duplica, nem na rodada seguinte nem nas outras horas do dia
+    expect((await rodar({ agora: BRT('2026-10-21', '08:02') })).itens.map(i => i.resultado)).toEqual(['ja_tratado']);
+    expect((await rodar({ agora: BRT('2026-10-21', '10:00') })).itens.map(i => i.resultado)).toEqual(['ja_tratado']);
+    expect(h.enviados).toHaveLength(1);
+  });
+
+  it('horário combinado no mesmo dia em que a ficha sai: "hoje"', async () => {
+    h.agend.push(cardDaDuda(2, BRT('2026-10-20', '21:00'), BRT('2026-10-21', '09:30')));
+    await rodar({ agora: BRT('2026-10-21', '08:00') });
+    expect(h.enviados[0]!.texto.split('\n')[0]).toBe('LIGAR hoje, quarta, 21/10, às 9h30: horário combinado com o cliente.');
+  });
+
+  it('criado na sexta às 18h: não sai sábado nem domingo; sai segunda às 8h00', async () => {
+    h.agend.push(cardDaDuda(3, BRT('2026-10-23', '18:00'), BRT('2026-10-27', '10:00')));
+    for (const quando of [BRT('2026-10-23', '18:05'), BRT('2026-10-24', '10:00'), BRT('2026-10-25', '08:00'), BRT('2026-10-25', '23:00'), BRT('2026-10-26', '07:59')]) {
+      expect((await rodar({ agora: quando })).itens).toEqual([]);
+    }
+    expect(h.enviados).toEqual([]);
+    expect(h.estado.has('ficha_perdido:3')).toBe(false);
+    const r = await rodar({ agora: BRT('2026-10-26', '08:00') });
+    expect(r.itens[0]).toMatchObject({ id: 3, resultado: 'enviada' });
+    expect(h.enviados[0]!.texto.split('\n')[0]).toBe('LIGAR amanhã, terça, 27/10, às 10h: horário combinado com o cliente.');
+  });
+
+  it('criado às 10h (dentro da janela): sai na hora, sem a linha de horário combinado e sem mudar nada', async () => {
+    h.agend.push(cardDaDuda(4, BRT('2026-10-20', '10:00'), BRT('2026-10-21', '14:00')));
+    const r = await rodar({ agora: BRT('2026-10-20', '10:05') });
+    expect(r.itens[0]).toMatchObject({ id: 4, resultado: 'enviada' });
+    expect(h.enviados[0]!.texto).not.toMatch(/LIGAR |Sem quiz/);
+    expect(h.enviados[0]!.texto.split('\n')[0]).toMatch(/^Ficha Solar · Paulo Alves/);
+  });
+
+  it('card cancelado: a ficha não sai, nem de dia', async () => {
+    h.agend.push(cardDaDuda(5, BRT('2026-10-20', '19:00'), BRT('2026-10-22', '09:00'), { status: 'cancelado' }));
+    expect((await rodar({ agora: BRT('2026-10-21', '08:00') })).itens).toEqual([]);
+    expect(h.enviados).toEqual([]);
+  });
+
+  const MAIS = (d: Date, ms: number): Date => new Date(d.getTime() + ms);
+  const dono = (): string => telefoneDoDono();
+
+  it('horário combinado EXATAMENTE 8h00 e rodada às 8:00:30: a ficha sai ATRASADA, com a hora combinada na 1ª linha', async () => {
+    h.agend.push(cardDaDuda(6, BRT('2026-10-20', '21:00'), BRT('2026-10-21', '08:00')));
+    expect((await rodar({ agora: BRT('2026-10-21', '07:59') })).itens).toEqual([]);
+    const r = await rodar({ agora: MAIS(BRT('2026-10-21', '08:00'), 30_000) });
+    expect(r.itens).toEqual([{ id: 6, resultado: 'enviada', origem_da_ficha: 'campos', card_gravado: true, destino: 'consultor' }]);
+    const linhas = h.enviados[0]!.texto.split('\n');
+    expect(linhas[0]).toBe('ATRASADA: o horário combinado era hoje, quarta, 21/10, às 8h, ligue já.');
+    expect(h.enviados[0]!.texto).toContain('Cidade - Araguari');
+    expect(h.enviados[0]!.texto).toContain('Sem quiz: sem nota nem simulação');
+    expect(h.enviados[0]!.tel).toBe('34991172222');
+    // sem duplicar na rodada seguinte, nem às 9h
+    expect((await rodar({ agora: BRT('2026-10-21', '08:02') })).itens.map(i => i.resultado)).toEqual(['ja_tratado']);
+    expect((await rodar({ agora: BRT('2026-10-21', '09:00') })).itens.map(i => i.resultado)).toEqual(['ja_tratado']);
+    expect(h.enviados).toHaveLength(1);
+  });
+
+  it('atrasada de véspera (rodada parada por um dia): sai ATRASADA com o dia na 1ª linha, sem o "(já passou)"', async () => {
+    h.agend.push(cardDaDuda(11, BRT('2026-10-19', '19:00'), BRT('2026-10-20', '08:30')));
+    const r = await rodar({ agora: BRT('2026-10-21', '08:00') });
+    expect(r.itens[0]).toMatchObject({ id: 11, resultado: 'enviada' });
+    expect(h.enviados[0]!.texto.split('\n')[0]).toBe('ATRASADA: o horário combinado era terça, 20/10, às 8h30, ligue já.');
+  });
+
+  it('15 cards de 8h00 a 8h14 e um das 8h30 (criado por último): saem em 4 rodadas, até 5 por rodada, na ordem do horário combinado', async () => {
+    // Criados na ordem inversa do horário: o 1º criado é o que pede a ligação mais tarde.
+    for (let i = 0; i < 15; i++) {
+      h.agend.push(cardDaDuda(100 + i, MAIS(BRT('2026-10-20', '19:00'), i * 60_000), MAIS(BRT('2026-10-21', '08:00'), (14 - i) * 60_000)));
+    }
+    h.agend.push(cardDaDuda(200, BRT('2026-10-20', '19:30'), BRT('2026-10-21', '08:30')));
+    const porRodada: number[] = [];
+    for (const min of [0, 2, 4, 6]) {
+      const antes = h.enviados.length;
+      await rodar({ agora: MAIS(BRT('2026-10-21', '08:00'), min * 60_000 + 20_000) });
+      porRodada.push(h.enviados.length - antes);
+    }
+    expect(porRodada).toEqual([5, 5, 5, 1]);
+    expect(h.maxEmVoo).toBe(1);
+    // ordem: 8h00 (card 114), 8h01 (113), ... 8h14 (100) e, por fim, o das 8h30 (200)
+    const esperado = [...Array.from({ length: 15 }, (_, i) => 114 - i), 200];
+    const tels = esperado.map(id => id);
+    expect(h.enviados).toHaveLength(16);
+    expect(h.enviados.map(e => /card=(\d+)/.exec(e.texto)?.[1] ?? '')).toEqual(tels.map(String));
+    expect(h.enviados[0]!.texto.split('\n')[0]).toMatch(/^ATRASADA: o horário combinado era hoje, quarta, 21\/10, às 8h, ligue já\.$/);
+    expect(h.enviados[15]!.texto.split('\n')[0]).toBe('LIGAR hoje, quarta, 21/10, às 8h30: horário combinado com o cliente.');
+    // nenhuma duplicada nas rodadas seguintes
+    await rodar({ agora: MAIS(BRT('2026-10-21', '08:00'), 8 * 60_000) });
+    await rodar({ agora: BRT('2026-10-21', '09:00') });
+    expect(h.enviados).toHaveLength(16);
+    expect(new Set(h.enviados.map(e => e.texto)).size).toBe(16);
+  });
+
+  it('as seguradas têm limite próprio: um card de outra origem continua em 1 por rodada, e o total da rodada é 1 + 5', async () => {
+    h.agend.push(novoCard(300, { created_at: BRT('2026-10-21', '07:50').toISOString() }), novoCard(301, { created_at: BRT('2026-10-21', '07:51').toISOString() }));
+    for (let i = 0; i < 7; i++) h.agend.push(cardDaDuda(310 + i, MAIS(BRT('2026-10-20', '19:00'), i * 60_000), BRT('2026-10-22', '09:00')));
+    await rodar({ agora: BRT('2026-10-21', '08:00') });
+    const lig = h.enviados.filter(e => /^LIGAR /.test(e.texto)).length;
+    expect(lig).toBe(5);
+    expect(h.enviados).toHaveLength(6);
+  });
+
+  it('o teto de emergência da linha (60/h) segura da 2ª segurada em diante: só a 1ª sai e as outras ficam para a próxima rodada', async () => {
+    h.linhaCheia = 70;
+    for (let i = 0; i < 3; i++) h.agend.push(cardDaDuda(320 + i, MAIS(BRT('2026-10-20', '19:00'), i * 60_000), BRT('2026-10-22', '09:00')));
+    await rodar({ agora: BRT('2026-10-21', '08:00') });
+    expect(h.enviados).toHaveLength(1);
+    expect(vi.mocked(logger.error)).toHaveBeenCalledWith('ficha-5040', expect.stringContaining('teto da linha (teto)'));
+    h.linhaCheia = 0;
+    await rodar({ agora: BRT('2026-10-21', '08:02') });
+    expect(h.enviados).toHaveLength(3);
+    expect(new Set(h.enviados.map(e => e.texto)).size).toBe(3);
+  });
+
+  it('horário combinado há mais de 24 h: a ficha NÃO vai à consultora; o dono é avisado UMA vez e o log registra', async () => {
+    h.agend.push(cardDaDuda(12, BRT('2026-10-19', '19:00'), BRT('2026-10-20', '09:00')));
+    const r = await rodar({ agora: BRT('2026-10-21', '09:30') });
+    expect(r.itens).toEqual([{ id: 12, resultado: 'perdido_avisado', destino: 'dono' }]);
+    expect(h.enviados).toHaveLength(1);
+    expect(h.enviados[0]!.tel).toBe(dono());
+    expect(h.enviados[0]!.texto).toMatch(/^Ficha atrasada demais: o card 12 \(Duda\) tinha ligação marcada para terça, 20\/10, às 9h, passou há mais de 24 horas e a ficha NÃO foi enviada/);
+    expect(h.enviados[0]!.texto).not.toMatch(/Paulo|55349911|Araguari/);
+    expect(h.estado.has('ficha_card:12')).toBe(false);
+    expect(h.estado.has('ficha_perdido:12')).toBe(true);
+    expect(vi.mocked(logger.error)).toHaveBeenCalledWith('ficha-5040', expect.stringContaining('card 12: ficha segurada da Duda NÃO enviada'));
+    // nas rodadas seguintes não há outro aviso
+    await rodar({ agora: BRT('2026-10-21', '09:32') });
+    await rodar({ agora: BRT('2026-10-22', '09:00') });
+    expect(h.enviados).toHaveLength(1);
+  });
+
+  it('24 h exatas ainda sai (atrasada); um minuto a mais, não', async () => {
+    h.agend.push(cardDaDuda(13, BRT('2026-10-19', '19:00'), BRT('2026-10-20', '09:00')));
+    const r = await rodar({ agora: BRT('2026-10-21', '09:00') });
+    expect(r.itens[0]).toMatchObject({ id: 13, resultado: 'enviada' });
+    h.agend.push(cardDaDuda(14, BRT('2026-10-19', '19:00'), BRT('2026-10-20', '09:00')));
+    const r2 = await rodar({ agora: BRT('2026-10-21', '09:01') });
+    expect(r2.itens.find(i => i.id === 14)).toMatchObject({ resultado: 'perdido_avisado' });
+  });
+
+  it('vencida, ?dry=1: aparece como perdido, sem enviar nada', async () => {
+    h.agend.push(cardDaDuda(15, BRT('2026-10-19', '19:00'), BRT('2026-10-20', '09:00')));
+    const r = await rodar({ dry: true, agora: BRT('2026-10-21', '09:30') });
+    expect(r.itens).toEqual([{ id: 15, resultado: 'perdido' }]);
+    expect(h.enviados).toEqual([]);
+  });
+
+  it('card cancelado, mesmo atrasado ou vencido: não sai ficha e o dono não é avisado', async () => {
+    h.agend.push(
+      cardDaDuda(16, BRT('2026-10-20', '21:00'), BRT('2026-10-21', '08:00'), { status: 'cancelado' }),
+      cardDaDuda(17, BRT('2026-10-19', '19:00'), BRT('2026-10-20', '09:00'), { status: 'cancelado' }),
+    );
+    expect((await rodar({ agora: MAIS(BRT('2026-10-21', '08:00'), 30_000) })).itens).toEqual([]);
+    expect(h.enviados).toEqual([]);
+    expect(h.estado.has('ficha_perdido:17')).toBe(false);
+  });
+
+  it('mais de 200 cards da Duda em 8 dias: o mais novo não fica de fora (lido em páginas)', async () => {
+    for (let i = 0; i < 230; i++) h.agend.push(cardDaDuda(1000 + i, MAIS(BRT('2026-10-19', '18:00'), i * 60_000), BRT('2026-10-22', '09:00')));
+    const r = await rodar({ dry: true, agora: BRT('2026-10-21', '08:00') });
+    expect(r.candidatos).toBe(230);
+    expect(r.itens.some(i => i.id === 1229)).toBe(true);
+    expect(r.itens).toHaveLength(230);
+    expect(vi.mocked(logger.error)).not.toHaveBeenCalledWith('ficha-5040', expect.stringContaining('bateu o limite'));
+  });
+
+  it('cards demais para a leitura (acima de 1000): o limite é logado, nunca calado', async () => {
+    for (let i = 0; i < 1010; i++) h.agend.push(cardDaDuda(2000 + i, MAIS(BRT('2026-10-19', '18:00'), i * 10_000), BRT('2026-10-22', '09:00'), { cliente_telefone: null }));
+    await rodar({ dry: true, agora: BRT('2026-10-21', '08:00') });
+    expect(vi.mocked(logger.error)).toHaveBeenCalledWith('ficha-5040', expect.stringContaining('bateu o limite de 1000 cards'));
+  });
+
+  it('feriado emendado: Finados (segunda, 02/11) segura até terça 8h00', async () => {
+    h.agend.push(cardDaDuda(7, BRT('2026-10-30', '18:30'), BRT('2026-11-03', '15:00')));
+    expect((await rodar({ agora: BRT('2026-11-02', '09:00') })).itens).toEqual([]);
+    expect((await rodar({ agora: BRT('2026-11-03', '08:00') })).itens[0]).toMatchObject({ id: 7, resultado: 'enviada' });
+  });
+
+  it('quem não é da Duda não muda: card do quiz criado à noite sai na hora; o do quiz destravado pela Duda também', async () => {
+    h.agend.push(
+      novoCard(8, { created_by: 'lp_solar', created_at: BRT('2026-10-20', '21:00').toISOString(), observacao: OBS_QUIZ }),
+      novoCard(9, { created_by: 'lp_solar', cliente_telefone: '5534988881111', created_at: BRT('2026-10-20', '21:00').toISOString(), observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nOrigem: conversa com a Duda no WhatsApp' }),
+    );
+    await rodar({ agora: BRT('2026-10-20', '21:05') });
+    await rodar({ agora: BRT('2026-10-20', '21:07') });
+    expect(h.enviados).toHaveLength(2);
+    expect(h.enviados.every(e => !e.texto.startsWith('LIGAR '))).toBe(true);
+  });
+
+  it('?dry=1 não lista o card que ainda espera a janela, e lista quando ela abre', async () => {
+    h.agend.push(cardDaDuda(10, BRT('2026-10-20', '19:00'), BRT('2026-10-22', '09:00')));
+    expect((await rodar({ dry: true, agora: BRT('2026-10-20', '20:00') })).itens).toEqual([]);
+    expect((await rodar({ dry: true, agora: BRT('2026-10-21', '08:00') })).itens).toEqual([{ id: 10, resultado: 'pendente' }]);
+  });
+});
+
+// ── 17/12/2026: o REMARCADO feito pela Duda fora da janela sai às 8h do próximo dia útil ──────────────────────────────────────────
+
+describe('REMARCADO guardado fora da janela: sai às 8h00 do próximo dia útil', () => {
+  const MAIS = (d: Date, ms: number): Date => new Date(d.getTime() + ms);
+  /** O card do quiz (a 1ª linha é o tipo do imóvel: NÃO é "card novo da Duda") já remarcado para `quando`. */
+  const cardDoQuiz = (id: number, quando: Date, extra: Linha = {}): Linha => cardDaDuda(id, BRT('2026-10-15', '10:00'), quando, {
+    observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nOrigem: conversa com a Duda no WhatsApp\nCidade: Araguari-MG\nConta de luz: ~520 kWh/mês', ...extra,
+  });
+  const guardar = (id: number, para: Date, de: Date | null, quando: Date = BRT('2026-10-20', '22:00'), extra: Record<string, unknown> = {}): string => {
+    const chave = chaveRemarcadaPendente(id, para.toISOString());
+    h.estado.set(chave, { value: { estado: 'pendente', de: de ? de.toISOString() : null, para: para.toISOString(), ...extra }, updated_at: quando.toISOString() });
+    return chave;
+  };
+  const estadoDe = (chave: string): string => String(h.estado.get(chave)?.value?.estado);
+
+  it('remarcou às 22h: nada sai de noite nem de madrugada; às 8h00 sai com "LIGAR amanhã ... (remarcado)", uma vez só', async () => {
+    const para = BRT('2026-10-22', '09:00');
+    h.agend.push(cardDoQuiz(1, para));
+    const k = guardar(1, para, BRT('2026-10-23', '14:00'));
+    for (const q of [BRT('2026-10-20', '22:05'), BRT('2026-10-21', '01:30'), BRT('2026-10-21', '07:59')]) expect((await rodar({ agora: q })).itens).toEqual([]);
+    expect(h.enviados).toEqual([]);
+    const r = await rodar({ agora: BRT('2026-10-21', '08:00') });
+    expect(r.itens).toEqual([{ id: 1, resultado: 'remarcada_enviada', destino: 'consultor' }]);
+    expect(h.enviados).toHaveLength(1);
+    expect(h.enviados[0]!.tel).toBe('34991172222');
+    const linhas = h.enviados[0]!.texto.split('\n');
+    expect(linhas[0]).toBe('LIGAR amanhã, quinta, 22/10, às 9h: horário combinado com o cliente (remarcado).');
+    expect(h.enviados[0]!.texto).toContain('Remarcado pela Duda: de ');
+    expect(h.enviados[0]!.texto).toMatch(/Cidade|Araguari/);
+    expect(estadoDe(k)).toBe('enviada');
+    // não duplica: nem na rodada seguinte, nem nas outras horas
+    await rodar({ agora: BRT('2026-10-21', '08:02') }); await rodar({ agora: BRT('2026-10-21', '10:00') });
+    expect(h.enviados).toHaveLength(1);
+  });
+
+  it('remarcou às 10h (dentro da janela): nada é guardado e o fichaTick não manda nada (o REMARCADO sai na hora, pelo vivo)', async () => {
+    h.agend.push(cardDoQuiz(2, BRT('2026-10-22', '09:00')));
+    expect((await rodar({ agora: BRT('2026-10-20', '10:30') })).itens).toEqual([]);
+    expect(h.enviados).toEqual([]);
+    expect([...h.estado.keys()].filter(k => k.startsWith('ficha_remarcada_pendente:'))).toEqual([]);
+  });
+
+  it('sexta 18h: não sai sábado nem domingo; sai segunda às 8h00', async () => {
+    const para = BRT('2026-10-27', '10:00');
+    h.agend.push(cardDoQuiz(3, para));
+    guardar(3, para, null, BRT('2026-10-23', '18:00'));
+    for (const q of [BRT('2026-10-23', '18:05'), BRT('2026-10-24', '10:00'), BRT('2026-10-25', '08:00'), BRT('2026-10-26', '07:59')]) expect((await rodar({ agora: q })).itens).toEqual([]);
+    expect(h.enviados).toEqual([]);
+    const r = await rodar({ agora: BRT('2026-10-26', '08:00') });
+    expect(r.itens[0]).toMatchObject({ id: 3, resultado: 'remarcada_enviada' });
+    expect(h.enviados[0]!.texto.split('\n')[0]).toBe('LIGAR amanhã, terça, 27/10, às 10h: horário combinado com o cliente (remarcado).');
+    expect(h.enviados[0]!.texto).not.toContain('Remarcado pela Duda: de ');
+  });
+
+  it('card cancelado ou com outro horário: não sai e fica dispensado (sem aviso)', async () => {
+    const para = BRT('2026-10-22', '09:00');
+    h.agend.push(cardDoQuiz(4, para, { status: 'cancelado' }), cardDoQuiz(5, BRT('2026-10-23', '15:00')));
+    const k4 = guardar(4, para, null), k5 = guardar(5, para, null);
+    const r = await rodar({ agora: BRT('2026-10-21', '08:00') });
+    expect(h.enviados).toEqual([]);
+    expect(r.itens.filter(i => i.resultado === 'remarcada_dispensada').map(i => i.id).sort()).toEqual([4, 5]);
+    expect(estadoDe(k4)).toBe('dispensada');
+    expect(estadoDe(k5)).toBe('dispensada');
+    await rodar({ agora: BRT('2026-10-21', '08:02') });
+    expect(h.enviados).toEqual([]);
+  });
+
+  it('horário já passado até 24 h: sai ATRASADA; mais de 24 h não sai e o dono recebe o aviso', async () => {
+    const passou = BRT('2026-10-21', '08:00');                 // o horário combinado era 8h e a rodada acorda às 8:00:30
+    h.agend.push(cardDoQuiz(6, passou));
+    guardar(6, passou, null);
+    await rodar({ agora: MAIS(BRT('2026-10-21', '08:00'), 30_000) });
+    expect(h.enviados).toHaveLength(1);
+    expect(h.enviados[0]!.tel).toBe('34991172222');
+    expect(h.enviados[0]!.texto.split('\n')[0]).toBe('ATRASADA: o horário combinado era hoje, quarta, 21/10, às 8h, ligue já (remarcado).');
+
+    h.enviados.length = 0;
+    const velho = BRT('2026-10-19', '09:00');
+    h.agend.push(cardDoQuiz(7, velho));
+    const k7 = guardar(7, velho, null, BRT('2026-10-19', '07:00'));
+    const r = await rodar({ agora: BRT('2026-10-21', '09:00') });
+    expect(r.itens.some(i => i.id === 7 && i.resultado === 'perdido_avisado' && i.destino === 'dono')).toBe(true);
+    expect(h.enviados).toHaveLength(1);
+    expect(h.enviados[0]!.tel).toBe(telefoneDoDono());
+    expect(h.enviados[0]!.texto).toContain('o aviso NÃO foi enviado à consultora');
+    expect(estadoDe(k7)).toBe('dispensada');
+    await rodar({ agora: BRT('2026-10-21', '09:05') });
+    expect(h.enviados).toHaveLength(1);
+  });
+
+  it('ordem pelo horário combinado e no máximo 5 por rodada: a mais urgente primeiro, o resto na rodada seguinte', async () => {
+    const horas = ['16:00', '09:00', '14:00', '10:00', '15:00', '11:00', '09:30'];
+    horas.forEach((hm, i) => { const para = BRT('2026-10-22', hm); h.agend.push(cardDoQuiz(10 + i, para)); guardar(10 + i, para, null); });
+    const r1 = await rodar({ agora: BRT('2026-10-21', '08:00') });
+    expect(r1.itens.filter(i => i.resultado === 'remarcada_enviada').map(i => i.id)).toEqual([11, 16, 13, 15, 12]);   // 9h, 9h30, 10h, 11h, 14h
+    expect(h.enviados).toHaveLength(5);
+    const r2 = await rodar({ agora: BRT('2026-10-21', '08:02') });
+    expect(r2.itens.filter(i => i.resultado === 'remarcada_enviada').map(i => i.id)).toEqual([14, 10]);                  // 15h, 16h
+    expect(h.enviados).toHaveLength(7);
+    await rodar({ agora: BRT('2026-10-21', '08:04') });
+    expect(h.enviados).toHaveLength(7);
+  });
+
+  it('?dry=1 só lista; erro que prova que nada saiu devolve ao pendente; erro ambíguo não repete', async () => {
+    const para = BRT('2026-10-22', '09:00');
+    h.agend.push(cardDoQuiz(20, para));
+    const k = guardar(20, para, null);
+    expect((await rodar({ agora: BRT('2026-10-21', '08:00'), dry: true })).itens).toEqual([{ id: 20, resultado: 'pendente' }]);
+    expect(h.enviados).toEqual([]);
+    expect(estadoDe(k)).toBe('pendente');
+    h.falhaEnvio = true; h.erroEnvio = '[zapi:io] em cooldown (instância indisponível há <60s) — pulando envio';
+    await rodar({ agora: BRT('2026-10-21', '08:00') });
+    expect(estadoDe(k)).toBe('pendente');
+    h.falhaEnvio = false;
+    await rodar({ agora: BRT('2026-10-21', '08:03') });
+    expect(h.enviados).toHaveLength(1);
+    expect(estadoDe(k)).toBe('enviada');
+
+    const para2 = BRT('2026-10-22', '10:00');
+    h.agend.push(cardDoQuiz(21, para2));
+    const k2 = guardar(21, para2, null);
+    h.falhaEnvio = true; h.erroEnvio = 'timeout of 15000ms exceeded';
+    await rodar({ agora: BRT('2026-10-21', '08:10') });
+    expect(estadoDe(k2)).toBe('falha_envio');
+    h.falhaEnvio = false;
+    await rodar({ agora: BRT('2026-10-21', '08:13') });
+    expect(h.enviados).toHaveLength(1);                       // o ambíguo não reenvia
   });
 });

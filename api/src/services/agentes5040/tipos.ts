@@ -151,6 +151,11 @@ export interface ContextoLead {
    * está disponível". Entram nos fatos como estão. Ausente ou vazio = nenhum aviso (o caso de todo turno comum).
    */
   avisosDoSistema?: string[];
+  /**
+   * Quantas respostas a agente já mandou nesta conversa (posse.respostas). Só a Duda lê, para saber em que resposta está.
+   * Ausente = quem montou o contexto não o preencheu (replay, ensaio): a persona não imprime a linha.
+   */
+  respostasDaAgente?: number;
   /** A conta de quem recebeu a retomada da Carla (posse com origem retomada_usuarios). Ausente ou null = não é retomada. Só a Carla usa. */
   contaRetomada?: ContaRetomada | null;
 }

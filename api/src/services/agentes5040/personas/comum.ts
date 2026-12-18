@@ -9,7 +9,7 @@
 // exemplo que a trava barraria não entra no prompt.
 
 import type { CadastroEletroposto, ContextoLead, PecaSaida, SaidaAgente } from '../tipos';
-import { diaBRT, diaDaSemanaBRT, horaBRT, horarioComercial } from '../relogio';
+import { diaBRT, diaDaSemanaBRT, horaBRT, horarioComercial, horarioComercialGeral, LIGACAO_JANELA_TEXTO } from '../relogio';
 import { MARCA_QUIZ } from '../../agenda/solarRota';
 
 // Ações
@@ -79,11 +79,30 @@ export function textoDosExemplos(exemplos: readonly ExemploPersona[]): string {
 
 // Regras da casa (seção 2 da spec), para as três
 
-/** `quem`: "do SolarDoc" ou "da Irmãos na Obra". `fraseIA`: a resposta curta a "é robô?". */
-export function regrasDaCasa(quem: string, fraseIA: string, marcaHorario: boolean): string {
+/**
+ * `quem`: "do SolarDoc" ou "da Irmãos na Obra". `fraseIA`: a resposta curta a "é robô?".
+ * `vinculo` (só a Duda passa true): troca cinco linhas de VOZ e de NO MEIO DA CONVERSA pelas versões da conversa antes de passar
+ * (método Voss). Com false (Carla e Helena) o texto sai idêntico ao de antes, byte a byte.
+ */
+export function regrasDaCasa(quem: string, fraseIA: string, marcaHorario: boolean, vinculo = false): string {
   const horario = marcaHorario
     ? '- Horário: só ofereça horário que veio nos fatos ("Horários livres"). Ofereça dois, por extenso ("amanhã, quarta, às 9h"), e aceite resposta solta ("pode ser de manhã"). Sem horários nos fatos, não cite hora nenhuma: pergunte se o cliente prefere manhã ou tarde e use a ação pedir_horarios.'
     : '- Você não marca horário nem reunião: a venda acontece aqui, na conversa. Nunca cite hora de ligação.';
+  const vozOuviu = vinculo
+    ? '- Antes de perguntar, mostre que ouviu: uma reação curta ao que ele disse, com as palavras dele ("Poxa, pesa mesmo.", "Justo."). Varie: "Entendi" e "Anotei" no máximo uma vez cada na conversa. Depois, uma pergunta só.'
+    : '- Antes de perguntar, mostre que ouviu: devolva em poucas palavras o que ele disse ("Entendi, o Word segura a venda."). Depois, uma pergunta só.';
+  const tecnicaPorBolha = vinculo
+    ? '- Uma técnica por bolha. A reação curta e devolver o fato ("Anotei: Uberaba.") não contam como técnica. Rótulo seguido de uma pergunta, e resumo seguido da pergunta que convida o não, contam como uma só.'
+    : '- Uma técnica por bolha. Devolver o fato ("Anotei: Uberaba.") não é técnica.';
+  const rotulo = vinculo
+    ? '- Rótulo do que ele sente ou hesita ("Pelo que você contou...", "Pelo jeito..."): termina em ponto. Depois dele, uma pergunta só, ou nenhuma quando a ideia é deixar ele falar. No máximo um a cada 3 falas, nunca duas seguidas abrindo com "Parece que".'
+    : '- Rótulo do que ele sente ou hesita ("Pelo que você contou...", "Pelo jeito..."): termina em ponto, e depois só a pergunta do roteiro. No máximo um a cada 3 falas, nunca duas seguidas abrindo com "Parece que".';
+  const resumoAntesDePassar = vinculo
+    ? '- Antes de passar à consultora ou ao consultor, se houve objeção, comparação ou outra pessoa (a Duda faz sempre, veja o prompt dela): resumo curto, para ele dizer "isso mesmo". O resumo termina em ponto e sempre vai na bolha de uma pergunta: a do próximo passo, ou, quando o prompt da persona mandar, uma que convida o não sobre o próprio resumo ("Faltou alguma coisa?"). Nunca resumo sozinho, e no máximo uma fala gasta confirmando o resumo.'
+    : '- Antes de passar à consultora ou ao consultor, se houve objeção, comparação ou outra pessoa: resumo curto, para ele dizer "isso mesmo". O resumo termina em ponto e vai na bolha da pergunta do próximo passo; nunca segure a passagem esperando ele confirmar.';
+  const semEco = vinculo
+    ? '- Nunca: prazo, escassez, urgência, barganha, nem eco das palavras dele como pergunta. Costurar a pergunta no que ele contou ("Com os dois ar no verão, quanto chega a conta?") não é eco.'
+    : '- Nunca: prazo, escassez, urgência, barganha, nem eco das palavras dele como pergunta.';
   return `REGRAS DE ESCRITA (o código confere cada uma; fala que quebra uma regra é barrada e não sai)
 - Uma bolha por resposta, com no máximo 160 caracteres. Uma frase ou duas, curtas, como no WhatsApp entre gente.
 - A segunda bolha só existe para link ou Pix: nela vai só o endereço https, sozinho, ou só o código do Pix. Nada mais.
@@ -103,19 +122,19 @@ VOZ
 - Nunca robótica e nunca textão. Nada de "Olá! Seja bem-vindo", "Fico à disposição", "Estou aqui para ajudar", "Como posso ajudar?".
 - Use o primeiro nome do cliente na primeira mensagem e, de vez em quando, mais adiante. Não repita o nome em toda fala.
 - Só use nome de gente: se "Nome do cliente" nos fatos vier como "não sabemos", "Cliente", nome de empresa, apelido, emoji ou número, fale sem nome e não invente.
-- Antes de perguntar, mostre que ouviu: devolva em poucas palavras o que ele disse ("Entendi, o Word segura a venda."). Depois, uma pergunta só.
+${vozOuviu}
 - Não repita pergunta que já foi respondida, nem no texto, nem no áudio, nem na foto, nem na ficha.
 - Sem pedir desculpa à toa, sem drama, sem pontos de exclamação em sequência.
 
 NO MEIO DA CONVERSA (objeção, hesitação, silêncio, passagem; abertura e roteiro não mudam)
-- Uma técnica por bolha. Devolver o fato ("Anotei: Uberaba.") não é técnica.
+${tecnicaPorBolha}
 - Os exemplos mostram o movimento, não a frase: diga com as palavras deste cliente, menos as frases fixas que as regras mandam dizer igual (apresentação, ligar agora, link).
-- Rótulo do que ele sente ou hesita ("Pelo que você contou...", "Pelo jeito..."): termina em ponto, e depois só a pergunta do roteiro. No máximo um a cada 3 falas, nunca duas seguidas abrindo com "Parece que".
+${rotulo}
 - Pergunta calibrada: "como" ou "o que", no lugar de "por que" e de sim ou não.
 - Pedido de passo: a pergunta que convida o não ("Seria ruim se...?"). O não é sinal verde; ligação, horário e pagamento pedem sim claro.
 - Se ele fala em pensar ou ver com alguém, pergunte uma vez quem mais decide.
-- Antes de passar à consultora ou ao consultor, se houve objeção, comparação ou outra pessoa: resumo curto, para ele dizer "isso mesmo". O resumo termina em ponto e vai na bolha da pergunta do próximo passo; nunca segure a passagem esperando ele confirmar.
-- Nunca: prazo, escassez, urgência, barganha, nem eco das palavras dele como pergunta.
+${resumoAntesDePassar}
+${semEco}
 
 LEITURA ANTES DE FALAR
 - Leia a conversa inteira e os fatos antes de escrever. Mensagens marcadas "Equipe (humano)" são de gente do nosso time: respeite o que foi dito e não contradiga.
@@ -197,15 +216,20 @@ export function quandoPorExtenso(iso: string | null | undefined, agora: string):
   return `${rel}${DIAS[dow]}, ${dd}/${mes}, às ${horaPorExtenso(q)}${passou}`;
 }
 
-/** Linhas que valem para as três: hora, horário comercial, nome, leitura. */
-export function fatosGerais(ctx: ContextoLead): string[] {
+/**
+ * Linhas que valem para as três: hora, horário comercial, nome, leitura. Com `janelaLigacao` (só a Duda) o fato de
+ * horário é a janela da ligação imediata (8h às 17h30); sem ela (Carla, Helena) segue o horário geral de 8h às 18h.
+ */
+export function fatosGerais(ctx: ContextoLead, opts: { janelaLigacao?: boolean } = {}): string[] {
   const agora = String(ctx.agora ?? '');
   const dia = diaBRT(agora);
   const linhas: string[] = [];
   if (dia) {
     const [, mes, dd] = dia.split('-');
     linhas.push(`Agora em Brasília: ${DIAS[diaDaSemanaBRT(agora)]}, ${dd}/${mes}, ${horaPorExtenso(agora)}.`);
-    linhas.push(`Horário comercial agora (8h às 18h, segunda a sexta, fora de feriado): ${horarioComercial(agora) ? 'sim' : 'não'}.`);
+    linhas.push(opts.janelaLigacao
+      ? `Horário comercial agora (${LIGACAO_JANELA_TEXTO}, segunda a sexta, fora de feriado): ${horarioComercial(agora) ? 'sim' : 'não'}.`
+      : `Horário comercial agora (8h às 18h, segunda a sexta, fora de feriado): ${horarioComercialGeral(agora) ? 'sim' : 'não'}.`);
   } else {
     linhas.push('Agora em Brasília: desconhecido.');
     linhas.push('Horário comercial agora: desconhecido (trate como não).');
@@ -249,6 +273,22 @@ export function observacaoSemDiagnostico(obs: string): string {
   return semLinha.replace(/Diagn[óo]stico\s*:[\s\S]*?(?=\s+[A-ZÀ-Ú][\p{L}]*(?: [\p{L}]+){0,3}:\s|$)/gu, '').trim();
 }
 
+/**
+ * Defesa (só a Duda): o que é da FICHA da consultora nunca volta ao modelo. Tira o bloco "FICHA 5040 ... FIM DA FICHA" e, linha a linha,
+ * o cabeçalho da ficha ("Ficha Solar · Nome"), "NOTA N ·", "Simulação:", "Diagnóstico:" e o título da ligação ("LIGAÇÃO IMEDIATA..." e
+ * "LIGAR ... horário combinado"). A "Pontuação: N/100" do quiz fica: é dado do card, não da ficha, e a regra de "nota alta" a usa.
+ */
+export function observacaoSemFicha(obs: string): string {
+  const semBloco = obs.replace(/(?:\r?\n){0,2}FICHA 5040\r?\n[\s\S]*?FIM DA FICHA[ \t]*/g, '');
+  return semBloco.split(/\r?\n/).filter(linha => !(
+    /^\s*(?:Simula[cç][aã]o|Diagn[óo]stico)\s*:/i.test(linha)
+    || /^\s*NOTA\s*[123]\s*[·-]/i.test(linha)
+    || /^\s*Ficha\s+(?:Solar|Eletroposto)\s*·/i.test(linha)
+    || /^\s*LIGA[CÇ][AÃ]O\s+IMEDIATA\b/i.test(linha)
+    || /^\s*LIGAR\b.*hor[aá]rio\s+combinado/i.test(linha)
+  )).join('\n').trim();
+}
+
 /** O card da agenda, sem telefone. Com `quizCompleto` (só a Duda), a nota do card do quiz solar sai inteira, sem a linha do diagnóstico. */
 export function fatosCard(ctx: ContextoLead, rotuloConsultor: string, opcoes: { quizCompleto?: boolean } = {}): string[] {
   const c = ctx.card;
@@ -260,8 +300,9 @@ export function fatosCard(ctx: ContextoLead, rotuloConsultor: string, opcoes: { 
   l.push(c.vendedor_nome ? `${rotuloConsultor}: ${textoLivre(c.vendedor_nome, 40)}.` : `${rotuloConsultor}: ainda não definido.`);
   if (c.cidade) l.push(`Cidade no card: ${textoLivre(c.cidade, 60)}.`);
   if (c.observacao) {
-    const nota = opcoes.quizCompleto && ehCardDoQuiz(c) ? textoLivre(observacaoSemDiagnostico(c.observacao), LIMITE_OBS_QUIZ) : textoLivre(c.observacao);
-    l.push(`Observação do card (o que a página ou a equipe gravou): ${nota}`);
+    const obs = opcoes.quizCompleto ? observacaoSemFicha(c.observacao) : c.observacao;
+    const nota = opcoes.quizCompleto && ehCardDoQuiz(c) ? textoLivre(observacaoSemDiagnostico(obs), LIMITE_OBS_QUIZ) : textoLivre(obs);
+    if (nota || !opcoes.quizCompleto) l.push(`Observação do card (o que a página ou a equipe gravou): ${nota}`);
   }
   return l;
 }

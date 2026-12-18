@@ -33,6 +33,7 @@ import { vagasSolar } from './agendaSolarVagas';
 import { temDuasFaixas } from '../agenda/solarRota';
 import { INV_SESSAO_PREFIX, sessaoSeguraOutrosRobos } from '../io/investidorAgentePosse';
 import { quandoPorExtenso } from './personas/comum';
+import { APELIDOS, PALAVRAS_DE_EMPRESA, TITULOS_DE_TRATAMENTO } from './nomesParaCliente';
 import { origemDoLeadMeta } from './porteiro';
 import { contextoDoQuiz, FORM_ID_QUIZ_SOLARDOC, type QuizContexto } from '../solardoc/quizContexto';
 import type {
@@ -70,21 +71,6 @@ function paraMsg(l: LinhaWa): MsgConversa {
 }
 
 // ── o nome do lead ───────────────────────────────────────────────────────────
-
-/** Palavras que marcam nome de empresa, loja ou página (comparadas sem acento, minúsculas, palavra inteira). */
-const PALAVRAS_DE_EMPRESA: ReadonlySet<string> = new Set([
-  'ltda', 'eireli', 'me', 'mei', 'solar', 'energia', 'engenharia', 'eletrica', 'construtora', 'comercial', 'loja', 'store', 'oficial',
-  'servicos', 'distribuidora', 'materiais', 'grupo', 'empresa', 'instalacoes',
-]);
-/** Tratamento que vem ANTES do nome ("Dona Maria", "Seu João", "Prof Ana"): a palavra escolhida é a seguinte. */
-const TITULOS_DE_TRATAMENTO: ReadonlySet<string> = new Set([
-  'dona', 'seu', 'sr', 'sra', 'dr', 'dra', 'prof', 'profa', 'professor', 'professora', 'pastor', 'pastora',
-]);
-/** Apelido, título ou palavra que não é nome de gente (a palavra escolhida não pode ser uma destas). */
-const APELIDOS: ReadonlySet<string> = new Set([
-  'eng', 'deus', 'jesus', 'cliente', 'amor', 'mae', 'pai', 'tio', 'tia', 'vo', 'irmao', 'irma',
-  'vovo', 'vova', 'familia', 'gratidao', 'gracas', 'eletricista',
-]);
 
 /**
  * O primeiro nome do perfil do WhatsApp, só quando PARECE nome de gente; senão null. Se a 1ª palavra é tratamento (dona, seu, sr, dr,

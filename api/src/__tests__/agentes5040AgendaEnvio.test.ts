@@ -213,7 +213,7 @@ describe('agendaEnvio: as bolhas fixas', () => {
     const casos: Array<[PedidoAgenda, string]> = [
       [pedido({ tipo: 'confirma', cardId: 501, quando: sexta }), 'Ficou marcado para sexta, 23/10 às 14h30. A Giovanna te liga nesse horário.'],
       [pedido({ tipo: 'remarca', cardId: 502, quando: hoje16h, consultora: 'Nilce Souza' }), 'Pronto, mudei sua ligação para hoje às 16h. Quem liga é a Nilce.'],
-      [pedidoVolta({ cardId: 503 }), 'Se a Ana ainda não conseguiu te ligar, deixo marcado: hoje às 15h ou amanhã às 9h. Qual fica melhor?'],
+      [pedidoVolta({ cardId: 503 }), 'Se não deu pra falar com Ana, prefere hoje às 15h ou amanhã às 9h?'],
     ];
     for (const [p] of casos) expect((await enfileirarAgenda(p, AGORA)).ok).toBe(true);
     const r = await enviarAgendaPendente(AGORA);
@@ -637,7 +637,7 @@ describe('agendaEnvio: erro de envio e dado pessoal', () => {
     await enviarAgendaPendente(AGORA);
     const r = await enviarAgendaPendente(new Date(AGORA.getTime() + 2 * MIN));
     expect(r).toMatchObject({ enviadas: 1 });
-    expect(h.enviados[1]!.partes).toEqual(['Só reforçando: a sua ligação ficou para sexta, 23/10 às 14h30, com a Giovanna.']);
+    expect(h.enviados[1]!.partes).toEqual(['Fica então sexta, 23/10 às 14h30, com a Giovanna.']);
     expect(h.enviados[1]!.partes[0]!.length).toBeLessThanOrEqual(160);
     expect(carimbos()).toEqual([chaveCarimboAgenda(501, 'confirma', sexta), `${chaveCarimboAgenda(501, 'confirma', sexta)}:re`]);
     expect(fila()).toEqual([]);
@@ -650,7 +650,7 @@ describe('agendaEnvio: erro de envio e dado pessoal', () => {
     await enviarAgendaPendente(new Date(AGORA.getTime() + 2 * MIN));
     await enviarAgendaPendente(new Date(AGORA.getTime() + 4 * MIN));
     expect(chamadas()).toBe(2);
-    expect(h.enviados[1]!.partes[0]).toBe('Só reforçando: a sua ligação ficou para amanhã às 14h30, com a Giovanna.');
+    expect(h.enviados[1]!.partes[0]).toBe('Fica então amanhã às 14h30, com a Giovanna.');
     expect(fila()).toEqual([]);
   });
 
@@ -658,7 +658,7 @@ describe('agendaEnvio: erro de envio e dado pessoal', () => {
     await enfileirarAgenda(pedido({ reforco: true }), AGORA);
     expect(h.estado.get(chaveFila(501, 'confirma', QUANDO))!.value.reforco).toBe(true);
     await enviarAgendaPendente(AGORA);
-    expect(textos()).toEqual(['Só reforçando: a sua ligação ficou para amanhã às 14h30, com a Giovanna.']);
+    expect(textos()).toEqual(['Fica então amanhã às 14h30, com a Giovanna.']);
     expect(carimbos()).toEqual([chaveCarimboAgenda(501, 'confirma', QUANDO)]);
   });
 
@@ -667,7 +667,7 @@ describe('agendaEnvio: erro de envio e dado pessoal', () => {
     await enfileirarAgenda(pedidoVolta({ cardId: 503 }), AGORA);
     await enviarAgendaPendente(AGORA);
     await enviarAgendaPendente(new Date(AGORA.getTime() + 2 * MIN));
-    expect(textos()).toEqual(Array(2).fill('Se a Ana ainda não conseguiu te ligar, deixo marcado: hoje às 15h ou amanhã às 9h. Qual fica melhor?'));
+    expect(textos()).toEqual(Array(2).fill('Se não deu pra falar com Ana, prefere hoje às 15h ou amanhã às 9h?'));
   });
 
   it('erro 4xx (rejeitado): o carimbo fica, o item sai da fila e não há reenvio', async () => {
@@ -829,9 +829,9 @@ describe('agendaEnvio: a abertura do card do quiz (tipo abertura)', () => {
     }
     expect(await enviarAgendaPendente(AGORA)).toMatchObject({ enviadas: 3, descartadas: 0, mantidas: 0 });
     expect(textos()).toEqual([
-      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. *Giovanna* te liga amanhã às 14h30. É uma ligação curta para entender sua conta.',
-      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. *Giovanna* te chama por vídeo amanhã às 14h30. Responda SIM para confirmar.',
-      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. *Giovanna* vai aí amanhã às 14h30, visita técnica. Responda SIM para confirmar.',
+      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. A *Giovanna* te liga amanhã às 14h30. É uma ligação curta para entender sua conta.',
+      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. A *Giovanna* te chama por vídeo amanhã às 14h30. Responda SIM para confirmar.',
+      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. A *Giovanna* vai aí amanhã às 14h30, visita técnica. Responda SIM para confirmar.',
     ]);
     for (const e of h.enviados) { expect(e.partes).toHaveLength(1); expect(e.inst).toBe('io'); expect(e.opts).toEqual({ maxBolhas: 1, max: 160 }); }
     expect(carimbos()).toEqual([501, 502, 503].map(id => chaveCarimboAgenda(id, 'abertura', QUANDO)).sort());
@@ -939,7 +939,9 @@ describe('agendaEnvio: abertura descartada deixa o marcador solar_bv_dedup e o c
     await enfileirarAgenda(ab({ cardId: 503, saiu: true, consultora: 'Nilce' }), AGORA);     // a abertura SAIU que SAI mantém o card falando
     expect(await enviarAgendaPendente(AGORA)).toMatchObject({ enviadas: 1, descartadas: 0 });
     expect(h.rebaixados).toEqual([]);
-    expect((sendHuman as any).mock.calls.at(-1)[1][0]).toContain('vai te ligar');
+    const saiuTxt = String((sendHuman as any).mock.calls.at(-1)[1][0]);
+    expect(saiuTxt).toContain('Quer que a *Nilce* te ligue');
+    expect(saiuTxt).not.toMatch(/diagnóstico|já está marcado/i);
   });
 
   it('o status vem relido com maiúscula e espaço também; status que recebe (agendado, em_atendimento, nao_atendeu) sai normalmente', async () => {
@@ -1045,7 +1047,7 @@ describe('agendaEnvio: abertura descartada deixa o marcador solar_bv_dedup e o c
     expect(await enviarAgendaPendente(AGORA)).toMatchObject({ enviadas: 3 });
     const t = textos();
     expect(t.some(x => x.includes('*Nilce* te liga') && !x.includes('Giovanna'))).toBe(true);
-    expect(t).toContain('Ficou marcado para amanhã às 14h30. A Diego te liga nesse horário.');
+    expect(t).toContain('Ficou marcado para amanhã às 14h30. O Diego te liga nesse horário.');
     expect(t.some(x => x.includes('*Giovanna* te liga'))).toBe(true);
   });
 
@@ -1083,7 +1085,7 @@ describe('agendaEnvio: o aviso de IA na confirmação, na remarcação e na volt
     h.estado.clear(); h.enviados.length = 0;
     expect((await enfileirarAgenda(pedidoVolta({ cardId: 503 }), AGORA)).ok).toBe(true);
     await enviarAgendaPendente(AGORA);
-    expect(textos()[0]).toBe(`${FRASE} Se a Ana ainda não conseguiu te ligar, deixo marcado: hoje às 15h ou amanhã às 9h. Qual fica melhor?`);
+    expect(textos()[0]).toBe(`${FRASE} Se não deu pra falar com Ana, prefere hoje às 15h ou amanhã às 9h?`);
     expect(textos()[0]!.length).toBeLessThanOrEqual(160);
   });
 
@@ -1133,18 +1135,20 @@ describe('agendaEnvio: o aviso de IA na confirmação, na remarcação e na volt
     const longa = montarBolhaAgenda('confirma', campos, false, true);
     expect(longa).toBe(`${FRASE} Ficou marcado para quinta, 23/10 às 14h30. Te ligamos nesse horário.`);
     expect(montarBolhaAgenda('remarca', campos, false, true)).toBe(`${FRASE} Pronto, mudei sua ligação para quinta, 23/10 às 14h30.`);
-    expect(montarBolhaAgenda('confirma', campos, true, true)).toBe(`${FRASE} Só reforçando: a sua ligação ficou para quinta, 23/10 às 14h30.`);
+    expect(montarBolhaAgenda('confirma', campos, true, true)).toBe(`${FRASE} Fica então quinta, 23/10 às 14h30, com Wilhelmina-Alexandrina-Maximiliana-Bartolomeu.`);
     const volta = montarBolhaAgenda('volta', { consultora: 'Ana', opcao1: 'segunda, 26/10 às 14h30', opcao2: 'terça, 27/10 às 14h30' }, false, true);
-    // a versão cheia e a sem o nome estouram os 160 com a frase: cai para uma mais curta, que continua condicional
-    expect(volta).toBe(`${FRASE} Se ela não ligou, deixo marcado: segunda, 26/10 às 14h30 ou terça, 27/10 às 14h30. Qual prefere?`);
+    // a volta cabe inteira com a frase, com as duas opções em dias diferentes e uma pergunta só
+    expect(volta).toBe(`${FRASE} Se não deu pra falar com Ana, prefere segunda, 26/10 às 14h30 ou terça, 27/10 às 14h30?`);
     for (const b of [longa, volta]) expect(b!.length).toBeLessThanOrEqual(160);
-    // pior caso da volta com a frase: consultora de nome longo e as duas opções em dias diferentes; cai no degrau curto e segue condicional
+    // pior caso da volta com a frase: consultora de nome longo e as duas opções em dias diferentes; cabe e segue com uma pergunta só
     const pior = montarBolhaAgenda('volta', { consultora: 'Wilhelmina-Alexandrina-Maximiliana-Bartolomeu', opcao1: 'quinta, 23/10 às 14h30', opcao2: 'sexta, 24/10 às 14h45' }, false, true)!;
     expect(pior.length).toBeLessThanOrEqual(160);
-    expect(pior).toMatch(/ Se /);
+    expect(pior.match(/\?/g)).toHaveLength(1);
+    expect(pior).toMatch(/Se não deu pra falar/);
+    expect(pior).not.toMatch(/não consegui/);
     expect(pior).not.toMatch(/Posso ligar/);
     // sem o aviso o texto cheio segue o mesmo de antes
-    expect(montarBolhaAgenda('confirma', { dia: 'hoje', hora: '9h', consultora: 'Ana' })).toBe('Ficou marcado para hoje às 9h. A Ana te liga nesse horário.');
+    expect(montarBolhaAgenda('confirma', { dia: 'hoje', hora: '9h', consultora: 'Ana' })).toBe('Ficou marcado para hoje às 9h. Ana te liga nesse horário.');   // nome fora dos quatro: sem artigo
   });
 });
 

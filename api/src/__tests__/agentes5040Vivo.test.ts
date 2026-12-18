@@ -42,7 +42,7 @@ vi.mock('../services/agentes5040/agendaEnvio', () => ({
 }));
 
 import { iaFalsa, novoBanco, respostaIA, saidaJson, type BancoFalso } from './_agentes5040Fake';
-import { BOLHA_PASSAGEM_AGENDA, BOLHA_PASSAGEM_CURTA, BOLHA_PASSAGEM_GENERICA, CHAVE_TRAVA, runVivoTick } from '../services/agentes5040/vivo';
+import { BOLHA_PASSAGEM_AGENDA, BOLHA_PASSAGEM_AGENDA_CARLA, BOLHA_PASSAGEM_CURTA, BOLHA_PASSAGEM_GENERICA, BOLHA_PASSAGEM_GENERICA_CARLA, bolhaDaPassagem, CHAVE_TRAVA, runVivoTick } from '../services/agentes5040/vivo';
 import { CHAVE_VIVO_ALVO, DONAS_LIBERADAS_PARA_TODOS, zerarCacheInterruptores, type DonaViva } from '../services/agentes5040/interruptores';
 import { zerarCacheArmazem } from '../services/agentes5040/armazem';
 import { hmacDe, idChaveHmac } from '../services/agentes5040/hmac';
@@ -433,12 +433,13 @@ describe('rodada viva: ação que exige ferramenta, não incomodar e falha de IA
   });
 
   it('as bolhas fixas: agenda para marcar; a genérica para ligar e passar; as duas cabem no envio', async () => {
-    expect(BOLHA_PASSAGEM_GENERICA).toBe('Vou deixar a consultora cuidar daqui. Já mandei a nossa conversa toda pra ela, e ela te responde por aqui mesmo em breve.');
-    expect(BOLHA_PASSAGEM_AGENDA).toBe('Pra acertar o horário, a consultora fala com você. Já mandei a nossa conversa pra ela, e ela te chama por aqui em breve.');
+    expect(BOLHA_PASSAGEM_GENERICA).toBe('Vou passar a nossa conversa pra equipe, que continua daqui.');
+    expect(BOLHA_PASSAGEM_AGENDA).toBe('Pra acertar o horário, vou passar a nossa conversa pra equipe, que continua daqui.');
     for (const b of [BOLHA_PASSAGEM_GENERICA, BOLHA_PASSAGEM_AGENDA]) {
       expect(b.length).toBeLessThanOrEqual(160);
       expect(b).not.toMatch(/[—–]/);
       expect(b).not.toContain('||');
+      expect(b).not.toMatch(/em breve|instantes/);   // nenhuma promessa de prazo
     }
     // Só as ações do enum da Duda chegam aqui (remarcar_horario, suporte e confirmar presença seguem a mesma regra no código).
     const casos: Array<[string, string]> = [
@@ -820,7 +821,37 @@ describe('rodada viva: chave do aviso de IA DESLIGADA (a de produção)', () => 
     gerador.tabelas.agendamentos = [{ id: 7, cliente_telefone: TEL, cliente_nome: 'Tadeu Souza', vendedor_nome: 'Diego Souza', status: 'agendado', created_by: 'lp_solar', created_at: iso(86_400_000), quando: '2026-10-22T13:00:00Z', cidade: 'Araguari', observacao: null }];
     ia = responder([SEM_AVISO], { acao: 'passar_helena' });
     await rodar();
-    expect(h.enviar.mock.calls[0]![0].bolha).toBe(BOLHA_PASSAGEM_GENERICA);
+    // o card é do Diego: a passagem o cita com o artigo e o pronome certos, sem prometer prazo
+    expect(h.enviar.mock.calls[0]![0].bolha).toBe('Vou deixar o Diego cuidar daqui. Já mandei a nossa conversa pra ele, e ele te responde por aqui.');
+  });
+
+  it('a passagem da Carla (SolarDoc) segue idêntica ao texto antigo, byte a byte, com ou sem nome de consultora', () => {
+    const GEN = 'Vou deixar a consultora cuidar daqui. Já mandei a nossa conversa toda pra ela, e ela te responde por aqui mesmo em breve.';
+    const AGE = 'Pra acertar o horário, a consultora fala com você. Já mandei a nossa conversa pra ela, e ela te chama por aqui em breve.';
+    expect(BOLHA_PASSAGEM_GENERICA_CARLA).toBe(GEN);
+    expect(BOLHA_PASSAGEM_AGENDA_CARLA).toBe(AGE);
+    for (const n of [undefined, null, 'Nilce', 'Thiago']) {
+      expect(bolhaDaPassagem(undefined, 'carla', true, n)).toBe(GEN);
+      expect(bolhaDaPassagem('marcar_horario', 'carla', true, n)).toBe(AGE);
+      expect(bolhaDaPassagem('ligar_agora', 'carla', true, n)).toBe(GEN);
+    }
+    expect(bolhaDaPassagem(undefined, 'carla', false, 'Nilce')).toBe(BOLHA_PASSAGEM_CURTA);
+  });
+
+  it('passagem com o nome de quem atende: artigo e pronome certos para os quatro; sem nome (ou nome fora dos quatro), a frase neutra', () => {
+    expect(bolhaDaPassagem(undefined, 'duda', true, 'Nilce')).toBe('Vou deixar a Nilce cuidar daqui. Já mandei a nossa conversa pra ela, e ela te responde por aqui.');
+    expect(bolhaDaPassagem(undefined, 'duda', true, 'Giovanna')).toContain('a Giovanna cuidar daqui. Já mandei a nossa conversa pra ela, e ela');
+    expect(bolhaDaPassagem(undefined, 'duda', true, 'Thiago')).toBe('Vou deixar o Thiago cuidar daqui. Já mandei a nossa conversa pra ele, e ele te responde por aqui.');
+    expect(bolhaDaPassagem('marcar_horario', 'duda', true, 'Diego')).toBe('Pra acertar o horário, o Diego fala com você. Já mandei a nossa conversa pra ele, e ele te chama por aqui.');
+    for (const sem of [undefined, null, '', 'Marcos']) {
+      expect(bolhaDaPassagem(undefined, 'duda', true, sem)).toBe(BOLHA_PASSAGEM_GENERICA);
+      expect(bolhaDaPassagem('marcar_horario', 'duda', true, sem)).toBe(BOLHA_PASSAGEM_AGENDA);
+    }
+    for (const n of ['Nilce', 'Thiago', 'Diego', 'Giovanna', '']) for (const acao of [undefined, 'marcar_horario']) {
+      const b = bolhaDaPassagem(acao, 'duda', true, n);
+      expect(b.length).toBeLessThanOrEqual(160);
+      expect(b).not.toMatch(/em breve|instantes|[—–]/);
+    }
   });
 
   it('sem aviso na bolha, a trava não barra e não há segunda chamada', async () => {

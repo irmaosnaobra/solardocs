@@ -19,7 +19,7 @@ import type { EstadoConversa, MsgConversa, Persona, SaidaAgente } from './tipos'
 import { valoresPermitidosCarla } from './conhecimento/solardoc';
 import { PERCENTUAIS_PUBLICOS_ELETROPOSTO, REAIS_PUBLICOS_ELETROPOSTO } from './conhecimento/eletroposto';
 import { MAX_DEPOIMENTOS_POR_CONVERSA } from './conhecimento/depoimentos';
-import { horarioComercial, type Instante } from './relogio';
+import { horarioComercial, horarioComercialGeral, LIGACAO_JANELA_TEXTO, type Instante } from './relogio';
 import { AVISO_IA_NA_PRIMEIRA_MSG, motivoSemAviso, temAvisoDeIA } from './avisoIA';
 
 // ── parâmetros ───────────────────────────────────────────────────────────────
@@ -234,10 +234,14 @@ function regrasGerais(s: SaidaAgente, est: EstadoConversa, p: ParametrosTrava): 
   // Cupom dentro do link (ex.: ?coupon=ACESSO19) reprova para qualquer persona.
   if (/\bcupom\b|\bcupons\b|\bcoupon\b|\bacesso19\b/.test(textoDoLink(s))) m.push('cupom dentro do link');
 
-  // Ligar agora: só em horário comercial de Brasília (8h às 18h, segunda a sexta, fora de feriado).
+  // Ligar agora: só em horário comercial de Brasília, segunda a sexta, fora de feriado. A Duda tem a janela da ligação imediata
+  // (8h às 17h30); a Carla e a Helena seguem o horário geral de antes (8h às 18h).
   if (s.acao === 'ligar_agora' || LIGAR_AGORA.test(t)) {
+    const ehDuda = p.persona === 'duda';
     if (p.agora === undefined) m.push('ligação agora sem horário de referência para conferir o horário comercial');
-    else if (!horarioComercial(p.agora)) m.push('ligação agora fora do horário comercial (8h às 18h, segunda a sexta, Brasília)');
+    else if (!(ehDuda ? horarioComercial(p.agora) : horarioComercialGeral(p.agora))) {
+      m.push(`ligação agora fora do horário comercial (${ehDuda ? LIGACAO_JANELA_TEXTO : '8h às 18h'}, segunda a sexta, Brasília)`);
+    }
   }
 
   // Imagem.

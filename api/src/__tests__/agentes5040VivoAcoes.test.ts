@@ -341,6 +341,46 @@ describe('marcar_horario', () => {
     expect(posseDe()).toMatchObject({ ate_wa_id: 10, respostas: 1 });
   });
 
+  const OBS_DA_DUDA = 'LP SOLAR QUIZ · LIGAÇÃO\nOrigem: conversa com a Duda no WhatsApp\nConsumo: ~400 kWh/mês';
+
+  it('card da Duda criado à noite e ainda SEGURADO pelo fichaTick: remarca o card, mas o REMARCADO não sai (a ficha das 8h já leva o horário novo)', async () => {
+    semearLead({ card: { observacao: OBS_DA_DUDA, created_at: '2026-10-20T01:30:00.000Z' } }); alvo([hmacDe(CHAVE)!]);   // segunda, 22h30 em Brasília
+    await rodar();
+    expect(h.remarcar).toHaveBeenCalledTimes(1);
+    expect(h.ficha).not.toHaveBeenCalled();
+    expect(chavesDoEstado().some(k => k.startsWith('ficha_card:7'))).toBe(false);
+  });
+
+  it('remarcação feita às 22h (FORA da janela) num card do quiz: o REMARCADO não sai de noite, fica guardado para o fichaTick das 8h e a confirmação ao cliente sai', async () => {
+    const noite = new Date('2026-10-21T01:00:00.000Z');                       // terça, 22h em Brasília
+    semearLead({ card: {}, base: noite }); alvo([hmacDe(CHAVE)!]);
+    await runVivoTick({ agora: noite, cliente: ia.cliente });
+    expect(h.remarcar).toHaveBeenCalledTimes(1);
+    expect(h.enviar).toHaveBeenCalledTimes(1);                                // a bolha ao cliente sai
+    expect(h.ficha).not.toHaveBeenCalled();                                   // nada à consultora de noite
+    const k = chavesDoEstado().filter(c => c.startsWith('ficha_remarcada_pendente:'));
+    expect(k).toEqual(['ficha_remarcada_pendente:7:20261021T123000Z']);
+    const linha = (banco.tabelas.system_state ?? []).find(l => l.key === k[0])!;
+    expect(linha.value).toMatchObject({ estado: 'pendente', para: V1 });
+    expect(JSON.stringify(linha)).not.toContain(TEL);
+    expect(chavesDoEstado().some(c => c.startsWith('ficha_card:7'))).toBe(false);
+    expect(posseDe().remarcado).toBeUndefined();                              // guardado: não vira pendência de retentativa
+  });
+
+  it('o mesmo card, mas a ficha dele JÁ saiu (ficha_card:7 existe): o REMARCADO sai normal', async () => {
+    semearLead({ card: { observacao: OBS_DA_DUDA, created_at: '2026-10-20T01:30:00.000Z' } }); alvo([hmacDe(CHAVE)!]);
+    (banco.tabelas.system_state ??= []).push({ key: 'ficha_card:7', value: { estado: 'enviada' }, updated_at: iso(3600_000) });
+    await rodar();
+    expect(h.ficha).toHaveBeenCalledTimes(1);
+    expect(String(h.ficha.mock.calls[0]![1])).toContain('REMARCADO');
+  });
+
+  it('card da Duda criado DENTRO da janela (não é segurado): o REMARCADO sai normal', async () => {
+    semearLead({ card: { observacao: OBS_DA_DUDA, created_at: '2026-10-20T13:00:00.000Z' } }); alvo([hmacDe(CHAVE)!]);
+    await rodar();
+    expect(h.ficha).toHaveBeenCalledTimes(1);
+  });
+
   it('horário tomado: UMA nova chamada à IA com o aviso e as vagas novas; se ela oferece outro, a bolha sai normal e nada é gravado', async () => {
     semearLead(); alvo([hmacDe(CHAVE)!]);
     h.gravar.mockResolvedValue({ status: 'horario_tomado' });
@@ -439,7 +479,7 @@ describe('marcar_horario', () => {
     await rodar();
     expect(h.tirarMarca).toHaveBeenCalledWith(7);
     expect(h.enviar).toHaveBeenCalledTimes(1);
-    expect(h.enviar.mock.calls[0]![0].bolha).toBe(BOLHA_PASSAGEM_AGENDA);   // a passagem ao humano, não a confirmação do horário
+    expect(h.enviar.mock.calls[0]![0].bolha).toBe('Pra acertar o horário, a Nilce fala com você. Já mandei a nossa conversa pra ela, e ela te chama por aqui.');   // a passagem ao humano (o card é da Nilce), não a confirmação do horário
     expect(h.fila).not.toHaveBeenCalled();
     expect(h.ficha).toHaveBeenCalledTimes(1);
   });
@@ -474,7 +514,7 @@ describe('marcar_horario', () => {
     expect(h.gravar).not.toHaveBeenCalled();
     expect(h.remarcar).not.toHaveBeenCalled();
     expect(h.ficha).toHaveBeenCalledTimes(1);
-    expect(h.enviar.mock.calls[0]![0].bolha).toBe(BOLHA_PASSAGEM_AGENDA);
+    expect(h.enviar.mock.calls[0]![0].bolha).toBe('Pra acertar o horário, a Nilce fala com você. Já mandei a nossa conversa pra ela, e ela te chama por aqui.');
   });
 
   it('card de eletroposto não conta como card do solar: nasce card novo', async () => {
@@ -513,6 +553,8 @@ describe('ligar_agora', () => {
     expect(h.ficha.mock.calls[0]![0]).toBe('34991516846');
     expect(String(h.ficha.mock.calls[0]![1])).toContain('LIGUE AGORA · ELE PEDIU A LIGAÇÃO');   // 17/12/2026: a ficha curta (o texto antigo "LIGAR AGORA: ligue para este cliente..." saiu)
     expect(String(h.ficha.mock.calls[0]![1])).not.toContain('LIGAR AGORA');
+    // 17/12/2026: nada de "Reunião com ... hora" (parece horário marcado) nem de "em instantes"; card da Duda não tem quiz: sem nota inventada.
+    expect(String(h.ficha.mock.calls[0]![1])).not.toMatch(/Reunião com|Pedido:|em instantes|NOTA \d/);
     expect(String(h.ficha.mock.calls[0]![1])).toContain(`wa.me/${TEL}`);
     expect(h.teto).toHaveBeenCalledTimes(1);
     expect(h.enviar).toHaveBeenCalledTimes(1);
@@ -624,18 +666,18 @@ describe('ligar_agora', () => {
   });
 
   it('fora do horário comercial (a hora vira no meio da rodada): vira marcar, sem card, sem ficha, nova chamada com 2 vagas', async () => {
-    const base = new Date('2026-10-20T20:59:30.000Z');                           // 17:59:30 em Brasília
+    const base = new Date('2026-10-20T20:29:30.000Z');                           // 17:29:30 em Brasília
     vi.setSystemTime(base);
     semearLead({ base }); alvo([hmacDe(CHAVE)!]);
     ia = modelo([
-      { bolhas: [BOLHA_LIGAR], extra: { acao: 'ligar_agora' }, antes: () => { vi.setSystemTime(new Date(base.getTime() + 60_000)); } },   // 18:00:30
+      { bolhas: [BOLHA_LIGAR], extra: { acao: 'ligar_agora' }, antes: () => { vi.setSystemTime(new Date(base.getTime() + 60_000)); } },   // 17:30:30
       { bolhas: [BOLHA_OUTRO], extra: { acao: 'continuar' } },
     ]);
     const r = await runVivoTick({ cliente: ia.cliente });
     expect(h.gravar).not.toHaveBeenCalled();
     expect(h.ficha).not.toHaveBeenCalled();
     expect(ia.chamadas).toHaveLength(2);
-    expect(pedidoDaChamada(1)).toContain('horário comercial acabou');
+    expect(pedidoDaChamada(1)).toContain('fora do horário da ligação imediata (8h às 17h30');
     expect(h.enviar).toHaveBeenCalledTimes(1);
     expect(h.enviar.mock.calls[0]![0].bolha).toBe(BOLHA_OUTRO);
     expect(r.enviadas).toBe(1);
@@ -1099,15 +1141,16 @@ describe('correção 7: ficha "remarcado" que não saiu vira pendência e é ret
     expect(posseDe().remarcado.resolvido_em).toBeTruthy();
   });
 
-  it('adiada o tempo todo: quando o horário do card passa a pendência se resolve sem enviar', async () => {
+  it('adiada o tempo todo: dentro da janela segue adiada; ao sair da janela (17h30) o REMARCADO vira o pendente das 8h e a pendência da posse se resolve', async () => {
     preparar();
     h.teto.mockResolvedValue('teto');
     await rodar(); cardNoHorarioNovo();
-    const ate = Math.ceil((Date.parse(V1) - AGORA.getTime()) / 60_000);
-    for (let m = 30; m < ate; m += 300) await depoisDe(m);                      // passos < 6 h: a posse segue na janela das pendências
+    for (let m = 30; m < 270; m += 60) await depoisDe(m);                       // até 16h30 (Brasília): janela aberta, teto cheio, segue adiada
     expect(posseDe().remarcado.resolvido_em).toBeUndefined();
-    await depoisDe(Math.ceil((Date.parse(V1) - AGORA.getTime()) / 60_000) + 1);
-    expect(posseDe().remarcado).toMatchObject({ como: 'horario_passou' });
+    expect(h.ficha).not.toHaveBeenCalled();
+    await depoisDe(360);                                                        // 18h00: fora da janela
+    expect(posseDe().remarcado).toMatchObject({ como: 'ja_avisada' });
+    expect(chavesDoEstado()).toContain('ficha_remarcada_pendente:7:20261021T123000Z');   // o fichaTick manda às 8h
     expect(h.ficha).not.toHaveBeenCalled();
   });
 

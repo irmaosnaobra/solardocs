@@ -66,20 +66,20 @@ describe('abertura: as bolhas fixas (textosAgenda)', () => {
 
   it('ligacao, video e vistoria, COM nome, com o texto exato', () => {
     expect(textoDeAbertura('ligacao', 'Irineu de Almeida', quando, 'Giovanna Souza')).toBe(
-      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. *Giovanna* te liga amanhã às 14h30. É uma ligação curta para entender sua conta.');
+      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. A *Giovanna* te liga amanhã às 14h30. É uma ligação curta para entender sua conta.');
     expect(textoDeAbertura('video', 'Irineu', quando, 'Nilce')).toBe(
-      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. *Nilce* te chama por vídeo amanhã às 14h30. Responda SIM para confirmar.');
+      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. A *Nilce* te chama por vídeo amanhã às 14h30. Responda SIM para confirmar.');
     expect(textoDeAbertura('vistoria', 'Irineu', quando, 'Diego')).toBe(
-      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. *Diego* vai aí amanhã às 14h30, visita técnica. Responda SIM para confirmar.');
+      'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. O *Diego* vai aí amanhã às 14h30, visita técnica. Responda SIM para confirmar.');
   });
 
   it('SEM nome (vazio, só símbolo ou só espaço), começa com "Oi! Aqui é a Duda"', () => {
     for (const nome of [null, undefined, '', '   ', '***', '123']) {
       expect(textoDeAbertura('ligacao', nome, quando, 'Giovanna')).toBe(
-        'Oi! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. *Giovanna* te liga amanhã às 14h30. É uma ligação curta para entender sua conta.');
+        'Oi! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. A *Giovanna* te liga amanhã às 14h30. É uma ligação curta para entender sua conta.');
     }
-    expect(textoDeAbertura('video', '', quando, 'Nilce')!.startsWith('Oi! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. *Nilce* te chama por vídeo')).toBe(true);
-    expect(textoDeAbertura('vistoria', '', quando, 'Diego')!.startsWith('Oi! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. *Diego* vai aí')).toBe(true);
+    expect(textoDeAbertura('video', '', quando, 'Nilce')!.startsWith('Oi! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. A *Nilce* te chama por vídeo')).toBe(true);
+    expect(textoDeAbertura('vistoria', '', quando, 'Diego')!.startsWith('Oi! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. O *Diego* vai aí')).toBe(true);
   });
 
   it('o nome não leva formatação do WhatsApp (asterisco, sublinhado) para dentro da bolha', () => {
@@ -96,13 +96,13 @@ describe('abertura: as bolhas fixas (textosAgenda)', () => {
     const q = 'quinta, 23/10 às 14h30';
     // 154 com nome de 6 letras e consultora de 8
     const normal = textoDeAbertura('vistoria', 'Irineu', q, 'Giovanna')!;
-    expect(normal.length).toBe(154);
+    expect(normal.length).toBe(156);
     expect(normal.startsWith('Oi, Irineu!')).toBe(true);
     // nome de 13 letras: 161 com nome, então sai sem nome (146), ainda com asteriscos
     const semNome = textoDeAbertura('vistoria', 'Maximilianoxx', q, 'Giovanna')!;
     expect(semNome.startsWith('Oi! Aqui é a Duda')).toBe(true);
     expect(semNome).toContain('*Giovanna*');
-    expect(semNome.length).toBe(146);
+    expect(semNome.length).toBe(148);
     // consultora de 24 letras: sem nome e com asteriscos dá 162, sem asteriscos dá 160
     const consultora22 = 'M' + 'a'.repeat(23);
     const semAsteriscos = textoDeAbertura('vistoria', 'Irineu', q, consultora22)!;
@@ -232,13 +232,13 @@ describe('abertura: o caminho feliz (bolha > reserva > posse > fila)', () => {
     expect(posseDe(0)!.lead_data).toMatchObject({ dona: 'duda', estado: 'viva', ate_wa_id: null, respostas: 0 });
   });
 
-  it('o pedido da fila leva o tipo abertura, o card, o telefone, o horário como validade, a consultora, o caminho e o primeiro nome', async () => {
+  it('o pedido da fila leva o tipo abertura, o card, o telefone, o horário como validade, a consultora, o caminho e o nome do card (o texto escolhe o primeiro nome)', async () => {
     card(0, {}, 'vistoria'); noEscopo(0);
     await rodar();
     expect(h.enfileirar).toHaveBeenCalledTimes(1);
     const [pedido] = h.enfileirar.mock.calls[0]!;
     expect(pedido).toEqual({
-      tipo: 'abertura', cardId: 500, telefone: telDe(0), quando: QUANDO, validoAte: QUANDO, consultora: 'Giovanna', caminho: 'vistoria', nome: 'Irineu',
+      tipo: 'abertura', cardId: 500, telefone: telDe(0), quando: QUANDO, validoAte: QUANDO, consultora: 'Giovanna', caminho: 'vistoria', nome: 'Irineu de Almeida',
     });
   });
 
@@ -449,7 +449,7 @@ describe('abertura: dry e limite por rodada', () => {
     expect(r.abertura!.abertos).toBe(0);
     expect(r.abertura!.sairia).toEqual([{
       card_id: 500,
-      bolha: 'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. *Giovanna* te chama por vídeo amanhã às 14h30. Responda SIM para confirmar.',
+      bolha: 'Oi, Irineu! Aqui é a Duda, do atendimento com IA da Irmãos na Obra. A *Giovanna* te chama por vídeo amanhã às 14h30. Responda SIM para confirmar.',
     }]);
     expect(JSON.stringify(r.abertura)).not.toContain(telDe(0));
     expect(cardNoBanco(0).boas_vindas_at).toBeNull();
@@ -671,22 +671,22 @@ describe('abertura: chave do aviso de IA DESLIGADA (a de produção): os textos 
 
   it('ligacao, video e vistoria, com e sem nome, com o texto exato de antes', () => {
     expect(textoDeAbertura('ligacao', 'Irineu de Almeida', quando, 'Giovanna Souza')).toBe(
-      'Oi, Irineu! Sou a Duda, da Irmãos na Obra. Já está marcado: *Giovanna* te liga *amanhã às 14h30*. É uma ligação curta para entender sua conta.');
+      'Oi, Irineu! Sou a Duda, da Irmãos na Obra. Já está marcado: a *Giovanna* te liga *amanhã às 14h30*. É uma ligação curta para entender sua conta.');
     expect(textoDeAbertura('video', 'Irineu', quando, 'Nilce')).toBe(
-      'Oi, Irineu! Sou a Duda, da Irmãos na Obra. Marcado: *Nilce* te chama por vídeo amanhã às 14h30, com o estudo na tela. Responda SIM para confirmar.');
+      'Oi, Irineu! Sou a Duda, da Irmãos na Obra. Marcado: a *Nilce* te chama por vídeo amanhã às 14h30, com o estudo na tela. Responda SIM para confirmar.');
     expect(textoDeAbertura('vistoria', 'Irineu', quando, 'Diego')).toBe(
-      'Oi, Irineu! Sou a Duda, da Irmãos na Obra. Marcado: *Diego* vai aí amanhã às 14h30, visita técnica de uns 40 minutos. Responda SIM para confirmar.');
+      'Oi, Irineu! Sou a Duda, da Irmãos na Obra. Marcado: o *Diego* vai aí amanhã às 14h30, visita técnica de uns 40 minutos. Responda SIM para confirmar.');
     expect(textoDeAbertura('ligacao', '', quando, 'Giovanna')).toBe(
-      'Oi! Sou a Duda, da Irmãos na Obra. Já está marcado: *Giovanna* te liga *amanhã às 14h30*. É uma ligação curta para entender sua conta.');
+      'Oi! Sou a Duda, da Irmãos na Obra. Já está marcado: a *Giovanna* te liga *amanhã às 14h30*. É uma ligação curta para entender sua conta.');
     for (const c of ['ligacao', 'video', 'vistoria']) expect(textoDeAbertura(c, 'Irineu', quando, 'Giovanna')).not.toMatch(/atendimento com IA/);
   });
 
   it('o corte de 160 de antes: tira o nome, depois os asteriscos, depois null', () => {
     const q = 'quinta, 23/10 às 14h30';
-    expect(textoDeAbertura('vistoria', 'Irineu', q, 'Giovanna')!.length).toBe(156);
+    expect(textoDeAbertura('vistoria', 'Irineu', q, 'Giovanna')!.length).toBe(158);
     const semNome = textoDeAbertura('vistoria', 'Maximiliano', q, 'Giovanna')!;
     expect(semNome.startsWith('Oi! Sou a Duda')).toBe(true);
-    expect(semNome.length).toBe(148);
+    expect(semNome.length).toBe(150);
     const semAsteriscos = textoDeAbertura('vistoria', 'Irineu', q, 'M' + 'a'.repeat(21))!;
     expect(semAsteriscos).not.toContain('*');
     expect(semAsteriscos.length).toBe(MAX_BOLHA_ABERTURA);
