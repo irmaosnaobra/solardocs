@@ -23,6 +23,7 @@ import { ehFeriadoBR } from '../../utils/feriadosBR';
 import { linhaSegura } from '../../utils/linhaSegura';
 import { agendaFechadaEm, ehSocio } from '../agenda/agendaFechada';
 import { ehOrigemEletroposto } from '../agenda/origemEtiqueta';
+import { ehCepNoLugarDaCidade } from './cidadeSoCep';
 
 /** Dois dias na vitrine, como no eletroposto desde 30/09: horário longe dá mais
  *  tempo pro lead esfriar, e reunião marcada que não acontece custa mais que a
@@ -585,7 +586,9 @@ export function avisoDaEquipe(a: FichaDoAviso): string {
     ? `${DIAS_DO_AVISO[b.getUTCDay()]}, ${String(b.getUTCDate()).padStart(2, '0')}/${String(b.getUTCMonth() + 1).padStart(2, '0')}, ${String(b.getUTCHours()).padStart(2, '0')}:${String(b.getUTCMinutes()).padStart(2, '0')}`
     : '';
 
-  const cidade = linhaSegura(val('Cidade:').split(' · ')[0], 60);
+  const cidadeBruta = linhaSegura(val('Cidade:').split(' · ')[0], 60);
+  // Cliente que digitou o CEP onde o quiz pedia a cidade: mostra "CEP 77455000", não o número solto.
+  const cidade = ehCepNoLugarDaCidade(cidadeBruta) ? `CEP ${cidadeBruta.trim()}` : cidadeBruta;
   const endereco = linhaSegura(val('Endereço:').replace(/ · CEP /, ', CEP ').replace(/ · /g, ', '), 120);
   // O nome vem do cliente: uma linha só, sem formatação nem link (linhaSegura), para não forjar linha no aviso do consultor.
   const nomeBruto = linhaSegura(a.cliente_nome, 60);
