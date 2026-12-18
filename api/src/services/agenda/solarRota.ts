@@ -62,17 +62,22 @@ export const DONA_SOLAR = 'Nilce';
  *  solar é da Nilce, e contar esse passado faria ela estrear a divisão sem receber lead por semanas. A env `SOLAR_DIVISAO_INICIO` (ISO)
  *  sobrescreve. VALOR PROVISÓRIO (24/11/2026 00:00 em Brasília): trocar pelo horário exato da entrada no ar antes do commit. */
 export const SOLAR_DIVISAO_INICIO: string = process.env.SOLAR_DIVISAO_INICIO || '2026-11-24T03:58:00.000Z';
-/** Início da contagem do grupo alto (03/12/2026, 00:00 em Brasília). Card de Thiago ou Diego acima de R$ 2.000 criado antes não conta,
- *  para a contagem antiga (40/30/30) não mandar uma fila de leads para um só. A env `SOLAR_DIVISAO_INICIO_ALTO` sobrescreve. */
+/** Início antigo da contagem do grupo alto (03/12/2026, 00:00 em Brasília). SEM USO na regra desde 18/12/2026: o início do alto (e do meio) agora é o
+ *  `SOLAR_DIVISAO_INICIO_800`. O export continua porque testes e `divisaoSolar.ts` ainda o reexportam. A env `SOLAR_DIVISAO_INICIO_ALTO` não manda mais. */
 export const SOLAR_DIVISAO_INICIO_ALTO: string = process.env.SOLAR_DIVISAO_INICIO_ALTO || '2026-12-03T03:00:00.000Z';
+/** Início da contagem do meio e do alto (18/12/2026, 08:00 em Brasília): Thiago 70 e Nilce 30 recomeçam do zero, para o Thiago não "compensar" o que a Nilce
+ *  recebeu de 17/12 para cá (regra temporária do #244). Card dos dois grupos criado antes não conta. A env `SOLAR_DIVISAO_INICIO_800` sobrescreve. */
+export const SOLAR_DIVISAO_INICIO_800: string = process.env.SOLAR_DIVISAO_INICIO_800 || '2026-12-18T11:20:00.000Z';
 
-// ── A DIVISÃO DOS LEADS SOLARES POR CONTA DE LUZ (decisão do dono de 16/12/2026, que substitui a de 03/12) ─────────
-// UMA pessoa por faixa, sem rodízio, pelo valor da conta em REAIS. Esta tabela é a fonte única: quiz, Meta Lead Ads, ManyChat,
+// ── A DIVISÃO DOS LEADS SOLARES POR CONTA DE LUZ (decisão do dono de 16/12/2026, que substitui a de 03/12; acima de R$ 800, a de 18/12/2026) ───
+// Pelo valor da conta em REAIS: UMA pessoa por faixa abaixo de R$ 800 (sem rodízio) e rodízio por déficit Thiago 70 / Nilce 30 acima de R$ 800. Esta tabela é a fonte única: quiz, Meta Lead Ads, ManyChat,
 // indicação, fila da conta baixa, lista IG, Duda e GET /agenda leem dela.
 //   · ate400:  abaixo de R$ 400                 → Giovanna 100%, reserva Nilce
 //   · 400_800: de R$ 400 a R$ 800 (exclusive)   → Nilce 100%, reserva Giovanna. É também o grupo SEM valor legível da conta.
-//   · meio:    de R$ 800 a R$ 2.000 (inclusive) → Thiago 100%, reserva Nilce (o Thiago liga na hora)
-//   · alto:    acima de R$ 2.000                → Thiago 100%, reserva Nilce
+//   · meio:    de R$ 800 a R$ 2.000 (inclusive) → Thiago 70% e Nilce 30% (a Nilce já é membro; a reserva dela é inofensiva)
+//   · alto:    acima de R$ 2.000                → Thiago 70% e Nilce 30%
+// Acima de R$ 800: a de 16/12 era Thiago 100%; a de 17/12 foi temporária (celular do Thiago bloqueado, #244: Nilce 100%); a de 18/12/2026 ("pode voltar
+// os clientes acima de 800 solar pra mim, deixa 70% Thiago e 30% Nilce deles") é esta. A contagem do meio e do alto começa em `SOLAR_DIVISAO_INICIO_800`.
 // O Diego saiu da divisão. A reserva existe porque a agenda do Thiago é limitada (`GRADE_SOCIOS_SOLAR`) e o lead não pode ficar
 // sem dono: ela vai no FIM da lista e só atende quando o dono da faixa não tem horário. Cortes: R$ 400 (cerca de 381 kWh na tarifa de
 // R$ 1,05) e R$ 800 (cerca de 760 kWh). Antes (03/12): menor Nilce 50 e Giovanna 50; meio só Nilce; alto Thiago 50 e Diego 50.
@@ -81,10 +86,8 @@ export const SOLAR_DIVISAO_INICIO_ALTO: string = process.env.SOLAR_DIVISAO_INICI
 export const GRUPOS_SOLAR = {
   ate400: { Giovanna: 100 },
   '400_800': { Nilce: 100 },
-  // Temporário desde 17/12/2026: celular do Thiago bloqueado. Reverter quando o dono mandar.
-  // Voltar ao normal: meio e alto → { Thiago: 100 } aqui e reserva DONA_SOLAR (Nilce) em RESERVA_DO_GRUPO.
-  meio: { Nilce: 100 },
-  alto: { Nilce: 100 },
+  meio: { Thiago: 70, Nilce: 30 },
+  alto: { Thiago: 70, Nilce: 30 },
 } as const;
 export type GrupoSolar = keyof typeof GRUPOS_SOLAR;
 /** O grupo de quem não tem a conta legível: o da Nilce (400_800). */
@@ -100,10 +103,9 @@ export const KWH_CORTE_ALTO = Math.floor(CORTE_ALTO_REAIS / TARIFA_KWH);
 /** Quem pode ser dono de lead solar (a união dos grupos). O Diego fica de fora dos grupos, mas segue dono válido de card antigo. */
 export const DONOS_DE_SOLAR: readonly string[] = ['Nilce', 'Giovanna', 'Thiago', 'Diego'];
 /** Quem atende o grupo quando o dono da faixa não tem horário. Vai no FIM da lista e nunca entra no déficit. */
-// Temporário desde 17/12/2026: celular do Thiago bloqueado. Reverter quando o dono mandar (meio e alto voltam a DONA_SOLAR).
-export const RESERVA_DO_GRUPO: Readonly<Record<GrupoSolar, string | null>> = { ate400: DONA_SOLAR, '400_800': 'Giovanna', meio: 'Giovanna', alto: 'Giovanna' };
-/** O início próprio da contagem de um grupo (só o alto tem: a regra dele nasceu em 03/12/2026). */
-export const INICIO_DO_GRUPO: Readonly<Partial<Record<GrupoSolar, string>>> = { alto: SOLAR_DIVISAO_INICIO_ALTO };
+export const RESERVA_DO_GRUPO: Readonly<Record<GrupoSolar, string | null>> = { ate400: DONA_SOLAR, '400_800': 'Giovanna', meio: DONA_SOLAR, alto: DONA_SOLAR };
+/** O início próprio da contagem de um grupo (o meio e o alto, desde 18/12/2026: Thiago 70 / Nilce 30 recomeçam do zero). */
+export const INICIO_DO_GRUPO: Readonly<Partial<Record<GrupoSolar, string>>> = { meio: SOLAR_DIVISAO_INICIO_800, alto: SOLAR_DIVISAO_INICIO_800 };
 /** Como cada grupo aparece no texto. */
 export const ROTULO_GRUPO_SOLAR: Readonly<Record<GrupoSolar, string>> = {
   ate400: 'abaixo de R$ 400',
@@ -158,7 +160,7 @@ export function ordenarPorDeficit(g: GrupoSolar, contagem: Readonly<Record<strin
 }
 
 /** Quem atende pela conta, sem olhar pontuação e sem olhar o banco: é quem a agente chama quando um curioso pede gente
- *  (o curioso não tem horário, mas tem dono). Devolve o 1º da tabela do grupo (a Giovanna no ate400, a Nilce no 400_800, o Thiago no meio e no alto). Quem escolhe de verdade,
+ *  (o curioso não tem horário, mas tem dono). Devolve o 1º da tabela do grupo (a Giovanna no ate400, a Nilce no 400_800, o Thiago no meio e no alto, que dividem Thiago 70 / Nilce 30 e têm o Thiago primeiro na tabela). Quem escolhe de verdade,
  *  por déficit, é `divisaoSolar.candidatosPorKwh`. */
 export function donoDaFaixa(kwh: number | null): string {
   return candidatosPadrao(grupoDaConta(kwh === null ? null : reaisDoKwh(kwh)))[0];

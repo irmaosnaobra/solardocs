@@ -51,7 +51,6 @@ import {
 } from '../services/io/solarQuizAviso';
 import { avisoAgora, avisoSaiuSemMarcar, aberturaSugerida, listaDas7, fichaDoAviso, segundoAviso } from '../services/io/solarQuizTextos';
 import { confereRegraDoAviso, confereAvisoCurto } from './_regraAvisoNilce';
-import { comThiagoNoSolar } from './_thiagoNoSolar';
 
 const app = express();
 app.set('trust proxy', true);
@@ -952,7 +951,7 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
   afterEach(() => { delete process.env.SOLAR_DIVISAO_OFF; });
 
   it('/quiz grava o dono da vitrine em leads_meta.consultor e devolve o mesmo dono; um caso por faixa, o Diego nunca', async () => {
-    const casos: Array<[string, string]> = [['ate400', 'Giovanna'], ['400_800', 'Nilce'], ['800_1200', 'Nilce'], ['1200_2000', 'Nilce'], ['2000_mais', 'Nilce'], ['1200_mais', 'Nilce']];
+    const casos: Array<[string, string]> = [['ate400', 'Giovanna'], ['400_800', 'Nilce'], ['800_1200', 'Thiago'], ['1200_2000', 'Thiago'], ['2000_mais', 'Thiago'], ['1200_mais', 'Thiago']];
     for (const [conta, dono] of casos) {
       h.ger.tabela('leads_meta').length = 0;
       _limparCacheDivisao();
@@ -964,45 +963,27 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
     }
   });
 
-  // Temporário desde 17/12/2026: celular do Thiago bloqueado. Reverter quando o dono mandar (junto com solarRota.ts; estes dois testes e o envelope comThiagoNoSolar saem).
-  it('acima de R$ 800 a dona é a Nilce: o horário dela é aceito, o card é dela e o aviso vai SÓ para ela (nada para o Thiago)', async () => {
-    for (const conta of ['800_1200', '2000_5000']) {
-      h.ger.tabela('agendamentos').length = 0; h.ger.tabela('leads_meta').length = 0; h.enviados.length = 0; _limparCacheDivisao();
-      const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '09:00', dono: 'Nilce' }, { ...RESP_BOA, conta }));
-      expect(r.status, conta).toBe(200);
-      expect(r.body.dono, conta).toBe('Nilce');
-      expect(h.ger.tabela('agendamentos')[0], conta).toMatchObject({ vendedor_nome: 'Nilce', created_by: 'lp_solar' });
-      expect(h.enviados.map(e => e.numero), conta).toEqual([TEL_AVISO['nilce']]);
-    }
-  });
-
-  it('acima de R$ 800 o Thiago não recebe: o horário dele é recusado (409) e nada é gravado', async () => {
-    const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '08:30', dono: 'Thiago' }, { ...RESP_BOA, conta: '2000_5000' }));
-    expect(r.status).toBe(409);
-    expect(h.ger.tabela('agendamentos')).toHaveLength(0);
-  });
-
-  it('o horário do sócio (grupo alto): o card é do Thiago, o T7 vai SÓ para o Thiago e o rascunho guarda o dono', comThiagoNoSolar(async () => {
+  it('o horário do sócio (grupo alto): o card é do Thiago, o T7 vai SÓ para o Thiago e o rascunho guarda o dono', async () => {
     const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '08:30', dono: 'Thiago' }, { ...RESP_BOA, conta: '2000_5000' }));
     expect(r.status).toBe(200);
     expect(r.body.dono).toBe('Thiago');
     expect(h.ger.tabela('agendamentos')[0]).toMatchObject({ vendedor_nome: 'Thiago', created_by: 'lp_solar' });
     expect(h.ger.tabela('leads_meta')[0].consultor).toBe('Thiago');
     expect(h.enviados.map(e => e.numero)).toEqual([TEL_AVISO['thiago']]);
-  }));
+  });
 
-  it('a Giovanna não atende conta de R$ 800 para cima: o horário dela é recusado (409), e nada é gravado', comThiagoNoSolar(async () => {
+  it('a Giovanna não atende conta de R$ 800 para cima: o horário dela é recusado (409), e nada é gravado', async () => {
     const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '09:00', dono: 'Giovanna' }, { ...RESP_BOA, conta: '800_1200' }));
     expect(r.status).toBe(409);
     expect(h.ger.tabela('agendamentos')).toHaveLength(0);
-  }));
+  });
 
-  it('o Thiago atende a conta do meio (R$ 800 a R$ 2.000): o horário dele é aceito e o T7 vai só para ele', comThiagoNoSolar(async () => {
+  it('o Thiago atende a conta do meio (R$ 800 a R$ 2.000): o horário dele é aceito e o T7 vai só para ele', async () => {
     const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '08:30', dono: 'Thiago' }, { ...RESP_BOA, conta: '800_1200' }));
     expect(r.status).toBe(200);
     expect(h.ger.tabela('agendamentos')[0]).toMatchObject({ vendedor_nome: 'Thiago', created_by: 'lp_solar' });
     expect(h.enviados.map(e => e.numero)).toEqual([TEL_AVISO['thiago']]);
-  }));
+  });
 
   it('o Diego nunca recebe: o horário dele é recusado (409) em qualquer faixa, e nada é gravado', async () => {
     for (const conta of ['ate400', '400_800', '800_1200', '2000_mais']) {
@@ -1012,22 +993,22 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
     expect(h.ger.tabela('agendamentos')).toHaveLength(0);
   });
 
-  it('Thiago sem horário nos 14 dias: a vitrine é da Nilce, a reserva', comThiagoNoSolar(async () => {
+  it('Thiago sem horário nos 14 dias: a vitrine é da Nilce, a reserva', async () => {
     h.ger.tabela('agendamentos').push({ id: 8800, vendedor_nome: 'Thiago', status: 'agendado', created_by: 'lp_eletroposto', cliente_telefone: '5534988776655',
       quando: new Date(Date.parse('2026-10-23T17:00:00Z') - 3_600_000).toISOString(), observacao: 'reunião', created_at: '2026-10-20T10:00:00.000Z' });
     h.ger.tabela('agenda_bloqueios').push({ id: 1, vendedor_nome: 'Thiago', inicio: '2026-10-01T00:00:00.000Z', fim: '2026-12-31T00:00:00.000Z' });
     const r = await request(app).post('/io/solar/quiz').send(corpo({}, { ...RESP_BOA, conta: '800_1200' }));
     expect(r.status).toBe(200);
     expect(r.body.dono).toBe('Nilce');
-  }));
+  });
 
-  it('horário que não é da grade do sócio (10:00) é recusado; e o do sócio não vale em dia de domingo', comThiagoNoSolar(async () => {
+  it('horário que não é da grade do sócio (10:00) é recusado; e o do sócio não vale em dia de domingo', async () => {
     const alto = { ...RESP_BOA, conta: '2000_5000' };
     const a = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '10:00', dono: 'Thiago' }, alto));
     expect(a.status).toBe(409);
     const b = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-25', h: '08:30', dono: 'Thiago' }, alto));
     expect(b.status).toBe(409);
-  }));
+  });
 
   it('o "agora" vai para o dono que o /quiz gravou no rascunho (a Nilce), sem sortear de novo, mesmo com cards dela de sobra', async () => {
     await request(app).post('/io/solar/quiz').send(corpo({}, { ...RESP_BOA, conta: '400_800' }));
@@ -1052,7 +1033,7 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
     });
   };
 
-  it('Thiago livre dentro da grade ganha o "agora": horario_agora, card dele no minuto real e aviso para ele', comThiagoNoSolar(async () => {
+  it('Thiago livre dentro da grade ganha o "agora": horario_agora, card dele no minuto real e aviso para ele', async () => {
     vi.setSystemTime(SEG_1435);
     poeThiagoNaFrente();
     const v = await request(app).post('/io/solar/quiz').send(corpoAlta());
@@ -1063,9 +1044,9 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
     expect(h.ger.tabela('agendamentos').find((c: any) => c.cliente_telefone === '5534991112222')).toMatchObject({ vendedor_nome: 'Thiago', created_by: 'lp_solar' });
     expect(h.enviados.some(e => e.numero === TEL_AVISO['thiago'])).toBe(true);
     expect(h.enviados.some(e => e.numero === TEL_AVISO['nilce'])).toBe(false);
-  }));
+  });
 
-  it('Thiago com card daqui a 20 min não ganha: sem horario_agora, /quiz/agora dá 409 fora_do_horario e nada é criado', comThiagoNoSolar(async () => {
+  it('Thiago com card daqui a 20 min não ganha: sem horario_agora, /quiz/agora dá 409 fora_do_horario e nada é criado', async () => {
     vi.setSystemTime(SEG_1435);
     poeThiagoNaFrente();
     cartaoDe('Thiago', SEG_1435 + 20 * MIN);
@@ -1079,17 +1060,17 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
     expect(r.body).toMatchObject({ ok: false, error: 'fora_do_horario' });
     expect(h.ger.tabela('agendamentos')).toHaveLength(antes);
     expect(h.enviados).toHaveLength(0);
-  }));
+  });
 
-  it('Thiago fora da grade dele (14:00, entre as meias-horas 13:30 e 14:30) não ganha o "agora"', comThiagoNoSolar(async () => {
+  it('Thiago fora da grade dele (14:00, entre as meias-horas 13:30 e 14:30) não ganha o "agora"', async () => {
     vi.setSystemTime(brt('2026-10-26', '14:00'));
     poeThiagoNaFrente();
     const v = await request(app).post('/io/solar/quiz').send(corpoAlta());
     expect(v.body).toMatchObject({ dono: 'Thiago', horario_agora: false });
     expect((await request(app).post('/io/solar/quiz/agora').send(corpoAlta())).status).toBe(409);
-  }));
+  });
 
-  it('Thiago em dia de agenda fechada não ganha o "agora" (a vitrine dele segue nos outros dias)', comThiagoNoSolar(async () => {
+  it('Thiago em dia de agenda fechada não ganha o "agora" (a vitrine dele segue nos outros dias)', async () => {
     vi.setSystemTime(SEG_1435);
     h.fechados.add('2026-10-26');
     semearCards('Thiago', ALTO_TXT, 5, DEPOIS_DO_ALTO);
@@ -1100,16 +1081,16 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
     expect(r.status).toBe(409);
     expect(r.body.error).toBe('fora_do_horario');
     expect(h.ger.tabela('agendamentos').some((c: any) => c.cliente_telefone === '5534991112222')).toBe(false);
-  }));
+  });
 
-  it('Thiago livre num dia aberto ganha o "agora" mesmo com 5 cards dele (sem rodízio), e o card nunca é do Diego', comThiagoNoSolar(async () => {
+  it('Thiago livre num dia aberto ganha o "agora" mesmo com 5 cards dele (sem rodízio), e o card nunca é do Diego', async () => {
     vi.setSystemTime(SEG_1435);
     semearCards('Thiago', ALTO_TXT, 5, DEPOIS_DO_ALTO);
     expect((await request(app).post('/io/solar/quiz').send(corpoAlta())).body.dono).toBe('Thiago');
     const r = await request(app).post('/io/solar/quiz/agora').send(corpoAlta());
     expect(r.status).toBe(200);
     expect(r.body.dono).toBe('Thiago');
-  }));
+  });
 
   it('Giovanna (ate400) só ganha o "agora" dentro da grade dela (08:00 às 17:00): às 17:30 a Nilce ainda atende, a Giovanna não', async () => {
     const baixa = { ...RESP_BOA, conta: 'ate400', aumento: 'carro' };   // abaixo de R$ 400 só passa quem vai aumentar o consumo
