@@ -92,7 +92,7 @@ describe.each(CASOS)('persona $def.persona', ({ def, exemplos, arquivo, proibico
   });
 
   it('o fonte não escreve preço à mão (vem do conhecimento)', () => {
-    const src = fonte(arquivo);
+    const src = [arquivo, ...(arquivo === 'duda.ts' ? ['dudaExemplos.ts'] : [])].map(fonte).join('\n');
     expect(src).not.toMatch(/R\$\s*\d/);
     expect(src).not.toMatch(/\b(?:19|27|67|97|135|145|195)\b/);
     expect(src).not.toMatch(/\b(?:18|72)x\b/);
@@ -127,7 +127,7 @@ describe.each(CASOS)('persona $def.persona', ({ def, exemplos, arquivo, proibico
 
   it('todas as falas de agente dos exemplos passam na trava', () => {
     expect(exemplos.length).toBeGreaterThanOrEqual(4);
-    expect(exemplos.length).toBeLessThanOrEqual(def.persona === 'duda' ? 11 : 9);
+    expect(exemplos.length).toBeLessThanOrEqual(def.persona === 'duda' ? 15 : 9);
     const erros = exemplos.flatMap(ex => motivosDoExemplo(def, ex));
     expect(erros).toEqual([]);
   });
@@ -230,6 +230,26 @@ describe('card do quiz solar: o que a Duda lê', () => {
     const f = DUDA.fatos(comNota(nova));
     expect(f).toContain('sem visita presencial (fora do raio de 150 km), atende por ligação');
     expect(f).toContain('Travou: Achou caro');
+  });
+
+  it('o bloco da FICHA (simulação, nota, título da ligação) nunca volta ao modelo; a Pontuação do quiz fica', () => {
+    const comFicha = [
+      'LIGAÇÃO IMEDIATA: o cliente disse SIM agora e espera o telefone tocar. Ligue já, não é para depois.',
+      'Ficha Solar · Mauro',
+      'NOTA 3 · quente',
+      'Simulação: 4 placas, 2,44 kWp, economia de cerca de R$ 51 por mês',
+      'LIGAR amanhã, quarta, 22/10, às 9h: horário combinado com o cliente',
+      NOTA_QUIZ,
+      '',
+      'FICHA 5040',
+      '· Simulação: 6 placas e R$ 80 por mês de economia',
+      '· Resumo: quer montar logo',
+      'FIM DA FICHA',
+    ].join('\n');
+    const f = DUDA.fatos(comNota(comFicha));
+    expect(f).not.toMatch(/Simula[cç][aã]o|LIGA[CÇ][AÃ]O IMEDIATA|horário combinado|NOTA 3|Ficha Solar|FICHA 5040|placas|kWp|econom/i);
+    expect(f).toContain('Travou: Achou caro');
+    expect(f).toContain('Pontuação: 90/100');
   });
 
   it('o fixture real passa pelo limite sem ser cortado', () => {
@@ -428,5 +448,63 @@ describe('Duda e Carla falam do Pix automático da SolarDoc do mesmo jeito (17/1
   it('a Carla diz o mesmo do CPF, do e-mail e do link de senha no WhatsApp', () => {
     expect(SISTEMA_FIXO_CARLA).toMatch(/se faltar o CPF ou o e-mail dela, pede o que falta no lugar/);
     expect(SISTEMA_FIXO_CARLA).toMatch(/o link para criar a senha chega no WhatsApp e no e-mail/);
+  });
+});
+
+describe('Duda: lead quente do quiz passa antes da conversa a mais (17/12/2026)', () => {
+  const SIST = DUDA.sistemaFixo;
+  it('a MISSÃO diz que a conversa extra é do lead frio e que o quente passa antes', () => {
+    const missao = SIST.slice(SIST.indexOf('MISSÃO'), SIST.indexOf('ROTEIRO'));
+    expect(missao).toMatch(/lead frio ou curioso/);
+    expect(missao).toMatch(/lead quente passa ANTES/);
+  });
+  it('QUANDO NÃO ATRASAR: ficha completa e nota alta, no máximo UMA pergunta de vínculo, com resumo e convite', () => {
+    const bloco = SIST.slice(SIST.indexOf('QUANDO NÃO ATRASAR (vale mais'), SIST.indexOf('PARECER GENTE'));
+    expect(bloco).toMatch(/ficha completa \(cidade, conta e quando pensa em montar\)/);
+    expect(bloco).toMatch(/no máximo UMA pergunta de vínculo/);
+    expect(bloco).toMatch(/resumo e o convite/);
+  });
+  it('o exemplo do quiz quente tem uma única pergunta de vínculo antes da passagem', () => {
+    const ex = EXEMPLOS_DUDA.find(e => /Quiz quente e completo/.test(e.titulo))!;
+    expect(ex).toBeTruthy();
+    expect(EXEMPLOS_DUDA.length).toBeLessThanOrEqual(15);
+    expect(ex.turnos.filter(t => t.quem === 'agente')).toHaveLength(2);
+  });
+  it('nenhum exemplo oferece horário fora da grade de ligação (a grade vai até 16h30)', () => {
+    const txt = JSON.stringify(EXEMPLOS_DUDA);
+    expect(txt).not.toMatch(/às 17h|umas 17h|às 18h/);
+  });
+});
+
+describe('Duda: quem só confirma ou cumprimenta não ouve a trava, a dor nem o pagamento (17/12/2026)', () => {
+  const SIST = DUDA.sistemaFixo;
+  const bloco = SIST.slice(SIST.indexOf('A CONFIRMAÇÃO DO HORÁRIO (já enviada'), SIST.indexOf('LEAD DO QUIZ (a observação'));
+  it('a regra cobre cumprimento e confirmação curta e proíbe responder à trava, à dor e ao pagamento', () => {
+    for (const w of ['"ok"', '"tá bom"', '"blz"', '"bom dia"', '"boa tarde"', 'joinha', 'figurinha']) expect(bloco, w).toContain(w);
+    expect(bloco).toMatch(/NUNCA responda à trava, à dor, ao desejo do quiz nem à forma de pagamento/);
+    expect(bloco).toMatch(/Só fale de pagamento ou de preço se ELE perguntar/);
+  });
+  it('o LEAD DO QUIZ proíbe devolver a ficha como se ele a tivesse dito agora e citar a Travou ou o formulário', () => {
+    const quiz = SIST.slice(SIST.indexOf('LEAD DO QUIZ (a observação'), SIST.indexOf('CURIOSO DO QUIZ'));
+    expect(quiz).toMatch(/Nunca devolva ao cliente uma resposta do formulário como se ele a tivesse dito agora/);
+    expect(quiz).toMatch(/Nunca cite a "Travou" nem o formulário/);
+    expect(quiz).toMatch(/A "Travou" só se trata quando ELE tocar no assunto/);
+    expect(quiz).not.toMatch(/NO LUGAR da dor/);
+  });
+  it('a seção PREÇO só vale quando ele pergunta ou reclama de preço', () => {
+    const ini = SIST.indexOf('PREÇO, PARCELA, ECONOMIA E PRAZO');
+    const preco = SIST.slice(ini, SIST.indexOf('NO MEIO DA CONVERSA (no seu caso)', ini));
+    expect(preco).toMatch(/só entra quando ELE pergunta ou reclama de preço/);
+  });
+  it('o exemplo do "Ok" com Travou agradece e pede a foto da conta, sem tocar na trava (e passa na trava do código)', () => {
+    const ex = EXEMPLOS_DUDA.find(e => /só um "Ok"/.test(e.titulo))!;
+    expect(ex).toBeTruthy();
+    expect(EXEMPLOS_DUDA.length).toBeLessThanOrEqual(15);
+    expect(ex.fatos).toContain('Travou: Achou caro');
+    const fala = ex.turnos.filter(t => t.quem === 'agente').map(t => (t as any).saida.bolhas.join(' ')).join(' ');
+    expect(fala).toBe('Certo, Mauro. Se puder mandar uma foto da conta de luz por aqui, a Nilce já chega com os números.');
+    expect(fala).not.toMatch(/caro|pagamento|parcela|achou/i);
+    expect(fala.length).toBeLessThanOrEqual(160);
+    expect(motivosDoExemplo(DUDA, ex)).toEqual([]);
   });
 });

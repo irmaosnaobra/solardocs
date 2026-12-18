@@ -10,9 +10,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 let fichas: any[] = [];
 const enviadas: Array<{ phone: string; bolhas: string[]; maxBolhas?: number }> = [];
 const updates: Array<{ id: number; campo: string }> = [];
+const liberacoes: Array<{ id: number; campo: string }> = [];
+let reservaErro = false;
 const carimbos: string[] = [];
 let tetoLivre = true;
 let falhaEnvio = false;
+// O erro que o envio lança. O padrão PROVA que nada saiu (cooldown da linha); o ambíguo (timeout) pode ter entregado.
+const ERRO_PROVA = '[zapi:io] em cooldown (instância indisponível há <60s) — pulando envio';
+let erroEnvio = ERRO_PROVA;
 let diaFechado: string | null = null;
 
 vi.mock('../utils/supabaseGerador', () => ({
@@ -21,14 +26,37 @@ vi.mock('../utils/supabaseGerador', () => ({
       const q: any = {
         _filtros: {} as Record<string, any>,
         _update: null as any,
-        select() { return q; },
-        eq(col: string, v: any) {
-          if (q._update) {
-            updates.push({ id: v, campo: Object.keys(q._update)[0] });
-            return Promise.resolve({ error: null });
+        _id: null as any,
+        _is: null as any,
+        _eqs: {} as Record<string, any>,
+        // Update com reserva (17/12/2026): `update({campo: agora}).eq('id').is(campo, null).select('id')` só devolve a linha para
+        // QUEM reservou primeiro (o banco real faz isso atomicamente); `update({campo: null}).eq('id').eq(campo, valor)` devolve a reserva.
+        _exec() {
+          const campo = Object.keys(q._update)[0];
+          const valor = q._update[campo];
+          const alvo = fichas.find(f => f.id === q._id);
+          if (!alvo) return { data: [], error: null };
+          if (valor === null) {
+            if (q._eqs[campo] !== undefined && alvo[campo] !== q._eqs[campo]) return { data: [], error: null };
+            alvo[campo] = null;
+            liberacoes.push({ id: alvo.id, campo });
+            const i = updates.map(u => `${u.id}:${u.campo}`).lastIndexOf(`${alvo.id}:${campo}`);
+            if (i >= 0) updates.splice(i, 1);
+            return { data: [{ id: alvo.id }], error: null };
           }
+          if (reservaErro) return { data: null, error: { message: 'boom' } };
+          if (q._is && alvo[q._is] != null) return { data: [], error: null };
+          alvo[campo] = valor;
+          updates.push({ id: alvo.id, campo });
+          return { data: [{ id: alvo.id }], error: null };
+        },
+        select() { return q._update ? Promise.resolve(q._exec()) : q; },
+        then(res: any, rej: any) { return Promise.resolve(q._exec()).then(res, rej); },
+        eq(col: string, v: any) {
+          if (q._update) { if (col === 'id') q._id = v; else q._eqs[col] = v; return q; }
           q._filtros[col] = v; return q;
         },
+        is(col: string, _v: any) { q._is = col; return q; },
         in(col: string, v: any[]) { q._filtros[`in_${col}`] = v; return q; },
         // 23/11/2026: a consulta pede as duas donas e os sócios SÓ com card de origem solar, num `.or()` do PostgREST.
         or(expr: string) { q._filtros.or = expr; return q; },
@@ -45,8 +73,9 @@ vi.mock('../utils/supabaseGerador', () => ({
             const [a, b, c] = [m[1].split(','), m[2].split(','), m[3].split(',')];
             aceita = (f: any) => a.includes(f.vendedor_nome) || (b.includes(f.vendedor_nome) && c.includes(f.created_by));
           }
+          // COPIAS: cada tick lê o seu retrato; a reserva mexe na linha "do banco" (fichas).
           return Promise.resolve({
-            data: fichas.filter(f => aceita(f) && f.status === status && String(f.quando) >= piso),
+            data: fichas.filter(f => aceita(f) && f.status === status && String(f.quando) >= piso).map(f => ({ ...f })),
             error: null,
           });
         },
@@ -110,7 +139,7 @@ vi.mock('../services/agentes5040/contexto', () => ({
 vi.mock('../services/io/solarRespostas', () => ({ INSTANCE_ID_IO: 'INSTANCIA_IO' }));
 vi.mock('../services/agents/zapiClient', () => ({
   sendHuman: vi.fn(async (phone: string, bolhas: string[], _i: string, opts?: any) => {
-    if (falhaEnvio) throw new Error('envio falhou');
+    if (falhaEnvio) throw new Error(erroEnvio);
     enviadas.push({ phone, bolhas, maxBolhas: opts?.maxBolhas });
   }),
 }));
@@ -121,9 +150,10 @@ vi.mock('../services/agenda/agendaFechada', async (orig) => ({
 }));
 
 import {
-  runSolarAgendaGiovannaTick, BOLHA_BOM_DIA, BOLHA_CINCO_MIN, SOLAR_GIOVANNA_PREFIX,
-  DONAS, bolhaBomDia,
+  runSolarAgendaGiovannaTick, SOLAR_GIOVANNA_PREFIX,
+  DONAS, bolhaBomDia, bolhaCincoMin, BOLHA_CINCO_MIN,
 } from '../services/io/solarAgendaGiovanna';
+import { primeiroNomeParaCliente } from '../services/agentes5040/nomesParaCliente';
 
 /** ISO real de um horário de Brasília. -03:00 fixo: o Brasil não tem horário de verão. */
 const brt = (ymd: string, hhmm: string) => new Date(`${ymd}T${hhmm}:00-03:00`).toISOString();
@@ -141,15 +171,20 @@ const ficha = (over: any = {}) => ({
   ...over,
 });
 
+// Os textos esperados de uma ficha padrão (Fulano, Giovanna, ligação às 10h15), sem a Duda ter falado.
+const BOM_DIA_PADRAO = 'Oi, Fulano, como vai?\nSou a Giovanna da energia solar. Hoje às 10h15 vou fazer seu atendimento e trazer a melhor solução.';
+// Sem fala da Duda na conversa, o toque de 5 min segue o "oi" de sempre (17/12/2026: só depois da Duda ele vira "X, a Nilce te liga daqui a N minutos").
+const CINCO_MIN_PADRAO = BOLHA_CINCO_MIN;
+
 /** Congela o relógio num horário de Brasília. */
 const agoraBRT = (hhmm: string) => vi.setSystemTime(new Date(brt('2026-09-14', hhmm)));
 
 beforeEach(() => {
   vi.useFakeTimers();
-  fichas = []; enviadas.length = 0; updates.length = 0; carimbos.length = 0;
+  fichas = []; enviadas.length = 0; updates.length = 0; liberacoes.length = 0; reservaErro = false; carimbos.length = 0;
   inbox = []; inboxQuebrado = false;
   conversa = { msgs: [], completa: true }; conversaFalha = 'nao'; conversaLida.length = 0; estadoSys.clear();
-  tetoLivre = true; falhaEnvio = false; diaFechado = null;
+  tetoLivre = true; falhaEnvio = false; erroEnvio = ERRO_PROVA; diaFechado = null;
   delete process.env.SOLAR_GIOVANNA_OFF;
   // Esta suíte prova o "Oi, como vai?" de 5 min de sempre, que é o que o interruptor `confirma_ligacao` DESLIGADO devolve (17/12/2026).
   // A pergunta "pode confirmar a ligação?" (interruptor ligado, o padrão) tem a suíte própria: solarConfirmaLigacaoTick.test.ts.
@@ -165,14 +200,15 @@ describe('bom dia das 7h', () => {
     expect(r.bom_dia).toBe(1);
     expect(enviadas).toHaveLength(1);
     // UMA bolha. Duas × 15 pessoas = 30 mensagens numa hora, que é a rajada de 04/08.
-    expect(enviadas[0].bolhas).toEqual([BOLHA_BOM_DIA]);
+    expect(enviadas[0].bolhas).toEqual([BOM_DIA_PADRAO]);
     expect(enviadas[0].maxBolhas).toBe(1);
     expect(updates).toEqual([{ id: 1, campo: 'bomdia_at' }]);
   });
 
-  it('a copy se apresenta e não fala de horário', () => {
-    expect(BOLHA_BOM_DIA).toContain('Sou a Giovanna da energia solar');
-    expect(BOLHA_BOM_DIA).not.toMatch(/\d{1,2}[:h]\d{2}/);
+  it('a copy de quem a Duda nunca falou se apresenta, diz o nome e a hora do card', () => {
+    expect(BOM_DIA_PADRAO).toContain('Sou a Giovanna da energia solar');
+    expect(BOM_DIA_PADRAO).toContain('Fulano');
+    expect(BOM_DIA_PADRAO).toContain('10h15');
   });
 
   it('carimba o teto da linha (senão gasta o número sem aparecer na conta)', async () => {
@@ -258,7 +294,7 @@ describe('a carteira da Nilce segue as mesmas regras', () => {
     agoraBRT('07:00');
     const r = await runSolarAgendaGiovannaTick();
     expect(r.bom_dia).toBe(1);
-    expect(enviadas[0].bolhas).toEqual([bolhaBomDia('Nilce')]);
+    expect(enviadas[0].bolhas).toEqual([bolhaBomDia('Nilce', { nome: 'Fulano', quando: brt('2026-09-14', '10:15') })]);
     expect(enviadas[0].bolhas[0]).toContain('Sou a Nilce da energia solar');
     expect(enviadas[0].bolhas[0]).not.toContain('Giovanna');
   });
@@ -271,8 +307,8 @@ describe('a carteira da Nilce segue as mesmas regras', () => {
     agoraBRT('07:00');
     const r = await runSolarAgendaGiovannaTick({ dry: true });
     expect(r.previa!.map(p => [p.id, p.dona, p.bolha])).toEqual([
-      [1, 'Giovanna', bolhaBomDia('Giovanna')],
-      [2, 'Nilce', bolhaBomDia('Nilce')],
+      [1, 'Giovanna', bolhaBomDia('Giovanna', { nome: 'Fulano', quando: brt('2026-09-14', '08:45') })],
+      [2, 'Nilce', bolhaBomDia('Nilce', { nome: 'Fulano', quando: brt('2026-09-14', '09:15') })],
     ]);
   });
 
@@ -285,9 +321,9 @@ describe('a carteira da Nilce segue as mesmas regras', () => {
     expect(enviadas).toHaveLength(0);
   });
 
-  it('o copy da Giovanna continua byte a byte o de 11/09', () => {
-    expect(BOLHA_BOM_DIA).toBe(
-      'Oi, como vai?\nSou a Giovanna da energia solar, vou fazer seu atendimento e trazer a melhor solução.');
+  it('o bom dia da consultora sem nome nem hora segue o de 11/09 (só ganhou o ponto depois do "solar")', () => {
+    expect(bolhaBomDia('Giovanna')).toBe(
+      'Oi, como vai?\nSou a Giovanna da energia solar. Vou fazer seu atendimento e trazer a melhor solução.');
   });
 });
 
@@ -297,7 +333,7 @@ describe('toque de 5 minutos antes', () => {
     agoraBRT('10:10');
     const r = await runSolarAgendaGiovannaTick();
     expect(r.cinco_min).toBe(1);
-    expect(enviadas[0].bolhas).toEqual([BOLHA_CINCO_MIN]);
+    expect(enviadas[0].bolhas).toEqual([CINCO_MIN_PADRAO]);
     expect(updates).toEqual([{ id: 1, campo: 'lembrete_5min_at' }]);
   });
 
@@ -344,7 +380,7 @@ describe('quem respondeu o bom dia não leva o toque de 5 min', () => {
     const r = await runSolarAgendaGiovannaTick();
     expect(r.cinco_min).toBe(1);
     expect(r.ja_responderam).toBe(0);
-    expect(enviadas[0].bolhas).toEqual([BOLHA_CINCO_MIN]);
+    expect(enviadas[0].bolhas).toEqual([CINCO_MIN_PADRAO]);
   });
 
   it('conversa ANTERIOR ao bom dia não conta como resposta', async () => {
@@ -426,7 +462,10 @@ describe('de quem este robô NÃO fala', () => {
     const r = await runSolarAgendaGiovannaTick();
     expect(r.bom_dia).toBe(2);
     expect(enviadas.map(e => e.phone)).not.toContain('5534990000001');
-    expect(enviadas.map(e => e.bolhas[0])).toEqual([bolhaBomDia('Diego'), bolhaBomDia('Nilce')]);
+    expect(enviadas.map(e => e.bolhas[0])).toEqual([
+      bolhaBomDia('Diego', { nome: 'Fulano', quando: brt('2026-09-14', '09:30') }),
+      bolhaBomDia('Nilce', { nome: 'Fulano', quando: brt('2026-09-14', '10:30') }),
+    ]);
     expect(enviadas[0].bolhas[0]).toContain('Sou o Diego da energia solar');
     expect(bolhaBomDia('Nilce')).toContain('Sou a Nilce da energia solar');
     expect(bolhaBomDia('Giovanna')).toContain('Sou a Giovanna da energia solar');
@@ -676,5 +715,189 @@ describe('a resposta da Duda saindo segura o toque por 1 tick (respostaEmCurso)'
     nada();
     conversa = { completa: true, msgs: [] };
     expect((await runSolarAgendaGiovannaTick({ dry: true })).previa).toHaveLength(1);
+  });
+});
+
+// 17/12/2026 (caso real do Mauro): a Duda abriu a conversa ("Sou a Duda... Nilce te liga hoje às 14h50") e o bom dia se apresentou de novo
+// como "Giovanna da energia solar", com o lembrete só "Oi, como vai?". Parecia telemarketing.
+describe('bom dia e lembrete depois da Duda (17/12/2026)', () => {
+  const horaDoCard = brt('2026-09-14', '14:50');
+  const falaDuda = (momment: string, texto = 'Oi, Mauro! Sou a Duda, da Irmãos na Obra. Já está marcado: Nilce te liga hoje às 14h50.') =>
+    ({ id: 50, from_me: true, from_api: true, autor: 'robo', texto, tipo: 'text', momment });
+  const mauro = (over: any = {}) => ficha({ cliente_nome: 'mauro', vendedor_nome: 'Nilce', quando: horaDoCard, ...over });
+  const limpo = (t: string) => {
+    expect(t.length).toBeLessThanOrEqual(160);
+    expect(t).not.toMatch(/[—–]/);
+    expect(t).not.toMatch(/\p{Extended_Pictographic}/u);
+  };
+
+  it('cliente que a Duda já falou: bom dia sem se apresentar, com nome capitalizado, hora e a consultora com artigo', async () => {
+    fichas = [mauro()];
+    conversa = { completa: true, msgs: [falaDuda(brt('2026-09-13', '16:00'))] };
+    agoraBRT('07:00');
+    const r = await runSolarAgendaGiovannaTick();
+    expect(r.bom_dia).toBe(1);
+    expect(enviadas[0].bolhas).toEqual(['Bom dia, Mauro! Hoje às 14h50 a Nilce te liga pra entender sua conta.']);
+    expect(enviadas[0].bolhas[0]).not.toMatch(/Sou a|Giovanna|energia solar|\?/);
+    limpo(enviadas[0].bolhas[0]);
+  });
+
+  it('sócio leva "o": "o Diego te liga"', () => {
+    expect(bolhaBomDia('Diego', { nome: 'Mauro', quando: horaDoCard, dudaJaFalou: true })).toBe('Bom dia, Mauro! Hoje às 14h50 o Diego te liga pra entender sua conta.');
+    expect(bolhaBomDia('Giovanna', { nome: 'Mauro', quando: brt('2026-09-14', '09:00'), dudaJaFalou: true })).toBe('Bom dia, Mauro! Hoje às 9h a Giovanna te liga pra entender sua conta.');
+  });
+
+  it('cliente que a Duda NUNCA falou: o bom dia da consultora, agora com nome e hora', async () => {
+    fichas = [mauro()];
+    conversa = { completa: true, msgs: [] };
+    agoraBRT('07:00');
+    await runSolarAgendaGiovannaTick();
+    expect(enviadas[0].bolhas).toEqual(['Oi, Mauro, como vai?\nSou a Nilce da energia solar. Hoje às 14h50 vou fazer seu atendimento e trazer a melhor solução.']);
+    limpo(enviadas[0].bolhas[0]);
+  });
+
+  it('nosso próprio bom dia de outro dia não conta como fala da Duda', async () => {
+    fichas = [mauro()];
+    conversa = { completa: true, msgs: [falaDuda(brt('2026-09-12', '07:00'), 'Oi, como vai?\nSou a Nilce da energia solar. Vou fazer seu atendimento e trazer a melhor solução.')] };
+    agoraBRT('07:00');
+    await runSolarAgendaGiovannaTick();
+    expect(enviadas[0].bolhas[0]).toContain('Sou a Nilce da energia solar');
+  });
+
+  it('conversa que não deu para ler: sai o texto SEM apresentação (nunca contradiz uma fala da Duda que não vimos)', async () => {
+    fichas = [mauro()];
+    conversaFalha = 'incompleta';
+    agoraBRT('07:00');
+    await runSolarAgendaGiovannaTick();
+    expect(enviadas[0].bolhas).toEqual(['Bom dia, Mauro! Hoje às 14h50 a Nilce te liga pra entender sua conta.']);
+  });
+
+  it('nome inválido (vazio, "Cliente", número, emoji, uma letra) vira "Bom dia!" sem nome', async () => {
+    for (const nome of [null, '', 'Cliente', '12345', '😀', 'A', '   ']) {
+      expect(bolhaBomDia('Nilce', { nome, quando: horaDoCard, dudaJaFalou: true }), String(nome)).toBe('Bom dia! Hoje às 14h50 a Nilce te liga pra entender sua conta.');
+      expect(bolhaCincoMin('Nilce', nome, 5), String(nome)).toBe('A Nilce te liga daqui a 5 minutos.');
+    }
+    expect(primeiroNomeParaCliente('dona maria silva')).toBe('Maria');
+    expect(primeiroNomeParaCliente('*JOÃO* Pedro')).toBe('João');
+    expect(primeiroNomeParaCliente('Mauro.')).toBe('Mauro');
+  });
+
+  it('lembrete: nome, consultora com artigo e o prazo que falta, sem pergunta, travessão nem emoji', async () => {
+    fichas = [mauro({ bomdia_at: brt('2026-09-14', '07:02') })];
+    conversa = { completa: true, msgs: [falaDuda(brt('2026-09-14', '07:30'))] };
+    agoraBRT('14:45');
+    const r = await runSolarAgendaGiovannaTick();
+    expect(r.cinco_min).toBe(1);
+    expect(enviadas[0].bolhas).toEqual(['Mauro, a Nilce te liga daqui a 5 minutos.']);
+    expect(enviadas[0].bolhas[0]).not.toContain('?');
+    limpo(enviadas[0].bolhas[0]);
+    expect(bolhaCincoMin('Diego', 'Mauro', 5)).toBe('Mauro, o Diego te liga daqui a 5 minutos.');
+  });
+
+  it('lembrete: card de visita ou vídeo segue com o "oi" mesmo depois da Duda (a frase "te liga" seria falsa) [combinação com a pergunta de confirmação, 17/12/2026]', async () => {
+    fichas = [mauro({ vendedor_nome: 'Diego', observacao: 'LP SOLAR QUIZ · Casa · VISTORIA PRESENCIAL', created_by: 'lp_solar', bomdia_at: brt('2026-09-14', '07:02') })];
+    conversa = { completa: true, msgs: [falaDuda(brt('2026-09-14', '07:30'))] };
+    agoraBRT('14:45');
+    const r = await runSolarAgendaGiovannaTick();
+    expect(r.cinco_min).toBe(1);
+    expect(enviadas[0].bolhas).toEqual([BOLHA_CINCO_MIN]);
+  });
+
+  it('lembrete: o prazo dito acompanha a janela (10 min, 1 min, na hora) em vez de um "5 minutos" fixo', () => {
+    expect(bolhaCincoMin('Nilce', 'Mauro', 9.6)).toBe('Mauro, a Nilce te liga daqui a 10 minutos.');
+    expect(bolhaCincoMin('Nilce', 'Mauro', 1)).toBe('Mauro, a Nilce te liga daqui a 1 minuto.');
+    expect(bolhaCincoMin('Nilce', 'Mauro', 0)).toBe('Mauro, a Nilce te liga agora.');
+    expect(bolhaCincoMin('Nilce', 'Mauro', -1.5)).toBe('Mauro, a Nilce te liga agora.');
+  });
+
+  it('CARIMBO: a Duda falou há 1 h (a abertura do quiz): o bom dia NÃO sai, sem carimbar; passadas 3 h ele sai sem apresentação', async () => {
+    fichas = [mauro()];
+    agoraBRT('07:00');
+    conversa = { completa: true, msgs: [falaDuda(new Date(Date.now() - 3_600_000).toISOString())] };
+    const r = await runSolarAgendaGiovannaTick();
+    expect(r).toMatchObject({ bom_dia: 0, esperando_resposta: 1 });
+    expect(enviadas).toHaveLength(0);
+    expect(updates).toEqual([]);
+    expect(fichas[0].bomdia_at).toBeNull();
+    conversa = { completa: true, msgs: [falaDuda(new Date(Date.now() - 4 * 3_600_000).toISOString())] };
+    expect((await runSolarAgendaGiovannaTick()).bom_dia).toBe(1);
+    expect(enviadas[0].bolhas[0]).toMatch(/^Bom dia, Mauro!/);
+  });
+
+  it('CARIMBO: card do quiz com a abertura ainda por sair (boas_vindas_at nulo, nascido há menos de 3 h) espera; com a abertura carimbada, ou card velho, o bom dia sai', async () => {
+    agoraBRT('07:00');
+    const nasceu = new Date(Date.now() - 10 * 60_000).toISOString();
+    fichas = [mauro({ created_by: 'lp_solar', created_at: nasceu, boas_vindas_at: null })];
+    expect(await runSolarAgendaGiovannaTick()).toMatchObject({ bom_dia: 0, esperando_resposta: 1 });
+    expect(enviadas).toHaveLength(0);
+    fichas = [mauro({ created_by: 'lp_solar', created_at: nasceu, boas_vindas_at: nasceu })];
+    expect((await runSolarAgendaGiovannaTick()).bom_dia).toBe(1);
+    enviadas.length = 0;
+    fichas = [mauro({ created_by: 'lp_solar', created_at: new Date(Date.now() - 30 * 3_600_000).toISOString(), boas_vindas_at: null })];
+    expect((await runSolarAgendaGiovannaTick()).bom_dia).toBe(1);
+  });
+});
+
+// 17/12/2026: o mesmo bom dia chegou duas vezes com 5 s de diferença (14/12). A causa achada: o tick roda no /process-messages E no
+// /master (cron.ts), os dois leem a fila com `bomdia_at` nulo no minuto :00, e o carimbo só era gravado DEPOIS do envio, sem conferir erro.
+// Agora o toque é reservado no card (UPDATE ... WHERE campo IS NULL) ANTES de mandar.
+describe('idempotência: o mesmo toque nunca sai duas vezes (17/12/2026)', () => {
+  it('duas execuções SEGUIDAS: o bom dia sai uma vez só', async () => {
+    fichas = [ficha()];
+    agoraBRT('07:00');
+    expect((await runSolarAgendaGiovannaTick()).bom_dia).toBe(1);
+    expect((await runSolarAgendaGiovannaTick()).bom_dia).toBe(0);
+    expect(enviadas).toHaveLength(1);
+  });
+
+  it('duas execuções SIMULTÂNEAS (os dois chamadores do cron): o bom dia sai uma vez só', async () => {
+    fichas = [ficha()];
+    agoraBRT('07:00');
+    const [a, b] = await Promise.all([runSolarAgendaGiovannaTick(), runSolarAgendaGiovannaTick()]);
+    expect(a.bom_dia + b.bom_dia).toBe(1);
+    expect(enviadas).toHaveLength(1);
+    expect(carimbos).toEqual([`${SOLAR_GIOVANNA_PREFIX}1:bom_dia`]);
+  });
+
+  it('duas execuções SIMULTÂNEAS: o lembrete de 5 min sai uma vez só', async () => {
+    fichas = [ficha({ bomdia_at: brt('2026-09-14', '07:02') })];
+    agoraBRT('10:10');
+    const [a, b] = await Promise.all([runSolarAgendaGiovannaTick(), runSolarAgendaGiovannaTick()]);
+    expect(a.cinco_min + b.cinco_min).toBe(1);
+    expect(enviadas).toHaveLength(1);
+  });
+
+  it('o carimbo vale ANTES do envio: se a reserva falha (banco com erro), nada é enviado', async () => {
+    fichas = [ficha()];
+    reservaErro = true;
+    agoraBRT('07:00');
+    const r = await runSolarAgendaGiovannaTick();
+    expect(r).toMatchObject({ bom_dia: 0, erros: 1 });
+    expect(enviadas).toHaveLength(0);
+  });
+
+  it('erro AMBÍGUO (timeout, 5xx): a reserva fica e o tick seguinte NÃO reenvia (a duplicata de 14/12)', async () => {
+    fichas = [ficha()];
+    falhaEnvio = true;
+    erroEnvio = 'timeout of 15000ms exceeded';
+    agoraBRT('07:00');
+    expect((await runSolarAgendaGiovannaTick()).erros).toBe(1);
+    expect(liberacoes).toEqual([]);
+    expect(fichas[0].bomdia_at).not.toBeNull();
+    falhaEnvio = false;
+    expect((await runSolarAgendaGiovannaTick()).bom_dia).toBe(0);
+    expect(enviadas).toHaveLength(0);
+  });
+
+  it('envio que falha devolve a reserva (o próximo tick tenta de novo e sai uma vez só)', async () => {
+    fichas = [ficha()];
+    falhaEnvio = true;
+    agoraBRT('07:00');
+    expect((await runSolarAgendaGiovannaTick()).erros).toBe(1);
+    expect(liberacoes).toEqual([{ id: 1, campo: 'bomdia_at' }]);
+    expect(fichas[0].bomdia_at).toBeNull();
+    falhaEnvio = false;
+    expect((await runSolarAgendaGiovannaTick()).bom_dia).toBe(1);
+    expect(enviadas).toHaveLength(1);
   });
 });

@@ -207,8 +207,8 @@ export function topTipos(porAgente: Record<string, ContagemAgente>, n = 3): Arra
 // A Carla é lida a cada uso: com ADICIONAIS_MENSAIS ligada o bloco dela muda (sistemaFixoCarla).
 const SISTEMA_FIXO: Record<Persona, string> = { duda: SISTEMA_FIXO_DUDA, get carla() { return sistemaFixoCarla(); }, helena: SISTEMA_FIXO_HELENA };
 /** Os mesmos argumentos com que cada persona monta o bloco das regras comuns (personas/*.ts). */
-const ARGS_COMUM: Record<Persona, [string, string, boolean]> = {
-  duda: ['da Irmãos na Obra', 'Sou a IA da Irmãos na Obra, sim.', true],
+const ARGS_COMUM: Record<Persona, [string, string, boolean, boolean?]> = {
+  duda: ['da Irmãos na Obra', 'Sou a IA da Irmãos na Obra, sim.', true, true],
   carla: ['do SolarDoc', 'Sou a IA do SolarDoc, sim.', false],
   helena: ['da Irmãos na Obra', 'Sou a IA da Irmãos na Obra, sim.', true],
 };

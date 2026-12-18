@@ -6,7 +6,8 @@
 import type { Caminho } from '../agenda/solarRota';
 import { AVISO_IA_NA_PRIMEIRA_MSG, fraseDeApresentacao } from './avisoIA';
 import { horaPorExtenso } from './personas/comum';
-import { diaBRT, diaDaSemanaBRT, horaBRT } from './relogio';
+import { diaBRT, diaDaSemanaBRT, horaBRT, horarioComercial } from './relogio';
+import { consultoraComArtigo, nomeDaConsultora, primeiroNomeParaCliente } from './nomesParaCliente';
 
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'] as const;
 
@@ -99,44 +100,62 @@ export const MAX_BOLHA_ABERTURA = 160;
 export type CaminhoAbertura = Extract<Caminho, 'ligacao' | 'video' | 'vistoria'>;
 export const CAMINHOS_ABERTURA: readonly string[] = ['ligacao', 'video', 'vistoria'];
 
-/** O primeiro nome limpo para a bolha: sem formatação do WhatsApp nem separador. Vazio quando não sobra letra. */
-const nomeDaAbertura = (nome: string | null | undefined): string => {
-  const n = primeiroNome(nome).replace(/[*_~`|]/g, '').trim();
-  return /\p{L}/u.test(n) ? n : '';
-};
+/** Faltando menos que isto (ou já passado), a bolha não escreve "hoje às X": a hora estaria na cara do cliente, e parece erro. */
+export const MARGEM_SEM_HORA_MS = 5 * 60_000;
+
+/** O horário já chegou ou chega em menos de 5 min, contado de `agoraIso`? Horário ilegível: false. */
+export function horaEstaProxima(quandoIso: string, agoraIso: string): boolean {
+  const q = Date.parse(quandoIso);
+  const a = Date.parse(agoraIso);
+  return Number.isFinite(q) && Number.isFinite(a) && q - a < MARGEM_SEM_HORA_MS;
+}
 
 /**
  * A bolha fixa de abertura, com {quando} já por extenso ("amanhã às 14h30"). Passou de 160: tira o nome; ainda passou: tira os
  * asteriscos; ainda passou, ou faltou consultora, ou o caminho não existe: null (quem chama não enfileira).
+ * O nome do cliente sai capitalizado e limpo (primeiroNomeParaCliente); recusado, a bolha abre com "Oi!". A consultora vem com o
+ * artigo certo ("a Nilce", "o Thiago"). `semHora` (o horário já chegou ou chega em menos de 5 min): a bolha não cita a hora.
+ * `janelaLigacao` (só para quem saiu sem marcar): dentro da janela da ligação imediata a pergunta é "te ligue agora ou prefere escolher um
+ * horário?"; fora dela, "Qual horário fica bom para ... te ligar?".
  */
 export function textoDeAbertura(
-  caminho: string | null | undefined, nome: string | null | undefined, quando: string, consultora: string, saiu = false,
+  caminho: string | null | undefined, nome: string | null | undefined, quando: string, consultora: string, saiu = false, semHora = false, janelaLigacao = true,
 ): string | null {
-  const c = primeiroNome(consultora).replace(/[*_~`|]/g, '');
+  const cn = nomeDaConsultora(consultora);
   const q = String(quando ?? '').trim();
-  if (!c || !q || !CAMINHOS_ABERTURA.includes(String(caminho))) return null;
-  const n = nomeDaAbertura(nome);
-  const monta = (comNome: boolean, a: string): string => {
+  if (!cn || (!q && !saiu && !semHora) || !CAMINHOS_ABERTURA.includes(String(caminho))) return null;
+  const n = primeiroNomeParaCliente(nome);
+  const diaDoQuando = /^(hoje|amanhã)(?=\s|$)/u.exec(q)?.[1] ?? '';
+  const monta = (comNome: boolean, negrito: boolean): string => {
     const oi = comNome && n ? `Oi, ${n}!` : 'Oi!';
-    const quem = `${a}${c}${a}`;
-    // 27/10/2026: o card de quem SAIU SEM MARCAR (o cliente não escolheu horário): a bolha não diz "já está marcado".
-    if (saiu) {
-      const ap = AVISO_IA_NA_PRIMEIRA_MSG ? fraseDeApresentacao('duda') : 'Sou a Duda, da Irmãos na Obra.';
-      return `${oi} ${ap} A ${quem} vai te ligar ${q} para explicar seu diagnóstico. Outro horário? É só responder.`;
+    const quem = consultoraComArtigo(cn, { negrito });
+    const Quem = consultoraComArtigo(cn, { negrito, maiuscula: true });
+    const ap = AVISO_IA_NA_PRIMEIRA_MSG ? `${oi} ${fraseDeApresentacao('duda')}` : `${oi} Sou a Duda, da Irmãos na Obra.`;
+    // 27/10/2026: o card de quem SAIU SEM MARCAR (o cliente não escolheu horário): a bolha não diz "já está marcado" nem afirma horário.
+    // A pergunta é uma só e já diz o que fazer com a resposta: dentro da janela da ligação imediata, "sim" = ligar agora; fora dela, o
+    // cliente já responde com um horário (a Duda marca com os horários dos fatos).
+    if (saiu) return janelaLigacao
+      ? `${ap} Vi que você fez o simulador. Quer que ${quem} te ligue agora ou prefere escolher um horário?`
+      : `${ap} Vi que você fez o simulador. Qual horário fica bom para ${quem} te ligar${diaDoQuando ? ` ${diaDoQuando}` : ''}?`;
+    if (semHora) {
+      if (caminho === 'ligacao') return `${ap} ${Quem} já vai te ligar para entender sua conta.`;
+      if (caminho === 'video') return `${ap} ${Quem} já vai te chamar por vídeo, com o estudo na tela. Responda SIM para confirmar.`;
+      return `${ap} A visita técnica com ${quem} já está marcada. Responda SIM para confirmar.`;
     }
-    if (AVISO_IA_NA_PRIMEIRA_MSG) {
-      const ap = `${oi} ${fraseDeApresentacao('duda')}`;
-      if (caminho === 'ligacao') return `${ap} ${quem} te liga ${q}. É uma ligação curta para entender sua conta.`;
-      if (caminho === 'video') return `${ap} ${quem} te chama por vídeo ${q}. Responda SIM para confirmar.`;
-      return `${ap} ${quem} vai aí ${q}, visita técnica. Responda SIM para confirmar.`;
-    }
-    const hora = `${a}${q}${a}`;
-    if (caminho === 'ligacao') return `${oi} Sou a Duda, da Irmãos na Obra. Já está marcado: ${quem} te liga ${hora}. É uma ligação curta para entender sua conta.`;
-    if (caminho === 'video') return `${oi} Sou a Duda, da Irmãos na Obra. Marcado: ${quem} te chama por vídeo ${q}, com o estudo na tela. Responda SIM para confirmar.`;
-    return `${oi} Sou a Duda, da Irmãos na Obra. Marcado: ${quem} vai aí ${q}, visita técnica de uns 40 minutos. Responda SIM para confirmar.`;
+    const hora = negrito ? `*${q}*` : q;
+    const marcado = AVISO_IA_NA_PRIMEIRA_MSG ? '' : ' Já está marcado:';
+    if (caminho === 'ligacao') return AVISO_IA_NA_PRIMEIRA_MSG
+      ? `${ap} ${Quem} te liga ${q}. É uma ligação curta para entender sua conta.`
+      : `${ap}${marcado} ${quem} te liga ${hora}. É uma ligação curta para entender sua conta.`;
+    if (caminho === 'video') return AVISO_IA_NA_PRIMEIRA_MSG
+      ? `${ap} ${Quem} te chama por vídeo ${q}. Responda SIM para confirmar.`
+      : `${ap} Marcado: ${quem} te chama por vídeo ${q}, com o estudo na tela. Responda SIM para confirmar.`;
+    return AVISO_IA_NA_PRIMEIRA_MSG
+      ? `${ap} ${Quem} vai aí ${q}, visita técnica. Responda SIM para confirmar.`
+      : `${ap} Marcado: ${quem} vai aí ${q}, visita técnica de uns 40 minutos. Responda SIM para confirmar.`;
   };
-  for (const [comNome, a] of [[true, '*'], [false, '*'], [false, '']] as Array<[boolean, string]>) {
-    const t = monta(comNome, a);
+  for (const [comNome, negrito] of [[true, true], [false, true], [false, false]] as Array<[boolean, boolean]>) {
+    const t = monta(comNome, negrito);
     if (t.length <= MAX_BOLHA_ABERTURA && !/[—–]/.test(t) && !t.includes('||')) return t;
   }
   return null;
@@ -146,4 +165,4 @@ export function textoDeAbertura(
 export const bolhaDeAbertura = (
   caminho: string | null | undefined, nome: string | null | undefined, quandoIso: string, consultora: string, agoraIso: string, saiu = false,
 ): string | null => (diaCurto(quandoIso, agoraIso) && horaPorExtenso(quandoIso)
-  ? textoDeAbertura(caminho, nome, opcaoPorExtenso(quandoIso, agoraIso), consultora, saiu) : null);
+  ? textoDeAbertura(caminho, nome, opcaoPorExtenso(quandoIso, agoraIso), consultora, saiu, horaEstaProxima(quandoIso, agoraIso), horarioComercial(agoraIso)) : null);

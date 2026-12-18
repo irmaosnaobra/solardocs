@@ -44,9 +44,10 @@ import { hmacDe, idChaveHmac } from './hmac';
 import { codigoDoErroDeEnvio, erroEhDoDestino, CHAVE_LINHA_PAUSA, CHAVE_LINHA_ERROS, LIMITES as LIMITES_VIVO } from './vivoEnvio';
 import { erroProvaQueNaoSaiu } from './fichaEnvio';
 import { marcarBoasVindasEnviada, rebaixarSaiuAMudo } from './agendaSolar';
-import { horaBRT } from './relogio';
+import { horaBRT, horarioComercial } from './relogio';
 import { STATUS_QUE_NAO_RECEBEM, SOLAR_BV_DEDUP_PREFIX } from '../agenda/solarStatus';
-import { camposDeHorario, citaAHora, citaSoEstaHora, hhmmBRT, opcaoPorExtenso, primeiroNome, textoDeAbertura, CAMINHOS_ABERTURA } from './textosAgenda';
+import { camposDeHorario, citaAHora, citaSoEstaHora, hhmmBRT, horaEstaProxima, opcaoPorExtenso, primeiroNome, textoDeAbertura, CAMINHOS_ABERTURA } from './textosAgenda';
+import { consultoraComArtigo, primeiroNomeParaCliente } from './nomesParaCliente';
 import { lerConversa } from './contexto';
 import { AVISO_IA_NA_PRIMEIRA_MSG, fraseDeApresentacao } from './avisoIA';
 import { atualizarPosse, lerPosse } from './posse';
@@ -73,6 +74,10 @@ export interface CamposAgenda {
   quando?: string;
   /** Só a abertura: o card é de quem SAIU SEM MARCAR (a bolha não diz "já está marcado"). */
   saiu?: boolean;
+  /** Só a abertura: o horário já chegou ou chega em menos de 5 min no momento do envio, então a bolha não cita a hora. */
+  semHora?: boolean;
+  /** Só a abertura de quem SAIU SEM MARCAR: no momento do envio a Duda pode pôr a consultora para ligar AGORA (relogio.ts). Ausente = sim. */
+  janelaLigacao?: boolean;
 }
 
 export interface PedidoAgenda {
@@ -95,7 +100,7 @@ export interface PedidoAgenda {
   reforco?: boolean;
   /** Só a abertura: ligacao | video | vistoria (o mesmo que o solarBoasVindas descobre pela observação do card). */
   caminho?: string;
-  /** Só a abertura: o primeiro nome do cliente. Vazio = a bolha sai sem nome. */
+  /** Abertura e volta: o nome do cliente (pode vir cru; o texto limpa e capitaliza). Vazio ou recusado = a bolha sai sem nome. */
   nome?: string;
   /** Só a abertura: o card é de quem SAIU SEM MARCAR (texto próprio, 27/10/2026). */
   saiu?: boolean;
@@ -178,32 +183,36 @@ export function montarBolhaAgenda(tipo: TipoAgenda, campos: Partial<CamposAgenda
   // Do mais completo ao mais curto; sem aviso vale só o primeiro.
   let degraus: string[];
   if ((tipo === 'confirma' || tipo === 'remarca') && reforco) {
-    // Reenvio único depois de um erro 5xx/timeout: lembrete atrasado, o mesmo texto para os dois tipos.
+    // Reenvio único depois de um erro 5xx/timeout: repete só o que foi combinado, o mesmo texto para os dois tipos.
     if (!dia || !hora || !consultora) return null;
-    bolha = `Só reforçando: a sua ligação ficou para ${dia} às ${hora}, com a ${consultora}.`;
-    degraus = [bolha, `Só reforçando: a sua ligação ficou para ${dia} às ${hora}.`, `Ficou marcado para ${dia} às ${hora}.`];
+    bolha = `Fica então ${dia} às ${hora}, com ${consultoraComArtigo(consultora)}.`;
+    degraus = [bolha, `Fica então ${dia} às ${hora}.`, `Ficou marcado para ${dia} às ${hora}.`];
   } else if (tipo === 'confirma') {
     if (!dia || !hora || !consultora) return null;
-    bolha = `Ficou marcado para ${dia} às ${hora}. A ${consultora} te liga nesse horário.`;
+    bolha = `Ficou marcado para ${dia} às ${hora}. ${consultoraComArtigo(consultora, { maiuscula: true })} te liga nesse horário.`;
     degraus = [bolha, `Ficou marcado para ${dia} às ${hora}. Te ligamos nesse horário.`, `Ficou marcado para ${dia} às ${hora}.`];
   } else if (tipo === 'remarca') {
     if (!dia || !hora || !consultora) return null;
-    bolha = `Pronto, mudei sua ligação para ${dia} às ${hora}. Quem liga é a ${consultora}.`;
+    bolha = `Pronto, mudei sua ligação para ${dia} às ${hora}. Quem liga é ${consultoraComArtigo(consultora)}.`;
     degraus = [bolha, `Pronto, mudei sua ligação para ${dia} às ${hora}.`, `Ficou marcado para ${dia} às ${hora}.`];
   } else if (tipo === 'volta') {
     if (!opcao1 || !opcao2) return null;
-    // Condicional: a volta sai 15 min depois do aviso e a consultora pode já ter ligado. Todos os degraus mantêm o "se".
+    // A volta sai 15 min depois do aviso sem sinal da consultora. Ligação por telefone NÃO deixa sinal no sistema, então o texto é
+    // CONDICIONAL: nunca afirma que a ligação falhou ("não consegui confirmar" seria falso para quem acabou de falar com ela).
+    // Não culpa ninguém e faz uma pergunta só. O nome do cliente, quando serve, abre a bolha.
     const opcoes = juntarOpcoes(opcao1, opcao2);
-    bolha = `Se ${consultora ? `a ${consultora}` : 'a consultora'} ainda não conseguiu te ligar, deixo marcado: ${opcoes}. Qual fica melhor?`;
+    const nomeCliente = primeiroNomeParaCliente(c.nome);
+    const com = consultora ? ` com ${consultoraComArtigo(consultora)}` : '';
+    const semNome = `Se não deu pra falar${com}, prefere ${opcoes}?`;
+    bolha = nomeCliente ? `${nomeCliente}, se não deu pra falar${com}, prefere ${opcoes}?` : semNome;
     degraus = [
       bolha,
-      `Se ela ainda não conseguiu te ligar, deixo marcado: ${opcoes}. Qual fica melhor?`,
-      `Se ela não ligou, deixo marcado: ${opcoes}. Qual prefere?`,
-      `Se não ligaram, deixo: ${opcoes}. Qual prefere?`,
+      semNome,
+      `Se não deu pra falar, prefere ${opcoes}?`,
     ];
   } else if (tipo === 'abertura') {
     // A abertura do card do quiz (textosAgenda.ts): ignora o reforço (o reenvio sai com o mesmo texto) e já se corta sozinha em 160.
-    const t = textoDeAbertura(c.caminho, c.nome, texto(c.quando), consultora, c.saiu === true);
+    const t = textoDeAbertura(c.caminho, c.nome, texto(c.quando), consultora, c.saiu === true, c.semHora === true, c.janelaLigacao !== false);
     if (!t) return null;
     bolha = t;
     degraus = [bolha];
@@ -238,11 +247,17 @@ function camposNoEnvio(
   abertura?: { caminho?: string; nome?: string; saiu?: boolean },
 ): Partial<CamposAgenda> {
   if (tipo === 'abertura') {
-    return { consultora: primeiroNome(consultora), caminho: abertura?.caminho ?? '', nome: abertura?.nome ?? '', quando: opcaoPorExtenso(quando, agoraIso), saiu: abertura?.saiu === true };
+    return {
+      consultora: primeiroNome(consultora), caminho: abertura?.caminho ?? '', nome: abertura?.nome ?? '', quando: opcaoPorExtenso(quando, agoraIso), saiu: abertura?.saiu === true,
+      // O dia e a hora são montados AGORA, no envio: perto demais (ou já passada), a bolha sai sem a hora.
+      semHora: horaEstaProxima(quando, agoraIso),
+      // Quem saiu sem marcar: a pergunta depende de a ligação imediata ser possível AGORA (dia útil, 8h00 às 17h30).
+      janelaLigacao: horarioComercial(agoraIso),
+    };
   }
   if (tipo === 'volta') {
     return {
-      consultora: primeiroNome(consultora),
+      consultora: primeiroNome(consultora), nome: abertura?.nome ?? '',
       opcao1: opcoes?.[0] ? opcaoPorExtenso(opcoes[0], agoraIso) : '',
       opcao2: opcoes?.[1] ? opcaoPorExtenso(opcoes[1], agoraIso) : '',
     };
@@ -296,8 +311,9 @@ export async function enfileirarAgenda(p: PedidoAgenda, agora: Date = new Date()
   if (p.tipo === 'abertura' && !CAMINHOS_ABERTURA.includes(String(p.caminho))) return { ok: false, motivo: 'pedido_invalido' };
   const quando = new Date(Date.parse(p.quando)).toISOString();
   const consultora = primeiroNome(p.consultora);
-  const nome = p.tipo === 'abertura' ? primeiroNome(p.nome) : '';
-  const abertura = p.tipo === 'abertura' ? { caminho: p.caminho, nome, saiu: p.saiu === true } : undefined;
+  // O nome do cliente na fila é só texto da bolha (nunca chave): fica limpo e capitalizado, '' quando não parece nome de gente.
+  const nome = p.tipo === 'abertura' || p.tipo === 'volta' ? primeiroNomeParaCliente(p.nome) : '';
+  const abertura = p.tipo === 'abertura' ? { caminho: p.caminho, nome, saiu: p.saiu === true } : p.tipo === 'volta' ? { nome } : undefined;
   if (!montarBolhaAgenda(p.tipo, camposNoEnvio(p.tipo, quando, consultora, opcoes, agora.toISOString(), abertura), p.reforco === true)) return { ok: false, motivo: 'bolha_invalida' };
   const chave = chaveFila(cardId, p.tipo, quando);
   try {
@@ -311,7 +327,7 @@ export async function enfileirarAgenda(p: PedidoAgenda, agora: Date = new Date()
       consultora,
       ...(opcoes ? { opcoes } : {}),
       ...(p.reforco === true ? { reforco: true } : {}),
-      ...(p.tipo === 'abertura' ? { caminho: String(p.caminho), ...(nome ? { nome } : {}), ...(p.saiu === true ? { saiu: true } : {}) } : {}),
+      ...(p.tipo === 'abertura' ? { caminho: String(p.caminho), ...(nome ? { nome } : {}), ...(p.saiu === true ? { saiu: true } : {}) } : p.tipo === 'volta' && nome ? { nome } : {}),
       tel_hmac: ck ? hmacDe(ck) : null, hmac_id: ck ? idChaveHmac() : null,
       valido_ate: new Date(Date.parse(p.validoAte)).toISOString(),
       em: agora.toISOString(),
@@ -504,8 +520,10 @@ export async function enviarAgendaPendente(agora: Date = new Date(), opts: Opcoe
     let comAviso = false;
     let personaDoAviso: 'duda' | 'carla' | 'helena' = 'duda';
     let consultoraDoEnvio = String(v.consultora ?? '');
+    // O nome do cliente do card (lido no passo 6): serve à volta, que não guarda o nome na fila de antes, e à abertura que ficou sem nome.
+    let nomeDoCard = '';
     const montar = (reforco: boolean, consultora: string = String(v.consultora ?? '')): string | null => montarBolhaAgenda(
-      tipo, camposNoEnvio(tipo, String(v.quando), consultora, v.opcoes, new Date(t).toISOString(), { caminho: v.caminho, nome: v.nome, saiu: v.saiu === true }), reforco, comAviso, personaDoAviso);
+      tipo, camposNoEnvio(tipo, String(v.quando), consultora, v.opcoes, new Date(t).toISOString(), { caminho: v.caminho, nome: v.nome || nomeDoCard, saiu: v.saiu === true }), reforco, comAviso, personaDoAviso);
     if (!montar(v.reforco === true)) {
       logger.error(LOG, `bolha inválida (${tipo}), descartada`); await descartar(linha.key, cardId, tipo, 'bolha_invalida'); continue;
     }
@@ -535,9 +553,9 @@ export async function enviarAgendaPendente(agora: Date = new Date(), opts: Opcoe
     if (!bolha) { logger.error(LOG, `bolha de reenvio inválida (${tipo}), descartada`); await descartar(linha.key, cardId, tipo, 'bolha_invalida'); continue; }
 
     // 6. o telefone vem do card, nunca da fila. O card mudou (cancelado, outro horário, outro número)? Então o pedido morreu.
-    const { data: card, error: erroCard } = await supabaseGerador.from('agendamentos').select('id, cliente_telefone, status, quando, vendedor_nome, created_at').eq('id', cardId).maybeSingle();
+    const { data: card, error: erroCard } = await supabaseGerador.from('agendamentos').select('id, cliente_telefone, status, quando, vendedor_nome, created_at, cliente_nome').eq('id', cardId).maybeSingle();
     if (erroCard) { logger.error(LOG, `leitura do card falhou (${codigoDe(erroCard)})`); res.mantidas++; continue; }
-    const c = card as { cliente_telefone?: string | null; status?: string | null; quando?: string | null; vendedor_nome?: string | null; created_at?: string | null } | null;
+    const c = card as { cliente_telefone?: string | null; status?: string | null; quando?: string | null; vendedor_nome?: string | null; created_at?: string | null; cliente_nome?: string | null } | null;
     // O status é relido contra a MESMA lista do solarBoasVindas (agenda/solarStatus): quem já disse não, fechou, recebeu proposta ou
     // está apalavrado não recebe a abertura nem a confirmação. A volta (card do "ligar agora") só morre se o card foi cancelado.
     const statusDoCard = String(c?.status ?? '').trim().toLowerCase();
@@ -562,6 +580,12 @@ export async function enviarAgendaPendente(agora: Date = new Date(), opts: Opcoe
         logger.error(LOG, 'o telefone do card mudou depois do pedido, descartado');
         await descartar(linha.key, cardId, tipo, 'telefone_mudou'); continue;
       }
+    }
+    // O nome do cliente, do card, só para o texto da bolha (a volta e a abertura sem nome).
+    nomeDoCard = String(c.cliente_nome ?? '').trim();
+    if (tipo === 'volta' && nomeDoCard) {
+      const comNome = montar(reenvio || v.reforco === true);
+      if (comNome) bolha = comNome;
     }
     // A consultora é relida do card (a ficha pode ter trocado de mãos desde o pedido). Vazia no card = vale a do item.
     if (tipo !== 'volta') {
@@ -607,6 +631,13 @@ export async function enviarAgendaPendente(agora: Date = new Date(), opts: Opcoe
         res.mantidas += itens.length - itens.indexOf(linha); res.parou = 'tempo'; break;
       }
       if (!dry) { await TEMPOS_AGENDA.esperar(falta); t += falta; }
+    }
+
+    // 9a. a hora da bolha é a do ENVIO: a espera do espaçamento pode ter passado de um minuto, e "hoje às 14h50" a 1 min do horário vira
+    //     "já vai te ligar" (a abertura sem hora). Monta de novo agora, com o relógio depois da espera.
+    {
+      const agoraDoEnvio = montar(reenvio || v.reforco === true, tipo === 'volta' ? undefined : consultoraDoEnvio);
+      if (agoraDoEnvio) bolha = agoraDoEnvio;
     }
 
     // 9b. o aviso de IA (22/10/2026): enquanto a posse não tem apresentada === true, confirma, remarca e volta saem com a frase na

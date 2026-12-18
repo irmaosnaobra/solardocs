@@ -892,25 +892,33 @@ describe('a Duda combina horário com o card SAIU: ele perde a marca e a régua 
 
 describe('a abertura do card SAIU que fala (texto próprio)', () => {
   const quando = 'amanhã às 14h30';
-  it('diz que a Nilce vai ligar para explicar o diagnóstico e oferece outro horário, sem "já está marcado"', () => {
+  it('oferece a ligação e deixa escolher o horário: sem "diagnóstico", sem "já está marcado" e com uma pergunta só (17/12/2026)', () => {
     const t = textoDeAbertura('ligacao', 'Maria', quando, 'Nilce', true)!;
-    expect(t).toBe('Oi, Maria! Sou a Duda, da Irmãos na Obra. A *Nilce* vai te ligar amanhã às 14h30 para explicar seu diagnóstico. Outro horário? É só responder.');
+    expect(t).toBe('Oi, Maria! Sou a Duda, da Irmãos na Obra. Vi que você fez o simulador. Quer que a *Nilce* te ligue agora ou prefere escolher um horário?');
     expect(t.length).toBeLessThanOrEqual(160);
-    expect(t).not.toMatch(/marcado|[—–]/);
+    expect(t).not.toMatch(/marcado|diagnóstico|vai te ligar|[—–]/);
+    expect(t.match(/\?/g)).toHaveLength(1);
+    expect(textoDeAbertura('ligacao', 'maria', quando, 'Diego', true)).toContain('Quer que o *Diego* te ligue agora');
+    // fora da janela da ligação imediata (8h00 às 17h30, dia útil): só pede o horário, sem oferecer "agora"
+    expect(textoDeAbertura('ligacao', 'Maria', quando, 'Nilce', true, false, false)).toBe('Oi, Maria! Sou a Duda, da Irmãos na Obra. Vi que você fez o simulador. Qual horário fica bom para a *Nilce* te ligar amanhã?');
     expect(textoDeAbertura('ligacao', 'Maria', quando, 'Nilce')).toContain('Já está marcado');   // o card que o cliente escolheu segue igual
   });
   it('passou do limite da bolha: tira o nome ("Oi!"), e depois os asteriscos', () => {
-    const longo = 'Maximiliano-Bartolomeu-Cavalcanti-de-Albuquerque-Sobrinho-Neto';
-    const t = textoDeAbertura('ligacao', longo, quando, 'Nilce', true)!;
+    // com a consultora de 33 letras: 162 com nome, 155 sem nome (com asteriscos); de 39 letras: 161 com asteriscos, 159 sem
+    const c33 = 'M' + 'a'.repeat(32);
+    const t = textoDeAbertura('ligacao', 'Maria', quando, c33, true)!;
     expect(t.startsWith('Oi! Sou a Duda')).toBe(true);
-    expect(t.length).toBeLessThanOrEqual(160);
-    expect(t).toContain('A *Nilce* vai te ligar');
-    expect(textoDeAbertura('ligacao', 'Maria', 'quinta, 23/10 às 14h30 e mais um bocado de texto para estourar o limite da bolha inteira', 'Nilce', true)).toBeNull();
+    expect(t).toContain(`*${c33}*`);
+    expect(t.length).toBe(155);
+    const semAsteriscos = textoDeAbertura('ligacao', 'Maria', quando, 'M' + 'a'.repeat(38), true)!;
+    expect(semAsteriscos).not.toContain('*');
+    expect(semAsteriscos.length).toBe(159);
+    expect(textoDeAbertura('ligacao', 'Maria', quando, 'M' + 'a'.repeat(40), true)).toBeNull();
   });
   it('bolhaDeAbertura monta o "quando" do ISO e usa a variante só com saiu=true', () => {
     const iso = new Date(brt('2026-10-24', '14:30')).toISOString();
     const agora = new Date(SEXTA_14H).toISOString();
-    expect(bolhaDeAbertura('ligacao', 'Ana', iso, 'Nilce', agora, true)).toContain('A *Nilce* vai te ligar amanhã às 14h30 para explicar seu diagnóstico');
+    expect(bolhaDeAbertura('ligacao', 'Ana', iso, 'Nilce', agora, true)).toContain('Quer que a *Nilce* te ligue agora ou prefere escolher um horário?');
     expect(bolhaDeAbertura('ligacao', 'Ana', iso, 'Nilce', agora)).toContain('Já está marcado');
   });
 });

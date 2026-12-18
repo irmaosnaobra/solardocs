@@ -39,22 +39,85 @@ import { fichaConsultorLigada, fichaCobre, chaveAvisoAntigo, ORIGENS_COM_FICHA }
 import { ligado } from './interruptores';
 import { lerConversa, montarContexto } from './contexto';
 import {
-  aplicarBloco, blocoSeguro, escreverFichaNoCard, fichaDeCampos, linkDaConversa, montarFicha, produtoDoCard, semBloco, textoDaMensagem,
+  aplicarBloco, blocoSeguro, escreverFichaNoCard, fichaDeCampos, linkDaConversa, montarFicha, produtoDoCard, quandoBR, semBloco, textoDaMensagem,
   type CardDaFicha, type ResultadoEscrita,
 } from './ficha';
 import {
-  carregarTelefonesConsultores, enviarFichaAoConsultor, erroProvaQueNaoSaiu, leadEhDeTeste, linhaIoEmCooldown, telefoneDoConsultor, telefoneDoDono,
+  carregarTelefonesConsultores, enviarFichaAoConsultor, erroProvaQueNaoSaiu, leadEhDeTeste, linhaIoEmCooldown, telefoneDoConsultor, telefoneDoDono, tetoDaLinhaPermiteFicha,
 } from './fichaEnvio';
 import type { ContextoLead } from './tipos';
 import { pularAvisoInterno } from '../io/avisosInternosEletroposto';
+import { ehCardDaDuda, MARCA_ORIGEM_DUDA } from '../agenda/solarRota';
+import { horarioComercial } from './relogio';
+import { quandoPorExtenso } from './personas/comum';
 
 const JANELA_MIN = 360;                // cards das últimas 6 horas (uma ficha por rodada: uma rajada precisa de folga)
 const BANDA_PERDIDO_MIN = 60;          // a hora logo depois da janela: card coberto que passou por aqui sem reserva nem marca foi PERDIDO
 const IDADE_MINIMA_S = 45;             // o card nasce e é completado por outros passos; espera um pouco
 const MAX_POR_TICK = 1;                // uma ficha por rodada: a linha não leva rajada de aviso
+/** Fichas SEGURADAS da Duda (fora da janela) saem em até 5 por rodada, a mais urgente primeiro: a fila da manhã esvazia em poucos minutos. */
+const MAX_SEGURADAS_POR_TICK = 5;
+/** Ficha segurada cujo horário combinado passou há mais que isto NÃO é enviada: o dono é avisado. */
+const ATRASO_MAX_MS = 24 * 3600_000;
+const PAGINA = 200;
+const MAX_PAGINAS = 5;
 const DIAS_RESERVA_LEAD = 30;
 const TRAVADA_APOS_MIN = 5;            // reserva em `reservada` há mais que isto está presa
+/**
+ * 17/12/2026 (dono): card que a Duda cria com `marcar_horario` FORA da janela da ligação (8h às 17h30, dia útil) não manda a ficha
+ * de madrugada nem à noite: ela sai na PRIMEIRA rodada em que o relógio volta à janela (8h00 do próximo dia útil), com o horário
+ * combinado na 1ª linha. Estes cards são lidos por até 8 dias (cobre fim de semana e feriado emendado) em vez das 6 h dos demais.
+ */
+const JANELA_DUDA_DIAS = 8;
 const COLUNAS_CARD = 'id, vendedor_nome, quando, cliente_nome, cliente_telefone, cidade, observacao, created_by, created_at, status, temperatura';
+
+/** A 1ª linha da nota do card que a Duda cria (acoesVivo.observacaoDoCardDaDuda). */
+const PRIMEIRA_LINHA_CARD_DUDA = 'LP SOLAR QUIZ · LIGAÇÃO';
+
+/**
+ * O card NOVO da Duda (marcar_horario): a 1ª linha é exatamente `LP SOLAR QUIZ · LIGAÇÃO` e a 2ª é a origem dela. O card do quiz que a
+ * Duda só destravou (SAIU SEM MARCAR) tem a origem, mas a 1ª linha dele traz o tipo do imóvel: não é este.
+ */
+export function ehCardNovoDaDuda(card: Pick<CardDaFicha, 'observacao'>): boolean {
+  const obs = String(card.observacao ?? '');
+  return ehCardDaDuda(obs) && obs.split('\n')[0]!.trim().toUpperCase() === PRIMEIRA_LINHA_CARD_DUDA;
+}
+
+/** Card novo da Duda criado com o relógio fora da janela da ligação (noite, madrugada, fim de semana, feriado). */
+export function ehCardDaDudaForaDaJanela(card: Pick<CardDaFicha, 'observacao' | 'created_at'>): boolean {
+  if (!ehCardNovoDaDuda(card)) return false;
+  const t = Date.parse(String(card.created_at ?? ''));
+  return Number.isFinite(t) && !horarioComercial(t);
+}
+
+export type SituacaoSegurada = 'espera' | 'no_horario' | 'atrasada' | 'vencida';
+
+/**
+ * O que fazer, na rodada de `agora`, com um card da Duda criado fora da janela:
+ *  · 'espera'     o relógio ainda não voltou à janela da ligação (noite, madrugada, fim de semana, feriado);
+ *  · 'no_horario' janela aberta e o horário combinado ainda não chegou: sai a ficha normal ("LIGAR ...");
+ *  · 'atrasada'   janela aberta e o horário combinado JÁ PASSOU há até 24 h (às 8h00:30 o "amanhã às 8h" da véspera): sai
+ *                 mesmo assim, com "ATRASADA" na 1ª linha. Não some calada;
+ *  · 'vencida'    passou há mais de 24 h (ou o card não tem horário legível): a ficha NÃO sai, o dono é avisado (log + aviso).
+ */
+export function situacaoDaSegurada(card: Pick<CardDaFicha, 'quando'>, agora: Date): SituacaoSegurada {
+  if (!horarioComercial(agora)) return 'espera';
+  const q = Date.parse(String(card.quando ?? ''));
+  if (!Number.isFinite(q)) return 'vencida';
+  if (q > agora.getTime()) return 'no_horario';
+  return agora.getTime() - q <= ATRASO_MAX_MS ? 'atrasada' : 'vencida';
+}
+
+/** Vale na rodada de `agora`? Card da Duda criado fora da janela espera o relógio voltar a ela; só sai se não estiver vencido. */
+function valeNaRodada(card: CardDaFicha, agora: Date): boolean {
+  if (!ehCardDaDudaForaDaJanela(card)) return true;
+  const s = situacaoDaSegurada(card, agora);
+  return s === 'no_horario' || s === 'atrasada';
+}
+
+/** "quarta, 21/10, às 8h" para a 1ª linha da ficha atrasada (sem o "(já passou)" que o quandoPorExtenso acrescenta). */
+const quandoDaAtrasada = (iso: string | null | undefined, agora: Date): string =>
+  quandoPorExtenso(iso, agora.toISOString()).replace(/ \(já passou\)$/, '');
 
 export const chaveFichaCard = (id: number | string): string => `ficha_card:${id}`;
 export const chaveFichaLead = (hmacDaChave: string): string => `ficha_lead:${hmacDaChave}`;
@@ -109,6 +172,8 @@ async function assumirReservaTravada(chave: string, valor: Record<string, unknow
 export type ResultadoCard =
   | 'enviada' | 'falha_envio' | 'devolvida' | 'ja_tratado' | 'lead_ja_avisado' | 'aviso_antigo' | 'erro_reserva'
   | 'linha_em_cooldown' | 'presa_avisada' | 'perdido_avisado' | 'perdido'
+  /** O REMARCADO guardado da noite (a Duda remarcou fora da janela): saiu, ou foi dispensado (card cancelado, mudou de horário, vencido). */
+  | 'remarcada_enviada' | 'remarcada_dispensada'
   /** Só no ?dry=1: o que a rodada faria com o card. */
   | 'pendente' | 'travada';
 
@@ -136,7 +201,29 @@ export interface OpcoesDaRodada {
   semIA?: boolean;
 }
 
-async function lerCandidatos(agora: Date, banda = false): Promise<{ ok: true; cards: CardDaFicha[] } | { ok: false }> {
+/** Os cards da Duda criados fora da janela, lidos por até 8 dias, em páginas (nenhum fica de fora calado). */
+async function lerSegurados(agora: Date, janela: string): Promise<{ ok: true; cards: CardDaFicha[] } | { ok: false }> {
+  const desde = new Date(agora.getTime() - JANELA_DUDA_DIAS * 86_400_000).toISOString();
+  const todos: CardDaFicha[] = [];
+  for (let pg = 0; pg < MAX_PAGINAS; pg++) {
+    const d = await supabaseGerador.from('agendamentos').select(COLUNAS_CARD)
+      .eq('created_by', 'lp_solar').gte('created_at', desde).lt('created_at', janela)
+      // A 1ª linha do card novo da Duda (o card do quiz destravado por ela começa com o tipo do imóvel e fica de fora).
+      .ilike('observacao', `${PRIMEIRA_LINHA_CARD_DUDA}%`)
+      .order('created_at', { ascending: true }).order('id', { ascending: true })
+      .range(pg * PAGINA, pg * PAGINA + PAGINA - 1);
+    if (d.error) { logger.error('ficha-5040', 'leitura dos cards da Duda falhou', d.error); return { ok: false }; }
+    const lote = (d.data ?? []) as CardDaFicha[];
+    todos.push(...lote);
+    if (lote.length < PAGINA) return { ok: true, cards: todos };
+  }
+  logger.error('ficha-5040', `leitura dos cards da Duda bateu o limite de ${MAX_PAGINAS * PAGINA} cards em ${JANELA_DUDA_DIAS} dias: os mais novos podem ter ficado de fora`);
+  return { ok: true, cards: todos };
+}
+
+interface Candidatos { ok: true; cards: CardDaFicha[]; vencidas: CardDaFicha[] }
+
+async function lerCandidatos(agora: Date, banda = false): Promise<Candidatos | { ok: false }> {
   const janela = new Date(agora.getTime() - JANELA_MIN * 60_000).toISOString();
   const piso = banda ? new Date(agora.getTime() - (JANELA_MIN + BANDA_PERDIDO_MIN) * 60_000).toISOString() : janela;
   let q = supabaseGerador.from('agendamentos').select(COLUNAS_CARD)
@@ -144,9 +231,27 @@ async function lerCandidatos(agora: Date, banda = false): Promise<{ ok: true; ca
   if (banda) q = q.lt('created_at', janela);
   const { data, error } = await q.order('created_at', { ascending: true }).limit(200);
   if (error) { logger.error('ficha-5040', 'leitura dos cards falhou', error); return { ok: false }; }
+  let lidos = (data ?? []) as CardDaFicha[];
+  if (lidos.length >= 200) logger.error('ficha-5040', 'leitura dos cards bateu o limite de 200: os mais novos podem ficar para a próxima rodada');
+  if (!banda) {
+    // Os cards novos da Duda criados fora da janela esperam mais que as 6 h: uma segunda leitura, só deles, de até 8 dias.
+    const seg = await lerSegurados(agora, janela);
+    if (!seg.ok) return { ok: false };
+    const ja = new Set(lidos.map(c => c.id));
+    lidos = [...lidos, ...seg.cards.filter(c => !ja.has(c.id) && ehCardDaDudaForaDaJanela(c))];
+  }
   const corteIdade = agora.getTime() - IDADE_MINIMA_S * 1000;
-  const cards = ((data ?? []) as CardDaFicha[]).filter(c => fichaCobre(c) && Date.parse(String(c.created_at ?? '')) <= corteIdade);
-  return { ok: true, cards };
+  const base = lidos.filter(c => fichaCobre(c) && Date.parse(String(c.created_at ?? '')) <= corteIdade);
+  // Na conferência dos perdidos o card da Duda fora da janela nunca entra: a espera dele é de propósito.
+  if (banda) return { ok: true, cards: base.filter(c => !ehCardDaDudaForaDaJanela(c)), vencidas: [] };
+  const segurados = base.filter(ehCardDaDudaForaDaJanela);
+  const normais = base.filter(c => !ehCardDaDudaForaDaJanela(c));
+  // Os segurados que vencem a rodada saem pelo horário combinado: o mais urgente primeiro.
+  const porQuando = (x: CardDaFicha, y: CardDaFicha): number =>
+    (Date.parse(String(x.quando ?? '')) || 0) - (Date.parse(String(y.quando ?? '')) || 0) || x.id - y.id;
+  const saem = segurados.filter(c => valeNaRodada(c, agora)).sort(porQuando);
+  const vencidas = segurados.filter(c => situacaoDaSegurada(c, agora) === 'vencida');
+  return { ok: true, cards: [...normais, ...saem], vencidas };
 }
 
 interface EstadoReserva { estado: string; atualizadoEm: number; retry: boolean; alerta: boolean }
@@ -227,17 +332,186 @@ async function avisarPerdido(agora: Date, dry: boolean, itens: ItemDaRodada[]): 
   }
 }
 
+/**
+ * Ficha segurada que VENCEU (horário combinado passou há mais de 24 h): a ficha não é enviada à consultora, mas o dono recebe UM aviso
+ * (reserva `ficha_perdido:<id>`, o mesmo caminho do card perdido) e a rodada registra no log. Nunca zero aviso. Um por rodada.
+ */
+async function avisarVencidas(vencidas: readonly CardDaFicha[], agora: Date, dry: boolean, itens: ItemDaRodada[]): Promise<void> {
+  if (!vencidas.length) return;
+  const ids = vencidas.map(c => c.id);
+  const reservas = await lerReservas(ids);
+  const antigos = await lerAvisosAntigos(ids);
+  const { data } = await supabase.from('system_state').select('key').in('key', ids.map(id => `ficha_perdido:${id}`));
+  const avisados = new Set(((data ?? []) as Array<{ key: string }>).map(r => Number(r.key.slice('ficha_perdido:'.length))));
+  for (const c of vencidas) {
+    if (reservas.has(c.id) || antigos.has(c.id) || avisados.has(c.id)) continue;
+    if (dry) { itens.push({ id: c.id, resultado: 'perdido' }); continue; }
+    if (linhaIoEmCooldown()) return;
+    if ((await reservar(`ficha_perdido:${c.id}`, { em: agora.toISOString(), motivo: 'segurada_vencida' }, agora)) !== 'ok') continue;
+    logger.error('ficha-5040', `card ${c.id}: ficha segurada da Duda NÃO enviada, o horário combinado passou há mais de 24 horas`);
+    const quando = quandoDaAtrasada(c.quando, agora);
+    try {
+      await enviarFichaAoConsultor(telefoneDoDono(),
+        `Ficha atrasada demais: o card ${c.id} (Duda) tinha ligação marcada${quando ? ` para ${quando}` : ''}, passou há mais de 24 horas e a ficha NÃO foi enviada à consultora. Confira no CRM.`);
+      itens.push({ id: c.id, resultado: 'perdido_avisado', destino: 'dono' });
+    } catch (err) {
+      logger.error('ficha-5040', `card ${c.id}: o aviso de ficha vencida ao dono falhou`, err);
+      if (erroProvaQueNaoSaiu(err)) await supabase.from('system_state').delete().eq('key', `ficha_perdido:${c.id}`);
+    }
+    return;                                   // um por rodada
+  }
+}
+
+// ── o REMARCADO guardado da noite (17/12/2026, dono: "a consultora é avisada às 8h do próximo dia útil") ──────────────────────────────
+
+/**
+ * A Duda remarcou um card que JÁ EXISTE (o do quiz, por exemplo) com o relógio FORA da janela da ligação (8h às 17h30, dia útil): o
+ * REMARCADO não sai de noite nem de madrugada. O vivo.ts grava aqui `ficha_remarcada_pendente:<card>:<novo horário>` (sem dado pessoal:
+ * só o estado, o horário de antes e o de depois) e esta rodada manda o aviso na PRIMEIRA vez em que o relógio volta à janela, com a mesma
+ * regra do card novo da Duda: horário já passado até 24 h sai ATRASADA; mais de 24 h não sai e o dono é avisado; card cancelado ou
+ * com outro horário não sai; a ordem é pelo horário combinado; no máximo 5 por rodada, com o teto da linha. Cada remarcação tem a sua chave
+ * (o horário novo entra nela), e o estado `enviada` fica: o mesmo REMARCADO nunca sai duas vezes.
+ */
+export const PREFIXO_REMARCADA_PENDENTE = 'ficha_remarcada_pendente:';
+const compactoIso = (iso: string): string => {
+  const t = Date.parse(String(iso ?? ''));
+  return Number.isFinite(t) ? new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z').replace(/[-:]/g, '') : 'invalido';
+};
+export const chaveRemarcadaPendente = (cardId: number, paraIso: string): string => `${PREFIXO_REMARCADA_PENDENTE}${cardId}:${compactoIso(paraIso)}`;
+
+interface ValorRemarcada { estado?: string; de?: string | null; para?: string; em?: string; retry?: boolean }
+interface LinhaRemarcada { key: string; cardId: number; value: ValorRemarcada; updatedAt: string; presa: boolean }
+
+const statusCancelado = (c: { status?: string | null }): boolean => String(c.status ?? '').trim().toLowerCase() === 'cancelado';
+
+async function enviarRemarcadasPendentes(agora: Date, dry: boolean, itens: ItemDaRodada[]): Promise<void> {
+  if (!horarioComercial(agora)) return;
+  const desde = new Date(agora.getTime() - 10 * 86_400_000).toISOString();
+  const { data, error } = await supabase.from('system_state').select('key, value, updated_at')
+    .like('key', `${PREFIXO_REMARCADA_PENDENTE}%`).gte('updated_at', desde).limit(200);
+  if (error) { logger.error('ficha-5040', 'leitura dos REMARCADOS guardados falhou', error); return; }
+  const corte = agora.getTime() - TRAVADA_APOS_MIN * 60_000;
+  const fila: LinhaRemarcada[] = [];
+  for (const r of (data ?? []) as Array<{ key: string; value: ValorRemarcada | null; updated_at: string }>) {
+    const v = r.value ?? {};
+    const cardId = Number(String(r.key).slice(PREFIXO_REMARCADA_PENDENTE.length).split(':')[0]);
+    if (!Number.isInteger(cardId) || cardId <= 0) continue;
+    const presa = v.estado === 'reservada' && (Date.parse(r.updated_at) || 0) < corte;
+    if (v.estado === 'pendente' || presa) fila.push({ key: r.key, cardId, value: v, updatedAt: r.updated_at, presa });
+  }
+  if (!fila.length) return;
+  fila.sort((a, b) => (Date.parse(String(a.value.para ?? '')) || 0) - (Date.parse(String(b.value.para ?? '')) || 0) || a.cardId - b.cardId);
+  if (dry) { for (const l of fila) itens.push({ id: l.cardId, resultado: 'pendente' }); return; }
+
+  const telefones = await carregarTelefonesConsultores();
+  const mapaTabela: ReadonlyMap<string, string> = telefones.ok ? telefones.mapa : new Map();
+  const gravar = (chave: string, valor: ValorRemarcada): Promise<unknown> =>
+    Promise.resolve(supabase.from('system_state').update({ value: valor, updated_at: new Date().toISOString() }).eq('key', chave)).catch(() => null);
+
+  let enviadas = 0;
+  for (const l of fila) {
+    if (enviadas >= MAX_SEGURADAS_POR_TICK) break;
+    if (linhaIoEmCooldown()) break;
+    const paraMs = Date.parse(String(l.value.para ?? ''));
+    const lido = await supabaseGerador.from('agendamentos').select(COLUNAS_CARD).eq('id', l.cardId).maybeSingle();
+    if (lido.error) { logger.error('ficha-5040', `REMARCADO do card ${l.cardId}: leitura do card falhou`, lido.error); continue; }
+    const card = (lido.data ?? null) as CardDaFicha | null;
+    const dispensar = async (motivo: string): Promise<void> => {
+      await gravar(l.key, { ...l.value, estado: 'dispensada', motivo } as ValorRemarcada);
+      itens.push({ id: l.cardId, resultado: 'remarcada_dispensada' });
+    };
+    if (!card) { await dispensar('card_sumiu'); continue; }
+    if (statusCancelado(card)) { await dispensar('card_cancelado'); continue; }
+    if (!Number.isFinite(paraMs) || Date.parse(String(card.quando ?? '')) !== paraMs) { await dispensar('card_mudou'); continue; }
+
+    // Janela aberta: 'no_horario' sai normal, 'atrasada' (passou há até 24 h) sai com ATRASADA, 'vencida' vira aviso ao dono.
+    const situ = situacaoDaSegurada(card, agora);
+    if (situ === 'vencida') {
+      logger.error('ficha-5040', `card ${l.cardId}: REMARCADO guardado NÃO enviado, o horário combinado passou há mais de 24 horas`);
+      const quando = quandoDaAtrasada(card.quando, agora);
+      try {
+        await enviarFichaAoConsultor(telefoneDoDono(),
+          `Ficha atrasada demais: o card ${l.cardId} (Duda) foi remarcado${quando ? ` para ${quando}` : ''}, passou há mais de 24 horas e o aviso NÃO foi enviado à consultora. Confira no CRM.`);
+        await dispensar('vencida');
+        itens.push({ id: l.cardId, resultado: 'perdido_avisado', destino: 'dono' });
+      } catch (err) {
+        logger.error('ficha-5040', `card ${l.cardId}: o aviso de REMARCADO vencido ao dono falhou`, err);
+        if (!erroProvaQueNaoSaiu(err)) await gravar(l.key, { ...l.value, estado: 'falha_envio' });
+        break;
+      }
+      continue;
+    }
+    if (situ !== 'no_horario' && situ !== 'atrasada') continue;
+
+    // Reserva por versão: só quem troca `pendente` (ou a `reservada` presa há mais de 5 min) por `reservada` envia.
+    if (enviadas > 0) {
+      const teto = await tetoDaLinhaPermiteFicha(agora);
+      if (teto !== 'ok') { logger.error('ficha-5040', `REMARCADOS guardados seguem na próxima rodada: teto da linha (${teto})`); break; }
+    }
+    if (l.presa && l.value.retry === true) {
+      // 2ª vez presa: não reenvia; o dono recebe UM aviso e o estado fecha.
+      const fechou = await supabase.from('system_state')
+        .update({ value: { ...l.value, estado: 'presa' }, updated_at: agora.toISOString() }).eq('key', l.key).eq('updated_at', l.updatedAt).select('key');
+      if (fechou.error || !Array.isArray(fechou.data) || !fechou.data.length) continue;
+      try { await enviarFichaAoConsultor(telefoneDoDono(), `Ficha presa: o REMARCADO do card ${l.cardId} ficou reservado e não saiu depois de duas tentativas. Confira no CRM e avise o consultor.`); }
+      catch (err) { logger.error('ficha-5040', `card ${l.cardId}: o aviso de REMARCADO preso ao dono falhou`, err); break; }
+      itens.push({ id: l.cardId, resultado: 'presa_avisada', destino: 'dono' });
+      continue;
+    }
+    const reservado = await supabase.from('system_state')
+      .update({ value: { ...l.value, estado: 'reservada', ...(l.presa ? { retry: true } : {}) }, updated_at: agora.toISOString() })
+      .eq('key', l.key).eq('updated_at', l.updatedAt).select('key');
+    if (reservado.error || !Array.isArray(reservado.data) || !reservado.data.length) continue;   // outra rodada pegou
+    const devolver = (): Promise<unknown> => gravar(l.key, { ...l.value, estado: 'pendente' });
+
+    const vendedor = String(card.vendedor_nome ?? '').trim();
+    const chave = chaveContato(card.cliente_telefone);
+    const ehTeste = chave ? (await leadEhDeTeste(chave)) === true : false;
+    const telCons = ehTeste ? null : telefoneDoConsultor(mapaTabela, vendedor);
+    const motivo = telCons ? '' : ehTeste ? 'Lead de teste: esta ficha vai só para o dono.' : vendedor
+      ? `Sem telefone cadastrado para o consultor ${vendedor.replace(/\s+/g, ' ').slice(0, 40)}.`
+      : 'Card sem consultor dono.';
+    const extras = [`Remarcado pela Duda: ${l.value.de ? `de ${quandoBR(l.value.de)} ` : ''}para ${quandoBR(card.quando)}, a pedido do cliente`];
+    const primeira = situ === 'atrasada'
+      ? `ATRASADA: o horário combinado era ${quandoDaAtrasada(card.quando, agora)}, ligue já (remarcado).`
+      : `LIGAR ${quandoPorExtenso(card.quando, agora.toISOString())}: horário combinado com o cliente (remarcado).`;
+    const texto = textoDaMensagem(
+      blocoSeguro(fichaDeCampos(card, extras, { ligacao: true }).linhas), chave ? card.cliente_telefone : null,
+      [primeira, ...(motivo ? [`${motivo} Encaminhe esta ficha ao consultor certo.`] : [])].join('\n'),
+    );
+    try {
+      await enviarFichaAoConsultor(telCons ?? telefoneDoDono(), texto);
+    } catch (err) {
+      logger.error('ficha-5040', `card ${l.cardId}: o envio do REMARCADO guardado falhou`, err);
+      if (erroProvaQueNaoSaiu(err)) { await devolver(); break; }       // nada saiu: a próxima rodada tenta de novo
+      await gravar(l.key, { ...l.value, estado: 'falha_envio' });       // pode ter saído: não repete
+      itens.push({ id: l.cardId, resultado: 'falha_envio', destino: telCons ? 'consultor' : 'dono' });
+      break;
+    }
+    await gravar(l.key, { ...l.value, estado: 'enviada', enviada_em: new Date().toISOString() } as ValorRemarcada);
+    itens.push({ id: l.cardId, resultado: 'remarcada_enviada', destino: telCons ? 'consultor' : 'dono' });
+    enviadas++;
+  }
+}
+
 export async function runFichaConsultorTick(opts: OpcoesDaRodada = {}): Promise<ResultadoDaRodada> {
-  const r = await rodarFicha(opts);
+  const sobras: { vencidas: CardDaFicha[] } = { vencidas: [] };
+  const r = await rodarFicha(opts, sobras);
+  // O REMARCADO que a Duda guardou fora da janela sai na primeira rodada com a janela aberta (não depende da chave da ficha dos cards).
+  try { await enviarRemarcadasPendentes(opts.agora ?? new Date(), !!opts.dry, r.itens); } catch (err) { logger.error('ficha-5040', 'REMARCADOS guardados: a rodada falhou', err); }
   // Rodada sem envio de ficha: aproveita para conferir quem passou da janela sem aviso.
-  const ocupada = r.itens.some(i => ['enviada', 'falha_envio', 'devolvida', 'presa_avisada', 'linha_em_cooldown'].includes(i.resultado));
+  const ocupada = r.itens.some(i => ['enviada', 'falha_envio', 'devolvida', 'presa_avisada', 'linha_em_cooldown', 'remarcada_enviada'].includes(i.resultado));
   if (r.rodou && r.ligada !== false && (r.dry || !ocupada)) {
     try { await avisarPerdido(opts.agora ?? new Date(), !!opts.dry, r.itens); } catch (err) { logger.error('ficha-5040', 'conferência dos perdidos falhou', err); }
+    // Uma rodada que ainda não avisou ninguém ao dono cuida também das seguradas vencidas.
+    if (!r.itens.some(i => i.resultado === 'perdido_avisado')) {
+      try { await avisarVencidas(sobras.vencidas, opts.agora ?? new Date(), !!opts.dry, r.itens); } catch (err) { logger.error('ficha-5040', 'aviso das fichas vencidas falhou', err); }
+    }
   }
   return r;
 }
 
-async function rodarFicha(opts: OpcoesDaRodada): Promise<ResultadoDaRodada> {
+async function rodarFicha(opts: OpcoesDaRodada, sobras: { vencidas: CardDaFicha[] }): Promise<ResultadoDaRodada> {
   const dry = !!opts.dry;
   const agora = opts.agora ?? new Date();
   const ligada = await fichaConsultorLigada();
@@ -250,6 +524,7 @@ async function rodarFicha(opts: OpcoesDaRodada): Promise<ResultadoDaRodada> {
 
   const lidos = await lerCandidatos(agora);
   if (!lidos.ok) return vazio({ motivo: 'erro_leitura' });
+  sobras.vencidas = lidos.vencidas;
   const ids = lidos.cards.map(c => c.id);
   const reservas = await lerReservas(ids);
   const antigos = await lerAvisosAntigos(ids);
@@ -275,8 +550,22 @@ async function rodarFicha(opts: OpcoesDaRodada): Promise<ResultadoDaRodada> {
   if (!telefones.ok) logger.error('ficha-5040', `leitura da tabela consultores falhou (${telefones.codigo}); uso o mapa de reserva`);
 
   let tratados = 0;
+  let tratadasSegurada = 0;
   for (const { card, situacao } of fila) {
-    if (tratados >= MAX_POR_TICK) break;
+    // As seguradas da Duda têm limite próprio (até 5 por rodada); as demais origens seguem em 1 por rodada.
+    const segurada = ehCardDaDudaForaDaJanela(card);
+    if (segurada ? tratadasSegurada >= MAX_SEGURADAS_POR_TICK : tratados >= MAX_POR_TICK) continue;
+    const contar = (): void => { if (segurada) tratadasSegurada++; else tratados++; };
+    // 2ª segurada em diante na mesma rodada: o teto de emergência da linha (60/h e 450/24h) decide. Teto cheio ou conta impossível:
+    // as demais ficam para a próxima rodada (volta a 1 por rodada). Nunca em paralelo: cada envio espera o anterior.
+    if (segurada && tratadasSegurada > 0) {
+      const teto = await tetoDaLinhaPermiteFicha(agora);
+      if (teto !== 'ok') {
+        logger.error('ficha-5040', `fichas seguradas da Duda seguem na próxima rodada: teto da linha (${teto})`);
+        tratadasSegurada = MAX_SEGURADAS_POR_TICK;
+        continue;
+      }
+    }
     // 0. A linha em cooldown não leva nada: sai sem reservar (o card segue pendente na próxima rodada).
     if (linhaIoEmCooldown()) { itens.push({ id: card.id, resultado: 'linha_em_cooldown' }); break; }
     // A marca do aviso antigo pode ter nascido depois da leitura da rodada.
@@ -287,7 +576,7 @@ async function rodarFicha(opts: OpcoesDaRodada): Promise<ResultadoDaRodada> {
       if (!(await assumirReservaTravada(chaveFichaCard(card.id), { estado: 'presa', retry: true, alerta: true, em: agora.toISOString() }, agora))) {
         itens.push({ id: card.id, resultado: 'ja_tratado' }); continue;
       }
-      tratados++;
+      contar();
       try {
         await enviarFichaAoConsultor(telefoneDoDono(), `Ficha presa: o card ${card.id} ficou reservado e não saiu depois de duas tentativas. Confira no CRM e avise o consultor.`);
         itens.push({ id: card.id, resultado: 'presa_avisada', destino: 'dono' });
@@ -339,13 +628,21 @@ async function rodarFicha(opts: OpcoesDaRodada): Promise<ResultadoDaRodada> {
       reservouLead = true;
     }
 
-    tratados++;
+    contar();
     // 2. monta  3. grava no card  4. envia
     const ctx = chave ? await lerContexto(chave, agora) : null;
-    const ficha = await montarFicha(card, ctx, { semIA: opts.semIA });
+    // Card da Duda criado fora da janela: ficha de LIGAÇÃO, com o horário combinado na 1ª linha (cidade, nota e simulação no alto).
+    const tardia = segurada;
+    const atrasada = tardia && situacaoDaSegurada(card, agora) === 'atrasada';
+    const ficha = await montarFicha(card, ctx, { semIA: opts.semIA, ...(tardia ? { ligacao: true } : {}) });
     const seguras = blocoSeguro(ficha.linhas);
     // Sem telefone do cliente válido, a ficha vai sem a linha de contato.
-    const texto = textoDaMensagem(seguras, chave ? card.cliente_telefone : null, motivo ? `${motivo} Encaminhe esta ficha ao consultor certo.` : '');
+    const texto = textoDaMensagem(seguras, chave ? card.cliente_telefone : null, [
+      ...(atrasada
+        ? [`ATRASADA: o horário combinado era ${quandoDaAtrasada(card.quando, agora)}, ligue já.`]
+        : tardia ? [`LIGAR ${quandoPorExtenso(card.quando, agora.toISOString())}: horário combinado com o cliente.`] : []),
+      ...(motivo ? [`${motivo} Encaminhe esta ficha ao consultor certo.`] : []),
+    ].join('\n'));
     const escrita: ResultadoEscrita = await escreverFichaNoCard(card.id, seguras);
     if (!escrita.ok) logger.error('ficha-5040', `card ${card.id}: ficha não gravada no card (${escrita.motivo})`);
 

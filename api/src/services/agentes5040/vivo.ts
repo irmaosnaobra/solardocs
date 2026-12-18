@@ -63,6 +63,7 @@ import { aquecerDivisao } from '../agenda/divisaoSolar';
 import { randomBytes } from 'node:crypto';
 import { supabase } from '../../utils/supabase';
 import { supabaseGerador } from '../../utils/supabaseGerador';
+import { chaveRemarcadaPendente, ehCardDaDudaForaDaJanela } from './fichaTick';
 import { logger } from '../../utils/logger';
 import { novoAnthropic } from '../../utils/anthropicClient';
 import { chaveContato, silenciarContato } from '../agents/whatsapp/silenciar';
@@ -114,11 +115,12 @@ import {
 } from './posse';
 import { lerContaDaRetomada } from '../solardoc/retomadaUsuariosConta';
 import { DONAS_NA_RODADA, donasDaRodadaLigadas } from './posseLeitura';
-import { diaBRT, horaBRT, horarioComercial } from './relogio';
+import { diaBRT, horaBRT, horarioComercial, LIGACAO_JANELA_TEXTO } from './relogio';
 import {
   comTranscricoes, falhaDeInfra, juntarDados, montarGravado, pensarTurno, textosDoLead, valoresDaPessoaDe, type ResultadoTurno,
 } from './turno';
 import { bolhaDeAbertura, CAMINHOS_ABERTURA } from './textosAgenda';
+import { consultoraComArtigo, pronomeDaConsultora } from './nomesParaCliente';
 import { ACAO_ESTACIONAR, type CardResumo, type ContaRetomada, type ContextoLead, type Persona, type SaidaAgente } from './tipos';
 import { enviarResposta, pixValidoComoPeca, type PecaEnvio, type PedidoEnvio, type ResultadoEnvio } from './vivoEnvio';
 import { resolverPixConversa, type ResultadoPixConversa } from '../solardoc/pixAutoCodigo';
@@ -185,8 +187,14 @@ export const ACOES_COM_FERRAMENTA: readonly string[] = [
  * Genérica: trava sem fala segura, bolha inválida, 10 respostas, 3ª falha de IA e as ações com ferramenta que não
  * são de agenda. Agenda: a IA pediu marcar ou remarcar. Cada uma cabe nos 160 caracteres e não tem travessão.
  */
-export const BOLHA_PASSAGEM_GENERICA = 'Vou deixar a consultora cuidar daqui. Já mandei a nossa conversa toda pra ela, e ela te responde por aqui mesmo em breve.';
-export const BOLHA_PASSAGEM_AGENDA = 'Pra acertar o horário, a consultora fala com você. Já mandei a nossa conversa pra ela, e ela te chama por aqui em breve.';
+export const BOLHA_PASSAGEM_GENERICA = 'Vou passar a nossa conversa pra equipe, que continua daqui.';
+export const BOLHA_PASSAGEM_AGENDA = 'Pra acertar o horário, vou passar a nossa conversa pra equipe, que continua daqui.';
+/**
+ * A Carla (SolarDoc) segue com o texto ANTIGO, byte a byte: a regra do dono é Carla sem mudança. Só a Duda ganhou nome e artigo.
+ * (São as constantes da base 39167506.)
+ */
+export const BOLHA_PASSAGEM_GENERICA_CARLA = 'Vou deixar a consultora cuidar daqui. Já mandei a nossa conversa toda pra ela, e ela te responde por aqui mesmo em breve.';
+export const BOLHA_PASSAGEM_AGENDA_CARLA = 'Pra acertar o horário, a consultora fala com você. Já mandei a nossa conversa pra ela, e ela te chama por aqui em breve.';
 /** As mesmas bolhas, no masculino: os consultores do eletroposto são o Thiago e o Diego (COPY PARA O REDATOR). */
 export const BOLHA_PASSAGEM_GENERICA_EP = 'Vou passar a conversa pro consultor. Já mandei tudo o que a gente falou, e ele te responde por aqui em breve.';
 export const BOLHA_PASSAGEM_AGENDA_EP = 'Pra acertar o horário, o consultor fala com você. Já mandei a conversa pra ele, e ele te chama por aqui em breve.';
@@ -196,12 +204,22 @@ export const BOLHA_PASSAGEM_CURTA_EP = 'Vou chamar o consultor, que te responde 
 const ACOES_DE_AGENDA: readonly string[] = ['marcar_horario', 'remarcar_horario'];
 /** As ações que a Duda executa de verdade na B1d-2c (o resto de ACOES_COM_FERRAMENTA segue virando ficha e passagem). */
 const ACOES_DA_DUDA_COM_AGENDA: readonly string[] = ['marcar_horario', 'ligar_agora', 'suporte_giovanna', 'orcamento_escrito', 'confirmar_ligacao'];
-const bolhaDaPassagem = (acao?: string, dona?: string, apresentada = true): string => {
+/**
+ * A passagem ao humano. Com o nome de quem atende (Nilce, Giovanna, Thiago ou Diego) a bolha o cita com o artigo e o pronome certos e não
+ * promete prazo; sem o nome, ou com um nome fora dos quatro (gênero incerto), vale a frase neutra da equipe. A Helena segue com as dela.
+ */
+export function bolhaDaPassagem(acao?: string, dona?: string, apresentada = true, consultora?: string | null): string {
   if (!apresentada) return dona === 'helena' ? BOLHA_PASSAGEM_CURTA_EP : BOLHA_PASSAGEM_CURTA;
   const agenda = !!acao && ACOES_DE_AGENDA.includes(acao);
   if (dona === 'helena') return agenda ? BOLHA_PASSAGEM_AGENDA_EP : BOLHA_PASSAGEM_GENERICA_EP;
-  return agenda ? BOLHA_PASSAGEM_AGENDA : BOLHA_PASSAGEM_GENERICA;
-};
+  if (dona === 'carla') return agenda ? BOLHA_PASSAGEM_AGENDA_CARLA : BOLHA_PASSAGEM_GENERICA_CARLA;
+  const pronome = pronomeDaConsultora(consultora);
+  if (!pronome) return agenda ? BOLHA_PASSAGEM_AGENDA : BOLHA_PASSAGEM_GENERICA;
+  const quem = consultoraComArtigo(consultora);
+  return agenda
+    ? `Pra acertar o horário, ${quem} fala com você. Já mandei a nossa conversa pra ${pronome}, e ${pronome} te chama por aqui.`
+    : `Vou deixar ${quem} cuidar daqui. Já mandei a nossa conversa pra ${pronome}, e ${pronome} te responde por aqui.`;
+}
 
 const MOTIVO_LEGIVEL: Record<string, string> = {
   prazo: 'o cliente esperou mais de 15 minutos sem resposta',
@@ -591,7 +609,7 @@ async function abrirCardsDoQuiz(g: G): Promise<void> {
       try {
         enf = await enfileirarAgenda({
           tipo: 'abertura', cardId: card.id, telefone: tel, quando: quandoIso, validoAte: quandoIso, consultora, caminho,
-          nome: primeiroNome(card.cliente_nome), ...(ehCardSaiu(card.observacao) ? { saiu: true } : {}),
+          nome: String(card.cliente_nome ?? '').trim(), ...(ehCardSaiu(card.observacao) ? { saiu: true } : {}),
         }, g.agoraEnvio());
       } catch { enf = { ok: false, motivo: 'erro' }; }
       if (enf.ok) { ab.abertos++; continue; }
@@ -993,6 +1011,7 @@ async function processar(c: Candidata, posse: DadosPosse, g: G): Promise<Seguir>
       ...(dona === 'helena' ? { avisosDoSistema: avisosDaHelena() } : {}),
       ...(dona === 'carla' ? { avisosDoSistema: avisosDaCarla(posse, g.agoraEnvio()) } : {}),
       ...(dona === 'duda' && pendConfirma ? { avisosDoSistema: avisosDaConfirmacao() } : {}),
+      ...(dona === 'duda' ? { respostasDaAgente: posse.respostas } : {}),
       // A retomada: a situação da conta (o Pix é sempre o automático, sem modo a ler), para a persona continuar pura.
       ...(contaRetomada ? { contaRetomada, nome: ctx0.nome ?? contaRetomada.primeiro_nome } : {}),
     };
@@ -1402,7 +1421,7 @@ async function processar(c: Candidata, posse: DadosPosse, g: G): Promise<Seguir>
       // Sem consultora definida ou sem bolha fixa que caiba com o aviso de IA: a ficha sairia e a bolha seria recusada.
       if (!b || comAvisoSeFaltar(b, 'duda', jaApresentada(posse)) === null) regra = null; else bolhaRegra = b;
     } else if (regra) {
-      bolhaRegra = bolhaDaPassagem(undefined, dona, jaApresentada(posse));
+      bolhaRegra = bolhaDaPassagem(undefined, dona, jaApresentada(posse), oferta.alvo?.dono);
     }
     if (regra) {
       if (!dry) {
@@ -1538,7 +1557,7 @@ async function passarAoHumano(g: G, p: PedidoHumano): Promise<void> {
   const prefixoDono = teste ? (ehTeste === null ? PREFIXO_ALVO_ILEGIVEL : PREFIXO_TESTE) : telCons ? '' : `${motivoDono} Encaminhe esta ficha ao consultor certo.`;
   const texto = textoDaFicha(pedido, card, prefixoDono);
 
-  if (dry) { dec({ resultado: 'passaria_ao_humano', ficha: 'ficharia', ...(p.bolha ? { sairia: [bolhaDaPassagem(p.acao, p.posse.dona, jaApresentada(p.posse))] } : {}) }); return; }
+  if (dry) { dec({ resultado: 'passaria_ao_humano', ficha: 'ficharia', ...(p.bolha ? { sairia: [bolhaDaPassagem(p.acao, p.posse.dona, jaApresentada(p.posse), quem)] } : {}) }); return; }
 
   const adiar = (): void => { soma(r.puladas, 'ficha_adiada'); dec({ resultado: 'ficha_adiada', ficha: 'adiada' }); };
   if (!hl || linhaIoEmCooldown()) { adiar(); return; }
@@ -1570,7 +1589,7 @@ async function passarAoHumano(g: G, p: PedidoHumano): Promise<void> {
 
   let patch: Partial<DadosPosse> = { estado: 'passou_humano', ate_wa_id: p.L.id };
   let enviadas = 0;
-  const bolhaFixa = bolhaDaPassagem(p.acao, p.posse.dona, jaApresentada(p.posse));
+  const bolhaFixa = bolhaDaPassagem(p.acao, p.posse.dona, jaApresentada(p.posse), quem);
   if (p.bolha && p.tel) {
     const res = await enviarAoLead(p.chave, p.posse, {
       dona: p.posse.dona as DonaViva, telefone: p.tel, waIdAlvo: p.L.id, momentoFalaLead: p.L.momment,
@@ -1593,7 +1612,7 @@ const AVISO_HORARIO_EP = 'AVISO DO SISTEMA: o horário que ele escolheu não pô
 const AVISO_PARAR = 'AVISO DO SISTEMA: o cliente pediu para parar ou não quer mais contato. Isso NÃO é estacionar. Use a ação nao_incomodar com uma despedida curta, sem pergunta e sem gancho.';
 const AVISO_BOLHA_BARRADA = (motivo: string): string => `AVISO DO SISTEMA: a sua resposta foi barrada (${motivo}) e NÃO foi enviada. Reescreva sem pedir SIM, sem prometer lembrete e sem escrever "confirmado". Nesta resposta use a ação continuar.`;
 const AVISO_LIGAR_INDISPONIVEL = 'AVISO DO SISTEMA: a ligação imediata NÃO está disponível agora (não deu para avisar a consultora). Não use ligar_agora e não prometa ligação em instantes. Explique numa frase e ofereça dois dos horários livres abaixo, e nenhum outro. Nesta resposta use a ação continuar.';
-const AVISO_FORA_DO_HORARIO = 'AVISO DO SISTEMA: o horário comercial acabou, então a ligação imediata NÃO está disponível. Não use ligar_agora. Diga que a consultora liga no próximo dia útil e ofereça dois dos horários livres abaixo, e nenhum outro. Nesta resposta use a ação continuar.';
+const AVISO_FORA_DO_HORARIO = `AVISO DO SISTEMA: agora está fora do horário da ligação imediata (${LIGACAO_JANELA_TEXTO}, segunda a sexta), então ela NÃO está disponível. Não use ligar_agora. Diga que a consultora liga no próximo dia útil e ofereça dois dos horários livres abaixo, e nenhum outro. Nesta resposta use a ação continuar.`;
 
 /** O que cada ação precisa saber do turno (o vivo monta uma vez por conversa e por tentativa). */
 interface ContextoAcao {
@@ -1686,6 +1705,9 @@ async function destinoDaFicha(vendedor: string | null | undefined, chave: string
   return { destino: telCons ?? telefoneDoDono(), prefixoDono: telCons ? '' : `${motivo} Encaminhe esta ficha ao consultor certo.` };
 }
 
+/** A 1ª linha do aviso da consultora quando o cliente aceitou a ligação agora (a Duda só chega aqui dentro da janela de 8h às 17h30). */
+export const TITULO_LIGACAO_IMEDIATA = 'LIGAÇÃO IMEDIATA: o cliente disse SIM agora e espera o telefone tocar. Ligue já, não é para depois.';
+
 const linhasDoModelo = (s: SaidaAgente): string[] => [
   ...(s.resumo ? [`Resumo: ${s.resumo}`] : []),
   ...Object.entries(s.dados ?? {}).slice(0, 4).map(([k, v]) => `${k}: ${v}`),
@@ -1713,6 +1735,17 @@ async function enviarFichaRemarcada(g: G, p: {
 }): Promise<ResultadoFicha> {
   const card = await lerCardParaFicha(p.cardId);
   if (!card) return 'adiada';
+  // 17/12/2026: card da Duda criado fora da janela e AINDA SEGURADO (sem `ficha_card:<id>`): o fichaTick manda a ficha às 8h00 já com o
+  // horário novo (ele lê o card na hora de enviar). O REMARCADO de agora seria a 2ª mensagem à consultora, uma à noite e outra às 8h.
+  // Leitura que falhou (null) não segura: zero aviso é pior que dois.
+  if (ehCardDaDudaForaDaJanela(card) && (await itemNaFila(`ficha_card:${p.cardId}`)) === false) return 'ja_avisada';
+  // 17/12/2026 (dono): remarcação feita pela Duda com o relógio FORA da janela (8h00 às 17h30, dia útil) não manda o REMARCADO de noite
+  // nem de madrugada: guarda `ficha_remarcada_pendente:<card>:<novo horário>` e o fichaTick avisa a consultora na primeira rodada com a
+  // janela aberta (8h00 do próximo dia útil). Não grava = 'adiada' (a pendência da posse tenta de novo); já guardada = 'ja_avisada'.
+  if (!horarioComercial(g.agoraEnvio())) {
+    const guardado = await reservarChave(chaveRemarcadaPendente(p.cardId, p.iso), { estado: 'pendente', de: p.quandoAntes, para: p.iso }, g.agora);
+    return guardado === 'erro' ? 'adiada' : 'ja_avisada';
+  }
   const { destino, prefixoDono } = await destinoDaFicha(card.vendedor_nome, p.chave);
   const extras = [`Remarcado pela Duda: ${p.quandoAntes ? `de ${quandoBR(p.quandoAntes)} ` : ''}para ${quandoBR(p.iso)}, a pedido do cliente`];
   const texto = textoDaMensagem(

@@ -212,10 +212,14 @@ describe('núcleo: relógio de Brasília', () => {
     expect(diaBRT('lixo')).toBe('');
   });
 
-  it('horário comercial: 8h às 18h, segunda a sexta, fora de feriado', () => {
+  it('horário da ligação imediata: 8h00 às 17h30 (fim exclusivo), segunda a sexta, fora de feriado', () => {
     expect(horarioComercial('2026-10-20T11:00:00Z')).toBe(true);    // terça 08:00 BRT
     expect(horarioComercial('2026-10-20T10:59:00Z')).toBe(false);   // 07:59 BRT
-    expect(horarioComercial('2026-10-20T20:59:00Z')).toBe(true);    // 17:59 BRT
+    expect(horarioComercial('2026-10-20T10:59:59Z')).toBe(false);   // 07:59:59 BRT
+    expect(horarioComercial('2026-10-20T20:29:00Z')).toBe(true);    // 17:29 BRT
+    expect(horarioComercial('2026-10-20T20:29:59Z')).toBe(true);    // 17:29:59 BRT
+    expect(horarioComercial('2026-10-20T20:30:00Z')).toBe(false);   // 17:30 BRT
+    expect(horarioComercial('2026-10-20T20:59:00Z')).toBe(false);   // 17:59 BRT
     expect(horarioComercial('2026-10-20T21:00:00Z')).toBe(false);   // 18:00 BRT
     expect(horarioComercial('2026-10-24T15:00:00Z')).toBe(false);   // sábado
     expect(horarioComercial('2026-10-25T15:00:00Z')).toBe(false);   // domingo

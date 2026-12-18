@@ -26,6 +26,7 @@
 import { supabaseGerador } from '../../utils/supabaseGerador';
 import { novoAnthropic } from '../../utils/anthropicClient';
 import { carimboBR } from './relogio';
+import { palavraDaNota } from '../io/solarQuiz';
 import type { ClienteIA } from './ia';
 import type { ContextoLead } from './tipos';
 import { MAX_CARACTERES_FICHA } from './chaves';
@@ -274,8 +275,84 @@ export function camposDoCard(card: CardDaFicha): string[] {
   return out.slice(0, 9);
 }
 
-/** A ficha só com os campos do card (o caminho sem IA). */
-export function fichaDeCampos(card: CardDaFicha, extra: readonly string[] = []): FichaMontada {
+// ── a ficha de LIGAÇÃO: ligar agora e horário combinado (ordem do dono, 17/12/2026) ───────────────────────────────
+
+/** O que o card do quiz já guarda e a consultora precisa ver no ALTO da ficha. Tudo null se o card não é do quiz. */
+export interface DadosDoQuizNoCard {
+  /** "Pontuação: N/100" (solarQuiz.montarObservacao). Só o card que veio do quiz tem. */
+  nota: number | null;
+  /** A linha "Diagnóstico: ..." do quiz (placas, kWp, economia), já em uma linha. */
+  simulacao: string | null;
+  /** A linha "Cidade: ..." do quiz (com os km de Uberlândia), ou a cidade do card. */
+  cidade: string | null;
+  /** "Conta de luz: ..." (quiz) ou "Consumo: ..." (card que a Duda criou). */
+  conta: string | null;
+  /** "Pensa em solar: ..." (quiz). */
+  pensa: string | null;
+}
+
+export function dadosDoQuizNoCard(card: CardDaFicha): DadosDoQuizNoCard {
+  const linhas = semBloco(card.observacao).split('\n').map(l => l.trim()).filter(Boolean);
+  const pegar = (re: RegExp): string | null => {
+    for (const l of linhas) {
+      const m = l.match(re);
+      const v = m?.[1]?.trim();
+      if (v && !VAZIO.test(v)) return v;
+    }
+    return null;
+  };
+  const bruta = pegar(/^Pontua[cç][aã]o\s*:\s*(\d{1,3})\s*\/\s*100/i);
+  const nota = bruta !== null && Number(bruta) <= 100 ? Number(bruta) : null;
+  const cidadeCard = String(card.cidade ?? '').trim();
+  return {
+    nota,
+    simulacao: pegar(/^Diagn[oó]stico\s*:\s*(.+)$/i),
+    cidade: pegar(/^Cidade\s*:\s*(.+)$/i) ?? (cidadeCard || null),
+    conta: pegar(/^Conta de luz\s*:\s*(.+)$/i) ?? pegar(/^Consumo\s*:\s*(.+)$/i),
+    pensa: pegar(/^Pensa em solar\s*:\s*(.+)$/i),
+  };
+}
+
+/**
+ * O alto da ficha de ligação, na ordem em que a consultora precisa: quem é, a cidade, a NOTA e a SIMULAÇÃO do quiz, e quem liga.
+ * Card que não veio do quiz NÃO ganha nota nem simulação inventadas: a linha diz que não há quiz.
+ */
+export function topoDaLigacao(card: CardDaFicha): string[] {
+  const prod = produtoDoCard(card.created_by) === 'eletroposto' ? 'Eletroposto' : 'Solar';
+  const nome = String(card.cliente_nome ?? '').trim() || 'Cliente sem nome';
+  const d = dadosDoQuizNoCard(card);
+  const out = [`Ficha ${prod} · ${nome}`];
+  if (d.cidade) out.push(`Cidade: ${d.cidade}`);
+  if (d.nota !== null) out.push(`NOTA ${d.nota} · ${palavraDaNota(d.nota)}`);
+  if (d.simulacao) out.push(`Simulação: ${d.simulacao}`);
+  if (d.nota === null && !d.simulacao) out.push('Sem quiz: sem nota nem simulação');
+  const quem = primeiroNome(card.vendedor_nome);
+  if (quem) out.push(`Quem liga: ${quem}`);
+  return out;
+}
+
+/** Depois do topo: conta de luz ou consumo, e quando pensa em montar. */
+function contaEPensa(card: CardDaFicha): string[] {
+  const d = dadosDoQuizNoCard(card);
+  return [...(d.conta ? [`Conta de luz: ${d.conta}`] : []), ...(d.pensa ? [`Pensa em solar: ${d.pensa}`] : [])];
+}
+
+/** Os campos que o topo ou o conta-e-pensa já mostraram, mais a origem (ruído) saem do resto. */
+const JA_MOSTRADO = /^(Pontua[cç][aã]o|Cidade|Diagn[oó]stico|Conta de luz|Consumo|Pensa em solar|Origem)\s*:/i;
+
+/** O corpo de uma ficha de ligação: topo, conta e pensa, o que o chamador trouxe (resumo e dados do modelo), o resto do card e o link. */
+function corpoDaLigacao(card: CardDaFicha, meio: readonly string[]): string[] {
+  const resto = camposDoCard(card).filter(l => !JA_MOSTRADO.test(l));
+  // O link é a última linha e precisa caber nas 14 do bloco seguro: o corpo para em 13.
+  const corpo = [...topoDaLigacao(card), ...contaEPensa(card), ...meio, ...resto].slice(0, MAX_LINHAS_BLOCO - 1);
+  return [...corpo, `Conversa completa: ${linkDaConversa(card.id)}`];
+}
+
+export interface OpcoesCampos { ligacao?: boolean }
+
+/** A ficha só com os campos do card (o caminho sem IA). Com `ligacao`, o formato direto de ligação (nota e simulação no alto). */
+export function fichaDeCampos(card: CardDaFicha, extra: readonly string[] = [], opts: OpcoesCampos = {}): FichaMontada {
+  if (opts.ligacao) return { origem: 'campos', linhas: corpoDaLigacao(card, extra) };
   return { origem: 'campos', linhas: [...cabecalho(card), ...camposDoCard(card), ...extra, `Conversa completa: ${linkDaConversa(card.id)}`] };
 }
 
@@ -313,7 +390,7 @@ function conversaParaIA(ctx: ContextoLead): string {
   }).filter(Boolean).join('\n');
 }
 
-export interface OpcoesMontar { semIA?: boolean; cliente?: ClienteIA }
+export interface OpcoesMontar { semIA?: boolean; cliente?: ClienteIA; /** Formato de ligação (nota e simulação no alto). */ ligacao?: boolean }
 
 const iaDesligada = (): boolean => (process.env.FICHA_5040_IA_OFF || '').trim() === '1';
 
@@ -335,9 +412,10 @@ export function lerRespostaFicha(texto: string): { linhas: string[]; abertura: s
  * desligada, IA fora ou resposta fora do formato: a ficha sai só com os campos do card. Nunca lança.
  */
 export async function montarFicha(card: CardDaFicha, ctx: ContextoLead | null, opts: OpcoesMontar = {}): Promise<FichaMontada> {
-  if (!ctx) return fichaDeCampos(card);
-  if (!ctx.msgs.length) return fichaDeCampos(card, ['Ainda sem conversa na 5040']);
-  if (opts.semIA || iaDesligada()) return fichaDeCampos(card);
+  const modo: OpcoesCampos = { ligacao: !!opts.ligacao };
+  if (!ctx) return fichaDeCampos(card, [], modo);
+  if (!ctx.msgs.length) return fichaDeCampos(card, ['Ainda sem conversa na 5040'], modo);
+  if (opts.semIA || iaDesligada()) return fichaDeCampos(card, [], modo);
   try {
     const cliente = opts.cliente ?? (novoAnthropic() as unknown as ClienteIA);
     const pedido = [
@@ -357,16 +435,17 @@ export async function montarFicha(card: CardDaFicha, ctx: ContextoLead | null, o
     }, { timeout: 30_000, maxRetries: 0 });
     const texto = (Array.isArray(r?.content) ? r.content : []).map((b: any) => (b?.type === 'text' ? b.text : '')).join('');
     const lida = lerRespostaFicha(texto);
-    if (!lida) return fichaDeCampos(card);
+    if (!lida) return fichaDeCampos(card, [], modo);
     // A abertura que chama o cliente pelo nome da consultora não vai (o modelo ainda erra, apesar do pedido).
     const abertura = lida.abertura && !aberturaUsaNomeDaConsultora(lida.abertura, primeiroNome(card.vendedor_nome), nomeDoClienteParaIA(card, ctx))
       ? lida.abertura : '';
     const corpo = [...lida.linhas, ...(abertura ? [`Abertura: ${abertura}`] : [])];
+    if (opts.ligacao) return { origem: 'ia', linhas: corpoDaLigacao(card, corpo) };
     return { origem: 'ia', linhas: [...cabecalho(card), ...corpo, `Conversa completa: ${linkDaConversa(card.id)}`] };
   } catch (e) {
     // Só o texto do erro cai no console (sem conversa, sem nome). Nunca grava `ia_falha:*`.
     console.warn('[agentes5040] ficha sem IA:', String((e as { message?: string })?.message ?? e).slice(0, 120));
-    return fichaDeCampos(card);
+    return fichaDeCampos(card, [], modo);
   }
 }
 

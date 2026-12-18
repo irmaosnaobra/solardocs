@@ -22,6 +22,7 @@ import { consultoraDaFaixa, vagasSolar, type FaixaSolar } from './agendaSolarVag
 import { produtoDoCard, type CardDaFicha } from './ficha';
 import { quandoPorExtenso } from './personas/comum';
 import { primeiroNome } from './textosAgenda';
+import { consultoraComArtigo, nomeDaConsultora } from './nomesParaCliente';
 import type { CardResumo } from './tipos';
 
 const LOG = 'acoes-vivo-5040';
@@ -152,8 +153,8 @@ export function destinoDaRecusa(res: { motivo: string; detalhe?: string }): Dest
 
 /** A bolha fixa do "ligar agora" quando a IA não escreveu a dela. null = sem nome da consultora. */
 export function bolhaLigarAgoraOk(dono: string): string | null {
-  const c = primeiroNome(dono);
-  return c ? `A ${c} já recebeu seu pedido e vai ligar em instantes.` : null;
+  const c = nomeDaConsultora(dono);
+  return c ? `${consultoraComArtigo(c, { maiuscula: true })} já recebeu seu pedido e vai ligar em instantes.` : null;
 }
 
 /** A observação do card que a Duda cria. A 1ª linha é a marca do quiz (é por ela que o resto do sistema reconhece a ficha). */

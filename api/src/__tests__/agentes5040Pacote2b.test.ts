@@ -542,24 +542,27 @@ describe('a ficha separa consultora e cliente', () => {
 describe('volta do ligar agora', () => {
   it('espera 15 min', () => { expect(LIMITES_VIVO.voltaHonestaMs).toBe(15 * 60_000); });
 
-  it('o texto é condicional, com a consultora', () => {
+  it('o texto é condicional (ligação por telefone não deixa sinal), não afirma falha e faz uma pergunta só', () => {
     const b = montarBolhaAgenda('volta', { consultora: 'Giovanna', opcao1: 'hoje às 15h', opcao2: 'amanhã às 9h' });
-    expect(b).toBe('Se a Giovanna ainda não conseguiu te ligar, deixo marcado: hoje às 15h ou amanhã às 9h. Qual fica melhor?');
+    expect(b).toBe('Se não deu pra falar com a Giovanna, prefere hoje às 15h ou amanhã às 9h?');
+    expect(b).not.toMatch(/não consegui/);
   });
 
   it('mesmo dia: não repete o dia', () => {
     expect(juntarOpcoes('amanhã às 8h', 'amanhã às 8h30')).toBe('amanhã às 8h ou às 8h30');
     expect(montarBolhaAgenda('volta', { consultora: 'Nilce', opcao1: 'amanhã às 8h', opcao2: 'amanhã às 8h30' }))
-      .toBe('Se a Nilce ainda não conseguiu te ligar, deixo marcado: amanhã às 8h ou às 8h30. Qual fica melhor?');
+      .toBe('Se não deu pra falar com a Nilce, prefere amanhã às 8h ou às 8h30?');
     expect(juntarOpcoes('hoje às 15h', 'amanhã às 9h')).toBe('hoje às 15h ou amanhã às 9h');
   });
 
-  it('nunca passa de 160 no pior caso (nome longo, dias diferentes) e continua condicional', () => {
-    const campos = { consultora: 'Wilhelmina-Alexandrina-Maximiliana-Bartolomeu-Fernandes-de-Albuquerque', opcao1: 'quinta, 23/10 às 14h30', opcao2: 'sexta, 24/10 às 14h45' };
+  it('nunca passa de 160 no pior caso (nome longo, dias diferentes) e continua com uma pergunta só', () => {
+    const campos = { consultora: 'Wilhelmina-Alexandrina-Maximiliana-Bartolomeu-Fernandes-de-Albuquerque', opcao1: 'quinta, 23/10 às 14h30', opcao2: 'sexta, 24/10 às 14h45', nome: 'Maximilianoooooooo' };
     const b = montarBolhaAgenda('volta', campos)!;
     expect(b).toBeTruthy();
     expect(b.length).toBeLessThanOrEqual(160);
-    expect(b).toMatch(/\bSe /);
+    expect(b.match(/\?/g)).toHaveLength(1);
+    expect(b).toMatch(/Se não deu pra falar/);
+    expect(b).not.toMatch(/não consegui/);
     expect(b).not.toMatch(/Posso ligar/);
   });
 });
