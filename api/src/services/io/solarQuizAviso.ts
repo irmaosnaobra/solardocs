@@ -512,8 +512,8 @@ export async function donoDoCardSaiu(hid: LeadHidratado): Promise<string> {
   return (await candidatosDoCardSaiu(hid))[0] ?? DONA_SOLAR;
 }
 
-/** A lista de quem pode ficar com o card de quem saiu sem marcar, pela tabela da faixa (16/12/2026: ate400 Giovanna, 400_800 Nilce, de R$ 800
- *  para cima Thiago, cada um com a reserva da tabela no fim). Com dono já gravado no rascunho: ele primeiro e a reserva da faixa depois; com o freio, só a Nilce. Nunca lança. */
+/** A lista de quem pode ficar com o card de quem saiu sem marcar, pela tabela da faixa (ate400 Giovanna, 400_800 Nilce, de R$ 800
+ *  para cima Thiago 70 e Nilce 30 desde 18/12/2026, cada um com a reserva da tabela no fim). Com dono já gravado no rascunho: ele primeiro e a reserva da faixa depois; com o freio, só a Nilce. Nunca lança. */
 export async function candidatosDoCardSaiu(hid: LeadHidratado): Promise<string[]> {
   if (divisaoSolarDesligada()) return [DONA_SOLAR];
   // Com dono já gravado no rascunho: ele primeiro e, atrás, a reserva da faixa (Thiago sem vaga cai na Nilce em vez de repetir a rodada sem card).

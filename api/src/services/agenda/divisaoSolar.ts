@@ -1,11 +1,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// A DIVISÃO DOS LEADS SOLARES POR CONTA DE LUZ: quem recebe o próximo (decisão do dono de 16/12/2026, que substitui a de 03/12)
+// A DIVISÃO DOS LEADS SOLARES POR CONTA DE LUZ: quem recebe o próximo (decisão do dono de 16/12/2026, que substitui a de 03/12; acima de R$ 800, a de 18/12/2026)
 //
-// Quatro grupos pela conta em reais, UMA pessoa por grupo (ordem do dono de 16/12/2026, sem rodízio): ate400 (abaixo de R$ 400) Giovanna,
-// reserva Nilce; 400_800 (de R$ 400 a R$ 800, e conta sem valor legível) Nilce, reserva Giovanna; meio (de R$ 800 a R$ 2.000, inclusive) e
-// alto (acima de R$ 2.000) Thiago, reserva Nilce; o Diego saiu. A reserva vai no FIM da lista (fora da contagem do déficit) e atende
-// quando o dono da faixa não tem horário. O alto tem início próprio de contagem (`SOLAR_DIVISAO_INICIO_ALTO`): card dele
-// criado antes não conta. A tabela e a ordem por déficit (a parte pura) moram em solarRota.ts
+// Quatro grupos pela conta em reais. Abaixo de R$ 800, UMA pessoa por grupo (ordem do dono de 16/12/2026, sem rodízio): ate400 (abaixo de R$ 400)
+// Giovanna, reserva Nilce; 400_800 (de R$ 400 a R$ 800, e conta sem valor legível) Nilce, reserva Giovanna. Acima de R$ 800, rodízio por déficit
+// (ordem do dono de 18/12/2026): meio (de R$ 800 a R$ 2.000, inclusive) e alto (acima de R$ 2.000) Thiago 70 e Nilce 30; o Diego saiu. A reserva
+// vai no FIM da lista (fora da contagem do déficit) e atende quando o dono da faixa não tem horário. O meio e o alto têm início próprio de
+// contagem (`SOLAR_DIVISAO_INICIO_800`, 18/12/2026): card deles criado antes não conta (o `SOLAR_DIVISAO_INICIO_ALTO` antigo não manda mais). A tabela e a ordem por déficit (a parte pura) moram em solarRota.ts
 // (`GRUPOS_SOLAR`, `ordenarPorDeficit`); aqui mora o que precisa do banco:
 //   · conta os cards SOLARES dos últimos 30 dias (e nunca antes de `SOLAR_DIVISAO_INICIO`: o passado da Nilce sozinha não conta) por `vendedor_nome`, separados pelo grupo de cada card (pela observação:
 //     "Conta de luz:" do quiz, em reais, ou "Consumo:" do Meta, em kWh, e do ManyChat, em reais). Fora da conta: card
@@ -22,13 +22,13 @@
 import { supabaseGerador } from '../../utils/supabaseGerador';
 import { logger } from '../../utils/logger';
 import { lerPaginado } from '../../utils/lerPaginado';
-import { ehCardSaiu, ordenarPorDeficit, candidatosPadrao, comReserva, divisaoSolarDesligada, grupoDaConta, grupoDaFaixaConta, reaisDoKwh, GRUPOS_SOLAR, DONOS_DE_SOLAR, INICIO_DO_GRUPO, SOLAR_DIVISAO_INICIO, SOLAR_DIVISAO_INICIO_ALTO, type GrupoSolar } from './solarRota';
+import { ehCardSaiu, ordenarPorDeficit, candidatosPadrao, comReserva, divisaoSolarDesligada, grupoDaConta, grupoDaFaixaConta, reaisDoKwh, GRUPOS_SOLAR, DONOS_DE_SOLAR, INICIO_DO_GRUPO, SOLAR_DIVISAO_INICIO, SOLAR_DIVISAO_INICIO_ALTO, SOLAR_DIVISAO_INICIO_800, type GrupoSolar } from './solarRota';
 import { consumoTipico } from './leadSolarFicha';
 
 /** As origens de card de solar (a mesma lista de `SOLAR_ORIGENS` em io/solarBoasVindas.ts, que um teste confere; aqui é cópia
  *  para o `agenda/` não importar um módulo de `io/` inteiro). */
 export const ORIGENS_SOLAR_DIVISAO = ['lead-meta', 'leads-meta', 'lp_solar', 'manychat'] as const;
-export { SOLAR_DIVISAO_INICIO, SOLAR_DIVISAO_INICIO_ALTO };
+export { SOLAR_DIVISAO_INICIO, SOLAR_DIVISAO_INICIO_ALTO, SOLAR_DIVISAO_INICIO_800 };
 export const JANELA_DIAS_DIVISAO = 30;
 export const CACHE_DIVISAO_MS = 60_000;
 
@@ -64,7 +64,7 @@ export function reaisDaObservacao(observacao: unknown): number | null {
 }
 export const grupoDaObservacao = (observacao: unknown): GrupoSolar => grupoDaConta(reaisDaObservacao(observacao));
 
-/** Soma os cards por grupo e por dono. Pura (testada sem banco). Grupo com início próprio (`INICIO_DO_GRUPO`, o alto) ignora card
+/** Soma os cards por grupo e por dono. Pura (testada sem banco). Grupo com início próprio (`INICIO_DO_GRUPO`, o meio e o alto) ignora card
  *  criado antes dele; card sem data legível continua contando. */
 export function contarCards(rows: ReadonlyArray<{ vendedor_nome?: unknown; observacao?: unknown; status?: unknown; created_at?: unknown }>): Contagem {
   const out = contagemVazia();

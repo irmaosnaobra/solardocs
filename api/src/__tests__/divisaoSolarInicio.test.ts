@@ -23,7 +23,7 @@ vi.mock('../utils/supabaseGerador', () => ({ supabaseGerador: { from: () => cade
 vi.mock('../utils/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
 
 import { candidatosDoGrupo, desdeDaContagem, _limparCacheDivisao, SOLAR_DIVISAO_INICIO } from '../services/agenda/divisaoSolar';
-import { SOLAR_DIVISAO_INICIO as INICIO_DA_ROTA } from '../services/agenda/solarRota';
+import { SOLAR_DIVISAO_INICIO as INICIO_DA_ROTA, SOLAR_DIVISAO_INICIO_800 } from '../services/agenda/solarRota';
 
 const INICIO_MS = Date.parse(SOLAR_DIVISAO_INICIO);   // a constante, nunca uma data escrita à mão: o horário exato muda na entrada no ar
 const DIA = 86_400_000;
@@ -64,5 +64,19 @@ describe('o início da divisão', () => {
     for (let i = 0; i < 20; i++) banco.push(card('Nilce', INICIO_MS - (i + 1) * DIA));
     banco.push(card('Nilce', INICIO_MS + 3_600_000), card('Nilce', INICIO_MS + 7_200_000));
     expect(await candidatosDoGrupo('400_800', { agoraMs: agora })).toEqual(['Nilce', 'Giovanna']);
+  });
+
+  it('o meio e o alto (Thiago 70 / Nilce 30) recomeçam em SOLAR_DIVISAO_INICIO_800: o que a Nilce recebeu antes não faz o Thiago compensar', async () => {
+    const ini800 = Date.parse(SOLAR_DIVISAO_INICIO_800);
+    const agora = ini800 + 2 * DIA;
+    const cardDe = (vendedor: string, createdMs: number, conta: string): Row => ({ ...card(vendedor, createdMs), observacao: `LP SOLAR QUIZ\nConta de luz: ${conta}` });
+    for (const [g, conta] of [['meio', 'R$ 800 a R$ 1.200'], ['alto', 'R$ 2.000 a R$ 5.000']] as const) {
+      _limparCacheDivisao(); banco = []; gtes = [];
+      for (let i = 0; i < 10; i++) banco.push(cardDe('Nilce', ini800 - (i + 1) * 3_600_000, conta));   // a Nilce sozinha, de antes do início
+      expect(await candidatosDoGrupo(g, { agoraMs: agora }), g).toEqual(['Thiago', 'Nilce']);
+      _limparCacheDivisao();
+      banco.push(cardDe('Thiago', ini800 + 3_600_000, conta), cardDe('Thiago', ini800 + 7_200_000, conta));   // depois do início: o Thiago tem 2 e a Nilce 0
+      expect(await candidatosDoGrupo(g, { agoraMs: agora }), g).toEqual(['Nilce', 'Thiago']);
+    }
   });
 });
