@@ -76,3 +76,31 @@ describe('quem não marcou', () => {
     expect(bolhasNaoMarcouQuiz('Ana', null, '').join(' ')).toContain('solardoc.app/io/solar');
   });
 });
+
+describe('nome e cidade vindos do jeito que o cliente digitou', () => {
+  it('nome em minúscula ou em maiúscula sai capitalizado nas três bolhas de abertura', () => {
+    expect(bolhasBoasVindas('flavio', 'Nilce')[0]).toContain('Oi, Flavio!');
+    expect(bolhasBoasVindas('MARIA SILVA', 'Nilce')[0]).toContain('Oi, Maria!');
+    expect(bolhasConfirmacaoQuiz('flavio', 'Nilce', Q, 'ligacao')[0]).toBe('☀️ Oi, Flavio! Aqui é a Duda, da Irmãos na Obra.');
+    expect(bolhasConfirmacaoQuiz('MARIA', 'Nilce', Q, 'ligacao')[0]).toBe('☀️ Oi, Maria! Aqui é a Duda, da Irmãos na Obra.');
+    expect(bolhasNaoMarcouQuiz('flavio', 'Nilce', '')[0]).toBe('☀️ Oi, Flavio! Aqui é a Duda, da Irmãos na Obra.');
+    expect(bolhasNaoMarcouQuiz('MARIA', 'Nilce', '')[0]).toBe('☀️ Oi, Maria! Aqui é a Duda, da Irmãos na Obra.');
+  });
+  it('nome que não é de pessoa continua sem nome: "Oi!"', () => {
+    expect(bolhasBoasVindas('Lead', 'Nilce')[0]).toContain('Oi! ');
+    expect(bolhasConfirmacaoQuiz('Solar Energia Ltda', 'Nilce', Q, 'ligacao')[0]).toBe('☀️ Oi! Aqui é a Duda, da Irmãos na Obra.');
+    expect(bolhasNaoMarcouQuiz(null, 'Nilce', '')[0]).toBe('☀️ Oi! Aqui é a Duda, da Irmãos na Obra.');
+  });
+  it('cidade que é só CEP some da frase-resumo; cidade normal fica igual', () => {
+    const obs = (cidade: string) => `Conta de luz: R$ 2.000 a R$ 5.000\nCidade: ${cidade}\nImóvel: Próprio\nPagamento: À vista`;
+    const cep = resumoDaFicha(obs('77455000'));
+    expect(cep).toBe('conta de R$ 2.000 a R$ 5.000, imóvel próprio e pagamento à vista');
+    expect(resumoDaFicha(obs('77455-000'))).toBe(cep);
+    expect(resumoDaFicha(obs('77455000 · 12 km de Uberlândia'))).toBe(cep);
+    expect(resumoDaFicha(obs('Catalão-GO'))).toBe('conta de R$ 2.000 a R$ 5.000, imóvel próprio em Catalão e pagamento à vista');
+    expect(resumoDoLead([{ name: 'Consumo', values: ['R$ 2.000 a R$ 5.000'] }, { name: 'Imóvel', values: ['Próprio'] }], '77455000'))
+      .toBe('conta de R$ 2.000 a R$ 5.000 e imóvel próprio');
+    expect(resumoDoLead([{ name: 'Imóvel', values: ['Próprio'] }], 'Catalão-GO')).toBe('imóvel próprio em Catalão');
+    expect(bolhasConfirmacaoQuiz('Ana', 'Nilce', Q, 'ligacao', null, obs('77455000')).join('\n')).not.toContain('77455');
+  });
+});

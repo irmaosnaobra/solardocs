@@ -247,6 +247,15 @@ describe('o aviso no celular de quem atende', () => {
     }
   });
 
+  it('cidade digitada como CEP: a linha do cliente mostra "CEP 77455000"; cidade normal fica igual', () => {
+    const av = (cidade: string) => avisoDaEquipe({ observacao: `LP SOLAR QUIZ · Casa · LIGAÇÃO\nCidade: ${cidade}\nConta de luz: Até R$ 300`, quando: Q, vendedor_nome: 'Nilce', cliente_nome: 'Flavio', cliente_telefone: '5534999990000' });
+    expect(av('77455000').split('\n')).toContain('👤 *Flavio* · CEP 77455000');
+    expect(av('77455-000').split('\n')).toContain('👤 *Flavio* · CEP 77455-000');
+    expect(av('Catalão-GO · 12 km de Uberlândia').split('\n')).toContain('👤 *Flavio* · Catalão-GO');
+    expect(av('77455000').split('\n').length).toBeLessThanOrEqual(10);
+    confereAvisoCurto(av('77455000'));
+  });
+
   it('campo sem resposta: conta, imóvel e prazo viram "Não respondeu"; dor, desejo e travou somem, e a linha some se ficar vazia', () => {
     const t = avisoDaEquipe({ observacao: 'LP SOLAR QUIZ · Casa · LIGAÇÃO\nPontuação: 80/100 (prazo 35/35)', quando: Q, vendedor_nome: 'Nilce', cliente_nome: 'ana', cliente_telefone: '34999990000' });
     const l = t.split('\n');

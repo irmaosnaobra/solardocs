@@ -59,6 +59,8 @@ import { podeFalarComLead, registrarBloqueio } from '../agents/whatsapp/pausaHum
 import { dentroDoTetoHorarioLinha, respeitaEspacamentoLinha } from '../agents/whatsapp/lineThrottle';
 import { telefoneBonito, quandoPorExtenso } from './eletropostoAgenda';
 import { cidadeParaTexto } from './cidadeCanonica';
+import { ehSoNumeroNoLugarDaCidade } from './cidadeSoCep';
+import { primeiroNomeParaCliente } from '../agentes5040/nomesParaCliente';
 import { caminhoDaFicha, CHAVE_PRIMEIRO_CONTATO, ehCardSaiu, type Caminho } from '../agenda/solarRota';
 import { estaBloqueado } from '../agents/whatsapp/silenciar';
 import { agenteAtendeEste, cedeAAgente } from '../agentes5040/posse';
@@ -226,10 +228,7 @@ async function marcarSemEnviar(id: number): Promise<void> {
   logger.info('solar-boas-vindas', 'telefone já recebeu as boas-vindas por outra ficha, não repete', { id });
 }
 
-function primeiroNome(nome: string | null | undefined): string {
-  const p = String(nome || '').trim().split(/\s+/)[0] || '';
-  return p.length >= 2 && p.length <= 20 && p.toLowerCase() !== 'lead' ? p : '';
-}
+const primeiroNome = (nome: string | null | undefined): string => primeiroNomeParaCliente(nome);
 const comNome = (n: string) => (n ? `, ${n}` : '');
 
 // ── A MENSAGEM ──────────────────────────────────────────────────────────────
@@ -312,7 +311,9 @@ export function resumoDaFicha(observacao: string | null | undefined): string {
   const val = (rot: string) => (linhas.find(l => l.startsWith(rot)) || '').slice(rot.length).trim();
   const conta = val('Conta de luz:').replace(/\s*\(.*\)$/, '');
   // A coluna guarda "Município-UF"; ao lead vai só o município ("em Uberlândia", não "em Uberlândia-MG").
-  const cidade = cidadeParaTexto(val('Cidade:').split(' · ')[0]);
+  const cidadeBruta = val('Cidade:').split(' · ')[0] ?? '';
+  // Cliente que digitou o CEP onde o quiz pedia a cidade: a frase não leva "em 77455000".
+  const cidade = ehSoNumeroNoLugarDaCidade(cidadeBruta) ? '' : cidadeParaTexto(cidadeBruta);
   const imovel = val('Imóvel:').toLowerCase();
   const quando = val('Quando quer:').toLowerCase();
   const pag = val('Pagamento:').toLowerCase();
