@@ -1,0 +1,21 @@
+.abrir {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.abrir:hover {
+  background: var(--color-surface-2);
+}
+
+.abrir:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

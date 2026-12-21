@@ -50,6 +50,8 @@ import PontoCertoPanel from './_panels/PontoCertoPanel';
 import NexusParceirosPanel from './_panels/NexusParceirosPanel';
 // Fichas na Mão (hub Produtos): fichas escolares para Portugal na Hotmart; visão geral, funil e vendas
 import FichasProdutoPanel from './_panels/FichasProdutoPanel';
+// Usina (hub Produtos): atalho para o app da fábrica de ofertas (usina.solardoc.app)
+import UsinaPanel from './_panels/UsinaPanel';
 // NEXUS Instagram: a lista de interesse do link da bio (/nexus/interesse), com contato e CSV
 import NexusInstagramPanel from './_panels/NexusInstagramPanel';
 // Irmãos na Obra Instagram: a lista de interesse do link da bio (/io/interesse), quatro portas e agenda
@@ -160,6 +162,8 @@ export const PRODUCTS: Product[] = [
       // Fichas na Mão (08/12/2026): fichas escolares para Portugal, vendidas em euro na Hotmart.
       // Visão geral, funil e vendas; as rotas são /admin/fichas/*. Entrou no lugar da Domina IA.
       { key: 'fichas',       label: 'Fichas na Mão', status: 'pronto', Comp: FichasProdutoPanel },
+      // Usina (21/12/2026): fábrica de ofertas, app separado em usina.solardoc.app; /usina redireciona. A aba só traz o link.
+      { key: 'usina',        label: 'Usina',         status: 'pronto', Comp: UsinaPanel },
     ],
   },
 ];

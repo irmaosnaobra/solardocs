@@ -62,7 +62,7 @@ export function proxy(request: NextRequest) {
   const isHome = pathname === '/';
   // '/pix' = o link curto do Pix que a Carla manda (src/app/pix/route.ts, redireciona pro checkout
   // da Kiwify). EXATO, não prefixo: o prefixo abriria /pix-recorrente, que é rota logada.
-  const isPublicPath = isHome || pathname === '/pix' || PUBLIC_PATHS.some(path => pathname.startsWith(path));
+  const isPublicPath = isHome || pathname === '/pix' || pathname === '/usina' || pathname.startsWith('/usina/') || PUBLIC_PATHS.some(path => pathname.startsWith(path));
 
   // Antes existia um curto-circuito VSL → cadastro: quem vinha da /apresentacao
   // era jogado direto no /auth?mode=register&plano=vip, pulando a LP. Removido:
