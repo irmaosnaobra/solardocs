@@ -411,7 +411,11 @@ router.get('/process-messages', async (req: Request, res: Response) => {
     const rodarCaixaSync = async () => {
       if (process.env.CAIXA_SYNC_ON !== '1') return { rodou: false, motivo: 'desligada' };
       const { comTeto } = await import('../services/caixa/comTempo');
-      return comTeto(async (sinal) => (await import('../services/caixa/sync')).rodarSyncCaixa({ sinal }), 8_000);
+      const r = await comTeto(async (sinal) => (await import('../services/caixa/sync')).rodarSyncCaixa({ sinal }), 8_000);
+      // Uma linha por tick, só contadores e a palavra do motivo (nunca telefone nem texto): é a única prova no log de que a sincronização rodou.
+      const v = r.valor;
+      console.log(`[caixa-sync] estourou=${r.estourou} erro=${r.erro ?? '-'} rodou=${v?.rodou ?? '-'} motivo=${v?.motivo ?? '-'} lidas=${v?.lidas ?? 0} gravadas=${v?.conversasGravadas ?? 0} semCard=${v?.semCard ?? 0} cursor=${v?.cursor ?? 0} reidratadas=${v?.reidratadas ?? 0}`);
+      return r;
     };
     const TAREFAS: Array<[string, () => Promise<unknown>]> = [
       ['queue', () => processMessageQueue()],
