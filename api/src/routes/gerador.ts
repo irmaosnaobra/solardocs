@@ -26,6 +26,7 @@ import { mountSolardocQuizStatus } from './geradorSolardocQuiz';
 import { mountEletropostoAtendimento } from './geradorEletropostoAtendimento';
 import { mountDashboard } from './geradorDashboard';
 import { mountCaixa } from './geradorCaixa';
+import { mountCaixaV2 } from './caixaV2';
 import { mountOrcamentoAviso } from './geradorOrcamentoAviso';
 import { mountHelena } from './geradorHelena';
 import { mountContratoHibrido } from './geradorContratoHibrido';
@@ -1255,6 +1256,8 @@ mountEletropostoAtendimento(router);
 mountDashboard(router);
 // Caixa de entrada da linha 5040 (fase 1, só leitura). Consultor logado E da lista da equipe.
 mountCaixa(router);
+// Caixa v2 (Fase 1.1): lista por visão, histórico, ficha e contadores. Só GET, mesmas travas da caixa atual.
+mountCaixaV2(router);
 // Aviso de orçamento no grupo de vendas (11/12/2026): o front chama depois de gravar em `propostas`; só roda a varredura idempotente.
 mountOrcamentoAviso(router);
 // Acompanhamento da Helena (aba Helena da Central das Agentes, só leitura): lista para consultor, conversa para a equipe.
