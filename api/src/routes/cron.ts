@@ -406,6 +406,13 @@ router.get('/process-messages', async (req: Request, res: Response) => {
     const varrerPixPendentes = async () =>
       (await import('../services/agents/whatsapp/pixVarreduraPendentes')).varrerComprovantesPendentes();
     const resumoListaIg = async () => (await import('../services/io/listaIgAviso')).runListaIgResumoTick();
+    // Import dinâmico e atrás da chave: com a caixa desligada (padrão) o módulo nem carrega. Com teto de 8 s: a sincronização
+    // nunca atrasa o resto desta rodada; se estourar, o resultado diz `estourou: true` e a rodada segue (o arrendamento vence sozinho).
+    const rodarCaixaSync = async () => {
+      if (process.env.CAIXA_SYNC_ON !== '1') return { rodou: false, motivo: 'desligada' };
+      const { comTeto } = await import('../services/caixa/comTempo');
+      return comTeto(async (sinal) => (await import('../services/caixa/sync')).rodarSyncCaixa({ sinal }), 8_000);
+    };
     const TAREFAS: Array<[string, () => Promise<unknown>]> = [
       ['queue', () => processMessageQueue()],
       ['pix_varredura', () => varrerPixPendentes()],   // Pix: comprovante guardado esperando o e-mail que o lead já mandou na conversa (48 h antes do comprovante até agora) é liberado sozinho (PIX_VARREDURA_OFF=true desliga)
@@ -480,6 +487,9 @@ router.get('/process-messages', async (req: Request, res: Response) => {
       ['reagenda_solar', () => runReagendaSolarTick()],          // solar: quem nao atendeu volta pra agenda no outro dia; desde 24/10 o card da Giovanna vai pra Nilce e o da Nilce fica com ela (SOLAR_NAO_ATENDEU_TROCA_ON=1 religa a troca antiga entre as duas), o resto fica com o mesmo consultor. 1 por tick e rampa de 10/dia (SOLAR_REAGENDA_OFF desliga)
       ['ficha_5040', () => runFichaConsultorTick()],            // agentes 5040 (A4): todo cliente agendado de solar e eletroposto gera a ficha no card e no celular do consultor dono; o MESMO interruptor faz os 5 avisos antigos saírem cedo (nasce desligada: interruptor `ficha`, ver interruptores.ts)
       ['pix_pendente_aviso', () => runAvisoPixPendenteTick()],   // SolarDoc: Pix automático gerado e não pago há 30 min ou mais vira UM aviso por contrato no grupo da equipe, das 9h às 20h; sai no cartão do tick de avisos (AVISO_PIX_PENDENTE_OFF=true desliga)
+      // Caixa de WhatsApp da equipe (Fase 1.1): copia wa_mensagens da linha IO para caixa_conversa, só de quem tem card. SÓ LEITURA nas tabelas dos outros,
+      // nenhum envio. Nasce DESLIGADA: sem CAIXA_SYNC_ON=1 devolve {rodou:false} e nada muda. Arrendamento de 60 s em caixa_cursor (duas chamadas em paralelo: só uma roda).
+      ['caixa_sync', () => rodarCaixaSync()],
     ];
     const assentados = await Promise.allSettled(TAREFAS.map(([, roda]) => roda()));
     // Quiz do SolarDoc (24/10/2026): quem deixou o WhatsApp e não comprou em 15 min vira aviso no grupo de vendas, e os
