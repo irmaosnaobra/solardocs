@@ -16,6 +16,9 @@
     { "source": "/v/:path*", "destination": "https://api.solardoc.app/v/:path*" },
     { "source": "/m/:path*", "destination": "https://api.solardoc.app/m/:path*" }
   ],
+  "redirects": [
+    { "source": "/usina/:path*", "destination": "https://usina.solardoc.app/", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/((?!_next/static|_next/image|favicon.ico|icons|images|tela/|logos/|conc/|og/|founder-).*)",
