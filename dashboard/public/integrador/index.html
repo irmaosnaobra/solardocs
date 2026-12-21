@@ -1,0 +1,1409 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SolarDoc para integrador: proposta solar com a sua marca</title>
+<meta name="description" content="Proposta solar do celular, com retorno, conta hoje e conta depois escritos em número. Contrato e procuração do mesmo cadastro. R$ 67/mês, garantia de 7 dias.">
+<link rel="canonical" href="https://solardoc.app/integrador">
+<meta name="theme-color" content="#0F172A">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SolarDoc">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://solardoc.app/integrador">
+<meta property="og:title" content="SolarDoc para integrador: proposta solar com a sua marca">
+<meta property="og:description" content="Proposta solar do celular, com retorno, conta hoje e conta depois escritos em número. Contrato e procuração do mesmo cadastro. R$ 67/mês, garantia de 7 dias.">
+<meta property="og:image" content="https://solardoc.app/og/integrador.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Proposta solar de exemplo com investimento, retorno e conta de luz antes e depois">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800;900&display=swap" rel="stylesheet">
+<!-- Perfil da página (?perfil=autonomo|pequena|media, padrão media). Carimbado no <html> ANTES da pintura: o título e o cartão
+     certos já nascem na tela, sem troca visível. Valor fora da lista vira media. -->
+<script>
+(function () {
+  var p = 'media';
+  try { var q = String(new URLSearchParams(location.search).get('perfil') || '').toLowerCase(); if (q === 'autonomo' || q === 'pequena' || q === 'media') p = q; } catch (e) { /* URL ilegível: fica media */ }
+  document.documentElement.setAttribute('data-perfil', p);
+})();
+</script>
+<!-- Acesso de teste do dono: utm_source=raio-x-teste no primeiro toque. Igual ao /diagnostico: a página NÃO carrega o pixel do Meta
+     nem manda os beacons /_t/v e /_t/e. Esta é a ÚNICA função que decide, lida pelo pixel aqui e por post() e fb() no script "rastreio". -->
+<script>
+function ehTeste(){
+  var TESTE = 'raio-x-teste';
+  var daUrl = false, guardado = false;
+  try { daUrl = String(new URLSearchParams(location.search).get('utm_source') || '').toLowerCase() === TESTE; } catch (e) { daUrl = false; }
+  try {
+    var salvo = sessionStorage.getItem('sd_lp_utms');
+    if (salvo) { var j = JSON.parse(salvo); guardado = !!j && typeof j === 'object' && String(j.utm_source || '').toLowerCase() === TESTE; }
+  } catch (e) { guardado = false; }
+  return daUrl || guardado;
+}
+</script>
+<!-- Origem do visitante (utm, fbclid, fbc, fbp): antes do pixel e do beacon. Se não carregar, a página segue como antes. -->
+<script src="/lib/origem.js"></script>
+<!-- Meta Pixel do SolarDoc (824905216831401). PageView ao abrir; ViewContent e InitiateCheckout saem do script da página. Purchase só pelo servidor. Fora no acesso de teste. -->
+<script>
+if (!ehTeste()) {
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '824905216831401');
+fbq('track', 'PageView');
+}
+</script>
+<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=824905216831401&ev=PageView&noscript=1"/></noscript>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "Já pago uma plataforma. Por que trocaria?", "acceptedAnswer": { "@type": "Answer", "text": "Se você usa a sua principalmente pra gerar proposta, compare as duas na próxima que fizer. Aqui ela sai do celular, com o número escrito em cima, por R$ 67 por mês. Você não precisa cancelar nada pra testar, e tem 7 dias de garantia." } },
+    { "@type": "Question", "name": "Quanto custa e quando sou cobrado?", "acceptedAnswer": { "@type": "Answer", "text": "R$ 67 por mês, com documentos ilimitados, histórico salvo e os 8 tipos de documento (a proposta sai em 3 formatos). A cobrança é na hora, no cartão ou no Pix, e o acesso já é liberado. Depois disso, renova uma vez por mês, no mesmo dia." } },
+    { "@type": "Question", "name": "R$ 67 compensa pra quem faz poucas propostas?", "acceptedAnswer": { "@type": "Answer", "text": "Quem gerou proposta aqui no último mês fez 11 em média (6 na mediana). Nessa conta, cada proposta sai por cerca de R$ 11. Na média do mês (11 propostas), por cerca de R$ 6. Os documentos são ilimitados, então o preço não sobe no mês bom. E se não servir, a garantia de 7 dias devolve o valor integral." } },
+    { "@type": "Question", "name": "A procuração serve pra minha concessionária?", "acceptedAnswer": { "@type": "Answer", "text": "Ela sai com UC, concessionária e os poderes já no lugar." } },
+    { "@type": "Question", "name": "Os contratos já vêm prontos?", "acceptedAnswer": { "@type": "Answer", "text": "Vêm como modelos pro setor solar, preenchidos com os dados do seu cadastro. Você confere, ajusta o que precisar e assina com o seu cliente, à mão ou na ferramenta de assinatura que já usa." } },
+    { "@type": "Question", "name": "E se eu não gostar, ou quiser cancelar?", "acceptedAnswer": { "@type": "Answer", "text": "Você tem 7 dias de garantia: chama no WhatsApp dentro desse prazo e devolvemos o valor integral, sem perguntas. Depois disso, cancela quando quiser, sem multa: no cartão, em Minha conta → Gerenciar assinatura; no Pix, no app do seu banco. Não é cobrado no mês seguinte." } }
+  ]
+}
+</script>
+<style>
+/* Marca SolarDoc, o mesmo sistema da home v2 e do /diagnostico: azul-marinho, cartões #1E293B, ação em degradê âmbar, laranja #F26513 na marca, Nunito Sans */
+:root{--fundo:#0F172A;--faixa:#131C31;--cartao:#1E293B;--borda:rgba(255,255,255,.08);--borda-forte:rgba(255,255,255,.16);--texto:#F1F5F9;--mudo:#CBD5E1;--marca:#F26513;--acao:#F59E0B;--acao-claro:#FBBF24;--acao-grad:linear-gradient(135deg,#FBBF24,#F59E0B);--acao-borda:rgba(245,158,11,.35);--acao-sombra:rgba(245,158,11,.28);--sobre-acao:#0F172A;--acao-suave:rgba(245,158,11,.12);--pilula:#2B2420;--tem:#34D399;--tem-fundo:rgba(52,211,153,.14);--falta:#F87171;--falta-fundo:rgba(248,113,113,.12);--trilho:rgba(255,255,255,.1);--foco:#FBBF24;--sombra:rgba(0,0,0,.55);--papel:#FFFFFF;--logo-fundo:#FFFFFF;--zap:#25D366;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--fundo);color:var(--texto);font-family:'Nunito Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img{max-width:100%}
+button{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--foco);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pular-link{position:absolute;left:12px;top:-60px;z-index:50;padding:10px 14px;border-radius:10px;background:var(--acao-claro);color:var(--sobre-acao);font-weight:800;text-decoration:none}
+.pular-link:focus{top:12px}
+.wrap{width:100%;max-width:1080px;margin:0 auto;padding:0 20px}
+section{scroll-margin-top:12px}
+.sec{padding:52px 0}
+.sec.faixa{background:var(--faixa);border-block:1px solid var(--borda)}
+h1,h2,h3{margin:0;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:1.65rem;line-height:1.15;font-weight:900}
+h3{font-size:1.12rem;line-height:1.25;font-weight:800}
+.sec h2{margin-bottom:12px}
+.sub{color:var(--mudo);margin:0 0 20px;max-width:40rem}
+.centro{text-align:center}
+.centro .sub{margin-left:auto;margin-right:auto}
+.nota{font-size:.82rem;color:var(--mudo);margin:10px 0 0;line-height:1.45}
+.ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* Perfil: só o texto do perfil carimbado aparece (sem JS, vale o de empresa com time) */
+.pf{display:none}
+html:not([data-perfil]) .pf-media,html[data-perfil="media"] .pf-media,html[data-perfil="pequena"] .pf-pequena,html[data-perfil="autonomo"] .pf-autonomo{display:inline}
+/* Topo */
+.topo{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding-top:max(8px,env(safe-area-inset-top,0px))}
+.marca-topo{display:flex;align-items:center;gap:8px;font-weight:900;font-size:1.06rem;letter-spacing:-.015em;text-decoration:none}
+.marca-topo svg{width:28px;height:28px}
+.marca-topo b{color:var(--marca)}
+.entrar{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--borda-forte);font-weight:800;font-size:.92rem;text-decoration:none}
+.entrar:hover{border-color:var(--acao)}
+/* Botões */
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;padding:12px 18px;border:0;border-radius:16px;background:var(--acao-grad);color:var(--sobre-acao);font-weight:900;font-size:1.08rem;line-height:1.2;text-align:center;text-decoration:none;cursor:pointer;box-shadow:0 14px 36px var(--acao-sombra),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .15s,box-shadow .15s;touch-action:manipulation}
+.cta:hover{transform:translateY(-2px);box-shadow:0 20px 44px var(--acao-sombra)}
+.cta:disabled{transform:none;opacity:.7;cursor:wait}
+.cta.vazio{background:transparent;color:var(--texto);border:2px solid var(--borda-forte);box-shadow:none}
+.cta.vazio:hover{border-color:var(--acao);transform:none}
+.cta .ic{width:22px;height:22px}
+.cta+.cta{margin-top:10px}
+.link-sec{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;border:2px solid var(--acao);color:var(--texto);font-weight:800;text-decoration:none}
+.link-sec:hover{background:var(--acao-suave)}
+.link-sec .ic{width:18px;height:18px;color:var(--acao-claro)}
+/* 1. Primeira tela */
+.hero{padding:4px 0 40px}
+.hero-grade{display:grid;gap:14px}
+.eyebrow{justify-self:start;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:12px;background:var(--pilula);border:1px solid var(--acao-borda);color:var(--marca);font-size:.75rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;line-height:1.3}
+.eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--marca);flex:none}
+.hero h1{font-size:clamp(1.875rem,8.4vw,2.125rem);line-height:1.1;font-weight:900;margin:2px 0 0}
+.hero .sub{font-size:1rem;margin:0}
+.hero-acao{display:grid;gap:10px;order:4}
+.hero .recorte{order:5;margin-top:10px}
+.pilula{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;margin:0;font-size:.86rem;font-weight:700;color:var(--mudo)}
+.pilula b{color:var(--acao-claro)}
+.pilula span+span::before{content:"·";margin-right:8px;color:var(--borda-forte)}
+/* Recorte da proposta (o mesmo bloco da home: dados fictícios) */
+.recorte{margin:0}
+.folha-num{background:#fff;color:#0f172a;border-radius:14px;overflow:hidden;text-align:left;box-shadow:0 24px 60px rgba(2,6,23,.55),0 0 0 1px rgba(255,255,255,.08)}
+.fn-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;background:#1d4ed8}
+.fn-emp{color:#fff;font-size:15px;font-weight:900;letter-spacing:-.01em}
+.fn-selo{flex:none;padding:3px 9px;border-radius:999px;background:#fde047;color:#1e3a8a;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.fn-faixa{padding:5px 14px;background:#facc15;color:#1e3a8a;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.fn-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:10px}
+.fn-item{min-width:0;display:flex;flex-direction:column;justify-content:space-between;padding:7px 10px;border:1px solid #e2e8f0;border-bottom:3px solid #1d4ed8;border-radius:10px}
+.fn-item dt{margin-bottom:2px;color:#475569;font-size:12px;font-weight:800;letter-spacing:.03em;line-height:1.25;text-transform:uppercase}
+.fn-item dd{margin:0;color:#1d4ed8;font-size:clamp(16px,4.6vw,19px);font-weight:900;letter-spacing:-.02em;line-height:1.15;overflow-wrap:break-word;font-variant-numeric:tabular-nums}
+.fn-item.dest{background:#fef9c3;border-color:#fde68a;border-bottom-color:#eab308}
+.fn-item.dest dt,.fn-item.dest dd{color:#1e3a8a}
+.recorte figcaption{margin-top:8px;color:var(--mudo);font-size:.8rem;line-height:1.4;text-align:center}
+/* 2. Qual é o seu caso */
+.abas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0 16px}
+.aba{min-height:56px;padding:8px 10px;border:2px solid var(--borda-forte);border-radius:14px;background:var(--cartao);font-weight:800;font-size:.92rem;line-height:1.2;cursor:pointer;touch-action:manipulation;transition:border-color .15s,background .15s}
+.aba:hover{border-color:var(--acao)}
+.aba[aria-selected="true"]{background:var(--acao-suave);border-color:var(--acao);color:var(--texto)}
+.caso-card{display:none;border:1.5px solid var(--borda);border-radius:18px;background:var(--cartao);padding:20px}
+html:not([data-perfil]) .caso:not([data-aberto]) #p-media,html[data-perfil="media"] .caso:not([data-aberto]) #p-media,html[data-perfil="pequena"] .caso:not([data-aberto]) #p-pequena,html[data-perfil="autonomo"] .caso:not([data-aberto]) #p-autonomo,.caso[data-aberto="media"] #p-media,.caso[data-aberto="pequena"] #p-pequena,.caso[data-aberto="autonomo"] #p-autonomo{display:block}
+.caso-card h3{font-size:1.3rem;margin-bottom:8px}
+.caso-card>p,.caso-txt>p{margin:0 0 14px;color:var(--mudo)}
+.checks{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}
+.checks li{display:flex;gap:10px;align-items:flex-start;font-weight:700;line-height:1.35}
+.ck{flex:none;width:24px;height:24px;border-radius:50%;background:var(--tem-fundo);display:grid;place-items:center;margin-top:-1px}
+.ck svg{width:13px;height:13px;fill:none;stroke:var(--tem);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+/* Depoimento (texto literal + logo que o cliente subiu) */
+.depo{margin:0;padding:16px;border-radius:14px;background:var(--fundo);border:1px solid var(--borda-forte);display:flex;flex-direction:column;gap:12px}
+.depo blockquote{margin:0;font-size:.98rem;line-height:1.5}
+.depo blockquote p{margin:0}
+.depo figcaption{display:flex;align-items:center;gap:10px;font-size:.86rem;color:var(--mudo);line-height:1.3}
+.depo figcaption b{display:block;color:var(--texto);font-size:.92rem}
+.depo-logo{flex:none;width:44px;height:44px;object-fit:contain;border-radius:10px;background:var(--logo-fundo);padding:4px;border:1px solid var(--borda)}
+.caso-card .link-sec{margin-top:16px}
+/* 3. Números */
+.nums{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:10px}
+.nums li{padding:16px;border:1px solid rgba(148,163,184,.16);border-radius:14px;background:rgba(30,41,59,.6);display:flex;align-items:center;gap:14px}
+.nums b{flex:none;min-width:4.2ch;color:var(--acao-claro);font-size:2rem;font-weight:900;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.nums span{color:var(--mudo);font-size:.95rem;line-height:1.35}
+.faixa-logos{margin:26px 0 0}
+.faixa-logos p{margin:0 0 10px;font-weight:800;font-size:.92rem}
+.logos{display:flex;flex-wrap:wrap;gap:8px}
+.logos img{height:40px;width:auto;max-width:96px;object-fit:contain;border-radius:8px;background:var(--logo-fundo);padding:4px 6px;border:1px solid var(--borda)}
+/* 4. Carrossel das folhas */
+.carr{margin-top:20px}
+.carr-trilho{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;padding:2px 0 4px;outline:none}
+.carr-trilho::-webkit-scrollbar{display:none}
+.carr-slide{flex:0 0 84%;min-width:0;margin:0;scroll-snap-align:center}
+.carr-slide img,.slide-recorte{display:block;width:100%;height:auto;aspect-ratio:975/1550;border-radius:12px;border:1px solid var(--borda);background:#0b1222}
+.slide-recorte{display:grid;place-items:center;padding:18px 14px;background:#0b1222}
+.slide-recorte .folha-num{width:100%;max-width:400px}
+.slide-recorte .fn-grade{grid-template-columns:1fr}
+.carr-slide figcaption{margin-top:10px;font-size:.9rem;color:var(--mudo);line-height:1.4}
+.carr-slide figcaption b{display:block;color:var(--texto);font-size:1rem;margin-bottom:2px}
+.carr-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:12px}
+.carr-bt{width:48px;height:48px;border-radius:50%;border:1.5px solid var(--borda-forte);background:var(--cartao);display:grid;place-items:center;cursor:pointer}
+.carr-bt:hover{border-color:var(--acao)}
+.carr-bt svg{width:20px;height:20px;stroke:var(--texto);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.carr-cont{min-width:5.5ch;text-align:center;font-weight:800;font-size:.92rem;color:var(--mudo);font-variant-numeric:tabular-nums}
+/* 5. Para quem tem time */
+.time{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:14px}
+.time li{border:1.5px solid var(--borda);border-radius:16px;background:var(--cartao);padding:16px;display:grid;gap:12px}
+.time h3{margin:0 0 4px}
+.time p{margin:0;color:var(--mudo)}
+.tela{border-radius:12px;background:#fff;color:#0f172a;overflow:hidden;font-size:13px;line-height:1.35;border:1px solid rgba(255,255,255,.08)}
+.tela-topo{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#1d4ed8;color:#fff;font-weight:900;font-size:13px}
+.tela-logo{width:22px;height:22px;border-radius:6px;background:#facc15;color:#1e3a8a;display:grid;place-items:center;font-size:11px;font-weight:900}
+.tela-corpo{padding:10px 12px;display:grid;gap:6px}
+.tela-linha{height:7px;border-radius:4px;background:#e2e8f0}
+.tela-linha.c{width:62%}
+.tela-num{display:flex;justify-content:space-between;align-items:baseline;padding:6px 8px;border:1px solid #e2e8f0;border-bottom:3px solid #1d4ed8;border-radius:8px}
+.tela-num span{color:#475569;font-weight:800;font-size:12px}
+.tela-num b{color:#1d4ed8;font-weight:900;font-size:15px}
+.tela-pe{background:#1d4ed8;color:#fff;padding:10px 12px;display:grid;gap:3px}
+.tela-pe small{font-size:12px;font-weight:800;letter-spacing:.06em;opacity:.85}
+.tela-pe div{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.tela-pe div span{opacity:.8}
+.tela-doc{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:800}
+.tela-doc:last-child{border-bottom:0}
+.tela-doc span{font-weight:600;color:#475569;font-size:12px}
+.tela-aberta{display:flex;align-items:center;gap:8px;margin:0 12px 10px;padding:7px 10px;border-radius:8px;background:#ecfdf5;color:#065f46;font-weight:800;font-size:12.5px}
+.tela-aberta svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tela-ok{color:#047857;font-size:12px;font-weight:800}
+/* 6. Depoimentos */
+.depos{display:grid;gap:12px;margin-top:20px}
+.depos .depo{background:var(--cartao)}
+.mais{margin-top:16px;display:flex;justify-content:center}
+.mais button{min-height:48px;padding:0 20px;border-radius:14px;border:2px solid var(--borda-forte);background:transparent;font-weight:800;cursor:pointer}
+.mais button:hover{border-color:var(--acao)}
+/* 7. Três passos */
+.passos{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:0;counter-reset:p}
+.passos li{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;padding-bottom:22px;counter-increment:p}
+.passos li::before{content:counter(p);width:40px;height:40px;border-radius:50%;background:var(--acao-grad);color:var(--sobre-acao);display:grid;place-items:center;font-weight:900;font-size:1.1rem;position:relative;z-index:1}
+.passos li:not(:last-child)::after{content:"";position:absolute;left:19px;top:44px;bottom:2px;width:2px;background:var(--acao-borda)}
+.passos h3{margin:7px 0 4px}
+.passos p{margin:0;color:var(--mudo)}
+/* 8. Comparação */
+.comp{width:100%;margin-top:20px;border-collapse:separate;border-spacing:0 8px;table-layout:fixed}
+.comp th{font-size:.82rem;font-weight:800;text-align:left;padding:0 12px 2px;color:var(--mudo)}
+.comp th.sd{color:var(--tem)}
+.comp td{vertical-align:top;padding:12px;font-size:.94rem;line-height:1.4}
+.comp td.hoje{background:var(--falta-fundo);border-radius:12px 0 0 12px;color:var(--texto)}
+.comp td.sd{background:var(--tem-fundo);border-radius:0 12px 12px 0;font-weight:700}
+/* 9. Quem fez */
+.quem{display:flex;flex-direction:column;gap:16px}
+.fotos{display:flex;gap:16px}
+.fotos figure{margin:0;text-align:center;font-size:.85rem;color:var(--mudo)}
+.fotos img{display:block;width:76px;height:76px;border-radius:50%;object-fit:cover;margin:0 auto 6px;border:2px solid var(--acao)}
+.fotos b{display:block;color:var(--texto);font-size:.95rem}
+.quem p{margin:0;color:var(--mudo);font-size:1.02rem}
+.quem p b{color:var(--texto)}
+/* 10. Oferta */
+.oferta{max-width:480px;margin:20px auto 0;padding:22px 18px;border:2px solid var(--marca);border-radius:20px;background:var(--cartao);box-shadow:0 30px 60px var(--acao-suave);text-align:center}
+.of-nome{font-weight:800;font-size:1rem;color:var(--mudo)}
+.of-preco{margin:6px 0 4px;font-size:3.4rem;line-height:1;font-weight:900;letter-spacing:-.03em;background:var(--acao-grad);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;font-variant-numeric:tabular-nums}
+.of-preco small{font-size:1.1rem;font-weight:800}
+.of-cob{margin:0;color:var(--texto);font-weight:700}
+.of-dia{margin:2px 0 18px;color:var(--mudo);font-size:.92rem}
+.of-dia b{color:var(--acao-claro)}
+.of-gar{display:flex;align-items:flex-start;justify-content:center;gap:8px;margin:14px 0 0;font-weight:700;font-size:.95rem;text-align:left}
+.of-gar .ic{width:20px;height:20px;color:var(--tem);margin-top:1px}
+.of-pe{margin:12px 0 0;font-size:.86rem;color:var(--mudo);line-height:1.45}
+.of-pe b{color:var(--texto)}
+.of-lista{list-style:none;margin:18px 0 0;padding:16px 0 0;border-top:1px solid var(--borda);display:grid;gap:9px;text-align:left}
+.of-lista li{display:flex;gap:10px;align-items:flex-start;line-height:1.35;font-size:.96rem}
+.of-lista b{color:var(--texto)}
+.depois{max-width:480px;margin:22px auto 0;padding:18px;text-align:left;border-radius:16px;border:1px solid var(--borda-forte);background:var(--fundo)}
+.depois h3{font-size:1rem;margin-bottom:12px}
+.depois ol{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:d}
+.depois li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;counter-increment:d;font-size:.94rem;color:var(--mudo);line-height:1.45}
+.depois li::before{content:counter(d);width:30px;height:30px;border-radius:50%;background:var(--trilho);display:grid;place-items:center;font-weight:900;color:var(--texto)}
+.depois li b{color:var(--texto)}
+/* 11. Migração */
+.migra{display:flex;gap:14px;align-items:flex-start;max-width:720px;padding:20px;border-radius:18px;border:1.5px solid var(--acao-borda);background:var(--acao-suave)}
+.migra .ic{width:30px;height:30px;color:var(--acao-claro);margin-top:2px}
+.migra h2{font-size:1.4rem;margin-bottom:8px}
+.migra p{margin:0;color:var(--texto)}
+/* 12. FAQ */
+.faq{max-width:760px}
+details{border:1.5px solid var(--borda);border-radius:14px;background:var(--cartao);margin:10px 0}
+summary{min-height:56px;display:flex;align-items:center;gap:12px;padding:12px 16px;font-weight:800;line-height:1.3;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-left:auto;flex:none;font-weight:900;font-size:1.35rem;line-height:1;color:var(--acao-claro)}
+details[open] summary::after{content:"\2212"}
+details p{margin:0;padding:0 16px 16px;color:var(--mudo)}
+details p b{color:var(--texto)}
+/* 13. Final */
+.final{max-width:560px;margin:0 auto;text-align:center}
+.final h2{font-size:1.6rem}
+.final .botoes{margin-top:20px}
+.final .nota{margin-top:14px;font-size:.88rem}
+/* 14. Rodapé */
+.rodape{padding:28px 0 calc(28px + 76px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--borda);text-align:center;font-size:.86rem;color:var(--mudo)}
+.rodape b{color:var(--texto)}
+.rodape b span{color:var(--marca)}
+.rodape nav{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 18px;margin-top:8px}
+.rodape a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:3px;font-weight:700;color:var(--texto)}
+/* Barra fixa (celular) */
+.barra{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(15,23,42,.97);border-top:1px solid var(--borda-forte);box-shadow:0 -10px 30px rgba(0,0,0,.4);transform:translateY(0);transition:transform .2s,opacity .2s}
+.barra.fora{transform:translateY(110%);opacity:0;pointer-events:none}
+.barra-preco{flex:none;font-weight:900;font-size:.98rem;line-height:1.1;padding:0 4px}
+.barra-preco small{display:block;font-size:.75rem;font-weight:700;color:var(--mudo)}
+.barra .cta{min-height:48px;font-size:1rem;border-radius:13px;padding:8px 12px;box-shadow:none}
+.barra .cta.vazio{flex:0 0 auto;width:auto;padding:8px 16px}
+.barra .cta+.cta{margin-top:0}
+/* Folha do Pix (clonada do /diagnostico) */
+.folha{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:var(--sombra)}
+.folha-in{width:100%;max-width:480px;max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--cartao);border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+@media(min-width:760px){.folha{align-items:center}.folha-in{border-radius:20px}}
+.folha-in h2{font-size:1.25rem;margin:4px 0 6px}
+.ajuda{color:var(--mudo);margin:0 0 6px}
+.rot{display:block;margin:14px 0 6px;font-weight:700}
+.campo{width:100%;min-height:54px;padding:0 16px;border:2px solid var(--borda-forte);border-radius:14px;background:var(--fundo);color:var(--texto);font:inherit;font-size:1.05rem}
+.campo:focus-visible{border-color:var(--acao);outline:3px solid var(--acao-suave);outline-offset:0}
+.campo::placeholder{color:var(--mudo);opacity:.75}
+.erro{color:#FCA5A5;font-size:.86rem;margin:6px 0 0;min-height:0}
+.erro:empty{display:none}
+#pix-form .cta{margin-top:18px}
+.pular{display:block;width:100%;min-height:48px;margin-top:8px;border:0;background:transparent;color:var(--mudo);text-decoration:underline;text-underline-offset:3px;font-weight:700;cursor:pointer}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid var(--trilho);border-top-color:var(--acao);border-radius:50%;animation:gira .8s linear infinite;vertical-align:middle}
+@keyframes gira{to{transform:rotate(360deg)}}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--fundo);border:1.5px solid var(--borda-forte);border-radius:12px;padding:10px 12px;width:100%;color:var(--texto);font-family:inherit}
+.pix-st{display:flex;align-items:flex-start;gap:10px;margin:12px 0 16px;padding:12px 14px;border-radius:12px;border:1px solid var(--borda-forte);background:var(--fundo);font-size:.95rem;line-height:1.5}
+.pix-st .spin{flex:none;margin-top:3px}
+.pix-st p{margin:0}
+.pix-semcon{display:block;margin-top:6px;color:var(--acao-claro);font-weight:700;font-size:.88rem}
+.pix-rot{display:block;margin:14px 0 6px;font-size:.85rem;font-weight:700}
+.pix-cod{height:calc(4 * 1.45em + 23px);overflow-y:auto;resize:none;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;line-height:1.45;word-break:break-all}
+.pix-qrfig{margin:14px 0 0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.pix-qrfig .nota{margin:0;text-align:center;max-width:32ch}
+.pix-qr{display:block;width:176px;max-width:60%;height:auto;padding:8px;background:#fff;border-radius:12px}
+#pix-garantia{line-height:1.45;text-align:center}
+#pix-garantia span{display:block}
+.pix-ok,.pix-fim{text-align:center;padding:6px 0 2px}
+.pix-selo{width:92px;height:92px;margin:8px auto 18px;border-radius:50%;display:grid;place-items:center;background:var(--tem-fundo)}
+.pix-selo span{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--tem);color:var(--sobre-acao)}
+.pix-selo svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.pix-ok-st,.pix-ok-st:focus,.pix-ok-st:focus-visible{outline:none}
+.folha-in .pix-ok h2,.folha-in .pix-fim h2{margin:0 0 8px;font-size:1.6rem}
+.pix-ok-p{margin:0 auto;max-width:36ch;color:var(--mudo);line-height:1.55}
+.pix-ok-ret{margin:0 auto 8px;max-width:34ch;font-weight:700}
+.pix-ok-passo{display:flex;align-items:flex-start;justify-content:center;gap:8px;margin:12px auto 0;max-width:36ch;font-size:.9rem;color:var(--mudo);text-align:left}
+.pix-ok .cta,.pix-fim .cta{margin-top:20px}
+.pix-fim-ic{width:64px;height:64px;margin:8px auto 14px;border-radius:50%;display:grid;place-items:center;background:var(--trilho);color:var(--mudo)}
+.pix-fim-ic svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html.travado{overflow:hidden}
+/* Computador */
+@media (min-width:760px){
+  .sec{padding:76px 0}
+  h2{font-size:2.1rem}
+  .hero{padding:24px 0 64px}
+  .hero-grade{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);grid-template-areas:"eb fig" "h1 fig" "sub fig" "acao fig";column-gap:56px;row-gap:16px;align-items:start}
+  .eyebrow{grid-area:eb;align-self:end}
+  .hero h1{grid-area:h1;font-size:2.9rem}
+  .hero .sub{grid-area:sub;font-size:1.12rem}
+  .recorte{grid-area:fig;align-self:center}
+  .hero-acao{grid-area:acao;max-width:420px}
+  .pilula{justify-content:flex-start}
+  .fn-item dd{font-size:21px}
+  .abas{max-width:720px}
+  .caso-card{padding:28px}
+  .caso-grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:32px;align-items:start}
+  .nums{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .nums li{flex-direction:column;gap:8px}
+  .nums b{font-size:2.6rem}
+  .carr-slide{flex-basis:72%}
+  .carr-slide img,.slide-recorte{aspect-ratio:2100/1320}
+  .time{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .depos{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .passos{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+  .passos li{grid-template-columns:1fr;padding-bottom:0}
+  .passos li:not(:last-child)::after{left:52px;right:-12px;top:19px;bottom:auto;width:auto;height:2px}
+  .comp{max-width:820px}
+  .quem{flex-direction:row;align-items:center;gap:32px;max-width:860px}
+  .barra{display:none}
+  .rodape{padding-bottom:32px}
+  .final h2{font-size:2.1rem}
+  .final .botoes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .final .botoes .cta+.cta{margin-top:0}
+}
+@media (max-width:359px){.abas{grid-template-columns:1fr}.aba{min-height:48px}}
+</style>
+</head>
+<body>
+<a class="pular-link" href="#planos">Pular para o plano</a>
+<header class="wrap topo">
+  <a class="marca-topo" href="/" aria-label="SolarDoc, página inicial">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1E293B"/><circle cx="16" cy="16" r="5.5" fill="#F59E0B"/><g stroke="#F26513" stroke-width="2.2" stroke-linecap="round"><path d="M16 4.5v3M16 24.5v3M4.5 16h3M24.5 16h3M7.9 7.9l2.1 2.1M22 22l2.1 2.1M7.9 24.1L10 22M22 10l2.1-2.1"/></g></svg>
+    <span>Solar<b>Doc</b></span>
+  </a>
+  <a class="entrar" href="/auth?mode=login">Entrar</a>
+</header>
+
+<main id="conteudo">
+<!-- 1. PRIMEIRA TELA -->
+<section class="hero" aria-labelledby="h1">
+  <div class="wrap hero-grade">
+    <p class="eyebrow"><i aria-hidden="true"></i>Para integrador de energia solar</p>
+    <h1 id="h1"><span class="pf pf-media">Toda proposta da empresa com o número escrito em cima.</span><span class="pf pf-pequena">Um cadastro do cliente vira proposta, contrato e procuração.</span><span class="pf pf-autonomo">Proposta solar no celular, com o cliente na frente.</span></h1>
+    <p class="sub"><span class="pf pf-media">Sai no mesmo modelo, com a sua marca e o nome de quem vendeu no rodapé. O link mostra quantas vezes o cliente abriu.</span><span class="pf pf-pequena">Recibo, proposta pro banco e vistoria saem do mesmo lugar, com a sua logo e a sua cor, prontos pro WhatsApp.</span><span class="pf pf-autonomo">A conta de luz por foto preenche o cliente. A proposta sai com a sua marca e vai pelo WhatsApp.</span></p>
+    <figure class="recorte" role="img" aria-label="Exemplo do topo da proposta, com dados fictícios">
+      <div class="folha-num" aria-hidden="true">
+        <div class="fn-topo"><span class="fn-emp">Sol Mineira Energia</span><span class="fn-selo">Exemplo</span></div>
+        <div class="fn-faixa">Análise financeira</div>
+        <dl class="fn-grade">
+          <div class="fn-item"><dt>Investimento</dt><dd>R$ 38.900,00</dd></div>
+          <div class="fn-item dest"><dt>Retorno do investimento</dt><dd>4 anos e 5 meses</dd></div>
+          <div class="fn-item"><dt>Conta de luz hoje</dt><dd>R$ 764,40</dd></div>
+          <div class="fn-item"><dt>Conta de luz depois</dt><dd>R$ 100,00</dd></div>
+        </dl>
+      </div>
+      <figcaption>Exemplo com dados fictícios. É assim que o número chega pro seu cliente.</figcaption>
+    </figure>
+    <div class="hero-acao">
+      <a class="cta" id="cta-hero" href="#planos" data-cta="hero">Ver o plano de R$ 67</a>
+      <p class="pilula"><span><b>R$ 67/mês</b></span><span>acesso na hora</span><span>garantia 7 dias</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- 2. QUAL É O SEU CASO -->
+<section class="sec faixa" id="caso" aria-labelledby="t-caso">
+  <div class="wrap caso" id="caso-box">
+    <h2 id="t-caso">Qual é o seu caso?</h2>
+    <div class="abas" role="tablist" aria-label="Escolha o seu caso">
+      <button type="button" class="aba" role="tab" id="aba-autonomo" aria-controls="p-autonomo" aria-selected="false" tabindex="-1" data-perfil="autonomo">Vendo sozinho</button>
+      <button type="button" class="aba" role="tab" id="aba-pequena" aria-controls="p-pequena" aria-selected="false" tabindex="-1" data-perfil="pequena">Empresa pequena</button>
+      <button type="button" class="aba" role="tab" id="aba-media" aria-controls="p-media" aria-selected="false" tabindex="-1" data-perfil="media">Empresa com time de venda</button>
+    </div>
+
+    <div class="caso-card" role="tabpanel" id="p-autonomo" aria-labelledby="aba-autonomo">
+      <div class="caso-grade">
+        <div class="caso-txt">
+          <h3>Você vende, visita e ainda monta a proposta.</h3>
+          <p>Se a proposta sai à mão ou fica pra depois de amanhã, o cliente esfria esperando. Aqui ela sai do celular, com a sua marca, enquanto você ainda está com ele.</p>
+          <ul class="checks">
+            <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Proposta pronta no celular, na visita</li>
+            <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Conta de luz por foto preenche o cliente</li>
+            <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Manda em PDF no WhatsApp</li>
+          </ul>
+        </div>
+        <div>
+          <figure class="depo">
+            <blockquote><p>“A SolarDoc me ajuda a ser ágil e preciso no orçamento que passo pro meu cliente, com todas as informações que ele precisa, de formas de pagamento. Antes eu fazia por escrito, nada profissional.”</p></blockquote>
+            <figcaption><img class="depo-logo" src="/logos/vs-solar.webp" width="140" height="120" alt="Logo da VS Solar Energia Solar" loading="lazy" decoding="async"><span><b>Carlos Vinícius</b>VS Solar Energia Solar, Piripiri/PI</span></figcaption>
+          </figure>
+          <a class="link-sec" href="#planos" data-cta="perfil_autonomo">Ver o plano <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="caso-card" role="tabpanel" id="p-pequena" aria-labelledby="aba-pequena">
+      <div class="caso-grade">
+        <div class="caso-txt">
+          <h3>O mesmo cliente digitado três vezes?</h3>
+          <p>Se a proposta sai da planilha, o contrato do Word e a procuração à mão, você digita o mesmo cliente três vezes. Aqui ele entra uma vez, e proposta, contrato, procuração e recibo saem desse cadastro, com a sua logo.</p>
+          <ul class="checks">
+            <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Proposta, contrato e procuração do mesmo cadastro</li>
+            <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Sua logo e sua cor em todos</li>
+            <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Procuração com UC e concessionária no lugar</li>
+          </ul>
+        </div>
+        <div>
+          <figure class="depo">
+            <blockquote><p>“Criava os meus orçamentos tudo através de planilha. Aqui, com quatro, cinco cliques eu consigo montar uma proposta. Recomendo.”</p></blockquote>
+            <figcaption><img class="depo-logo" src="/logos/forca-solar.webp" width="245" height="120" alt="Logo da Força Solar" loading="lazy" decoding="async"><span><b>Alessandro Goulart</b>Força Solar, Feliz/RS</span></figcaption>
+          </figure>
+          <a class="link-sec" href="#planos" data-cta="perfil_pequena">Ver o plano <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="caso-card" role="tabpanel" id="p-media" aria-labelledby="aba-media">
+      <div class="caso-grade">
+        <div class="caso-txt">
+          <h3>O time só usa a proposta do CRM?</h3>
+          <p>Se do CRM inteiro o time só abre o gerador de proposta, o resto fica pago e parado. Aqui a proposta sai no padrão da empresa, com o nome de quem vendeu no rodapé e um link que mostra quantas vezes o cliente abriu.</p>
+          <ul class="checks">
+            <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Mesmo modelo e marca em toda proposta</li>
+            <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Nome e WhatsApp de quem vendeu no rodapé</li>
+            <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Link mostra quantas vezes o cliente abriu</li>
+          </ul>
+        </div>
+        <div>
+          <figure class="depo">
+            <blockquote><p>“Praticidade na confecção das propostas. Tinha outro CRM. O custo benefício dessa proposta me fez optar.”</p></blockquote>
+            <figcaption><img class="depo-logo" src="/logos/exxel-solar.webp" width="120" height="120" alt="Logo da Exxel Solar" loading="lazy" decoding="async"><span><b>Antônio Henrique</b>Exxel Solar, Xique-Xique/BA</span></figcaption>
+          </figure>
+          <a class="link-sec" href="#planos" data-cta="perfil_media">Ver o plano <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. PROVA EM NÚMEROS -->
+<section class="sec" id="numeros" aria-labelledby="t-num">
+  <div class="wrap">
+    <h2 id="t-num">Mais de 5 mil propostas solares já saíram daqui.</h2>
+    <ul class="nums">
+      <li><b>798</b><span>propostas solares no último mês</span></li>
+      <li><b>73</b><span>integradores geraram proposta no último mês</span></li>
+      <li><b>462</b><span>contratos solares gerados, além de 284 procurações</span></li>
+    </ul>
+    <p class="nota">Contagem no sistema do SolarDoc em 21/12/2026, de 21/11 a 21/12/2026.</p>
+    <div class="faixa-logos">
+      <p>As empresas dos depoimentos:</p>
+      <div class="logos">
+        <img src="/logos/grilo-energia.webp" width="258" height="120" alt="Logo da Grilo Energia Solar" loading="lazy" decoding="async">
+        <img src="/logos/rsc-solar.webp" width="178" height="120" alt="Logo da RSC Solar" loading="lazy" decoding="async">
+        <img src="/logos/vff-energia-solar.webp" width="120" height="120" alt="Logo da VFF Energia Solar" loading="lazy" decoding="async">
+        <img src="/logos/american-energy-solar.webp" width="129" height="120" alt="Logo da American Energy Solar" loading="lazy" decoding="async">
+        <img src="/logos/gedalih-energia-solar.webp" width="133" height="120" alt="Logo da Gedalih Energia Solar" loading="lazy" decoding="async">
+        <img src="/logos/alves-cardoso-solar.webp" width="114" height="120" alt="Logo da Alves Cardoso Solar" loading="lazy" decoding="async">
+        <img src="/logos/gsi-solucoes.webp" width="134" height="120" alt="Logo da GSI Energia Solar" loading="lazy" decoding="async">
+        <img src="/logos/eclipse-solar.webp" width="120" height="120" alt="Logo da Eclipse Solar" loading="lazy" decoding="async">
+        <img src="/logos/vs-solar.webp" width="140" height="120" alt="Logo da VS Solar Energia Solar" loading="lazy" decoding="async">
+        <img src="/logos/forca-solar.webp" width="245" height="120" alt="Logo da Força Solar" loading="lazy" decoding="async">
+        <img src="/logos/exxel-solar.webp" width="120" height="120" alt="Logo da Exxel Solar" loading="lazy" decoding="async">
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. O QUE SAI QUANDO VOCÊ CLICA EM GERAR -->
+<section class="sec faixa" id="folhas" aria-labelledby="t-folhas">
+  <div class="wrap">
+    <h2 id="t-folhas">É isso que sai quando você clica em gerar.</h2>
+    <p class="sub">Folhas reais do SolarDoc, com os dados de um cliente de exemplo.</p>
+    <div class="carr" id="carr" role="region" aria-roledescription="carrossel" aria-label="Documentos que o SolarDoc gera">
+      <div class="carr-trilho" id="carr-trilho" tabindex="0">
+        <figure class="carr-slide" role="group" aria-roledescription="folha" aria-label="1 de 10">
+          <div class="slide-recorte" role="img" aria-label="Topo da proposta de exemplo com investimento, retorno e conta de luz antes e depois">
+            <div class="folha-num" aria-hidden="true">
+              <div class="fn-topo"><span class="fn-emp">Sol Mineira Energia</span><span class="fn-selo">Exemplo</span></div>
+              <div class="fn-faixa">Análise financeira</div>
+              <dl class="fn-grade">
+                <div class="fn-item"><dt>Investimento</dt><dd>R$ 38.900,00</dd></div>
+                <div class="fn-item dest"><dt>Retorno do investimento</dt><dd>4 anos e 5 meses</dd></div>
+                <div class="fn-item"><dt>Conta de luz hoje</dt><dd>R$ 764,40</dd></div>
+                <div class="fn-item"><dt>Conta de luz depois</dt><dd>R$ 100,00</dd></div>
+              </dl>
+            </div>
+          </div>
+          <figcaption><b>Análise financeira</b>Investimento, retorno, conta hoje e conta depois, escritos em número no topo.</figcaption>
+        </figure>
+        <figure class="carr-slide" role="group" aria-roledescription="folha" aria-label="2 de 10">
+          <picture><source media="(min-width:760px)" srcset="/tela/doc-proposta-a4.webp" width="2100" height="1320"><img src="/tela/doc-proposta-a4-mobile.webp" width="975" height="1550" alt="Orçamento solar de uma página com dados de exemplo" loading="lazy" decoding="async"></picture>
+          <figcaption><b>Orçamento de 1 página</b>Investimento, economia mensal e tempo de retorno numa folha só, pronta pro WhatsApp.</figcaption>
+        </figure>
+        <figure class="carr-slide" role="group" aria-roledescription="folha" aria-label="3 de 10">
+          <picture><source media="(min-width:760px)" srcset="/tela/doc-proposta.webp" width="2100" height="1320"><img src="/tela/doc-proposta-mobile.webp" width="975" height="1550" alt="Proposta comercial solar com gráfico de geração mensal e economia em 25 anos" loading="lazy" decoding="async"></picture>
+          <figcaption><b>Proposta comercial</b>Economia em 25 anos, conta antes e depois e geração mês a mês, na marca da empresa.</figcaption>
+        </figure>
+        <figure class="carr-slide" role="group" aria-roledescription="folha" aria-label="4 de 10">
+          <picture><source media="(min-width:760px)" srcset="/tela/doc-contrato.webp" width="2100" height="1320"><img src="/tela/doc-contrato-mobile.webp" width="975" height="1550" alt="Contrato de compra e venda de sistema solar preenchido com dados de exemplo" loading="lazy" decoding="async"></picture>
+          <figcaption><b>Contrato de compra e venda</b>Partes, equipamentos, prazos e garantias já escritos. Você só confere e envia.</figcaption>
+        </figure>
+        <figure class="carr-slide" role="group" aria-roledescription="folha" aria-label="5 de 10">
+          <picture><source media="(min-width:760px)" srcset="/tela/doc-procuracao.webp" width="2100" height="1320"><img src="/tela/doc-procuracao-mobile.webp" width="975" height="1550" alt="Procuração para concessionária com unidade consumidora preenchida" loading="lazy" decoding="async"></picture>
+          <figcaption><b>Procuração pra concessionária</b>Com UC, concessionária e os poderes já no lugar.</figcaption>
+        </figure>
+        <figure class="carr-slide" role="group" aria-roledescription="folha" aria-label="6 de 10">
+          <picture><source media="(min-width:760px)" srcset="/tela/doc-recibo.webp" width="2100" height="1320"><img src="/tela/doc-recibo-mobile.webp" width="975" height="1550" alt="Recibo com parcelas pagas e saldo restante" loading="lazy" decoding="async"></picture>
+          <figcaption><b>Recibo de pagamento</b>Lança as parcelas e ele calcula sozinho o que o cliente já pagou e o que falta.</figcaption>
+        </figure>
+        <figure class="carr-slide" role="group" aria-roledescription="folha" aria-label="7 de 10">
+          <picture><source media="(min-width:760px)" srcset="/tela/doc-banco.webp" width="2100" height="1320"><img src="/tela/doc-banco-mobile.webp" width="975" height="1550" alt="Proposta para financiamento com equipamento e mão de obra separados" loading="lazy" decoding="async"></picture>
+          <figcaption><b>Proposta pro banco financiar</b>No formato que a financeira pede: equipamento, mão de obra e valor total separados.</figcaption>
+        </figure>
+        <figure class="carr-slide" role="group" aria-roledescription="folha" aria-label="8 de 10">
+          <picture><source media="(min-width:760px)" srcset="/tela/doc-servico.webp" width="2100" height="1320"><img src="/tela/doc-servico-mobile.webp" width="975" height="1550" alt="Contrato de prestação de serviço com instalador" loading="lazy" decoding="async"></picture>
+          <figcaption><b>Prestação de serviço</b>O contrato com o instalador terceirizado: escopo, prazo, valor e forma de pagamento.</figcaption>
+        </figure>
+        <figure class="carr-slide" role="group" aria-roledescription="folha" aria-label="9 de 10">
+          <picture><source media="(min-width:760px)" srcset="/tela/doc-vendedor.webp" width="2100" height="1320"><img src="/tela/doc-vendedor-mobile.webp" width="975" height="1550" alt="Contrato de representação comercial de vendedor" loading="lazy" decoding="async"></picture>
+          <figcaption><b>Contrato de vendedor</b>Representação comercial autônoma: comissão, meta e adiantamento, sem vínculo.</figcaption>
+        </figure>
+        <figure class="carr-slide" role="group" aria-roledescription="folha" aria-label="10 de 10">
+          <picture><source media="(min-width:760px)" srcset="/tela/doc-vistoria.webp" width="2100" height="1320"><img src="/tela/doc-vistoria-mobile.webp" width="975" height="1550" alt="Checklist de vistoria técnica com campos de telhado e padrão" loading="lazy" decoding="async"></picture>
+          <figcaption><b>Checklist de vistoria</b>A folha que vai pra obra: consumo, padrão, telhado, fotos e conclusão da visita.</figcaption>
+        </figure>
+      </div>
+      <div class="carr-nav">
+        <button type="button" class="carr-bt" id="carr-ant" aria-label="Folha anterior" aria-controls="carr-trilho"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span class="carr-cont" id="carr-cont" aria-live="polite">1 de 10</span>
+        <button type="button" class="carr-bt" id="carr-prox" aria-label="Próxima folha" aria-controls="carr-trilho"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. PARA QUEM TEM TIME -->
+<section class="sec" id="time" aria-labelledby="t-time">
+  <div class="wrap">
+    <h2 id="t-time">A proposta sai no padrão da empresa, venda quem vender.</h2>
+    <ul class="time">
+      <li>
+        <div class="tela" role="img" aria-label="Tela de proposta com logo e cor da empresa de exemplo">
+          <div class="tela-topo"><span class="tela-logo" aria-hidden="true">SM</span>Sol Mineira Energia</div>
+          <div class="tela-corpo" aria-hidden="true"><div class="tela-num"><span>Investimento</span><b>R$ 38.900,00</b></div><div class="tela-num"><span>Retorno</span><b>4 anos e 5 meses</b></div><div class="tela-linha"></div><div class="tela-linha c"></div></div>
+        </div>
+        <div><h3>Mesmo modelo em toda proposta</h3><p>Toda proposta sai com a logo e a cor da empresa, e o número escrito em cima.</p></div>
+      </li>
+      <li>
+        <div class="tela" role="img" aria-label="Rodapé da proposta com nome e telefone de vendedor fictício">
+          <div class="tela-corpo" aria-hidden="true"><div class="tela-linha"></div><div class="tela-linha c"></div></div>
+          <div class="tela-pe" aria-hidden="true"><small>VENDEDOR</small><div><span>Nome</span><b>Ricardo Alves</b></div><div><span>WhatsApp</span><b>(34) 99999-0000</b></div></div>
+        </div>
+        <div><h3>Vendedor no rodapé</h3><p>Você põe o nome e o WhatsApp de quem vendeu no rodapé de cada proposta.</p></div>
+      </li>
+      <li>
+        <div class="tela" role="img" aria-label="Tela com o registro de quando o cliente abriu a proposta">
+          <div class="tela-doc" aria-hidden="true">Proposta solar<span>João Batista Moreira</span></div>
+          <div class="tela-aberta" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Aberta 3x · última em Uberlândia-MG há 2 h</div>
+        </div>
+        <div><h3>Link que mostra a abertura</h3><p>Manda o link em vez do arquivo e vê quantas vezes o cliente abriu e quando foi a última vez.</p></div>
+      </li>
+      <li>
+        <div class="tela" role="img" aria-label="Lista de documentos gerados a partir do cadastro de um cliente">
+          <div class="tela-topo" aria-hidden="true">João Batista Moreira</div>
+          <div aria-hidden="true">
+            <div class="tela-doc">Contrato<span class="tela-ok">gerado</span></div>
+            <div class="tela-doc">Procuração<span class="tela-ok">gerado</span></div>
+            <div class="tela-doc">Recibo<span class="tela-ok">gerado</span></div>
+            <div class="tela-doc">Proposta pro banco<span class="tela-ok">gerado</span></div>
+          </div>
+        </div>
+        <div><h3>Pós-venda no mesmo cadastro</h3><p>Contrato, procuração, recibo, proposta pro banco e vistoria saem do cadastro do cliente e ficam no histórico.</p></div>
+      </li>
+    </ul>
+    <p class="nota">Telas desenhadas com dados fictícios.</p>
+  </div>
+</section>
+
+<!-- 6. DEPOIMENTOS -->
+<section class="sec faixa" id="depoimentos" aria-labelledby="t-depo">
+  <div class="wrap">
+    <h2 id="t-depo">11 integradores contam como é.</h2>
+    <div class="depos" id="depos">
+      <figure class="depo">
+        <blockquote><p>“Pra mim foi um divisor de águas. Primeiro, o preço. E eu, exclusivamente, só trabalho com a proposta. A média do ano, com os números em cima. Eu tenho [na outra plataforma], mas é por gráfico. Aí dificulta a mente do cliente, porque gráfico cê tem que bater uma régua pro cê enxergar.”</p></blockquote>
+        <figcaption><img class="depo-logo" src="/logos/grilo-energia.webp" width="258" height="120" alt="Logo da Grilo Energia Solar" loading="lazy" decoding="async"><span><b>Juliano Grilo</b>Grilo Energia Solar, Artur Nogueira/SP</span></figcaption>
+      </figure>
+      <figure class="depo">
+        <blockquote><p>“Rapidez. Eu coloquei ele no meu celular, então eu consigo responder de qualquer lugar que eu estiver. Rápido demais.”</p></blockquote>
+        <figcaption><img class="depo-logo" src="/logos/rsc-solar.webp" width="178" height="120" alt="Logo da RSC Solar" loading="lazy" decoding="async"><span><b>Lucas Paulino</b>RSC Solar, Londrina/PR</span></figcaption>
+      </figure>
+      <figure class="depo">
+        <blockquote><p>“A praticidade do sistema: fazendo o download da fatura, ele calcula o consumo médio. E a agilidade de editar contrato, recibo, procuração. Uso outra plataforma, muito boa também, mas o custo é alto pelo que oferecem.”</p></blockquote>
+        <figcaption><img class="depo-logo" src="/logos/vff-energia-solar.webp" width="120" height="120" alt="Logo da VFF Energia Solar" loading="lazy" decoding="async"><span><b>Vicente</b>VFF Energia Solar, Campinas/SP</span></figcaption>
+      </figure>
+      <figure class="depo" data-mais hidden>
+        <blockquote><p>“Usei três anos outra plataforma, passei um ano no e-mail. Entre todas que já usei e outras que apenas testei, essa é a que conseguimos gerar propostas mais rapidamente.”</p></blockquote>
+        <figcaption><img class="depo-logo" src="/logos/american-energy-solar.webp" width="129" height="120" alt="Logo da American Energy Solar" loading="lazy" decoding="async"><span><b>Vanderlei</b>American Energy Solar, Rondonópolis/MT</span></figcaption>
+      </figure>
+      <figure class="depo" data-mais hidden>
+        <blockquote><p>“Eu usava planilha, tinha que ficar salvando no computador. Facilitou muito: salvar a foto, deixar tudo bonitinho, tudo certinho, conseguir ter acesso. Muito top, gostei bastante.”</p></blockquote>
+        <figcaption><img class="depo-logo" src="/logos/gedalih-energia-solar.webp" width="133" height="120" alt="Logo da Gedalih Energia Solar" loading="lazy" decoding="async"><span><b>Gedalih Energia Solar</b>Varginha/MG</span></figcaption>
+      </figure>
+      <figure class="depo" data-mais hidden>
+        <blockquote><p>“Praticidade e agilidade. Antes eu não fazia. Era só venda formal, sem nenhum documento apresentando dados reais.”</p></blockquote>
+        <figcaption><img class="depo-logo" src="/logos/alves-cardoso-solar.webp" width="114" height="120" alt="Logo da Alves Cardoso Solar" loading="lazy" decoding="async"><span><b>Ronailson Klesley</b>Alves Cardoso Solar, Abreulândia/TO</span></figcaption>
+      </figure>
+      <figure class="depo" data-mais hidden>
+        <blockquote><p>“Tenho me surpreendido positivamente com o nível de detalhes das propostas. No geral, gostei muito do aplicativo e recomendo bastante!”</p></blockquote>
+        <figcaption><img class="depo-logo" src="/logos/gsi-solucoes.webp" width="134" height="120" alt="Logo da GSI Energia Solar" loading="lazy" decoding="async"><span><b>GSI Energia Solar</b>Unaí/MG</span></figcaption>
+      </figure>
+      <figure class="depo" data-mais hidden>
+        <blockquote><p>“Agilidade. Antes eu usava outra plataforma.”</p></blockquote>
+        <figcaption><img class="depo-logo" src="/logos/eclipse-solar.webp" width="120" height="120" alt="Logo da Eclipse Solar" loading="lazy" decoding="async"><span><b>Eduardo Boso</b>Eclipse Solar, Sarandi/PR</span></figcaption>
+      </figure>
+      <figure class="depo" data-mais hidden>
+        <blockquote><p>“A SolarDoc me ajuda a ser ágil e preciso no orçamento que passo pro meu cliente, com todas as informações que ele precisa, de formas de pagamento. Antes eu fazia por escrito, nada profissional.”</p></blockquote>
+        <figcaption><img class="depo-logo" src="/logos/vs-solar.webp" width="140" height="120" alt="Logo da VS Solar Energia Solar" loading="lazy" decoding="async"><span><b>Carlos Vinícius</b>VS Solar Energia Solar, Piripiri/PI</span></figcaption>
+      </figure>
+      <figure class="depo" data-mais hidden>
+        <blockquote><p>“Criava os meus orçamentos tudo através de planilha. Aqui, com quatro, cinco cliques eu consigo montar uma proposta. Recomendo.”</p></blockquote>
+        <figcaption><img class="depo-logo" src="/logos/forca-solar.webp" width="245" height="120" alt="Logo da Força Solar" loading="lazy" decoding="async"><span><b>Alessandro Goulart</b>Força Solar, Feliz/RS</span></figcaption>
+      </figure>
+      <figure class="depo" data-mais hidden>
+        <blockquote><p>“Praticidade na confecção das propostas. Tinha outro CRM. O custo benefício dessa proposta me fez optar.”</p></blockquote>
+        <figcaption><img class="depo-logo" src="/logos/exxel-solar.webp" width="120" height="120" alt="Logo da Exxel Solar" loading="lazy" decoding="async"><span><b>Antônio Henrique</b>Exxel Solar, Xique-Xique/BA</span></figcaption>
+      </figure>
+    </div>
+    <div class="mais"><button type="button" id="ver-mais" aria-controls="depos" aria-expanded="false">Ver mais 8 depoimentos</button></div>
+  </div>
+</section>
+
+<!-- 7. COMO FUNCIONA -->
+<section class="sec" id="passos" aria-labelledby="t-passos">
+  <div class="wrap">
+    <h2 id="t-passos">Da conta de luz ao WhatsApp, em 3 passos.</h2>
+    <ol class="passos">
+      <li><div><h3>Configure a sua marca.</h3><p>Sobe a logo e escolhe a cor da empresa. É uma vez só.</p></div></li>
+      <li><div><h3>Cadastre o cliente.</h3><p>Tira foto da conta de luz e a plataforma puxa o cliente. Ou preenche à mão.</p></div></li>
+      <li><div><h3>Gere e envie.</h3><p>Escolhe o documento, clica em gerar e manda o PDF no WhatsApp do cliente.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 8. HOJE X AQUI -->
+<section class="sec faixa" id="compara" aria-labelledby="t-comp">
+  <div class="wrap">
+    <h2 id="t-comp">Compare com o jeito que você faz hoje.</h2>
+    <table class="comp">
+      <caption class="vh">Como você faz hoje e como fica no SolarDoc</caption>
+      <thead><tr><th scope="col">Hoje</th><th scope="col" class="sd">No SolarDoc</th></tr></thead>
+      <tbody>
+        <tr><td class="hoje">Software de proposta: R$ 150 a R$ 300 por mês*</td><td class="sd">R$ 67 por mês, documentos ilimitados</td></tr>
+        <tr><td class="hoje">Planilha ou Word: cada proposta sai de um jeito</td><td class="sd">Mesmo modelo, com a sua logo e a sua cor</td></tr>
+        <tr><td class="hoje">O cliente lê o número ou interpreta gráfico?</td><td class="sd">Conta hoje, conta depois e retorno escritos em número</td></tr>
+        <tr><td class="hoje">Contrato e procuração refeitos à mão</td><td class="sd">Contrato, procuração e recibo do mesmo cadastro</td></tr>
+      </tbody>
+    </table>
+    <p class="nota">*Faixa estimada pela SolarDoc. Os fornecedores não publicam preço; consulte o de cada um.</p>
+  </div>
+</section>
+
+<!-- 9. QUEM FEZ -->
+<section class="sec" id="quem" aria-labelledby="t-quem">
+  <div class="wrap">
+    <h2 id="t-quem">Software feito por quem vende solar.</h2>
+    <div class="quem">
+      <div class="fotos">
+        <figure><img src="/founder-thiago.webp" width="256" height="256" alt="Thiago, sócio-fundador do SolarDoc" loading="lazy" decoding="async"><b>Thiago</b>Sócio-fundador</figure>
+        <figure><img src="/founder-diego.webp" width="256" height="256" alt="Diego, sócio-fundador do SolarDoc" loading="lazy" decoding="async"><b>Diego</b>Sócio-fundador</figure>
+      </div>
+      <p>A gente é o <b>Thiago e o Diego</b>, irmãos, do Triângulo Mineiro. Trabalhamos com energia solar, e o SolarDoc nasceu de um problema nosso: <b>a venda esfriava esperando papel</b>. Montamos a ferramenta pra usar nas nossas vendas, e depois abrimos pros outros integradores.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 10. OFERTA -->
+<section class="sec faixa" id="planos" aria-labelledby="t-planos">
+  <div class="wrap centro">
+    <h2 id="t-planos">Um plano. R$ 67 por mês.</h2>
+    <p class="sub">Você paga pela proposta, e contrato, procuração e recibo vêm junto. Documentos ilimitados e sem fidelidade.</p>
+    <div class="oferta" id="oferta">
+      <div class="of-nome">SolarDoc Pro: mês a mês</div>
+      <div class="of-preco">R$ 67<small>/mês</small></div>
+      <p class="of-cob">Cobrado todo mês, R$ 67 por vez. Cartão ou Pix.</p>
+      <p class="of-dia">dá <b>R$ 2,23 por dia</b></p>
+      <button type="button" class="cta" data-pagar="cartao" data-origem="oferta"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Assinar por R$ 67/mês</span></button>
+      <button type="button" class="cta vazio" data-pagar="pix" data-origem="oferta"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/><path d="M8 12l4-4 4 4-4 4z"/></svg><span>Pagar no Pix</span></button>
+      <p class="of-gar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg><span>Garantia de 7 dias: não serviu, devolvemos o valor integral.</span></p>
+      <p class="of-pe">Sem fidelidade: no cartão, cancela sozinho em <b>Minha conta → Gerenciar assinatura</b>. No Pix, cancela no app do seu banco.</p>
+      <ul class="of-lista">
+        <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Documentos ilimitados</b>, sem teto no mês</span></li>
+        <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Os <b>8 tipos de documento</b> (a proposta sai em 3 formatos) com a sua logo e a sua cor</span></li>
+        <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Proposta solar completa pronta pra enviar no WhatsApp</span></li>
+        <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Procuração com UC, concessionária e os poderes já no lugar</span></li>
+        <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Cadastro de clientes e de prestadores parceiros</span></li>
+        <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Escaneia a conta de luz e preenche o cliente sozinho</span></li>
+        <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Histórico salvo</b>: acha qualquer contrato depois</span></li>
+        <li><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Suporte no WhatsApp</span></li>
+      </ul>
+    </div>
+    <div class="depois">
+      <h3>Depois que você assina</h3>
+      <ol>
+        <li><span><b>Paga</b>: no cartão, pelo checkout da Stripe, ou no Pix, na própria página. Cobrança na hora.</span></li>
+        <li><span><b>Cria sua senha</b>: depois do pagamento, a tela leva você pra isso. Se fechar a aba, o link chega no seu e-mail (e no WhatsApp, se você informou o número): a conta é criada paga do mesmo jeito.</span></li>
+        <li><span><b>Sobe a logo e gera</b>: cadastra a empresa uma vez e o primeiro documento sai com a sua marca.</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 11. MIGRAÇÃO SEM RISCO -->
+<section class="sec" id="migracao" aria-labelledby="t-migra">
+  <div class="wrap">
+    <div class="migra">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h13"/><path d="M12 8l4 4-4 4"/><path d="M20 5v14"/></svg>
+      <div>
+        <h2 id="t-migra">Não precisa cancelar a sua.</h2>
+        <p>Plataforma, planilha ou Word, fica com o que você tem. Assina, pega a próxima proposta e faz nas duas. Se a nossa não ficar mais fácil do seu cliente entender, chama no WhatsApp em até 7 dias e a gente devolve o valor integral, sem perguntas.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12. FAQ -->
+<section class="sec faixa" id="faq" aria-labelledby="t-faq">
+  <div class="wrap faq">
+    <h2 id="t-faq">Perguntas frequentes</h2>
+    <details data-i="1"><summary>Já pago uma plataforma. Por que trocaria?</summary><p>Se você usa a sua principalmente pra gerar proposta, compare as duas na próxima que fizer. Aqui ela sai do celular, com o número escrito em cima, por R$ 67 por mês. Você não precisa cancelar nada pra testar, e tem 7 dias de garantia.</p></details>
+    <details data-i="2"><summary>Quanto custa e quando sou cobrado?</summary><p>R$ 67 por mês, com documentos ilimitados, histórico salvo e os 8 tipos de documento (a proposta sai em 3 formatos). A cobrança é <b>na hora</b>, no cartão ou no Pix, e o acesso já é liberado. Depois disso, renova uma vez por mês, no mesmo dia.</p></details>
+    <details data-i="3"><summary>R$ 67 compensa pra quem faz poucas propostas?</summary><p>Quem gerou proposta aqui no último mês fez 11 em média (6 na mediana). Nessa conta, cada proposta sai por cerca de R$ 11. Na média do mês (11 propostas), por cerca de R$ 6. Os documentos são ilimitados, então o preço não sobe no mês bom. E se não servir, a garantia de 7 dias devolve o valor integral.</p></details>
+    <details data-i="4"><summary>A procuração serve pra minha concessionária?</summary><p>Ela sai com UC, concessionária e os poderes já no lugar.</p></details>
+    <details data-i="5"><summary>Os contratos já vêm prontos?</summary><p>Vêm como modelos pro setor solar, preenchidos com os dados do seu cadastro. Você confere, ajusta o que precisar e assina com o seu cliente, à mão ou na ferramenta de assinatura que já usa.</p></details>
+    <details data-i="6"><summary>E se eu não gostar, ou quiser cancelar?</summary><p>Você tem <b>7 dias de garantia</b>: chama no WhatsApp dentro desse prazo e devolvemos o valor integral, sem perguntas. Depois disso, cancela quando quiser, sem multa: no cartão, em <b>Minha conta → Gerenciar assinatura</b>; no Pix, no app do seu banco. Não é cobrado no mês seguinte.</p></details>
+  </div>
+</section>
+
+<!-- 13. CHAMADA FINAL -->
+<section class="sec" id="final" aria-labelledby="t-final">
+  <div class="wrap">
+    <div class="final">
+      <h2 id="t-final">Faz a próxima proposta aqui. Em 7 dias, se não servir, o dinheiro volta.</h2>
+      <p class="sub">Você continua com o que usa hoje enquanto compara, e depois decide qual fica.</p>
+      <div class="botoes">
+        <button type="button" class="cta" data-pagar="cartao" data-origem="final"><span>Assinar por R$ 67/mês</span></button>
+        <button type="button" class="cta vazio" data-pagar="pix" data-origem="final"><span>Pagar no Pix</span></button>
+      </div>
+      <p class="nota">R$ 67/mês · acesso na hora · garantia de 7 dias · cancele quando quiser.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- 14. RODAPÉ -->
+<footer class="rodape">
+  <div class="wrap">
+    <div><b>Solar<span>Doc</span> Pro</b> · Gerador de proposta solar · 2026</div>
+    <nav aria-label="Rodapé"><a href="/privacidade">Privacidade</a><a href="https://wa.me/5534998165040?text=Quero%20saber%20sobre%20o%20SolarDoc." target="_blank" rel="noopener" data-zap="rodape">Suporte no WhatsApp</a></nav>
+  </div>
+</footer>
+
+<!-- Barra fixa do celular: entra quando o botão do topo sai da tela, some no plano, na chamada final e com a folha do Pix aberta -->
+<div class="barra fora" id="barra" inert>
+  <div class="barra-preco">R$ 67<small>por mês</small></div>
+  <button type="button" class="cta" data-pagar="cartao" data-origem="barra">Assinar</button>
+  <button type="button" class="cta vazio" data-pagar="pix" data-origem="barra">Pix</button>
+</div>
+
+<div class="folha" id="folha" hidden role="dialog" aria-modal="true" aria-labelledby="folha-t"><div class="folha-in" id="folha-in"></div></div>
+
+<script id="rastreio">
+(function () {
+'use strict';
+/* Rastreio da página. Mesmas chaves de sessão da landing (useLpTracking.ts) e do /diagnostico, para a venda voltar para a sessão certa. */
+var API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://localhost:3001' : '/_api';
+var SK_SESSION = 'sd_lp_session', SK_VISIT = 'sd_in_visit_sent', SK_UTMS = 'sd_lp_utms', SK_FBC = 'sd_lp_fbc', SK_FBP = 'sd_lp_fbp';
+var UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { /* sem armazenamento: segue sem */ } return null; }
+function uuid() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); });
+}
+var sid = ss(SK_SESSION);
+if (!sid) { sid = uuid(); ss(SK_SESSION, sid); }
+/* UTM do primeiro toque da sessão */
+var utm = {};
+(function () {
+  try {
+    var salvo = ss(SK_UTMS);
+    if (salvo) { var j = JSON.parse(salvo); if (j && typeof j === 'object') { utm = j; return; } }
+    var p = new URLSearchParams(location.search);
+    UTM_KEYS.forEach(function (k) { var v = p.get(k); if (v) utm[k] = v.slice(0, 200); });
+    if (Object.keys(utm).length) ss(SK_UTMS, JSON.stringify(utm));
+  } catch (e) { utm = {}; }
+})();
+function cookie(n) { var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
+function metaIds() {
+  var o = {};
+  try {
+    var fbc = cookie('_fbc'), fbp = cookie('_fbp');
+    var fbclid = new URLSearchParams(location.search).get('fbclid');
+    if (!fbc && fbclid) fbc = 'fb.1.' + Date.now() + '.' + fbclid.slice(0, 300);
+    if (fbc) { o.fbc = fbc; ss(SK_FBC, fbc); } else { var c = ss(SK_FBC); if (c) o.fbc = c; }
+    if (fbp) { o.fbp = fbp; ss(SK_FBP, fbp); } else { var p = ss(SK_FBP); if (p) o.fbp = p; }
+  } catch (e) { /* cookie indisponível */ }
+  return o;
+}
+function origemEnvio() { try { return (window.ioOrigem && window.ioOrigem.paraEnvio && window.ioOrigem.paraEnvio()) || {}; } catch (e) { return {}; } }
+function post(path, body) {
+  if (ehTeste()) return;   /* acesso de teste: nenhum beacon (/_t/v, /_t/e) */
+  try { fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}); } catch (e) { /* o rastreio nunca derruba a página */ }
+}
+if (!ss(SK_VISIT)) {
+  var v = { session_id: sid, landing_url: location.href, referrer: document.referrer || null };
+  UTM_KEYS.forEach(function (k) { if (utm[k]) v[k] = utm[k]; });
+  var pe = origemEnvio();
+  for (var pk in pe) { if (Object.prototype.hasOwnProperty.call(pe, pk) && pe[pk]) v[pk] = pe[pk]; }
+  post('/_t/v', v);
+  ss(SK_VISIT, '1');
+}
+var PL = Date.now(), SEQ = 0;
+var PERFIL = document.documentElement.getAttribute('data-perfil') || 'media';
+function evento(tipo, dados) {
+  post('/_t/e', { session_id: sid, event_type: tipo, event_data: Object.assign({ lp: 'solardoc', caminho: 'integrador', perfil: PERFIL, pl: PL, seq: ++SEQ }, dados || {}) });
+}
+function fb(tipo, nome, params, opcoes) {
+  try { if (ehTeste() || !window.fbq) return; if (opcoes) window.fbq(tipo, nome, params || {}, opcoes); else window.fbq(tipo, nome, params || {}); } catch (e) { /* pixel bloqueado */ }
+}
+/* Guarda a saída do checkout como src/lib/saidaCheckout.ts (só o caminho; 2 h de validade lá) */
+function marcarSaida(destino) {
+  if (!destino) return;
+  try { var u = new URL(destino, location.origin); sessionStorage.setItem('sd-saida-checkout', JSON.stringify({ destino: u.pathname + u.search, em: Date.now() })); } catch (e) { /* segue sem o resgate */ }
+}
+/* Rolagem 25/50/75/100 (uma vez cada) e tempo na página na saída: os mesmos eventos que o relatório LP SolarDoc do /admin lê */
+var marcos = [25, 50, 75, 100], feitos = {}, agendado = false;
+function medirRolagem() {
+  agendado = false;
+  var alto = document.documentElement.scrollHeight - window.innerHeight;
+  var pct = alto > 0 ? Math.round(window.scrollY / alto * 100) : 100;
+  marcos.forEach(function (m) { if (pct >= m && !feitos[m]) { feitos[m] = 1; evento('scroll', { depth: m }); } });
+}
+window.addEventListener('scroll', function () { if (!agendado) { agendado = true; window.requestAnimationFrame(medirRolagem); } }, { passive: true });
+var tempoMandado = false;
+function mandarTempo() {
+  if (tempoMandado) return;
+  tempoMandado = true;
+  evento('time_on_page', { seconds: Math.round((Date.now() - PL) / 1000) });
+}
+window.addEventListener('pagehide', mandarTempo);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') mandarTempo(); });
+window.SDR = { api: API, sid: sid, utm: function () { return utm; }, meta: metaIds, origem: origemEnvio, evento: evento, fb: fb, marcarSaida: marcarSaida, utmKeys: UTM_KEYS };
+})();
+</script>
+<script id="pagina">
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SDR = window.SDR, fb = SDR.fb;
+const REDUZ = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const lerLS = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const gravarLS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento: a página segue funcionando */ } };
+const S = { pagando: false, opener: null, vc: false };
+
+/* Botões que levam ao plano: cta_click + ViewContent (uma vez por página) */
+document.querySelectorAll('[data-cta]').forEach((a) => a.addEventListener('click', () => {
+  SDR.evento('cta_click', { label: a.getAttribute('data-cta') });
+  if (!S.vc) { S.vc = true; fb('track', 'ViewContent', { content_name: 'plans_section' }); }
+}));
+
+/* Seletor de perfil: abas, um cartão aberto por vez, troca sem recarregar (o título do topo não muda) */
+const caso = $('caso-box');
+const abas = Array.from(document.querySelectorAll('.aba'));
+function abrirPerfil(p, foco, medir) {
+  caso.setAttribute('data-aberto', p);
+  abas.forEach((b) => { const on = b.getAttribute('data-perfil') === p; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && foco) b.focus(); });
+  if (medir) SDR.evento('perfil_escolhido', { perfil_escolhido: p });
+}
+abrirPerfil(document.documentElement.getAttribute('data-perfil') || 'media', false, false);
+abas.forEach((b, i) => {
+  b.addEventListener('click', () => abrirPerfil(b.getAttribute('data-perfil'), false, true));
+  b.addEventListener('keydown', (e) => {
+    let j = -1;
+    if (e.key === 'ArrowRight') j = (i + 1) % abas.length; else if (e.key === 'ArrowLeft') j = (i - 1 + abas.length) % abas.length; else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = abas.length - 1;
+    if (j < 0) return;
+    e.preventDefault();
+    abrirPerfil(abas[j].getAttribute('data-perfil'), true, true);
+  });
+});
+
+/* Carrossel das folhas: arrasto com o dedo (scroll-snap), setas e contador. Sem giro automático. */
+const tr = $('carr-trilho'), slides = Array.from(tr.children), vistas = new Set([0]);
+function idxAtual() { const c = tr.scrollLeft + tr.clientWidth / 2; let best = 0, bd = Infinity; slides.forEach((s, k) => { const d = Math.abs(s.offsetLeft - tr.offsetLeft + s.offsetWidth / 2 - c); if (d < bd) { bd = d; best = k; } }); return best; }
+function irSlide(k) { const n = slides.length; const alvo = slides[(k + n) % n]; tr.scrollTo({ left: alvo.offsetLeft - tr.offsetLeft - (tr.clientWidth - alvo.offsetWidth) / 2, behavior: REDUZ ? 'auto' : 'smooth' }); }
+let carrT = 0;
+tr.addEventListener('scroll', () => {
+  clearTimeout(carrT);
+  carrT = setTimeout(() => {
+    const k = idxAtual();
+    $('carr-cont').textContent = (k + 1) + ' de ' + slides.length;
+    if (!vistas.has(k)) { vistas.add(k); SDR.evento('carrossel', { folha: k + 1 }); }
+  }, 140);
+}, { passive: true });
+$('carr-ant').addEventListener('click', () => irSlide(idxAtual() - 1));
+$('carr-prox').addEventListener('click', () => irSlide(idxAtual() + 1));
+tr.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); irSlide(idxAtual() + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); irSlide(idxAtual() - 1); } });
+
+/* Depoimentos: 3 à vista, o resto na mesma página */
+$('ver-mais').addEventListener('click', () => {
+  const ocultos = Array.from(document.querySelectorAll('[data-mais]'));
+  ocultos.forEach((d) => { d.hidden = false; });
+  $('ver-mais').setAttribute('aria-expanded', 'true');
+  $('ver-mais').parentElement.hidden = true;
+  if (ocultos[0]) { ocultos[0].tabIndex = -1; ocultos[0].focus({ preventScroll: false }); }
+  SDR.evento('depoimentos_ver_mais', {});
+});
+
+/* FAQ: qual pergunta abriu */
+document.querySelectorAll('#faq details').forEach((d) => d.addEventListener('toggle', () => { if (d.open) SDR.evento('faq_abriu', { i: Number(d.getAttribute('data-i')) }); }));
+document.querySelectorAll('[data-zap]').forEach((a) => a.addEventListener('click', () => SDR.evento('whatsapp', { onde: a.getAttribute('data-zap') })));
+
+/* Seção de preços vista: o mesmo 'section' { section: 'precos' } da home, que o /admin soma. threshold 0 + rootMargin: a seção é mais alta que a tela. */
+const io = 'IntersectionObserver' in window;
+if (io) {
+  let foi = false;
+  const ob = new IntersectionObserver((es) => { if (!foi && es.some((e) => e.isIntersecting)) { foi = true; SDR.evento('section', { section: 'precos' }); ob.disconnect(); } }, { threshold: 0, rootMargin: '0px 0px -45% 0px' });
+  ob.observe($('planos'));
+}
+
+/* Barra fixa do celular */
+const barra = $('barra');
+const vis = { hero: true, planos: false, final: false };
+function pintarBarra() {
+  const mostrar = !vis.hero && !vis.planos && !vis.final && $('folha').hidden;
+  barra.classList.toggle('fora', !mostrar);
+  if (mostrar) barra.removeAttribute('inert'); else barra.setAttribute('inert', '');
+}
+if (io) {
+  const obB = new IntersectionObserver((es) => { es.forEach((e) => { vis[e.target.getAttribute('data-vis')] = e.isIntersecting; }); pintarBarra(); }, { threshold: 0 });
+  $('cta-hero').setAttribute('data-vis', 'hero'); $('planos').setAttribute('data-vis', 'planos'); $('final').setAttribute('data-vis', 'final');
+  obB.observe($('cta-hero')); obB.observe($('planos')); obB.observe($('final'));
+}
+
+/* Chamada à api com prazo */
+async function chamar(caminho, corpo, ms) {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const t = setTimeout(() => { if (ctl) ctl.abort(); }, ms);
+  try {
+    const r = await fetch(SDR.api + caminho, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: ctl ? ctl.signal : undefined });
+    let j = null;
+    try { j = await r.json(); } catch (e) { j = null; }
+    return { ok: r.ok, status: r.status, json: j };
+  } finally { clearTimeout(t); }
+}
+
+/* Cartão: o mesmo caminho da home e do /diagnostico. InitiateCheckout com o MESMO id no pixel e no servidor (ic_event_id): o Meta conta um só. */
+const ROT_CARTAO = new Map();
+async function assinarCartao(origem) {
+  if (S.pagando) return;
+  S.pagando = true;
+  SDR.evento('cta_click', { label: origem });
+  const icId = 'ic_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+  fb('track', 'InitiateCheckout', { content_name: 'vip', value: 67, currency: 'BRL' }, { eventID: icId });
+  document.querySelectorAll('[data-pagar="cartao"]').forEach((b) => { if (!ROT_CARTAO.has(b)) ROT_CARTAO.set(b, b.innerHTML); b.disabled = true; b.textContent = 'Abrindo o pagamento'; });
+  const corpo = Object.assign({ plan: 'vip' }, SDR.utm(), SDR.origem(), { lp_session: SDR.sid }, SDR.meta(), { ic_event_id: icId });
+  try {
+    const r = await chamar('/payments/public-checkout', corpo, 20000);
+    if (r.ok && r.json && r.json.url) {
+      SDR.marcarSaida(r.json.cancelUrl);
+      window.location.href = r.json.url;
+      return;
+    }
+    SDR.evento('checkout_erro', { motivo: 'http_' + r.status });
+  } catch (err) { SDR.evento('checkout_erro', { motivo: 'falhou' }); }
+  /* Falhou: cai no cadastro com o plano, com as UTMs na URL (fluxo de reserva da home) */
+  const qs = new URLSearchParams({ mode: 'register', plano: 'vip' });
+  const u = SDR.utm();
+  SDR.utmKeys.forEach((k) => { if (u[k]) qs.set(k, u[k]); });
+  window.location.href = '/auth?' + qs.toString();
+}
+function destravarCartao() { S.pagando = false; ROT_CARTAO.forEach((h, b) => { b.innerHTML = h; b.disabled = false; }); }
+
+/* ===== Pix automático (folha clonada do /diagnostico; corpo da chamada igual ao da home: origem lp_solardoc, com WhatsApp).
+   Pago = d.pago === true OU d.status === 'ativo' (a mesma regra de src/lib/pixEspera.ts). ===== */
+const PIX_AUTO_PADRAO = true;
+const PIX = { gen: 0, tm: 0, busy: false, em: '', doc: '', fone: '', fim: 0, id: '', payload: '', img: '', temConta: false, ret: false, esp: false, ini: 0, falhas: 0, pagoDesde: 0, liberado: false, demorou: false, primeira: true, qrTent: 0, v1: 0, vm: 0 };
+const PIX_OFF = 'Não deu para gerar o Pix automático agora. Tente de novo em instantes.';
+const PIX_JA = 'Já existe uma assinatura no Pix para este CPF ou e-mail. Use outro CPF ou CNPJ.';
+const PIX_CAMPOS = 'Confira o e-mail, o WhatsApp e o CPF ou CNPJ.';
+const PIX_DOC_ERRO = 'Esse CPF ou CNPJ não confere. Confira os números.';
+const PIX_FONE_ERRO = 'Confira o WhatsApp, com DDD.';
+const PIX_T = {
+  form: 'Pix automático, R$ 67 por mês',
+  espT: 'Esperando o pagamento', espC: 'Pague no app do seu banco e volte aqui. Esta tela confirma sozinha.', apoio: 'Abra o app do banco, escolha Pix e leia o QR ou cole o código.',
+  pagoT: 'Pix pago',
+  contaNova: 'Recebemos seu pagamento. Seu acesso já está liberado. O link para criar sua senha chega no seu e-mail em alguns minutos. Olhe também o spam.',
+  contaExiste: 'Recebemos seu pagamento. Seu acesso já está liberado. Entre com o seu e-mail e a sua senha.',
+  liberando: 'Estamos liberando seu acesso.', liberandoPasso: 'Fique nesta tela. Se demorar, olhe seu e-mail, inclusive o spam.',
+  demoraNova: 'Recebemos seu pagamento. O link para criar sua senha chega no seu e-mail. Olhe também o spam.', demoraConta: 'Recebemos seu pagamento. O acesso chega no seu e-mail. Olhe também o spam.',
+  retomado: 'Vimos que o seu Pix foi pago enquanto você estava fora.',
+  vencT: 'O código venceu', recT: 'O Pix não foi concluído', semCon: 'Sem conexão agora. Seguimos tentando.',
+  copiar: 'Copiar código', copiado: 'Código copiado', gerar: 'Gerar outro código', cartao: 'Pagar no cartão', criar: 'Criar minha senha', entrar: 'Entrar na plataforma'
+};
+const PIX_LS = 'sd-pix-espera-integrador', PIX_MARCA = 'sd-pix-pago-medido', PIX_GUARDA_MS = 24 * 3600 * 1000;
+const EMAIL_OK = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+function mascDoc(v) {
+  const d = String(v || '').replace(/\D/g, '').slice(0, 14);
+  if (d.length <= 11) return d.slice(0, 3) + (d.length > 3 ? '.' + d.slice(3, 6) : '') + (d.length > 6 ? '.' + d.slice(6, 9) : '') + (d.length > 9 ? '-' + d.slice(9, 11) : '');
+  return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8, 12) + (d.length > 12 ? '-' + d.slice(12, 14) : '');
+}
+function docValido(d) {
+  if (!/^\d+$/.test(d) || /^(\d)\1+$/.test(d)) return false;
+  const dv = (base, pesos) => { let t = 0; for (let i = 0; i < pesos.length; i++) t += Number(base[i]) * pesos[i]; const r = t % 11; return r < 2 ? 0 : 11 - r; };
+  if (d.length === 11) return dv(d, [10, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(d[9]) && dv(d, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(d[10]);
+  if (d.length === 14) return dv(d, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(d[12]) && dv(d, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(d[13]);
+  return false;
+}
+/* WhatsApp: só dígitos. O 55 digitado sai olhando o tamanho (12 ou 13 dígitos), nunca só pelo prefixo: 55 também é DDD. */
+function foneDigitos(v) { let d = String(v || '').replace(/\D/g, ''); if ((d.length === 12 || d.length === 13) && d.indexOf('55') === 0) d = d.slice(2); return d.slice(0, 11); }
+function foneValido(d) { return /^[1-9]{2}\d{8,9}$/.test(d); }
+function mascFone(v) { const d = foneDigitos(v); if (d.length <= 2) return d ? '(' + d : ''; if (d.length <= 6) return '(' + d.slice(0, 2) + ') ' + d.slice(2); if (d.length <= 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6); return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7); }
+const pixFoiPago = (d) => !!d && (d.pago === true || d.status === 'ativo');
+function pixEncerrou(d) {
+  if (!d || pixFoiPago(d) || d.pago !== false) return '';
+  const s = d.situacao || '', st = d.status || '';
+  if (s === 'recusado' || s === 'cancelado' || st === 'recusado' || st === 'cancelado') return 'recusado';
+  if (s === 'vencido' || st === 'expirado') return 'vencido';
+  return '';
+}
+/* O contrato fica no aparelho por 24 h. Nunca guarda o CPF, o e-mail nem a imagem do QR. */
+function pixGuardar() { gravarLS(PIX_LS, JSON.stringify({ id: PIX.id, t: Date.now(), fimMs: PIX.fim, payload: PIX.payload, temConta: PIX.temConta })); }
+const pixQrSrc = (b) => (String(b).indexOf('R0lGOD') === 0 ? 'data:image/gif;base64,' : 'data:image/png;base64,') + b;
+const pixB64 = (b) => (typeof b === 'string' && /^[A-Za-z0-9+/=]+$/.test(b) ? b : '');
+function pixLimpar() { try { localStorage.removeItem(PIX_LS); } catch (e) { /* nada a limpar */ } }
+function pixLerGuardado() {
+  try {
+    const g = JSON.parse(lerLS(PIX_LS) || 'null');
+    if (!g) return null;
+    if (typeof g.id === 'string' && /^[\w-]{6,80}$/.test(g.id) && typeof g.t === 'number' && Date.now() - g.t < PIX_GUARDA_MS && g.t <= Date.now() + 60000 && typeof g.fimMs === 'number' && typeof g.payload === 'string') return g;
+  } catch (e) { /* ilegível: descarta */ }
+  pixLimpar();
+  return null;
+}
+const pixMarcasMem = new Set();
+function pixPrimeiraVezPago(id) {
+  if (!id || pixMarcasMem.has(id)) return false;
+  pixMarcasMem.add(id);
+  try {
+    const l = JSON.parse(lerLS(PIX_MARCA) || '[]'), ids = Array.isArray(l) ? l.filter((x) => typeof x === 'string') : [];
+    if (ids.indexOf(id) >= 0) return false;
+    gravarLS(PIX_MARCA, JSON.stringify(ids.concat(id).slice(-30)));
+  } catch (e) { /* sem armazenamento: a trava da memória basta */ }
+  return true;
+}
+function pararPix() { PIX.gen++; PIX.esp = false; if (PIX.tm) { clearTimeout(PIX.tm); PIX.tm = 0; } PIX.busy = false; }
+function pixMostrar(html, modo) {
+  const c = $('pix-corpo'); if (c) { c.innerHTML = html; c.hidden = false; }
+  const q = $('pix-sair'); if (q) q.remove();
+  const t = $('folha-t'), i = $('pix-intro'), m = modo || 'form';
+  if (t) { t.hidden = m === 'pago' || m === 'fim'; t.textContent = m === 'espera' ? PIX_T.espT : PIX_T.form; }
+  if (i) i.hidden = m !== 'form';
+}
+function pixForm(msg) {
+  return '<form id="pix-form" novalidate>'
+    + '<label class="rot" for="pix-email">Seu e-mail</label><input class="campo" id="pix-email" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" maxlength="120" aria-describedby="pix-email-erro" value="' + esc(PIX.em) + '"><p class="erro" id="pix-email-erro" role="alert"></p>'
+    + '<label class="rot" for="pix-fone">Seu WhatsApp</label><input class="campo" id="pix-fone" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" placeholder="(34) 99999-9999" aria-describedby="pix-fone-erro" value="' + esc(mascFone(PIX.fone)) + '"><p class="erro" id="pix-fone-erro" role="alert"></p>'
+    + '<label class="rot" for="pix-doc">CPF ou CNPJ de quem paga</label><input class="campo" id="pix-doc" name="cpfcnpj" type="text" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="000.000.000-00" aria-describedby="pix-doc-dica pix-doc-erro" value="' + esc(mascDoc(PIX.doc)) + '">'
+    + '<p class="nota" id="pix-doc-dica">O banco pede o CPF de quem paga.</p><p class="erro" id="pix-doc-erro" role="alert"></p>'
+    + '<p class="erro" id="pix-erro" role="alert">' + esc(msg || '') + '</p><button type="submit" class="cta" id="pix-gerar">Gerar o Pix</button></form>';
+}
+function abrirFolha(op) {
+  S.opener = op || null;
+  $('folha').hidden = false;
+  document.documentElement.classList.add('travado');
+  pintarBarra();
+}
+function pixFolha(op) {
+  pararPix();
+  $('folha-in').innerHTML = '<h2 id="folha-t">' + esc(PIX_T.form) + '</h2><p class="ajuda" id="pix-intro">O banco debita sozinho. Cancela pelo app do banco.</p><div id="pix-corpo"></div><button type="button" class="pular" id="folha-fechar" data-a="fechar">Fechar</button>';
+  abrirFolha(op);
+}
+function abrirPixAuto(op, origem) {
+  SDR.evento('cta_click', { label: 'pix_' + origem });
+  pixFolha(op);
+  if (PIX.id && PIX.payload && PIX.fim > Date.now() && !PIX.pagoDesde) { pixQr(null); const b = $('pix-copiar'); if (b) b.focus(); return; }
+  pixMostrar(pixForm(''), 'form');
+  $('pix-email').focus();
+}
+function fecharFolhaJa() {
+  pararPix();
+  $('folha').hidden = true;
+  document.documentElement.classList.remove('travado');
+  pintarBarra();
+  if (S.opener && document.contains(S.opener) && !S.opener.closest('[inert]')) S.opener.focus();
+}
+function voltarPix() { const q = $('pix-sair'), c = $('pix-corpo'); if (q) q.remove(); if (c) c.hidden = false; const b = $('pix-copiar'); if (b) b.focus(); }
+function fecharFolha() {
+  if ($('pix-sair')) { voltarPix(); return; }
+  if ($('pix-st') && PIX.esp) {
+    const c = $('pix-corpo');
+    c.hidden = true;
+    c.insertAdjacentHTML('beforebegin', '<div id="pix-sair" role="alertdialog" aria-labelledby="pix-sair-t"><p class="ajuda" id="pix-sair-t" style="margin-top:14px">Se você já pagou, o acesso chega no seu e-mail do mesmo jeito.</p><button type="button" class="cta vazio" data-a="fecharmesmo">Fechar mesmo assim</button><button type="button" class="cta" id="pix-voltar" data-a="voltarpix">Voltar ao código</button></div>');
+    $('pix-voltar').focus();
+    return;
+  }
+  fecharFolhaJa();
+}
+function validadeTexto(fimMs) {
+  try {
+    const fuso = 'America/Sao_Paulo';
+    const dia = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: fuso });
+    const hora = new Date(fimMs).toLocaleTimeString('pt-BR', { timeZone: fuso, hour: '2-digit', minute: '2-digit', hour12: false });
+    const dif = Math.round((Date.parse(dia(fimMs) + 'T00:00:00Z') - Date.parse(dia(Date.now()) + 'T00:00:00Z')) / 86400000);
+    if (dif === 0) return 'hoje às ' + hora;
+    if (dif === 1) return 'amanhã às ' + hora;
+    const p = dia(fimMs).split('-');
+    return 'em ' + p[2] + '/' + p[1] + ' às ' + hora;
+  } catch (err) { return ''; }
+}
+async function gerarPix(direto) {
+  if (PIX.busy) return;
+  let em = PIX.em, doc = PIX.doc, fone = PIX.fone;
+  const er = $('pix-erro');
+  if (!direto) {
+    em = ($('pix-email').value || '').trim().toLowerCase(); doc = ($('pix-doc').value || '').replace(/\D/g, ''); fone = foneDigitos($('pix-fone').value);
+    PIX.em = em; PIX.doc = doc; PIX.fone = fone;
+    const emOk = EMAIL_OK.test(em), foOk = foneValido(fone), docOk = docValido(doc);
+    $('pix-email-erro').textContent = emOk ? '' : 'Confira o e-mail.';
+    $('pix-fone-erro').textContent = foOk ? '' : PIX_FONE_ERRO;
+    $('pix-doc-erro').textContent = docOk ? '' : PIX_DOC_ERRO;
+    if (!docOk) SDR.evento('pix_doc_invalido', { motivo: doc.length === 11 || doc.length === 14 ? 'digito' : 'tamanho' });
+    if (!emOk || !foOk || !docOk) { const id = !emOk ? 'pix-email' : !foOk ? 'pix-fone' : 'pix-doc'; $(id).focus(); return; }
+  }
+  pararPix();
+  PIX.busy = true;
+  const gen = PIX.gen, bt = $('pix-gerar') || $('pix-outro');
+  if (er) er.textContent = '';
+  if (bt) { bt.disabled = true; bt.textContent = 'Gerando o Pix'; }
+  const corpo = Object.assign({ plan: 'ilimitado', nome: 'Cliente', email: em, cpfCnpj: doc, whatsapp: '55' + fone, origem: 'lp_solardoc' }, SDR.utm(), SDR.origem(), { lp_session: SDR.sid }, SDR.meta());
+  let r = null;
+  try { r = await chamar('/payments/pix-recorrente/publico', corpo, 20000); } catch (err) { SDR.evento('pix_falhou', { motivo: 'rede' }); }
+  if (gen !== PIX.gen) return;
+  PIX.busy = false;
+  const j = r && r.json;
+  if (r && r.status === 400) { const m = j && typeof j.error === 'string' && j.error.length < 120 ? j.error : PIX_CAMPOS; pixMostrar(pixForm(m), 'form'); return; }
+  if (!r || !r.ok || !j || j.modo !== 'automatico') { if (r) SDR.evento('pix_falhou', { motivo: 'http_' + r.status }); pixMostrar(pixForm(PIX_OFF), 'form'); return; }
+  if (!j.qrPayload || j.status === 'ativo' || !j.id) { pixMostrar(pixForm(PIX_JA), 'form'); return; }
+  const exp = typeof j.expiraEm === 'string' ? Date.parse(j.expiraEm) : NaN, comExp = isFinite(exp) && exp > Date.now() + 60 * 1000;
+  PIX.fim = comExp ? exp : Date.now() + 60 * 60 * 1000;
+  PIX.id = String(j.id); PIX.payload = String(j.qrPayload); PIX.img = pixB64(j.qrImagemBase64); PIX.qrTent = 0;
+  PIX.temConta = j.temConta === true; PIX.ret = false; PIX.pagoDesde = 0; PIX.liberado = false; PIX.demorou = false;
+  pixValores(j);
+  pixGuardar();
+  SDR.evento('pix_gerou', { modo: 'automatico', contrato: PIX.id });
+  /* InitiateCheckout do Pix só depois que o código chegou */
+  fb('track', 'InitiateCheckout', { content_name: 'vip_pix_auto', value: 67, currency: 'BRL' });
+  pixQr(null);
+  const b = $('pix-copiar'); if (b) b.focus();
+}
+function pixFigQr() { return '<figure class="pix-qrfig" id="pix-qrfig"><img class="pix-qr" alt="QR Code do Pix automático" width="176" height="176" src="' + esc(pixQrSrc(PIX.img)) + '"><figcaption class="nota">' + esc(PIX_T.apoio) + '</figcaption></figure>'; }
+function pixImagem(d) {
+  const b = d && !PIX.img && !PIX.pagoDesde ? pixB64(d.qrImagemBase64) : '';
+  if (!b) return;
+  PIX.img = b;
+  const ap = $('pix-apoio'); if (ap) ap.outerHTML = pixFigQr();
+}
+const reais = (v) => 'R$ ' + (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ','));
+function pixValores(d) {
+  if (!d) return false;
+  const n = (a, b) => { const x = Number(a), y = Number(b); return x > 0 ? x : y > 0 ? y : 0; };
+  const v1 = n(d.totalPrimeiroMes, d.primeiroMes), vm = n(d.totalMensal, d.valor);
+  if (!v1 || !vm || (v1 === PIX.v1 && vm === PIX.vm)) return false;
+  PIX.v1 = v1; PIX.vm = vm; return true;
+}
+function pixGarantia() {
+  const l1 = PIX.v1 && PIX.vm ? 'Você paga ' + reais(PIX.v1) + ' agora e autoriza o débito de ' + reais(PIX.vm) + ' por mês.' : 'Você paga o 1º mês agora e autoriza o débito todo mês.';
+  return [l1, 'Você cancela a autorização quando quiser, no app do banco.', PIX.temConta ? 'Depois de pagar, é só entrar com a sua senha.' : 'Mesmo se fechar esta tela depois de pagar, o acesso chega no seu e-mail.'].map((t) => '<span>' + esc(t) + '</span>').join('');
+}
+function pixQr(d) {
+  pixValores(d);
+  const val = PIX.fim > Date.now() + 60 * 1000 ? validadeTexto(PIX.fim) : '';
+  const img = PIX.img ? pixFigQr() : '<p class="nota centro" id="pix-apoio">' + esc(PIX_T.apoio) + '</p>';
+  pixMostrar('<div class="pix-st" id="pix-st" role="status"><span class="spin" aria-hidden="true"></span><p>' + esc(PIX_T.espC) + '<b class="pix-semcon" id="pix-semcon" hidden>' + esc(PIX_T.semCon) + '</b></p></div>'
+    + '<button type="button" class="cta" id="pix-copiar" data-a="pixcopiar">' + esc(PIX_T.copiar) + '</button>'
+    + (val ? '<p class="nota centro" id="pix-valido">Este código vale até ' + esc(val) + '</p>' : '')
+    + '<p class="nota" id="pix-garantia">' + pixGarantia() + '</p>'
+    + '<label class="pix-rot" for="pix-codigo">Pix copia e cola</label><textarea class="msg pix-cod" id="pix-codigo" readonly rows="3" spellcheck="false" translate="no">' + esc(PIX.payload) + '</textarea>'
+    + img, 'espera');
+  pixEsperar(d);
+}
+function pixEsperar(d) {
+  pararPix();
+  PIX.esp = true; PIX.ini = Date.now(); PIX.falhas = 0; PIX.primeira = !d;
+  if (d) { pixAgendar(); return; }
+  pixConsultar();
+}
+function pixAgendar() {
+  if (PIX.tm) { clearTimeout(PIX.tm); PIX.tm = 0; }
+  if (!PIX.esp || document.visibilityState === 'hidden') return;
+  const ms = PIX.pagoDesde ? 5000 : Date.now() - PIX.ini < 15 * 60 * 1000 ? 3000 : 10000;
+  PIX.tm = setTimeout(pixConsultar, ms);
+}
+async function pixLer(id, comQr) {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const t = setTimeout(() => { if (ctl) ctl.abort(); }, 12000);
+  try {
+    const resp = await fetch(SDR.api + '/payments/pix-recorrente/publico/' + encodeURIComponent(id) + (comQr ? '?qr=1' : ''), { signal: ctl ? ctl.signal : undefined });
+    if (resp.status === 404) return { sumiu: true };
+    if (!resp.ok) throw new Error('http_' + resp.status);
+    return { d: await resp.json() };
+  } finally { clearTimeout(t); }
+}
+async function pixConsultar() {
+  if (!PIX.esp || PIX.busy || !PIX.id) return;
+  const gen = PIX.gen, id = PIX.id;
+  PIX.busy = true;
+  const comQr = !PIX.img && !PIX.pagoDesde && PIX.qrTent < 3; if (comQr) PIX.qrTent++;
+  let r = null;
+  try { r = await pixLer(id, comQr); } catch (err) { r = null; }
+  if (gen !== PIX.gen) return;
+  PIX.busy = false;
+  const eraPrimeira = PIX.primeira; PIX.primeira = false;
+  if (!r) { PIX.falhas++; if (PIX.falhas >= 3) { const s = $('pix-semcon'); if (s) s.hidden = false; } pixAgendar(); return; }
+  PIX.falhas = 0;
+  const sc = $('pix-semcon'); if (sc) sc.hidden = true;
+  if (r.sumiu) { pararPix(); pixLimpar(); PIX.id = ''; PIX.payload = ''; pixMostrar(pixForm(''), 'form'); return; }
+  pixResposta(r.d, eraPrimeira);
+}
+function pixResposta(d, eraPrimeira) {
+  pixImagem(d);
+  if (pixValores(d)) { const g = $('pix-garantia'); if (g) g.innerHTML = pixGarantia(); }
+  if (pixFoiPago(d)) {
+    const liberado = d.status === 'ativo';
+    const demorou = !liberado && !!PIX.pagoDesde && Date.now() - PIX.pagoDesde > 15 * 60 * 1000;
+    if (!PIX.pagoDesde) {
+      PIX.pagoDesde = Date.now();
+      if (pixPrimeiraVezPago(PIX.id)) SDR.evento('pix_pago', PIX.ret ? { modo: 'automatico', contrato: PIX.id, retomado: true } : { modo: 'automatico', contrato: PIX.id });
+      pixLimpar();
+      pixPago(liberado, eraPrimeira && PIX.ret, false);
+    } else if (liberado && !PIX.liberado) pixPago(true, false, false);
+    else if (demorou && !PIX.demorou) pixPago(false, false, true);
+    PIX.liberado = liberado; PIX.demorou = demorou;
+    if (liberado || demorou) { pararPix(); return; }
+    pixAgendar(); return;
+  }
+  if (PIX.pagoDesde) { pixAgendar(); return; }
+  const fim = pixEncerrou(d) || (Date.now() >= PIX.fim ? (d && (d.status === 'recusado' || d.situacao === 'recusado') ? 'recusado' : 'vencido') : '');
+  if (fim) { pararPix(); pixLimpar(); pixFim(fim, !!d && d.pago === false); return; }
+  pixAgendar();
+}
+function pixVoltou() { if (!PIX.esp || document.visibilityState === 'hidden') return; if (PIX.tm) { clearTimeout(PIX.tm); PIX.tm = 0; } pixConsultar(); }
+function pixPausar() { if (PIX.tm) { clearTimeout(PIX.tm); PIX.tm = 0; } }
+const PIX_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function pixChegou(id) { const st = $(id); if (!st) return; try { st.scrollIntoView({ block: 'center', behavior: REDUZ ? 'auto' : 'smooth' }); } catch (e) { /* navegador antigo */ } st.focus({ preventScroll: true }); }
+function pixPago(liberado, aoReabrir, demorou) {
+  const href = liberado && !PIX.temConta ? '/auth?mode=register' + (PIX.em ? '&email=' + encodeURIComponent(PIX.em) : '') : '/auth?mode=login';
+  const final = liberado || !!demorou;
+  pixMostrar('<section class="pix-ok" aria-labelledby="pix-ok-t"><div class="pix-selo" aria-hidden="true"><span>' + PIX_CHECK + '</span></div>'
+    + '<div class="pix-ok-st" id="pix-ok-st" role="status" tabindex="-1"><h2 id="pix-ok-t">' + esc(PIX_T.pagoT) + '</h2>'
+    + (aoReabrir ? '<p class="pix-ok-ret">' + esc(PIX_T.retomado) + '</p>' : '')
+    + (liberado ? '<p class="pix-ok-p">' + esc(PIX.temConta ? PIX_T.contaExiste : PIX_T.contaNova) + '</p>'
+      : demorou ? '<p class="pix-ok-p">' + esc(PIX.temConta ? PIX_T.demoraConta : PIX_T.demoraNova) + '</p>'
+      : '<p class="pix-ok-p">' + esc(PIX_T.liberando) + '</p><p class="pix-ok-passo"><span class="spin" aria-hidden="true"></span>' + esc(PIX_T.liberandoPasso) + '</p>')
+    + '</div>' + (final ? '<a class="cta" href="' + esc(href) + '">' + esc(liberado && !PIX.temConta ? PIX_T.criar : PIX_T.entrar) + '</a>' : '') + '</section>', 'pago');
+  pixChegou('pix-ok-st');
+}
+function pixFim(tipo, nadaCobrado) {
+  const corpo = (tipo === 'vencido' ? 'Não recebemos o pagamento deste código. Acontece, ele tem prazo.' : 'Não recebemos o pagamento.') + (nadaCobrado ? ' Nada foi cobrado.' : '') + ' Gere outro ou pague no cartão e crie a sua senha na hora.';
+  pixMostrar('<section class="pix-fim" aria-labelledby="pix-fim-t"><div class="pix-fim-ic" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></div>'
+    + '<div class="pix-ok-st" id="pix-fim-st" role="status" tabindex="-1"><h2 id="pix-fim-t">' + esc(tipo === 'vencido' ? PIX_T.vencT : PIX_T.recT) + '</h2><p class="pix-ok-p">' + esc(corpo) + '</p></div>'
+    + '<button type="button" class="cta" id="pix-outro" data-a="pixoutro">' + esc(PIX_T.gerar) + '</button>'
+    + '<button type="button" class="cta vazio" data-a="pixcartao">' + esc(PIX_T.cartao) + '</button></section>', 'fim');
+  PIX.id = ''; PIX.payload = '';
+  pixChegou('pix-fim-st');
+}
+function pixGerarOutro() {
+  pixLimpar(); PIX.id = ''; PIX.payload = ''; PIX.img = ''; PIX.pagoDesde = 0; PIX.demorou = false; PIX.v1 = 0; PIX.vm = 0;
+  if (EMAIL_OK.test(PIX.em) && docValido(PIX.doc) && foneValido(PIX.fone)) { gerarPix(true); return; }
+  pixMostrar(pixForm(''), 'form');
+  $('pix-email').focus();
+}
+async function pixRetomar() {
+  const g = pixLerGuardado();
+  if (!g || !PIX_AUTO_PADRAO) return;
+  PIX.id = g.id; PIX.payload = g.payload.slice(0, 2000); PIX.img = ''; PIX.qrTent = 1; PIX.temConta = g.temConta === true;
+  PIX.em = ''; PIX.fim = g.fimMs; PIX.ret = true; PIX.v1 = 0; PIX.vm = 0; PIX.pagoDesde = 0; PIX.liberado = false; PIX.demorou = false;
+  let r = null;
+  try { r = await pixLer(PIX.id, true); } catch (err) { r = null; }
+  if (r && r.sumiu) { pixLimpar(); PIX.id = ''; PIX.payload = ''; return; }
+  pixFolha(null);
+  if (!r) { pixQr(null); return; }
+  const d = r.d;
+  pixImagem(d);
+  if (!pixFoiPago(d) && !pixEncerrou(d) && Date.now() < PIX.fim) { pixQr(d); return; }
+  PIX.esp = true; PIX.ini = Date.now(); PIX.falhas = 0;
+  pixResposta(d, true);
+}
+function pixCopiar() {
+  const ta = $('pix-codigo'), bt = $('pix-copiar');
+  if (!ta) return;
+  const ok = () => { SDR.evento('pix_copiou', { modo: 'automatico' }); if (bt) { bt.textContent = PIX_T.copiado; setTimeout(() => { if (document.contains(bt)) bt.textContent = PIX_T.copiar; }, 3000); } };
+  const sel = () => { ta.focus(); ta.select(); try { if (document.execCommand('copy')) ok(); } catch (e) { /* o texto fica selecionado para copiar à mão */ } };
+  try { navigator.clipboard.writeText(ta.value).then(ok, sel); } catch (e) { sel(); }
+}
+
+/* Botões de pagamento (oferta, chamada final, barra) */
+document.querySelectorAll('[data-pagar]').forEach((b) => b.addEventListener('click', () => {
+  const k = b.getAttribute('data-pagar'), origem = b.getAttribute('data-origem');
+  if (k === 'cartao') assinarCartao(origem);
+  else if (k === 'pix' && PIX_AUTO_PADRAO) abrirPixAuto(b, origem);
+}));
+if (!PIX_AUTO_PADRAO) document.querySelectorAll('[data-pagar="pix"]').forEach((b) => { b.hidden = true; });
+const folha = $('folha');
+folha.addEventListener('click', (e) => {
+  if (e.target === folha) { fecharFolha(); return; }
+  const t = e.target.closest('[data-a]');
+  if (!t) return;
+  const a = t.getAttribute('data-a');
+  if (a === 'fechar') fecharFolha();
+  else if (a === 'fecharmesmo') fecharFolhaJa();
+  else if (a === 'voltarpix') voltarPix();
+  else if (a === 'pixcopiar') pixCopiar();
+  else if (a === 'pixoutro') pixGerarOutro();
+  else if (a === 'pixcartao') { fecharFolhaJa(); assinarCartao('pix_cartao'); }
+});
+folha.addEventListener('submit', (e) => { if (e.target.id === 'pix-form') { e.preventDefault(); gerarPix(false); } });
+folha.addEventListener('input', (e) => {
+  if (e.target.id === 'pix-doc') { e.target.value = mascDoc(e.target.value); $('pix-doc-erro').textContent = ''; }
+  else if (e.target.id === 'pix-fone') { e.target.value = mascFone(e.target.value); $('pix-fone-erro').textContent = ''; }
+  else if (e.target.id === 'pix-email') $('pix-email-erro').textContent = '';
+});
+/* Foco preso na folha enquanto ela está aberta; Esc fecha */
+document.addEventListener('keydown', (e) => {
+  if (folha.hidden) return;
+  if (e.key === 'Escape') { fecharFolha(); return; }
+  if (e.key !== 'Tab') return;
+  const f = Array.from(folha.querySelectorAll('a[href],button:not([disabled]),input,textarea,[tabindex]:not([tabindex="-1"])')).filter((x) => x.offsetParent !== null);
+  if (!f.length) return;
+  const ini = f[0], fim = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === ini) { e.preventDefault(); fim.focus(); }
+  else if (!e.shiftKey && document.activeElement === fim) { e.preventDefault(); ini.focus(); }
+});
+window.addEventListener('pagehide', pixPausar);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pixPausar(); else pixVoltou(); });
+window.addEventListener('focus', pixVoltou);
+/* Voltou do checkout pelo botão do navegador: a página vem do cache com o botão travado */
+window.addEventListener('pageshow', (e) => { if (e.persisted) destravarCartao(); pixVoltou(); });
+pixRetomar();
+})();
+</script>
+</body>
+</html>
