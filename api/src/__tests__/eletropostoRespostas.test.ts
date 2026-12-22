@@ -722,11 +722,11 @@ describe('a ponte do consultor no card do lote', () => {
   });
 
   it('texto que a ponte não entende deixa o aviso antigo ao consultor seguir', async () => {
-    fichas = [doLote()]; inbound = [msg({ texto: 'quanto custa?', momment: antes(5) })]; semearPonte();
+    fichas = [doLote()]; inbound = [msg({ texto: 'talvez depois, não sei', momment: antes(5) })]; semearPonte();
     await tick();
     expect(aoLead).toHaveLength(0);
     expect(avisos).toHaveLength(1);
-    expect(avisos[0].texto).toContain('quanto custa?');
+    expect(avisos[0].texto).toContain('talvez depois, não sei');
   });
 
   it('fluxo encerrado ou chave desligada: tudo como antes (aviso ao consultor, nada ao lead)', async () => {
