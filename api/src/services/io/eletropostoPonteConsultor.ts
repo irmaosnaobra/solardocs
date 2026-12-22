@@ -84,6 +84,8 @@ export const sorteioConsultor = (id: number): Consultor => (Math.abs(Math.trunc(
 export interface PreviaPonte { id: number; cliente: string; destino: Consultor; tentativa: number; texto: string; dentroDaJanela: boolean }
 export type ResultadoPonte = {
   enviados: number; checagens: number; encerrados: number; motivo?: string; previa?: PreviaPonte[];
+  /** Só em dry: quantos entram na fila e como o sorteio 80/20 os divide (sem nome nem telefone). */
+  contagem?: { candidatos: number; diego: number; thiago: number; tentativa1: number; repeticoes: number; barrados: number };
 };
 
 interface Candidato { card: CardPonte; destino: Consultor; tentativa: number; anterior: EstadoPonte | null }
@@ -220,6 +222,14 @@ export async function runEletropostoPonteTick(opts: { dry?: boolean; agora?: Dat
   // A fila nunca para: card barrado (pausa humana, Helena, 5040, outro card ativo) fica FORA das rodadas por 6 h e não gasta vaga testada,
   // então cada rodada testa candidatos novos. Em dry nada é gravado.
   const barrados = await lerBarrados(agora);
+  const contagem = dry ? {
+    candidatos: candidatos.length,
+    diego: candidatos.filter(c => c.destino === 'Diego').length,
+    thiago: candidatos.filter(c => c.destino === 'Thiago').length,
+    tentativa1: candidatos.filter(c => c.tentativa === 1).length,
+    repeticoes: candidatos.filter(c => c.tentativa > 1).length,
+    barrados: candidatos.filter(c => barrados.has(Number(c.card.id))).length,
+  } : undefined;
   let escolhido: Candidato | null = null;
   let testados = 0;
   for (const c of candidatos) {
@@ -233,12 +243,12 @@ export async function runEletropostoPonteTick(opts: { dry?: boolean; agora?: Dat
     if (outro) { if (!dry) await barrarCard(Number(c.card.id), 'outro_card_ativo', agora); continue; }
     escolhido = c; break;
   }
-  if (!escolhido) return { ...r, motivo: 'ninguem_elegivel' };
+  if (!escolhido) return { ...r, motivo: 'ninguem_elegivel', ...(contagem ? { contagem } : {}) };
 
   const texto = textoPergunta(escolhido.destino, escolhido.tentativa, agora);
   if (dry) {
     return {
-      ...r, motivo: 'dry',
+      ...r, motivo: 'dry', contagem,
       previa: [{
         id: escolhido.card.id, cliente: String(escolhido.card.cliente_nome ?? ''), destino: escolhido.destino,
         tentativa: escolhido.tentativa, texto, dentroDaJanela: naJanelaPerguntas,
