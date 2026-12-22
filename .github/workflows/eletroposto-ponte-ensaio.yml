@@ -1,0 +1,26 @@
+name: Ponte do eletroposto (ensaio sem envio)
+
+# Só manual. Chama /cron/eletroposto-ponte?dry=1: não envia mensagem e não grava nada.
+# Devolve quantos cards entram na fila, a divisão Diego x Thiago, quantos são
+# repetição, e o texto exato da próxima pergunta.
+#
+# O log deste workflow é PÚBLICO (repo público): o jq derruba nome e telefone
+# antes de imprimir. Só sobem contagens, o id do card e o texto fixo da pergunta.
+on:
+  workflow_dispatch:
+
+jobs:
+  ensaio:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensaio sem envio
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          CODE=$(curl -sS -m 90 -o resp.json -w "%{http_code}" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "https://api.solardoc.app/cron/eletroposto-ponte?dry=1") || { echo "curl falhou"; exit 1; }
+          echo "HTTP $CODE"
+          jq 'walk(if type == "object" then del(.cliente, .telefone, .cliente_nome, .cliente_telefone) else . end)' resp.json \
+            || { echo "resposta nao e JSON:"; head -c 200 resp.json; }
+          [ "$CODE" = "200" ]
