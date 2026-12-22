@@ -1248,6 +1248,22 @@ html:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .epo-campo.falta select{bor
 .cadtab .cad-at{min-width:170px}
 .cad-at-pil{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 #cad-aba-agenda.ativa .cad-cnt{background:#34D399}
+#cad-aba-estudo.ativa .cad-cnt{background:#FB923C}
+#cad-top10[aria-pressed="true"]{background:#FB923C;border-color:#FB923C;color:#0B1220}
+/* Lista Com estudo: o cabeçalho da Nota ordena; o aviso "local a confirmar" fica ao lado do endereço. */
+.cadtab .cad-est-q{white-space:nowrap}
+@media (min-width:861px){.cadtab td.cad-end-est .cad-end-txt{display:block;max-width:190px}}
+.cadtab td.cad-pts{font-variant-numeric:tabular-nums;font-weight:700;color:#CBD5E1}
+.cadtab .pn-nota{font-variant-numeric:tabular-nums}
+.cadtab .cad-th-ord{white-space:nowrap;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+.cadtab .cad-th-ord[aria-disabled="true"]{cursor:default}
+.cadtab th[aria-sort]{white-space:nowrap}
+.cadtab .cad-th-ord:focus-visible{outline:2px solid #60A5FA;outline-offset:3px;border-radius:4px}
+.cadtab .cad-aconf{display:inline-block;margin:4px 0 0;font-size:10.5px;font-weight:800;letter-spacing:.3px;color:#FBBF24;border:1px solid rgba(251,191,36,.55);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.cadtab td.cad-pos{font-weight:800;color:#FB923C;text-align:center;font-variant-numeric:tabular-nums;width:1%}
+.cadtab .cad-est-link{color:#7DD117;font-weight:700;text-decoration:none;white-space:nowrap}
+.cadtab .cad-est-link:hover{text-decoration:underline}
+.cadtab .cad-est-sem{color:#94A3B8;font-weight:600;font-size:12.5px;white-space:nowrap}
 .cad-sit-resumo{font-size:12.5px;font-weight:600;color:#94A3B8;line-height:1.5;margin:0 0 10px}
 .cad-sit-resumo[hidden]{display:none}
 /* padrão que não deve aguentar: é o aviso que evita marcar reunião pra um ponto
@@ -7334,6 +7350,7 @@ html.io2[data-mode="app"]:not(#_):not(#_) #eletroSection .orc-fin-outro label{co
           <button type="button" class="cad-aba" id="cad-aba-curioso" onclick="cadAba('curioso')">Curioso <span class="cad-cnt" id="cad-cnt-curioso">—</span></button>
           <button type="button" class="cad-aba" id="cad-aba-integrador" onclick="cadAba('integrador')">Parceiros <span class="cad-cnt" id="cad-cnt-integrador">—</span></button>
           <button type="button" class="cad-aba" id="cad-aba-agenda" onclick="cadAba('agenda')">Na agenda <span class="cad-cnt" id="cad-cnt-agenda">—</span></button>
+          <button type="button" class="cad-aba" id="cad-aba-estudo" onclick="cadAba('estudo')">Com estudo <span class="cad-cnt" id="cad-cnt-estudo">—</span></button>
           <button type="button" class="cad-aba" id="cad-aba-match" onclick="cadAba('match')">Match <span class="cad-cnt" id="cad-cnt-match">—</span></button>
           <!-- PONTOS (26/09/2026): a mesma base pelo lado da conversa. Abre um pane
                proprio; cadAba() chama pontosFechar() pra voltar. -->
@@ -7364,6 +7381,13 @@ html.io2[data-mode="app"]:not(#_):not(#_) #eletroSection .orc-fin-outro label{co
             <option value="30">Últimos 30 dias</option>
             <option value="tudo">Tudo</option>
           </select>
+          <!-- Nota mínima: só na lista Com estudo. -->
+          <select class="cad-filtro" id="cad-nota" aria-label="Nota mínima" onchange="cadRender()" style="display:none">
+            <option value="">Nota mínima: todas</option>
+            <option value="6">Nota mínima: 6 ou mais</option>
+            <option value="8">Nota mínima: 8 ou mais</option>
+          </select>
+          <button type="button" class="ehist-btn" id="cad-top10" aria-pressed="false" onclick="cadEstudoTopTroca(this)" style="display:none" title="Os 10 melhores endereços por Pontos: 70% pré-nota + 30% nota, a conta do Top 20 do meio-dia. Locais a confirmar ficam depois dos locais de verdade">Top 10</button>
           <!-- Consultor: quem a coluna Atendimento mostra (inclui a Helena). No Match as
                opções são os vendedores das reuniões, sem nome fixo no código. -->
           <select class="cad-filtro" id="cad-vend" onchange="cadRender()">
@@ -11985,7 +12009,7 @@ function eletroSessaoLimpar() {
   // Leads desenha de cadDados: a leitura da conta anterior sai também (a aba Cadastros relê na próxima abertura).
   try { cadDados = null; } catch (e) {}
   // ...e tudo que a leitura da conta anterior deixou em memória e na tela da aba Cadastros.
-  try { cadAgendasChave = new Map(); cadAgendas = new Map(); cadObsPorTel = new Map(); cadAtend = new Map(); } catch (e) {}
+  try { cadAgendasChave = new Map(); cadAgendas = new Map(); cadObsPorTel = new Map(); cadAtend = new Map(); cadAgendaPorId = new Map(); cadEstudo = null; cadEstudoSeq++; } catch (e) {}
   try { cadPares = null; cadMatches = null; cadConexoes = []; cadSemDono = []; cadSemMapa = []; } catch (e) {}
   try {
     const tb = document.querySelector('#cad-tabela tbody'); if (tb) tb.innerHTML = '';
@@ -12880,6 +12904,7 @@ let cadAtendFalhou = false;      // a leitura falhou ou não havia sessão de lo
 let cadAgendaFalhou = false;     // a leitura de agendamentos FALHOU (a lista Na agenda e os cards das outras ficariam vazios sem aviso)
 let cadAgendaCheia = false;      // a leitura de agendamentos bateu o teto de segurança da paginação, 50 mil linhas (pode ter cortado reuniões antigas)
 let cadAtendPronto = false;      // a primeira leitura já terminou (bem ou mal)
+let cadAgendaPorId = new Map();  // id da reunião -> card (só leitura; a lista Com estudo acha a pessoa por aqui)
 /** A mesma chave que a api usa nas sessões: DDD + 8 últimos dígitos, sem o 55. */
 function cadChave(tel) {
   let d = String(tel == null ? '' : tel).replace(/\D/g, '');
@@ -13112,6 +13137,164 @@ function cadListasPorChave(dados) {
   });
   return m;
 }
+
+// ── LISTA "COM ESTUDO" (22/12/2026) ──────────────────────────────────────────
+// Toda pessoa com ENDEREÇO e ESTUDO DO LOCAL pronto, pela nota do estudo. O que vale é o local:
+// a pessoa pode nem ser investidor. Só leitura: nada aqui grava, cria card ou mexe em status.
+// A nota vem da função ep_estudo_notas (a mesma da Prospecção); o link, do histórico do card.
+const CAD_RE_ESTUDO = /https:\/\/solardoc\.app\/_api\/io\/eletroposto\/estudo\/[0-9a-f]{64}(?![0-9a-f])/;   // a mesma da agenda: o link do CONSULTOR, nunca o /cliente/
+const CAD_RE_CASA_DO_LEAD = /\(endereço do lead/i;   // gêmea de pnCasaDoLead: a LP escreve isto quando o endereço é a casa da pessoa
+let cadEstudo = null;           // null = ainda não leu; { linhas, semLink, falhou }
+let cadEstudoOrdem = 'desc';    // ordem da coluna Nota
+let cadEstudoTop = false;       // botão Top 10 ligado
+const CAD_PONTOS_DICA = 'Pontos: 70% pré-nota + 30% nota (a conta do Top 20 do meio-dia)';
+/** O link interno do estudo, achado no histórico e na observação do card ('' se não achar). */
+function cadEstudoLink(historico, observacao) {
+  const m = (String(historico || '') + '\n' + String(observacao || '')).match(CAD_RE_ESTUDO);
+  return m ? m[0] : '';
+}
+/** A nota como número (a RPC manda 0 a 10). Nulo, vazio e texto que não é número: sem nota. */
+function cadEstudoNum(v) {
+  if (v == null || v === '') return null;
+  const n = Number(String(v).replace(',', '.'));
+  return isFinite(n) ? n : null;
+}
+/** 8.4 -> "8,4": vírgula só na tela; a conta e a ordem usam o número. */
+function cadEstudoNotaTxt(n) { return Number(n).toFixed(1).replace('.', ','); }
+/** Verde a partir de 8, amarelo a partir de 6, cinza abaixo (as faixas da Prospecção). */
+function cadEstudoCor(n) { return n >= 8 ? '#7DD117' : n >= 6 ? '#FBBF24' : '#94A3B8'; }
+/** O texto da linha "Endereço:" da observação, sem CEP e sem a referência da pessoa. */
+function cadEstudoEndereco(obs) {
+  const m = String(obs || '').match(/Endere[çc]o:[ \t]*([^\n]+)/i);
+  if (!m) return '';
+  const out = [];
+  const partes = m[1].split(/\s+[·—]\s+/);
+  for (let i = 0; i < partes.length; i++) {
+    const p = partes[i].trim();
+    if (/^ref\.:/i.test(p)) break;
+    if (!p || /^CEP\b/i.test(p)) continue;
+    out.push(p);
+  }
+  return out.join(' · ');
+}
+/** O aviso do teto da leitura da agenda (50.000 reuniões). Um texto só, para a Na agenda e a Com estudo. */
+function cadAvisoAgendaCheia() {
+  return cadAgendaCheia ? 'A leitura da agenda chegou ao limite de 50.000 reuniões: pode haver reuniões mais antigas fora desta lista · ' : '';
+}
+/** O aviso do teto de 1.000 linhas da leitura das notas (o Supabase corta a resposta aí). est = cadEstudo. */
+function cadAvisoEstudoTeto(est) {
+  return est && est.teto ? 'Só as 1.000 primeiras notas foram lidas; pode haver mais estudos · ' : '';
+}
+/** O endereço comparável: minúsculas, sem acento, sem pontuação, espaços colapsados. */
+function cadEstudoEndNorm(e) {
+  return String(e == null ? '' : e).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+/**
+ * As reuniões que têm nota: [{ id, nota, pre_nota, card, chave, t }] (pre_nota vem junto do indice, ou null). Sem nota (nula), sem card conhecido ou
+ * sem telefone válido ficam de fora. notas = [{ agendamento_id, indice }]; cards = Map id -> reunião.
+ * Ainda NÃO escolhe uma por pessoa: isso depende do endereço, que mora na observação (cadEstudoEscolher).
+ */
+function cadEstudoCandidatas(notas, cards) {
+  const out = [];
+  (notas || []).forEach(n => {
+    const nota = cadEstudoNum(n && n.indice);
+    if (nota == null) return;
+    const id = Number(n.agendamento_id);
+    const card = cards && cards.get(id);
+    if (!card) return;
+    const chave = cadChave(card.cliente_telefone);
+    if (!chave) return;
+    const t = Date.parse(card.quando || '');
+    out.push({ id: id, nota: nota, pre_nota: cadEstudoNum(n.pre_nota), card: card, chave: chave, t: isFinite(t) ? t : -Infinity });
+  });
+  return out;
+}
+/**
+ * UMA LINHA POR PESSOA + ENDEREÇO + CIDADE (chave DDD + 8, endereço e cidade do card normalizados; cidade vazia vale ''). O endereço é SÓ o da linha
+ * "Endereço:" da observação do card onde o estudo rodou; sem a linha, a reunião fica de fora (não há
+ * endereço de reserva). Dentro do mesmo par ganha a reunião de MAIORES PONTOS (a mesma conta do ranking, como em
+ * api/src/services/io/eletropostoTopPontos.ts:215, "guardar"); empate, a maior nota (indice); empate, a mais recente.
+ * Mesma pessoa com dois endereços = duas linhas; dois telefones no mesmo endereço = duas linhas.
+ * textos = Map id -> { observacao }.
+ */
+function cadEstudoMelhorReuniao(novo, atual) {
+  const pn = cadEstudoPontos(novo.pre_nota, novo.nota), pa = cadEstudoPontos(atual.pre_nota, atual.nota);
+  const d = ((pn == null ? -1 : pn) - (pa == null ? -1 : pa)) || (novo.nota - atual.nota);
+  if (d) return d > 0;
+  // Data ausente (t = -Infinity) é tratada ANTES da subtração: com data vence sem data; só se ambas faltarem ou forem iguais, o maior id.
+  const dn = isFinite(novo.t), da = isFinite(atual.t);
+  if (dn !== da) return dn;
+  if (dn && novo.t !== atual.t) return novo.t > atual.t;
+  return novo.id > atual.id;
+}
+function cadEstudoEscolher(notas, cards, textos) {
+  const melhor = new Map();
+  cadEstudoCandidatas(notas, cards).forEach(c => {
+    const tx = (textos && textos.get(c.id)) || {};
+    const endereco = cadEstudoEndereco(tx.observacao);
+    const fim = cadEstudoEndNorm(endereco);
+    if (!fim) return;
+    const novo = Object.assign({ endereco: endereco }, c);
+    const k = c.chave + '|' + fim + '|' + cadEstudoEndNorm(c.card.cidade);
+    const atual = melhor.get(k);
+    if (!atual || cadEstudoMelhorReuniao(novo, atual)) melhor.set(k, novo);
+  });
+  return Array.from(melhor.values());
+}
+/**
+ * PONTOS (0 a 100): a conta do Top 20 do meio-dia, copiada de api/src/services/io/eletropostoTopPontos.ts:144-145
+ * (notaFinal): Math.round(indice == null ? pre*0.7 : pre*0.7 + indice*10*0.3), com a pré-nota de 0 a 100
+ * (eletropostoEstudoPuro.ts:500, "P+Q+C levado a 100") e o índice do estudo de 0 a 10. Se a conta lá mudar, mude aqui.
+ * Pré-nota nula ou ausente: o servidor nunca a recebe nula (preNota() sempre devolve número), então aqui ela
+ * cai para indice*10, e os pontos viram a própria nota vezes 10. Sem pré-nota e sem nota: null.
+ */
+function cadEstudoPontos(preNota, indice) {
+  const i = cadEstudoNum(indice);
+  let pre = cadEstudoNum(preNota);
+  if (pre == null && i != null) pre = i * 10;
+  if (pre == null) return null;
+  return Math.round(i == null ? pre * 0.7 : pre * 0.7 + i * 10 * 0.3);
+}
+/** Os pontos de uma linha (calcula na hora se a linha ainda não os trouxe); null = sem como calcular. */
+function cadEstudoPts(r) { return r.pontos != null ? r.pontos : cadEstudoPontos(r.pre_nota, r.nota); }
+/**
+ * O RANKING do Top 10: quem NÃO está "local a confirmar" vem antes (no Top 20 do servidor, eletropostoTopPontos.ts:290-291,
+ * "casa não é ponto, por mais alta que seja a nota"); depois PONTOS (a conta da casa) decrescente; empate, a maior nota
+ * (indice); depois a reunião mais recente; por fim o id. É o ÚNICO lugar que decide quem é o melhor endereço: para ranquear por outro
+ * critério, troque só esta função. Linha sem pontos vai para o fim.
+ */
+function cadEstudoRanking(a, b) {
+  const pa = cadEstudoPts(a), pb = cadEstudoPts(b);
+  return ((a.aConfirmar ? 1 : 0) - (b.aConfirmar ? 1 : 0)) || ((pb == null ? -1 : pb) - (pa == null ? -1 : pa)) || (b.nota - a.nota)
+    || (Date.parse(b.quando || '') || 0) - (Date.parse(a.quando || '') || 0) || b.id - a.id;
+}
+/** Os 10 primeiros pelo ranking (por Pontos), em ordem. */
+function cadEstudoTop10(linhas) { return linhas.slice().sort(cadEstudoRanking).slice(0, 10); }
+/** Ordem da coluna Nota: maior primeiro ('desc') ou menor primeiro ('asc'); empate: reunião mais recente. */
+function cadEstudoSort(linhas, ordem) {
+  const f = ordem === 'asc' ? 1 : -1;
+  return linhas.slice().sort((a, b) => f * (a.nota - b.nota)
+    || (Date.parse(b.quando || '') || 0) - (Date.parse(a.quando || '') || 0) || b.id - a.id);
+}
+/**
+ * As linhas da lista, já com o endereço de cada reunião escolhida. textos = Map id -> { historico,
+ * observacao }. Com nota e sem link, ENTRA (link = '') e conta em semLink: a nota importa mais que o link.
+ */
+function cadEstudoMontar(escolhidos, textos) {
+  const linhas = [];
+  let semLink = 0;
+  (escolhidos || []).forEach(e => {
+    const tx = (textos && textos.get(e.id)) || {};
+    const link = cadEstudoLink(tx.historico, tx.observacao);
+    if (!link) semLink++;
+    linhas.push({ id: e.id, chave: e.chave, nome: e.card.cliente_nome, telefone: e.card.cliente_telefone,
+      cidade: e.card.cidade, endereco: e.endereco, nota: e.nota, pre_nota: e.pre_nota == null ? null : e.pre_nota,
+      pontos: cadEstudoPontos(e.pre_nota, e.nota), link: link, quando: e.card.quando, card: e.card,
+      aConfirmar: CAD_RE_CASA_DO_LEAD.test(String(tx.observacao || '')) });
+  });
+  return { linhas: cadEstudoSort(linhas, 'desc'), semLink: semLink };
+}
 /** Lê a situação da agente na api. Nunca lança: a lista desenha com ou sem ela. */
 async function cadAtendBuscar() {
   const seq = ++cadAtendSeq;
@@ -13158,6 +13341,39 @@ async function cadAtendBuscar() {
   if (cadDados) cadRender();
 }
 let cadAtendSeq = 0;
+/**
+ * Lê as notas (ep_estudo_notas) e, de TODAS as reuniões com nota, o histórico e a observação (em lotes
+ * de 200 ids, para a URL não estourar): o endereço de cada uma mora na observação, e é ele que decide
+ * quais viram linha. Nunca lança: se algo falhar, a lista Com estudo avisa e as
+ * outras abas seguem. Não escreve nada em lugar nenhum.
+ */
+let cadEstudoSeq = 0;
+async function cadEstudoBuscar() {
+  const seq = ++cadEstudoSeq;
+  const ger = _epGer;
+  let res;
+  try {
+    // Sem a leitura da agenda não há como achar a pessoa de cada reunião: avisar, nunca mostrar "zero".
+    if (cadAgendaFalhou) throw new Error('agenda indisponível');
+    const notas = await supaRpc('ep_estudo_notas', {});
+    if (!Array.isArray(notas)) throw new Error('resposta sem lista');
+    // O endereço mora na observação de cada reunião com nota: lê as de todas, em lotes de 200 ids.
+    const teto = notas.length >= 1000;   // o PostgREST corta a resposta em 1.000 linhas: pode haver mais estudos fora dela
+    const ids = cadEstudoCandidatas(notas, cadAgendaPorId).map(c => c.id);
+    const lotes = [];
+    for (let i = 0; i < ids.length; i += 200) lotes.push(ids.slice(i, i + 200));
+    const lidos = await Promise.all(lotes.map(l =>
+      supaGet('agendamentos?id=in.(' + l.join(',') + ')&select=id,historico,observacao')));
+    const textos = new Map();
+    lidos.forEach(lote => (Array.isArray(lote) ? lote : []).forEach(a => textos.set(Number(a.id), a)));
+    res = Object.assign(cadEstudoMontar(cadEstudoEscolher(notas, cadAgendaPorId, textos), textos), { falhou: false, teto: teto });
+  } catch (e) {
+    res = { linhas: [], semLink: 0, falhou: true };
+  }
+  if (seq !== cadEstudoSeq || ger !== _epGer) return;   // uma leitura mais nova (ou outra conta) já saiu
+  cadEstudo = res;
+  cadRender();
+}
 /** Os vendedores que aparecem nas reuniões desta lista, para o filtro. */
 function cadVendedores() {
   const s = new Set();
@@ -13192,11 +13408,18 @@ let CAD_MATCH_KM = 200;
 // teto de km: dois números, um lugar só. 3 é o mesmo que cabe numa mensagem.
 let CAD_MAX_POR_PONTO = 3;
 
+let cadPerAntesEstudo = 'hoje';   // o período que a Na agenda tinha antes de a Com estudo pedir "Tudo"
 function cadAba(lado) {
   pontosFechar();   // aba Pontos e um pane a parte; voltar pra lista o esconde
+  // O período é um select só, das duas listas: Com estudo começa em "Tudo"; ao sair, ele volta ao que era.
+  const per = document.getElementById('cad-per');
+  if (per && lado !== cadLado) {
+    if (lado === 'estudo') { cadPerAntesEstudo = per.value || 'hoje'; per.value = 'tudo'; }
+    else if (cadLado === 'estudo') per.value = cadPerAntesEstudo;
+  }
   cadLado = lado;
   if (cadPrecisaRecarregar && cadDados) { cadPrecisaRecarregar = false; cadCarregar(); }
-  ['ponto', 'capital', 'curioso', 'integrador', 'agenda', 'match'].forEach(l => {
+  ['ponto', 'capital', 'curioso', 'integrador', 'agenda', 'estudo', 'match'].forEach(l => {
     const b = document.getElementById('cad-aba-' + l);
     if (b) b.classList.toggle('ativa', l === lado);
   });
@@ -13209,6 +13432,8 @@ function cadAba(lado) {
     integrador: 'Parceiros: integradores que instalam e querem vender eletroposto',
     agenda: 'Na agenda: quem marcou reunião de eletroposto, uma linha por pessoa. A coluna Também em '
           + 'mostra em quais listas de cadastro ela também está',
+    estudo: 'Com estudo: todo mundo que tem endereço e estudo do local pronto, com a nota e o link. '
+          + 'O que vale é o local, mesmo quando a pessoa não é investidor',
     match: 'Match: os ' + CAD_MAX_POR_PONTO + ' investidores mais perto de cada ponto PRÓPRIO, até '
            + CAD_MATCH_KM + ' km',
   };
@@ -13221,7 +13446,7 @@ function cadAba(lado) {
   // na agenda. Um seletor que continua na tela sem fazer nada é pior que não existir
   // — a pessoa filtra, não muda nada, e conclui que a tela travou.
   const filtro = document.getElementById('cad-filtro');
-  const semStatus = lado === 'match' || lado === 'agenda';
+  const semStatus = lado === 'match' || lado === 'agenda' || lado === 'estudo';
   if (filtro) {
     if (semStatus) filtro.value = '';
     filtro.style.display = semStatus ? 'none' : '';
@@ -13239,6 +13464,8 @@ async function cadCarregar(forcar) {
   if (forcar && pnDados) cadNotasGarantir(true);
   const tb = document.querySelector('#cad-tabela tbody');
   tb.innerHTML = '<tr><td style="color:#94A3B8;padding:18px">Carregando…</td></tr>';
+  cadEstudo = null;   // a lista Com estudo relê as notas junto: ↻ Atualizar também tira o aviso de falha dela
+  cadEstudoSeq++;     // e uma leitura antiga, ainda em voo, não sobrescreve o estado novo
   // A situação da agente sai em paralelo com as leituras abaixo e nunca derruba a
   // lista: se falhar, as colunas seguem só pelo card e pelo cadastro.
   const lendoAtend = cadAtendBuscar();
@@ -13325,7 +13552,9 @@ async function cadCarregar(forcar) {
     // O mesmo laço alimenta o mapa das colunas Situação e Consultor, que casa pela
     // chave inteira (DDD + 8 últimos): os 8 últimos sozinhos juntam DDDs diferentes.
     cadAgendasChave = new Map();
+    cadAgendaPorId = new Map();
     (agendaTodas || []).forEach(a => {
+      cadAgendaPorId.set(Number(a.id), a);
       const k = cadTel8(a.cliente_telefone);
       if (k && !cadAgendas.has(k)) cadAgendas.set(k, a);
       const kc = cadChave(a.cliente_telefone);
@@ -13479,7 +13708,10 @@ async function cadCarregar(forcar) {
     // Origens misturadas ficam em ordem de chegada, e nao os cadastros todos em
     // cima e as fichas todas embaixo.
     ['ponto', 'capital', 'curioso', 'integrador'].forEach(l => cadDados[l].sort(porData));
+    // Com estudo: lê as notas em paralelo (nunca lança, nunca grava) e redesenha quando chegar.
+    cadEstudoBuscar().catch(() => {});
   } catch (e) {
+    cadEstudo = { linhas: [], semLink: 0, falhou: true };
     tb.innerHTML = '<tr><td style="color:#fca5a5;padding:18px">Não consegui ler os cadastros: ' + escapeHtml(String(e.message || e)) + '</td></tr>';
     cadAtendSeq++;   // a leitura da situação em voo não redesenha por cima do aviso
     return;
@@ -13503,6 +13735,8 @@ const CAD_COLUNAS = {
   curioso: ['Quem', 'Atendimento', 'Cidade', 'O local', 'Quanto investe', 'Com quê', 'Origem', 'Registrar valor', 'Status'],
   integrador: ['Quem', 'Atendimento', 'Cidade', 'O que faz', 'Como quer trabalhar', 'Experiência', 'Equipe', 'Status'],
   agenda: ['Quem', 'Atendimento', 'Reunião', 'Cidade', 'Origem', 'Também em'],
+  // Com estudo: sem Status (é só leitura). O que se escolhe aqui é o local, pela nota; "#" é a posição na ordem visível; Pontos é a conta do Top 20 do meio-dia.
+  estudo: ['#', 'Quem', 'Atendimento', 'Endereço', 'Cidade', 'Nota', 'Pontos', 'Estudo', 'Também em', 'Reunião'],
 };
 /** Remonta um select a partir das opções, preservando a escolha se ela ainda existe. */
 function cadMontaSelect(sel, vazio, opcoes) {
@@ -13519,6 +13753,7 @@ function cadRender() {
   const busca = (document.getElementById('cad-busca').value || '').trim().toLowerCase();
   const filtro = document.getElementById('cad-filtro').value;
   const ehLista = cadLado !== 'match';
+  const ehEstudo = cadLado === 'estudo';   // Com estudo tem desenho próprio (cadRenderEstudo)
   const selSit = document.getElementById('cad-sit');
   const selEtq = document.getElementById('cad-etq');
   const selPer = document.getElementById('cad-per');
@@ -13527,7 +13762,11 @@ function cadRender() {
   // Situação, etiqueta e resumo valem em todas as listas (não no Match); o período é só da Na agenda.
   if (selSit) selSit.style.display = ehLista ? '' : 'none';
   if (selEtq) selEtq.style.display = ehLista ? '' : 'none';
-  if (selPer) selPer.style.display = cadLado === 'agenda' ? '' : 'none';
+  if (selPer) selPer.style.display = cadLado === 'agenda' || ehEstudo ? '' : 'none';
+  const selNota = document.getElementById('cad-nota');
+  if (selNota) selNota.style.display = ehEstudo ? '' : 'none';
+  const btnTop = document.getElementById('cad-top10');
+  if (btnTop) btnTop.style.display = ehEstudo ? '' : 'none';
   if (resumoSit) resumoSit.hidden = !ehLista;
   const linhasAgenda = cadLinhasAgenda();
   // A lista da aba (na agenda: já no período), com a célula Atendimento de cada pessoa
@@ -13536,9 +13775,12 @@ function cadRender() {
   if (ehLista) {
     base = cadLado === 'agenda'
       ? cadPeriodoFiltra(linhasAgenda, (selPer && selPer.value) || 'hoje')
+      : ehEstudo
+      ? cadEstudoPeriodo((cadEstudo && !cadEstudo.falhou ? cadEstudo.linhas : []), (selPer && selPer.value) || 'tudo')
       : (cadDados[cadLado] || []);
   }
-  const opAt = cadLado === 'agenda' ? { semOrigem: true, semQuandoDoCard: true } : {};
+  // Na agenda a Origem e a Reunião têm coluna própria; em Com estudo só a Reunião tem.
+  const opAt = cadLado === 'agenda' ? { semOrigem: true, semQuandoDoCard: true } : ehEstudo ? { semQuandoDoCard: true } : {};
   const A = new Map();
   base.forEach(r => A.set(r, cadAtendimentoDe(r, cadLado, opAt)));
   const res = cadResumoDe(Array.from(A.values()));
@@ -13563,6 +13805,8 @@ function cadRender() {
   // Contagem de match: "—" quando não deu pra calcular, nunca 0 — a mesma regra
   // da coluna. Zero é "medi e não achei"; travessão é "não sei medir".
   document.getElementById('cad-cnt-match').textContent = cadMatches ? cadMatches.length : '—';
+  // Com estudo: "—" enquanto a nota não chegou ou se ela falhou (zero é "medi e não achei").
+  document.getElementById('cad-cnt-estudo').textContent = cadEstudo && !cadEstudo.falhou ? cadEstudo.linhas.length : '—';
 
   cadRenderChamadaCurioso();
   document.getElementById('cad-mf').hidden = cadLado !== 'match';
@@ -13572,17 +13816,18 @@ function cadRender() {
     resumoSit.textContent = (!cadAtendPronto ? 'Carregando a situação da agente… · '
       : cadAtendFalhou ? 'Situação da agente indisponível agora · ' : '')
       + (cadAgendaFalhou ? 'Não foi possível ler a agenda agora · ' : '')
-      + (cadLado === 'agenda' && cadAgendaCheia ? 'A leitura da agenda chegou ao limite de 50.000 reuniões: pode haver reuniões mais antigas fora desta lista · ' : '')
+      + (cadLado === 'agenda' ? cadAvisoAgendaCheia() : '')
       + (res.situacoes.map(c => c.rotulo + ' ' + c.n).join(' · ') || 'Ninguém neste período');
   }
 
   let linhas = base;
-  if (filtro && cadLado !== 'agenda') linhas = linhas.filter(r => (r.status || 'novo') === filtro);
+  if (filtro && cadLado !== 'agenda' && !ehEstudo) linhas = linhas.filter(r => (r.status || 'novo') === filtro);
   // Filtrar por consultor deixa de fora quem ninguém atende — é o que "as pessoas do
   // Diego" quer dizer. Segue o que a coluna Atendimento mostra.
   if (vendEsc) linhas = linhas.filter(r => A.get(r).consultor === vendEsc);
   if (sitEsc) linhas = linhas.filter(r => A.get(r).rotulo === sitEsc);
   if (etqEsc) linhas = linhas.filter(r => etqEsc === '__sem__' ? !A.get(r).chaves.length : A.get(r).chaves.indexOf(etqEsc) >= 0);
+  if (ehEstudo) { cadRenderEstudo(busca, linhas, A); return; }
   if (busca) linhas = linhas.filter(r =>
     [r.nome, r.cidade, r.telefone, r.ponto_endereco].filter(Boolean).join(' ').toLowerCase().includes(busca));
 
@@ -13716,6 +13961,95 @@ function cadRender() {
   }).join('');
 
   cadPainelPares();
+}
+
+/** Período da lista Com estudo. "Tudo" não exige data de reunião (o contador da aba e a lista batem); os outros usam o filtro da Na agenda. */
+function cadEstudoPeriodo(linhas, periodo) {
+  return periodo === 'tudo' ? linhas : cadPeriodoFiltra(linhas, periodo);
+}
+/** Troca a ordem da coluna Nota (maior primeiro por padrão). Com o Top 10 ligado o clique é ignorado: o Top 10 manda. */
+function cadEstudoOrdemTroca() {
+  if (cadEstudoTop) return;
+  cadEstudoOrdem = cadEstudoOrdem === 'desc' ? 'asc' : 'desc';
+  cadRender();
+}
+/** Liga e desliga o Top 10 (os 10 melhores endereços por Pontos, com os locais "a confirmar" depois). Desligado = a lista inteira, SEMPRE de volta em nota decrescente. */
+function cadEstudoTopTroca(btn) {
+  cadEstudoTop = !cadEstudoTop;
+  cadEstudoOrdem = 'desc';
+  if (btn && btn.setAttribute) btn.setAttribute('aria-pressed', cadEstudoTop ? 'true' : 'false');
+  cadRender();
+}
+/**
+ * Desenha a lista Com estudo. `filtradas` já passou pelo período, consultor, situação e etiqueta (A é o
+ * Atendimento de cada linha); aqui entram a busca, a nota mínima e o Top 10. O resumo conta a lista
+ * antes da nota mínima e do Top 10. Se a leitura das notas falhou, um aviso (as outras abas não dependem dela).
+ */
+function cadRenderEstudo(busca, filtradas, A) {
+  const tb = document.querySelector('#cad-tabela tbody');
+  const resumo = document.getElementById('cad-sit-resumo');
+  const nCols = CAD_COLUNAS.estudo.length;
+  const linhaUnica = (html, cor) => { tb.innerHTML = '<tr><td colspan="' + nCols + '" style="color:' + (cor || '#94A3B8') + ';padding:20px;line-height:1.6">' + html + '</td></tr>'; };
+  // O aviso da agenda (cadAgendaFalhou) fica na linha de resumo em todos os estados: aqui nada o apaga.
+  const avisoAgenda = (cadAgendaFalhou ? 'Não foi possível ler a agenda agora · ' : '') + cadAvisoAgendaCheia() + cadAvisoEstudoTeto(cadEstudo);
+  if (!cadEstudo) { if (resumo) resumo.textContent = avisoAgenda; linhaUnica('Carregando as notas…'); return; }
+  if (cadEstudo.falhou) {
+    if (resumo) resumo.textContent = avisoAgenda.replace(/ · $/, '');
+    linhaUnica('Não consegui carregar as notas agora. Tente Atualizar.', '#fca5a5');
+    return;
+  }
+  let linhas = filtradas;
+  if (busca) linhas = linhas.filter(r =>
+    [r.nome, r.cidade, r.telefone, r.endereco].filter(Boolean).join(' ').toLowerCase().includes(busca));
+  const n8 = linhas.filter(r => r.nota >= 8).length;
+  const n6 = linhas.filter(r => r.nota >= 6 && r.nota < 8).length;
+  const semLink = linhas.filter(r => !cadEstudoLink(r.link, "")).length;
+  if (resumo) resumo.textContent = avisoAgenda + 'Total ' + linhas.length + ' · Nota 8+ ' + n8 + ' · 6 a 8 ' + n6
+    + (semLink ? ' · Sem link ' + semLink : '');
+  const min = Number((document.getElementById('cad-nota') || {}).value) || 0;
+  if (min) linhas = linhas.filter(r => r.nota >= min);
+  if (!linhas.length) {
+    linhaUnica(!cadEstudo.linhas.length
+      ? '<b>Ninguém com endereço e estudo pronto ainda.</b>'
+      : 'Nada com esse filtro.');
+    return;
+  }
+  // Top 10 ligado: os 10 primeiros por Pontos. Desligado: a lista inteira na ordem da coluna Nota (só por nota).
+  linhas = cadEstudoTop ? cadEstudoTop10(linhas) : cadEstudoSort(linhas, cadEstudoOrdem);
+  // "#" é a posição na ordem que está na tela.
+  const pos = new Map(linhas.map((r, i) => [r, i + 1]));
+  const desc = cadEstudoOrdem === 'desc';
+  // Top 10 ligado: a ordem é por Pontos. A coluna Pontos leva o aria-sort e a seta; a Nota fica sem ordem.
+  const cab = '<tr>' + CAD_COLUNAS.estudo.map(h => h === 'Nota'
+    ? '<th aria-sort="' + (cadEstudoTop ? 'none' : desc ? 'descending' : 'ascending') + '"><button type="button" class="cad-th-ord" onclick="cadEstudoOrdemTroca()"'
+      + (cadEstudoTop ? ' aria-disabled="true" title="Desligue o Top 10 para ordenar pela nota"' : ' title="Trocar a ordem da nota"')
+      + '>Nota' + (cadEstudoTop ? '' : desc ? ' ↓' : ' ↑') + '</button></th>'
+    : h === 'Pontos'
+    ? '<th' + (cadEstudoTop ? ' aria-sort="descending"' : '') + ' title="' + CAD_PONTOS_DICA + '" aria-label="' + CAD_PONTOS_DICA + '">Pontos' + (cadEstudoTop ? ' ↓' : '') + '</th>'
+    : '<th>' + h + '</th>').join('') + '</tr>';
+  const listasDe = cadListasPorChave(cadDados);
+  tb.innerHTML = cab + linhas.map(r => {
+    const tel = String(r.telefone || '').replace(/\D/g, '');
+    const wa = tel ? '<a class="cad-wa" href="https://wa.me/' + tel + '" target="_blank" rel="noopener">WhatsApp</a>' : '';
+    const nome = '<td class="nome"><a class="cad-ag-link" href="' + cadLinkCard(r.card) + '" target="_blank" rel="noopener" title="Abrir esta reunião na agenda">'
+      + escapeHtml(r.nome || '—') + '</a>'
+      + '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + wa + '</div></td>';
+    const tambem = (listasDe.get(r.chave) || [])
+      .map(n => '<span class="cad-org cad">' + escapeHtml(n) + '</span>').join(' ');
+    // O link é revalidado aqui: só o endereço interno do estudo (https, 64 hex) vira href, nunca outro texto.
+    const href = cadEstudoLink(r.link, '');
+    return '<tr><td class="cad-pos">' + pos.get(r) + '</td>' + nome + cadAtendimentoCel(A.get(r))
+      + '<td class="cad-end cad-end-est"><span class="cad-end-txt">' + escapeHtml(r.endereco) + '</span>'
+        + (r.aConfirmar ? '<br><span class="cad-aconf" title="O endereço é a casa da pessoa: ela ainda não confirmou o local">local a confirmar</span>' : '') + '</td>'
+      + '<td>' + escapeHtml(r.cidade || '—') + '</td>'
+      + '<td><span class="pn-nota" style="--c:' + cadEstudoCor(r.nota) + '">' + cadEstudoNotaTxt(r.nota) + '</span></td>'
+      + '<td class="cad-pts">' + (cadEstudoPts(r) == null ? '—' : cadEstudoPts(r)) + '</td>'
+      + '<td>' + (href
+        ? '<a class="cad-est-link" href="' + escapeHtml(href) + '" target="_blank" rel="noopener">Abrir estudo</a>'
+        : '<span class="cad-est-sem">sem link</span>') + '</td>'
+      + '<td>' + (tambem || '—') + '</td>'
+      + '<td class="cad-est-q">' + escapeHtml(cadQuandoBRT(r.quando) || '—') + '</td></tr>';
+  }).join('');
 }
 
 // TERMO A PARTIR DO CADASTRO (08/10/2026). Quem está na lista de Arrendamento
@@ -14493,7 +14827,7 @@ function pnPartes() {
                  document.getElementById('cad-curioso-acao'), document.getElementById('cad-card')] : [];
 }
 function pontosAbrir() {
-  ['ponto', 'capital', 'curioso', 'integrador', 'agenda', 'match'].forEach(l => {
+  ['ponto', 'capital', 'curioso', 'integrador', 'agenda', 'estudo', 'match'].forEach(l => {
     const b = document.getElementById('cad-aba-' + l);
     if (b) b.classList.remove('ativa');
   });

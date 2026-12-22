@@ -121,7 +121,7 @@ describe('anexador do eletroposto: fiação do front', () => {
     expect(INDEX).toContain('if (!cfg.outrosPorPadrao || !st.docs) return base;');
   });
   it('sw.js: cache novo e o jornada-ep.js continua no precache', () => {
-    expect(SW).toContain("const CACHE = 'gerador-propostas-v511'");
+    expect(SW).toContain("const CACHE = 'gerador-propostas-v512'");
     expect(SW).toContain("'/gerador/jornada-ep.js'");
     expect(SW).toContain("'/gerador/jornada.js'");
   });

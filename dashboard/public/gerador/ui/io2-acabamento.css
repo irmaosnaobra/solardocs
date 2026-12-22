@@ -123,6 +123,10 @@ html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection
     min-width: 240px; max-width: none; margin: 8px 6px 0; padding: 0; box-sizing: border-box; font-size: 13px; line-height: 1.35;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
   }
+  /* Com estudo tem 10 colunas: o endereco cabe em 190 px para a tabela nao passar de 990 px. O corte de 3 linhas vale so para o
+     texto do endereco (.cad-end-txt): o selo "local a confirmar" (.cad-aconf) fica sempre visivel logo abaixo. */
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab td.cad-end.cad-end-est { min-width: 190px; max-width: 190px; display: block; overflow: visible; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab td.cad-end-est .cad-end-txt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
   /* Quem: nome e data na primeira linha; tipo, WhatsApp e Termo juntos na segunda (a quebra vem de um A depois da data).
      Se a coluna nao comportar, o conjunto de botoes desce inteiro, sem partir. */
   html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab td.nome .cad-sub { display: inline; margin: 0 0 0 6px; }
@@ -141,46 +145,58 @@ html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection
    interna (inset) para a etiqueta nao crescer e a tabela do computador nao mudar de largura. */
 html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) .cad-rel.pro { background-color: var(--io-ok-sf); color: var(--io-ok-tx); box-shadow: inset 0 0 0 1px var(--io-ok-tx); }
 
+/* Botao Top 10 da lista Com estudo: ligado = azul suave com contorno (o estado vem de aria-pressed). */
+html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection #cad-acoes #cad-top10[aria-pressed="true"] { background: var(--io-azul-sf); color: var(--io-azul-tx); box-shadow: inset 0 0 0 1px var(--io-azul-tx); }
+
 /* ===== Cadastros do eletroposto, celular ============================================ */
 @media (max-width: 860px) {
   /* Lista de cadastros vira pilha de cartoes (so quando a linha comeca por td.nome: o Match segue tabela).
      O cartao externo some: o cartao e a linha. L = a tabela em modo lista. */
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection #cad-card:has(.cadtab td.nome:first-child) { background: transparent; border: 0; box-shadow: none; padding: 0; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child),
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) > tbody { display: block; width: 100%; min-width: 0; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) tr:where(:not([hidden]):not([style*="display:none"]):not([style*="display: none"])) { display: block; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) tr:has(> th):where(:not([hidden])) { display: none; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) tr:has(> td.nome:first-child):where(:not([hidden]):not([style*="display:none"]):not([style*="display: none"])) {
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection #cad-card:has(.cadtab td.nome:is(:first-child, .cad-pos + .nome)) { background: transparent; border: 0; box-shadow: none; padding: 0; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)),
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) > tbody { display: block; width: 100%; min-width: 0; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) tr:where(:not([hidden]):not([style*="display:none"]):not([style*="display: none"])) { display: block; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) tr:has(> th):where(:not([hidden])) { display: none; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) tr:has(> td.nome:is(:first-child, .cad-pos + .nome)):where(:not([hidden]):not([style*="display:none"]):not([style*="display: none"])) {
     display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 14px;
     background: var(--n-sf); border: 1px solid var(--n-bd); border-radius: var(--r-cartao); box-shadow: var(--sombra);
     padding: 14px; margin: 0 0 10px;
   }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td:where(:not([hidden]):not([style*="display:none"]):not([style*="display: none"])) {
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td:where(:not([hidden]):not([style*="display:none"]):not([style*="display: none"])) {
     display: block; padding: 0; border: 0; min-width: 0; max-width: 100%; width: auto; order: 1; flex: 1 1 calc(50% - 7px); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere;
   }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td[colspan] { padding: 12px 4px; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td[colspan] { padding: 12px 4px; }
+  /* Lista Com estudo: a posicao pela nota vira "#1" na linha do nome (a coluna # nao e a primeira do cartao). */
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.cad-pos { order: 0; flex: 0 0 auto; font-size: 13px; font-weight: 700; color: var(--n-tx2); font-variant-numeric: tabular-nums; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.cad-pos::before { content: "#"; }
+  /* Pontos (Com estudo) vira "Pontos NN" pequeno, logo depois da nota no cartao. */
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.cad-pts { font-size: 12px; font-weight: 600; color: var(--n-tx2); font-variant-numeric: tabular-nums; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.cad-pts::before { content: "Pontos "; font-weight: 500; }
   /* Em cima: quem e a situacao da pessoa. */
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td.nome { order: 0; flex: 1 1 150px; font-size: 16px; line-height: 1.3; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td.nome .cad-sub { display: inline; margin: 0 0 0 8px; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td.nome :is(.cad-rel, .cad-rel-nd) { display: flex; width: fit-content; margin: 6px 0 0; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td:has(> .cad-st, > .cad-st-agenda) { order: 0; flex: 0 0 164px; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td:has(> .cad-st) select.cad-st { width: 100%; padding-left: 10px; padding-right: 32px; background-position: right 10px center; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.nome { order: 0; flex: 1 1 150px; font-size: 16px; line-height: 1.3; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.nome .cad-sub { display: inline; margin: 0 0 0 8px; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.nome :is(.cad-rel, .cad-rel-nd) { display: flex; width: fit-content; margin: 6px 0 0; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td:has(> .cad-st, > .cad-st-agenda) { order: 0; flex: 0 0 164px; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td:has(> .cad-st) select.cad-st { width: 100%; padding-left: 10px; padding-right: 32px; background-position: right 10px center; }
   /* Meio: contato e endereco (ate 3 linhas: o CEP e o fim do texto e fica visivel). */
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td.cad-end {
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.cad-end {
     flex: 1 1 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 100%;
   }
+  /* Com estudo: o corte de 3 linhas vai so no texto do endereco; o selo "local a confirmar" nunca fica escondido. */
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.cad-end.cad-end-est { display: block; overflow: visible; max-width: 100%; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.cad-end-est .cad-end-txt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 100%; }
   /* Embaixo: as pilulas de atendimento. */
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td.cad-at { order: 2; flex: 1 1 100%; min-width: 0; padding-top: 10px; border-top: 1px solid var(--n-bd); }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.cad-at { order: 2; flex: 1 1 100%; min-width: 0; padding-top: 10px; border-top: 1px solid var(--n-bd); }
   /* Celula so com o traco de vazio some (marca data-io2-vazio, posta por io2-telas.js). Quando o traco vem antes de uma legenda
      (.cad-sub), some so o traco: o texto fica, o corpo da celula sem tamanho de letra e a legenda com o dela. */
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td[data-io2-vazio="so"] { display: none; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td[data-io2-vazio="traco"] { font-size: 0; line-height: 0; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td[data-io2-vazio="traco"] > .cad-sub { font-size: 12px; line-height: 1.35; margin: 0; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td[data-io2-vazio="so"] { display: none; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td[data-io2-vazio="traco"] { font-size: 0; line-height: 0; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td[data-io2-vazio="traco"] > .cad-sub { font-size: 12px; line-height: 1.35; margin: 0; }
   /* As celulas soltas (tipo do local, cidade, investidores perto) correm lado a lado pelo conteudo e quebram de linha sozinhas,
      em vez de duas metades iguais; cidade e endereco ficam juntos (cidade em peso 600, endereco logo abaixo). */
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td:where(:not(.nome):not(.cad-end):not(.cad-at):not(:has(> .cad-st, > .cad-st-agenda))) { flex: 0 1 auto; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td:has(+ td.cad-end) { flex: 1 1 100%; font-weight: 600; color: var(--n-tx); order: 1; }
-  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:first-child) td.cad-end { color: var(--n-tx2); font-size: 13px; margin-top: -4px; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td:where(:not(.nome):not(.cad-end):not(.cad-at):not(:has(> .cad-st, > .cad-st-agenda))) { flex: 0 1 auto; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td:has(+ td.cad-end):not(.cad-at) { flex: 1 1 100%; font-weight: 600; color: var(--n-tx); order: 1; }
+  html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab:has(td.nome:is(:first-child, .cad-pos + .nome)) td.cad-end { color: var(--n-tx2); font-size: 13px; margin-top: -4px; }
   /* Linha aberta de investidores perto: cola no cartao de cima. */
   html.io2[data-mode="app"]:not(#_):not(#_):not(#_):not(#_):not(#_) #eletroSection .cadtab tr.cad-par-tr { margin: -6px 0 10px; }
 }
