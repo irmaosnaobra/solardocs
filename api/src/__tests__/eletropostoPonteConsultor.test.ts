@@ -307,25 +307,29 @@ describe('a pergunta', () => {
     expect(frios[0]!.phone).toBe('5534991110001');
     expect(frios[0]!.parts).toHaveLength(1);
     expect(frios[0]!.parts[0]!.split('\n')).toEqual([
-      'Bom dia, aqui é a assistente virtual do Diego, sobre eletroposto. Desejo um excelente dia, que seja abençoado',
-      'Ele faz um atendimento especializado e te explica o modelo de negócio na hora',
-      'Quer receber esse atendimento especializado dele?',
+      'Bom dia, aqui é a assistente virtual do Diego, sobre eletroposto',
+      'Existe um modelo de eletroposto em que quem investe no ponto é a empresa e quem recebe todo mês é o dono do espaço',
+      'Quer que o Diego te mostre como funciona?',
     ]);
     expect(frios[0]!.carimboNoEnvio).toBe(true);                 // claim ANTES de enviar
     expect(state.has('ep_ponte_sent:1:1')).toBe(true);
     expect(estadoDe(1)).toMatchObject({ destino: 'Diego', etapa: 'perguntou', tentativas: 1 });
   });
 
-  it('à tarde: Boa tarde e o desejo da tarde', async () => {
+  it('à tarde: Boa tarde, sem o desejo', async () => {
     await tick(brt(22, 15));
     const linhas = frios[0]!.parts[0]!.split('\n');
-    expect(linhas[0]).toBe('Boa tarde, aqui é a assistente virtual do Diego, sobre eletroposto. Desejo uma excelente tarde, que seja abençoada');
+    expect(linhas[0]).toBe('Boa tarde, aqui é a assistente virtual do Diego, sobre eletroposto');
+    expect(linhas[2]).toBe('Quer que o Diego te mostre como funciona?');
+    expect(frios[0]!.parts[0]).not.toContain('Desejo');
   });
 
   it('sem travessão, sem emoji, sem exclamação em nenhuma bolha', async () => {
     const m = await mod();
     const todas = [
-      ...m.bolhasPergunta('Diego', 1, TER_10H), ...m.bolhasPergunta('Thiago', 2, brt(22, 15)),
+      ...m.bolhasPergunta('Diego', 1, TER_10H), ...m.bolhasPergunta('Thiago', 1, brt(22, 15)),
+      ...m.bolhasPergunta('Diego', 2, TER_10H), ...m.bolhasPergunta('Thiago', 2, brt(22, 15)),
+      ...m.bolhasPergunta('Diego', 3, TER_10H), ...m.bolhasPergunta('Thiago', 3, brt(22, 15)),
       ...m.bolhasContato('Thiago', '5534991360223'), ...m.bolhasDuvida('Diego'),
       m.BOLHA_DESPEDIDA, m.BOLHA_QUEIXA, m.BOLHA_CHECAGEM, m.BOLHA_QUE_BOM,
       m.avisoGrupoQueixa('Diego', 'Fulano', '5534991110001'),
@@ -452,14 +456,16 @@ describe('o silêncio: 10 minutos, repetição e encerramento', () => {
     expect(estadoDe(1).proxima_em).toBe(brt(28, 9).toISOString());
   });
 
-  it('a 2ª e a 3ª pergunta abrem com "voltando aqui", sem o desejo, e as outras duas frases iguais', async () => {
+  it('a 2ª e a 3ª pergunta têm texto próprio, sem o desejo', async () => {
     semear(1, { naoAtendido: true, proxima_em: brt(23, 9).toISOString() });
     const r2 = await tick(brt(23, 10));
     expect(r2.enviados).toBe(1);
-    const l2 = frios[0]!.parts[0]!.split('\n');
-    expect(l2[0]).toBe('Bom dia, voltando aqui: sou a assistente virtual do Diego, sobre eletroposto');
-    expect(l2[1]).toBe('Ele faz um atendimento especializado e te explica o modelo de negócio na hora');
-    expect(l2[2]).toBe('Quer receber esse atendimento especializado dele?');
+    expect(frios[0]!.parts).toHaveLength(1);
+    expect(frios[0]!.parts[0]!.split('\n')).toEqual([
+      'Bom dia, voltando aqui: sou a assistente virtual do Diego, sobre eletroposto',
+      'No eletroposto em arrendamento o motorista paga pelo app, o ponto não precisa de funcionário e o dono do espaço recebe todo mês',
+      'Quer o contato dele pra ver se o seu espaço serve?',
+    ]);
     expect(frios[0]!.parts[0]).not.toContain('Desejo');
     expect(estadoDe(1)).toMatchObject({ tentativas: 2, iniciou_em: TER_10H.toISOString() });
     expect(estadoDe(1).naoAtendido).toBeUndefined();
@@ -467,8 +473,23 @@ describe('o silêncio: 10 minutos, repetição e encerramento', () => {
     frios.length = 0;
     semear(1, { tentativas: 2, perguntou_em: brt(23, 10).toISOString(), iniciou_em: TER_10H.toISOString(), naoAtendido: true, proxima_em: brt(24, 9).toISOString() });
     await tick(brt(24, 15));
-    expect(frios[0]!.parts[0]!.split('\n')[0]).toBe('Boa tarde, voltando aqui: sou a assistente virtual do Diego, sobre eletroposto');
+    expect(frios[0]!.parts).toHaveLength(1);
+    expect(frios[0]!.parts[0]!.split('\n')).toEqual([
+      'Boa tarde, volto uma última vez: sou a assistente virtual do Diego, sobre eletroposto',
+      'Se o espaço for seu ou o dono do imóvel topar, o Diego estuda se ele serve pro modelo em que a empresa investe no ponto',
+      'Quer que ele olhe o seu?',
+    ]);
+    expect(frios[0]!.parts[0]).not.toContain('Desejo');
     expect(estadoDe(1).tentativas).toBe(3);
+  });
+
+  it('tamanho das 3 perguntas (palavras): a 1ª tem até 45; a 2ª e a 3ª têm 46 no texto aprovado e não podem crescer', async () => {
+    const m = await mod();
+    const teto: Record<number, number> = { 1: 45, 2: 46, 3: 46 };
+    for (const n of [1, 2, 3]) {
+      const palavras = m.textoPergunta('Diego', n, TER_10H).split(/\s+/).filter(Boolean).length;
+      expect(palavras, `tentativa ${n}`).toBeLessThanOrEqual(teto[n]!);
+    }
   });
 
   it('não repete antes da hora marcada', async () => {
@@ -499,6 +520,88 @@ describe('o silêncio: 10 minutos, repetição e encerramento', () => {
   });
 });
 
+describe('a nova pergunta provoca interesse: classificarPergunta', () => {
+  const tabela: Array<[string, 'sim' | 'nao' | 'duvida' | 'outra']> = [
+    ['como funciona?', 'sim'],
+    ['como funciona isso?', 'sim'],
+    ['me explica', 'sim'],
+    ['me explica melhor', 'sim'],
+    ['pode me explicar', 'sim'],
+    ['quero saber', 'sim'],
+    ['quero saber mais', 'sim'],
+    ['quero entender', 'sim'],
+    ['tenho espaço sim', 'sim'],
+    ['tenho um terreno', 'sim'],
+    ['tenho sim', 'sim'],
+    ['quanto custa?', 'sim'],
+    ['quanto custa isso?', 'sim'],
+    ['qual o valor?', 'sim'],
+    ['quanto rende?', 'sim'],
+    ['estou interessado', 'sim'],
+    ['tenho interesse', 'sim'],
+    ['bom dia como funciona', 'sim'],
+    ['como assim?', 'duvida'],
+    ['quem é?', 'duvida'],
+    ['o que é isso?', 'duvida'],
+    ['pare. como funciona?', 'nao'],
+    ['não quero, mas como funciona?', 'nao'],
+    ['nao tenho interesse. me explica como conseguiu meu numero', 'nao'],
+    ['não tenho interesse, mas obrigado por explicar', 'nao'],
+    ['nao quero mais receber, como funciona o descadastro?', 'nao'],
+    ['não estou interessado', 'nao'],
+    ['nao estou interessada', 'nao'],
+    ['não sou interessado', 'nao'],
+    ['para de me mandar mensagem', 'nao'],
+    ['nem me fala disso', 'outra'],
+    ['não me explica nada', 'outra'],
+    ['tenho espaço não', 'outra'],
+    ['tenho terreno nao', 'outra'],
+    ['nunca tenho espaço', 'outra'],
+    ['quanto custa? obrigado, não', 'outra'],
+    ['não obrigado, quanto custa', 'outra'],
+    ['isso é golpe, me fala quem te passou meu contato', 'outra'],
+    ['me explica por que você me mandou isso', 'outra'],
+    ['não tenho espaço', 'outra'],
+    ['Olá! Seja bem-vindo. Como funciona nosso delivery: acesse o link', 'outra'],
+    ['Me fala seu nome e como posso ajudar', 'outra'],
+    ['Me conta o que você precisa', 'outra'],
+    ['Qual o valor do seu pedido?', 'outra'],
+    ['Quanto custa o frete? Consulte nosso catálogo', 'outra'],
+    ['Como funciona o nosso horário de atendimento', 'outra'],
+    ['Maria Express Canoas agradece seu contato. Como podemos ajudar?', 'outra'],
+    ['Olá, como posso ajudar?', 'outra'],
+    ['Para mais informações acesse nosso site', 'outra'],
+    ['Estamos fora do horário de atendimento', 'outra'],
+  ];
+  for (const [texto, esperado] of tabela) {
+    it(`"${texto}" -> ${esperado}`, async () => {
+      const { classificarPergunta: c } = await mod();
+      expect(c([texto])).toBe(esperado);
+    });
+  }
+
+  it('o interesse só vale sem negação em NENHUM texto do lote', async () => {
+    const { classificarPergunta: c } = await mod();
+    expect(c(['como funciona?'])).toBe('sim');
+    expect(c(['como funciona?', 'tenho espaço não'])).toBe('outra');
+  });
+
+  // Lote = textos em ordem cronológica (o mais antigo primeiro, como o eletropostoRespostas monta). Vale o ÚLTIMO.
+  const lotes: Array<[string[], 'sim' | 'nao' | 'outra']> = [
+    [['como funciona?', 'ñ quero'], 'outra'], [['como funciona?', 'esquece'], 'outra'], [['quanto custa?', 'deixa pra lá'], 'outra'],
+    [['como funciona?', 'desisti'], 'outra'], [['me explica', 'sai fora'], 'outra'], [['como funciona?', 'depois eu vejo'], 'outra'],
+    [['tenho terreno', 'mas está alugado'], 'outra'], [['como funciona?', 'n'], 'nao'], [['tenho espaço n'], 'outra'],
+    [['nn', 'como funciona?'], 'outra'], [['ñ quero', 'como funciona?'], 'outra'],
+    [['Olá! Bem-vindo à Loja X', 'como funciona?'], 'sim'], [['oi', 'como funciona?'], 'sim'], [['como funciona?', 'me explica'], 'sim'],
+  ];
+  for (const [lote, esperado] of lotes) {
+    it(`lote ${JSON.stringify(lote)} -> ${esperado}`, async () => {
+      const { classificarPergunta: c } = await mod();
+      expect(c(lote)).toBe(esperado);
+    });
+  }
+});
+
 describe('a resposta: sim, não, dúvida, ambíguo', () => {
   it('as listas de sim e de não', async () => {
     const { classificarPergunta: c } = await mod();
@@ -507,7 +610,7 @@ describe('a resposta: sim, não, dúvida, ambíguo', () => {
     for (const t of ['não', 'Nao', 'sem interesse', 'não tenho interesse', 'não quero', 'já tenho', 'outra coisa', 'outro assunto',
       'errado', 'número errado', 'pare', 'parar', 'me tira da lista', 'para de mandar']) expect(c([t]), t).toBe('nao');
     for (const t of ['quem é?', 'o que é?', 'Quem fala?']) expect(c([t]), t).toBe('duvida');
-    for (const t of ['sim, não quero', 'não sei', 'quanto custa?', 'oi', 'sim mas só amanhã']) expect(c([t]), t).toBe('outra');
+    for (const t of ['sim, não quero', 'não sei', 'oi', 'sim mas só amanhã']) expect(c([t]), t).toBe('outra');
   });
 
   it('SIM depois do consultor Diego: três bolhas com o link e o texto codificado', async () => {
@@ -569,7 +672,7 @@ describe('a resposta: sim, não, dúvida, ambíguo', () => {
     const e = semear(1);
     const r = await responder(e, ['quem é?'], depoisDe(TER_10H, 20));
     expect(r.resultado).toBe('tratado');
-    expect(humanos[0]!.bolhas).toEqual(['Sou a assistente virtual do Diego, sobre eletroposto', 'Quer receber esse atendimento especializado dele?']);
+    expect(humanos[0]!.bolhas).toEqual(['Sou a assistente virtual do Diego, sobre eletroposto', 'Quer que o Diego te mostre como funciona?']);
     expect(estadoDe(1)).toMatchObject({ etapa: 'perguntou', duvida_respondida: true });
     const r2 = await responder(estadoDe(1), ['quem é?'], depoisDe(TER_10H, 30));
     expect(r2.resultado).toBe('segue');
@@ -578,7 +681,7 @@ describe('a resposta: sim, não, dúvida, ambíguo', () => {
 
   it('texto ambíguo ou mistura de sim e não: nada é enviado e o aviso antigo segue', async () => {
     const e = semear(1);
-    for (const t of ['quanto custa?', 'sim, não quero', 'depois eu vejo']) {
+    for (const t of ['não sei', 'sim, não quero', 'depois eu vejo']) {
       const r = await responder(e, [t], depoisDe(TER_10H, 20));
       expect(r.resultado, t).toBe('segue');
     }
