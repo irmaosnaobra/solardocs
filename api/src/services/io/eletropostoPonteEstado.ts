@@ -60,6 +60,8 @@ export interface EstadoPonte {
   checagem_pulada?: boolean;
 }
 
+// Liga: EP_PONTE_LIGADO=1 (na Vercel, valendo desde o deploy de 22/12/2026). Desliga na hora: EP_PONTE_OFF=1 + redeploy.
+// Só pergunta de seg a sex, 9h-18h de Brasília, até EP_PONTE_ATE (padrão 25/12/2026); fora disso o tick devolve `fora_da_janela`.
 export const ligado = (): boolean => (process.env.EP_PONTE_LIGADO || '').trim() === '1';
 export const desligadoNaHora = (): boolean => (process.env.EP_PONTE_OFF || '').trim() === '1';
 export const ativo = (): boolean => ligado() && !desligadoNaHora();
