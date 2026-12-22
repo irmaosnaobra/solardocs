@@ -266,6 +266,11 @@ const BOT_SENT_PREFIXES = [
   // um carimbo por toque (claim por insert ANTES do envio). Toque que a pessoa não pediu: pesa no orçamento FRIO e no espaçamento desde o 1º dia, e fica FORA de
   // PREFIXOS_AGENDA. A cota própria dela (10 por dia) mora no arquivo dela; aqui ela só é contada para os outros robôs enxergarem a linha ocupada.
   'solar_cadencia_sent:',
+  // [21/12] A ponte do eletroposto (eletropostoPonteConsultor.ts): `ep_ponte_sent:<card>:<n>`, um carimbo por pergunta enviada (claim por
+  // insert, ANTES do envio). Toque que a pessoa não pediu: pesa no orçamento FRIO e no espaçamento desde o 1º dia, FORA de PREFIXOS_AGENDA.
+  // Só aperta a conta. Carimbam também, com `ep_ponte_sent:<card>:<tipo>`, a checagem pós-contato ("Conseguiu falar com ele?") e a resposta ATRASADA
+  // (a pessoa escreveu há mais de 15 min: contato, despedida, dúvida, "que bom" e a desculpa da queixa); a resposta em até 15 min não carimba.
+  'ep_ponte_sent:',
 ] as const;
 
 // Desvio da linha B2B ligado (ZAPI_SOLARDOC_VIA_IO=1)? Então Giovanna, curso de

@@ -63,11 +63,17 @@ vi.mock('../utils/mailer',    () => ({ sendPasswordResetEmail: vi.fn() }));
 vi.mock('../services/agents/whatsapp/whatsappAgentService', () => ({
   sendWelcomeWhatsApp:    vi.fn(),
   handleIncomingWhatsApp: vi.fn(),
-  processMessageQueue:    vi.fn().mockResolvedValue({ processed: 0 }),
+  processMessageQueue:    vi.fn(async () => { ordem.log.push('fila'); return { processed: 0 }; }),
 }));
 // A retomada dos usuários pela Carla (03/11/2026): o tick vira um espião, para o teste provar que o /process-messages o chama e devolve o resultado.
 const retomada = vi.hoisted(() => ({ tick: vi.fn() }));
-vi.mock('../services/solardoc/retomadaUsuarios', () => ({ runRetomadaUsuariosTick: async (...a: unknown[]) => retomada.tick(...a) }));
+vi.mock('../services/solardoc/retomadaUsuarios', () => ({ runRetomadaUsuariosTick: async (...a: unknown[]) => { ordem.log.push('retomada'); return retomada.tick(...a); } }));
+// A ponte do consultor do eletroposto (21/12/2026): o tick vira espião, para o teste provar ONDE o cron o chama e a ordem em relação aos outros robôs.
+const ponte = vi.hoisted(() => ({ tick: vi.fn() }));
+vi.mock('../services/io/eletropostoPonteConsultor', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  runEletropostoPonteTick: async (...a: unknown[]) => { ordem.log.push('ponte'); return ponte.tick(...a); },
+}));
 vi.mock('../services/agents/whatsapp/whatsappFollowupService', () => ({
   runWhatsappFollowup:    vi.fn().mockResolvedValue({ sent: 0, abandoned: 0 }),
   runInactiveEngagement:  vi.fn().mockResolvedValue({ sent: 0 }),
@@ -151,6 +157,47 @@ describe('GET /cron/process-messages', () => {
     expect(res.body.carla_retomada_usuarios).toEqual({ ok: true, ligada: true, motivo: 'sem_texto', enviou: false });
     expect(res.body).not.toHaveProperty('carla_sem_cnpj');
     expect(res.body).not.toHaveProperty('carla_inativo');
+  });
+
+  it('a ponte do eletroposto roda DEPOIS dos outros robôs do /process-messages (a fila e a Carla antes), sozinha, e o resultado vai na resposta', async () => {
+    ordem.log.length = 0;
+    retomada.tick.mockReset().mockResolvedValue({ ok: true });
+    ponte.tick.mockReset().mockResolvedValue({ enviados: 0, checagens: 0, encerrados: 0, motivo: 'desligado' });
+    const res = await request(app).get('/cron/process-messages').set('Authorization', `Bearer ${CRON_SECRET}`);
+    expect(res.status).toBe(200);
+    expect(ponte.tick).toHaveBeenCalledTimes(1);
+    expect(res.body.ep_ponte).toEqual({ enviados: 0, checagens: 0, encerrados: 0, motivo: 'desligado' });
+    const i = (n: string) => ordem.log.indexOf(n);
+    expect(i('fila')).toBeGreaterThanOrEqual(0);                 // o allSettled (a fila da Z-API é uma das tarefas) já tinha rodado
+    expect(i('ponte')).toBeGreaterThan(i('fila'));
+    expect(i('ponte')).toBeGreaterThan(i('retomada'));
+    expect(ordem.log.filter(l => l === 'ponte')).toHaveLength(1);
+  });
+
+  it('a ponte que estoura não derruba o /process-messages: o erro vai no campo dela e o resto segue', async () => {
+    ponte.tick.mockReset().mockRejectedValue(new Error('banco caiu'));
+    const res = await request(app).get('/cron/process-messages').set('Authorization', `Bearer ${CRON_SECRET}`);
+    expect(res.status).toBe(200);
+    expect(String(res.body.ep_ponte.error)).toContain('banco caiu');
+  });
+
+  it('o /master NÃO chama a ponte (o /process-messages, de 3 em 3 minutos, é o único relógio dela)', async () => {
+    ponte.tick.mockReset().mockResolvedValue({ enviados: 0, checagens: 0, encerrados: 0 });
+    const res = await request(app).get('/cron/master').set('Authorization', `Bearer ${CRON_SECRET}`);
+    expect(res.status).toBe(200);
+    const nomes = (res.body.results as Array<{ task?: string; name?: string }>).map(r => r.task ?? r.name);
+    expect(nomes).not.toContain('eletroposto-ponte');
+    expect(ponte.tick).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it('GET /cron/eletroposto-ponte: 401 sem o segredo; com ele, ?dry=1 chama o tick em modo dry', async () => {
+    ponte.tick.mockReset().mockResolvedValue({ enviados: 0, checagens: 0, encerrados: 0, motivo: 'dry' });
+    expect((await request(app).get('/cron/eletroposto-ponte')).status).toBe(401);
+    expect(ponte.tick).not.toHaveBeenCalled();
+    const res = await request(app).get('/cron/eletroposto-ponte?dry=1').set('Authorization', `Bearer ${CRON_SECRET}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ ok: true, dry: true, motivo: 'dry' });
+    expect(ponte.tick).toHaveBeenCalledWith({ dry: true });
   });
 
   it('tick que estoura não derruba a rota: o erro vai no campo da retomada e o resto segue', async () => {
