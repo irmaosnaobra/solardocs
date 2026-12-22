@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // PONTE DO ELETROPOSTO, parte 1: estado, chaves, calendário e travas (sem nenhum envio de mensagem).
 // Chaves de `system_state` (`ep_ponte:<id>` e os claims por INSERT), liga e desliga (EP_PONTE_LIGADO, EP_PONTE_OFF), o prazo
-// (EP_PONTE_ATE), as janelas de Brasília, a leitura dos cards e as travas de fala com a pessoa (silenciado, Helena, 5040, pausa humana).
+// (EP_PONTE_ATE), a trava das perguntas (EP_PONTE_PERGUNTAS, desligada por padrão), as janelas de Brasília, a leitura dos cards e as travas de fala com a pessoa (silenciado, Helena, 5040, pausa humana).
 // Quem usa: eletropostoPonteConsultor.ts (o tick) e eletropostoPonteRespostas.ts (as respostas). O cabeçalho do primeiro explica tudo.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -61,9 +61,13 @@ export interface EstadoPonte {
 }
 
 // Liga: EP_PONTE_LIGADO=1 (na Vercel, valendo desde o deploy de 22/12/2026). Desliga na hora: EP_PONTE_OFF=1 + redeploy.
-// Só pergunta de seg a sex, 9h-18h de Brasília, até EP_PONTE_ATE (padrão 25/12/2026); fora disso o tick devolve `fora_da_janela`.
+// Perguntas e repetições nascem PAUSADAS (ordem do dono, 22/12/2026): só saem com EP_PONTE_PERGUNTAS=1. Quando saem, é só de seg a sex,
+// 9h-18h de Brasília, até EP_PONTE_ATE (padrão 25/12/2026); fora disso o tick devolve `fora_da_janela`.
 export const ligado = (): boolean => (process.env.EP_PONTE_LIGADO || '').trim() === '1';
 export const desligadoNaHora = (): boolean => (process.env.EP_PONTE_OFF || '').trim() === '1';
+/** Ordem do dono, 22/12/2026: perguntas e repetições (tentativas 1 a 3) nascem DESLIGADAS. Religar só com ordem expressa do dono
+ *  (EP_PONTE_PERGUNTAS=1 na Vercel + redeploy com commit novo em `api/`). Respostas, contato, checagem e queixa não dependem disto. */
+export const perguntasLigadas = (): boolean => (process.env.EP_PONTE_PERGUNTAS || '').trim() === '1';
 export const ativo = (): boolean => ligado() && !desligadoNaHora();
 /** Ligada e não desligada na hora: só então o `ep_respostas` amplia a consulta e chama `tratarRespostaPonte`. */
 export const ponteAtiva = ativo;
