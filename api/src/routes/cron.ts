@@ -53,6 +53,7 @@ import { runReagendaSolarTick } from '../services/agenda/reagendaSolarNaoAtendid
 import { runEletropostoEstudoTick } from '../services/io/eletropostoEstudo';
 import { runEletropostoTopPontosTick, respostaPublicaDoTop } from '../services/io/eletropostoTopPontos';
 import { runEletropostoIgConviteTick, publicoIgConvite, bolhaConviteLP } from '../services/io/eletropostoIgConvite';
+import { runEletropostoPonteTick } from '../services/io/eletropostoPonteConsultor';
 import { runSolarBoasVindasTick, runSolarQuizLeadsTick } from '../services/io/solarBoasVindas';
 import { runSolardocQuizDesistenciaTick } from '../services/solardoc/desistenciaQuizTick';
 import { runQuizRecuperacaoTick } from '../services/solardoc/recuperacaoCarla';
@@ -508,6 +509,10 @@ router.get('/process-messages', async (req: Request, res: Response) => {
     // vez de 10 min por insert (o pg_cron e o Actions chamam esta rota em paralelo) e no máximo 1 envio por rodada; o espaçamento da linha
     // segura o segundo envio colado. Só aqui, fora do /master (CARLA_RETOMADA_USUARIOS_OFF=1 desliga).
     const retomadaUsuarios = await runRetomadaUsuariosTick().catch((err) => ({ error: String(err) }));
+    // A ponte do consultor do eletroposto (robô ep_ponte, 21/12/2026): frio da linha 5040, por isso roda DEPOIS do allSettled e sozinha, no mesmo
+    // desenho da Carla, para o espaçamento da linha enxergar o carimbo dos outros envios antes de ela perguntar. Nasce DESLIGADA
+    // (EP_PONTE_LIGADO=1 liga, EP_PONTE_OFF=1 desliga). As respostas a quem escreve saem pelo tick `ep_respostas`, que continua acima.
+    const ponteConsultor = await runEletropostoPonteTick().catch((err) => ({ error: String(err) }));
     // Jornada da obra solar, fase 3 (05/11/2026): as mensagens da equipe e do pós-venda. DEPOIS dos outros ticks, sozinho, no máximo 1 envio
     // por rodada (vez por INSERT jornada_vez:, porque o pg_cron e o Actions chamam em paralelo). Nasce desligado: jornada_solar_mensagens; JORNADA_MSG_OFF=1.
     const jornadaMensagens = await runJornadaMensagensTick().catch((err) => ({ error: String(err) }));
@@ -531,6 +536,7 @@ router.get('/process-messages', async (req: Request, res: Response) => {
     resultados['solardoc_quiz_desistencia'] = desistenciaSolardoc;
     resultados['quiz_recuperacao_carla'] = recuperacaoCarla;
     resultados['carla_retomada_usuarios'] = retomadaUsuarios;
+    resultados['ep_ponte'] = ponteConsultor;
     resultados['jornada_mensagens'] = jornadaMensagens;
     resultados['solar_relatorio_semanal'] = solarRelatorio;
     resultados['capi_card_novo'] = capiCardNovo;
@@ -575,6 +581,18 @@ router.get('/eletroposto-ig-convite', async (req: Request, res: Response) => {
     res.json({ ok: true, dry, ...(await runEletropostoIgConviteTick({ dry })) });
   } catch (err: any) {
     logger.error('cron', 'eletroposto-ig-convite falhou', err);
+    res.status(500).json({ error: 'Cron failed', detail: String(err?.message || err) });
+  }
+});
+
+// Ponte do consultor (eletroposto). ?dry=1 devolve quem seria o próximo, o consultor, o texto e se a janela está aberta, sem enviar nem gravar.
+router.get('/eletroposto-ponte', async (req: Request, res: Response) => {
+  if (!verifyCronSecret(req, res)) return;
+  try {
+    const dry = req.query.dry === '1' || req.query.dry === 'true';
+    res.json({ ok: true, dry, ...(await runEletropostoPonteTick({ dry })) });
+  } catch (err: any) {
+    logger.error('cron', 'eletroposto-ponte falhou', err);
     res.status(500).json({ error: 'Cron failed', detail: String(err?.message || err) });
   }
 });

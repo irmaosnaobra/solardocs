@@ -50,6 +50,7 @@ import { EP_LIBERADO_PREFIX } from './eletropostoCobraSim';
 import { ehOrigemEletroposto, ehCardSemAvisoAutomatico } from '../agenda/origemEtiqueta';
 import { chavesDaHelena } from './investidorAgentePosse';
 import { chaveContato } from '../agents/whatsapp/silenciar';
+import { lerEstados as lerEstadosPonte, tratarRespostaPonte, ponteAtiva, type EstadoPonte } from './eletropostoPonteConsultor';
 
 const INSTANCE_ID_IO = (process.env.ZAPI_INSTANCE_ID_IO || '3F26F6ECE67D72BB7FCA6244BF24326C').trim();
 
@@ -292,7 +293,27 @@ export async function runEletropostoRespostasTick(opts: { dry?: boolean } = {}):
     // gente de verdade calado. O PostgREST corta em 1000 de qualquer jeito.
     .limit(800);
   if (eFichas) { logger.error('ep-respostas', 'ler fichas falhou', eFichas); return { ...zero('erro_fichas'), erros: 1 }; }
-  if (!fichas?.length) return zero('ninguem_tocado');
+
+  // A PONTE do eletroposto (21/12/2026): card com fluxo ativo em `ep_ponte:<id>` entra na leitura mesmo fora do filtro
+  // acima (status, `quando` dos últimos 5 dias, carimbo de toque), para a resposta da pessoa SEMPRE ser vista. Sem fluxo
+  // ativo, a consulta e o comportamento dos demais cards ficam idênticos.
+  const ponteAtivos = new Map<number, EstadoPonte>();
+  // Só com a ponte LIGADA e não desligada na hora (EP_PONTE_LIGADO=1 e sem EP_PONTE_OFF=1): desligada, a consulta não muda e a ponte não é chamada.
+  try {
+    if (ponteAtiva()) for (const [pid, pe] of await lerEstadosPonte()) if (pe.etapa !== 'encerrado') ponteAtivos.set(pid, pe);
+  } catch (e) { logger.error('ep-respostas', 'ler estados da ponte falhou', e); }
+  const fichasLidas: Ficha[] = [...((fichas ?? []) as Ficha[])];
+  const faltamDaPonte = [...ponteAtivos.keys()].filter(pid => !fichasLidas.some(f => f.id === pid));
+  if (faltamDaPonte.length) {
+    const { data: extras, error: eExtras } = await supabaseGerador
+      .from('agendamentos')
+      .select('id, cliente_nome, cliente_telefone, quando, vendedor_nome, created_by, status, confirmacao_at, lembrete_1h_at, lembrete_5min_at')
+      .in('id', faltamDaPonte)
+      .limit(500);
+    if (eExtras) logger.error('ep-respostas', 'ler cards da ponte falhou', eExtras);
+    else fichasLidas.push(...((extras ?? []) as Ficha[]));
+  }
+  if (!fichasLidas.length) return zero('ninguem_tocado');
 
   // Sem toque não entra, e o filtro é REFEITO aqui de propósito: se o `.or()` da
   // consulta mudar (ou o cliente devolver a mais), uma ficha sem toque cairia no
@@ -311,13 +332,13 @@ export async function runEletropostoRespostasTick(opts: { dry?: boolean } = {}):
   // consultor dono quando o lead escreve: com o card na agenda a recepção se cala e
   // a Helena fecha a sessão, e sem isto ninguém saberia que o lead escreveu.
   const soAviso = new Map<string, Ficha>();
-  for (const f of fichas as Ficha[]) {
+  for (const f of fichasLidas) {
     if (f.status === 'cancelado' && !liberadasPeloRobo.has(f.id)) continue;
     // Produto por FAMÍLIA, não por lista fixa — tem que cobrir exatamente quem o
     // agente de agenda toca (eletropostoAgenda usa o mesmo teste). Se os dois
     // discordarem, o lead recebe a confirmação, responde "SIM" e ninguém é avisado.
     if (!ehOrigemEletroposto(f.created_by)) continue;
-    if (!f.confirmacao_at && !f.lembrete_1h_at && !f.lembrete_5min_at) continue;
+    if (!f.confirmacao_at && !f.lembrete_1h_at && !f.lembrete_5min_at && !ponteAtivos.has(f.id)) continue;
     const k = telKey(f.cliente_telefone);
     if (!k) continue;
     if (ehCardSemAvisoAutomatico(f.created_by)) { soAviso.set(k, f); continue; }
@@ -417,6 +438,27 @@ export async function runEletropostoRespostasTick(opts: { dry?: boolean } = {}):
     // Nada de `lead_resposta_at`, presença, `passoDeRemarcacao`, mover card ou
     // mensagem ao lead. O mesmo marcador `ep_resposta:<id>` controla a repetição.
     if (ehCardSemAvisoAutomatico(ficha.created_by)) {
+      // A PONTE (21/12/2026): se o card tem fluxo ativo, a resposta é tratada por ela (sim, não, dúvida, queixa, checagem).
+      // 'segue' = não era resposta ao fluxo: o aviso ao consultor sai como sempre. 'adiado' = fora da janela ou envio
+      // recusado: sem marcador, a próxima rodada tenta de novo.
+      const ponte = ponteAtivos.get(id);
+      if (ponte) {
+        const rp = await tratarRespostaPonte(ficha, ponte, lista, { dry: opts.dry });
+        if (rp.resultado !== 'segue') {
+          if (opts.dry) {
+            previa.push({ id, cliente: String(ficha.cliente_nome || '—'), mensagens: lista.length,
+              aviso: `[ponte] ${rp.acao ?? rp.resultado}: ${(rp.bolhas ?? []).join(' | ')}` });
+          } else if (rp.resultado === 'tratado') {
+            const atePonte = lista.map(m => m.momment).sort().pop()!;
+            const agoraPonte = new Date().toISOString();
+            await supabase.from('system_state').upsert(
+              { key: `${EP_RESPOSTA_PREFIX}${id}`, value: { ate: atePonte, avisado_em: agoraPonte }, updated_at: agoraPonte },
+              { onConflict: 'key' },
+            );
+          }
+          continue;
+        }
+      }
       const texto = montarAvisoLote(ficha, lista);
       if (opts.dry) {
         previa.push({ id, cliente: String(ficha.cliente_nome || '—'), mensagens: lista.length, aviso: texto });

@@ -273,6 +273,13 @@ export const CATALOGO: readonly EntradaDoCatalogo[] = Object.freeze([
     robos: ['ep_ig_convite'],
   }),
   e({
+    id: 'ep_ponte', nome: 'Ponte do consultor', area: 'eletroposto', canal: 'whatsapp', linha: 'io',
+    resumo: 'Pergunta se pode passar o contato do consultor',
+    papel: 'Para cliente em aberto na agenda do Diego, pergunta se pode passar o contato do consultor (Diego ou Thiago). Sim: manda o link do WhatsApp dele com a mensagem pronta. Não: se despede e tira da lista. Calado: repete em outro dia útil, até 3 vezes. Dez minutos depois do contato pergunta uma vez se conseguiu falar, e a queixa de falta de atendimento avisa o grupo de vendas. Perguntas de segunda a sexta, 9h às 18h, até a data de EP_PONTE_ATE. Nasce desligado: só envia com EP_PONTE_LIGADO=1, e EP_PONTE_OFF=1 desliga na hora.',
+    regra: { tipo: 'liga', env: 'EP_PONTE_LIGADO', valor: '1', trim: true }, fonte: 'services/io/eletropostoPonteConsultor.ts',
+    robos: ['ep_ponte'],
+  }),
+  e({
     id: 'ep_estudo', nome: 'Estudo do local', area: 'eletroposto', canal: 'painel', linha: null,
     resumo: 'Monta o estudo do terreno antes da reunião',
     papel: 'A cada reunião com endereço, acha o terreno no Google, o entorno, os carregadores e o município, calcula as notas e pede o texto à IA. Estudo pronto vira um aviso só, para o dono da reunião. Nunca fala com o lead. EP_ESTUDO_AVISO_OFF desliga só o aviso.',

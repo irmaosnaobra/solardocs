@@ -38,6 +38,8 @@ vi.mock('../utils/supabase', () => ({
         },
         delete() { q._del = true; return q; },
         upsert(p: any) { for (const r of (Array.isArray(p) ? p : [p])) state.set(r.key, r); return Promise.resolve({ error: null }); },
+        // INSERT atômico (os claims da ponte): chave que já existe devolve erro, como o banco.
+        insert(r: any) { if (state.has(r.key)) return Promise.resolve({ error: { code: '23505' } }); state.set(r.key, r); return Promise.resolve({ error: null }); },
         limit() {
           if (tabela === 'system_state') return Promise.resolve({ data: [...state.values()], error: null });
           const de = q._filtros['gte_momment'], ate = q._filtros['lte_momment'];
@@ -54,12 +56,14 @@ vi.mock('../utils/supabase', () => ({
 let compromissos: any[] = [];
 const remarcacoes: Array<{ id: number; patch: any }> = [];
 let erroDaVolta: any = null;
+/** Quantas vezes a consulta foi alargada com `.in('id', ...)` (só a ponte faz isso, com os cards do fluxo dela). */
+let consultasPorId = 0;
 vi.mock('../utils/supabaseGerador', () => ({
   supabaseGerador: {
     from: (tabela: string) => {
       const q: any = {
         _update: null as any,
-        select() { return q; }, in() { return q; }, gte() { return q; }, or() { return q; }, neq() { return q; },
+        select() { return q; }, in(c: string) { if (c === 'id') consultasPorId++; return q; }, gte() { return q; }, or() { return q; }, neq() { return q; },
         // `lte` e `not` são da consulta de vagas do robô de remarcação.
         lte() { return q; }, not() { return q; },
         update(patch: any) { q._update = patch; return q; },
@@ -120,6 +124,9 @@ vi.mock('../routes/ioEletroposto', () => ({ EQUIPE: { thiago: '34991360223', die
 // Quem está em conversa com a Helena (agente de investidores) não é atendido aqui.
 const helena = vi.hoisted(() => ({ chaves: new Set<string>() as Set<string> | null }));
 vi.mock('../services/io/investidorAgentePosse', () => ({ chavesDaHelena: vi.fn(async () => helena.chaves) }));
+// As travas de fala que a ponte aplica antes de responder (silenciado, pausa humana): aqui ninguém está barrado.
+vi.mock('../services/agents/whatsapp/silenciar', async (orig) => ({ ...(await orig<any>()), carregarSilenciados: vi.fn(async () => () => false) }));
+vi.mock('../services/agents/whatsapp/pausaHumana', () => ({ podeFalarComLead: vi.fn(async () => ({ pode: true })) }));
 
 const AGORA = new Date('2026-08-04T16:00:00.000Z');
 const TOQUE = '2026-08-04T15:00:00.000Z';
@@ -682,5 +689,78 @@ describe('EP_AVISOS_INTERNOS_OFF=1', () => {
     delete process.env.EP_AVISOS_INTERNOS_OFF;
     expect((await tick()).motivo).toBe('ninguem_respondeu');
     expect(avisos).toHaveLength(0);
+  });
+});
+
+// A PONTE do consultor (21/12/2026): o card do lote com fluxo ativo em `ep_ponte:<id>` tem a resposta tratada por ela.
+// Sem `ep_ponte`, o comportamento é o de sempre (os testes do bloco do lote acima são a prova).
+describe('a ponte do consultor no card do lote', () => {
+  const doLote = (over: Partial<any> = {}) => ficha({ created_by: 'cadastro_eletroposto', status: 'agendado', ...over });
+  const semearPonte = (value: Partial<any> = {}) => state.set('ep_ponte:1', {
+    key: 'ep_ponte:1', updated_at: antes(60),
+    value: { destino: 'Diego', etapa: 'perguntou', tentativas: 1, perguntou_em: antes(60), iniciou_em: antes(60), ...value },
+  });
+  beforeEach(() => { process.env.EP_PONTE_LIGADO = '1'; delete process.env.EP_PONTE_OFF; consultasPorId = 0; });
+
+  it('"sim" a quem foi perguntado: o contato do consultor vai ao lead e o aviso antigo não sai', async () => {
+    fichas = [doLote()]; inbound = [msg({ texto: 'Sim', momment: antes(5) })]; semearPonte();
+    await tick();
+    expect(aoLead).toHaveLength(1);
+    expect(aoLead[0].bolhas[0]).toBe('Ótimo');
+    expect(aoLead[0].bolhas[1]).toContain('https://wa.me/5534991360172?text=');
+    expect(avisos).toHaveLength(0);                                   // nada de aviso ao consultor
+    expect((state.get('ep_ponte:1')!.value as any).etapa).toBe('contato');
+    expect(state.has('ep_resposta:1')).toBe(true);                    // marcador: não reprocessa
+    await tick();
+    expect(aoLead).toHaveLength(1);
+  });
+
+  it('mesmo card sem carimbo de toque (fora do filtro da consulta) é lido quando a ponte está ativa', async () => {
+    fichas = [doLote({ confirmacao_at: null })]; inbound = [msg({ texto: 'quero', momment: antes(5) })]; semearPonte();
+    await tick();
+    expect(aoLead).toHaveLength(1);
+  });
+
+  it('texto que a ponte não entende deixa o aviso antigo ao consultor seguir', async () => {
+    fichas = [doLote()]; inbound = [msg({ texto: 'quanto custa?', momment: antes(5) })]; semearPonte();
+    await tick();
+    expect(aoLead).toHaveLength(0);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0].texto).toContain('quanto custa?');
+  });
+
+  it('fluxo encerrado ou chave desligada: tudo como antes (aviso ao consultor, nada ao lead)', async () => {
+    fichas = [doLote()]; inbound = [msg({ texto: 'Sim', momment: antes(5) })]; semearPonte({ etapa: 'encerrado' });
+    await tick();
+    expect(aoLead).toHaveLength(0);
+    expect(avisos).toHaveLength(1);
+    avisos.length = 0; state.clear(); semearPonte(); process.env.EP_PONTE_OFF = '1';
+    await tick();
+    expect(aoLead).toHaveLength(0);
+    expect(avisos).toHaveLength(1);
+  });
+
+  it('só amplia a consulta e só chama a ponte quando ela está ligada e não desligada na hora (EP_PONTE_OFF=1 e EP_PONTE_LIGADO ausente não ampliam)', async () => {
+    fichas = []; inbound = []; semearPonte();
+    await tick();
+    expect(consultasPorId).toBe(1);                                   // ligada: a consulta é alargada com o card do fluxo
+    for (const desliga of [() => { process.env.EP_PONTE_OFF = '1'; }, () => { delete process.env.EP_PONTE_LIGADO; }]) {
+      process.env.EP_PONTE_LIGADO = '1'; delete process.env.EP_PONTE_OFF; consultasPorId = 0;
+      desliga();
+      fichas = []; inbound = [msg({ texto: 'Sim', momment: antes(5) })];   // sem o card na consulta normal: só o alargamento da ponte o traria
+      aoLead.length = 0; avisos.length = 0; state.clear(); semearPonte();
+      await tick();
+      expect(consultasPorId).toBe(0);                                 // nada de `.in('id', ...)`: a consulta ficou idêntica à de antes da ponte
+      expect(aoLead).toHaveLength(0);
+      expect((state.get('ep_ponte:1')!.value as any).etapa).toBe('perguntou');
+    }
+  });
+
+  it('dry mostra o que a ponte faria e não envia nem grava', async () => {
+    fichas = [doLote()]; inbound = [msg({ texto: 'Sim', momment: antes(5) })]; semearPonte();
+    const r = await tick({ dry: true });
+    expect(r.previa?.[0]?.aviso).toContain('[ponte]');
+    expect(aoLead).toHaveLength(0);
+    expect((state.get('ep_ponte:1')!.value as any).etapa).toBe('perguntou');
   });
 });

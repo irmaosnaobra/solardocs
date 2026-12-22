@@ -486,6 +486,8 @@ export const CLASSE_POR_ROBO: Readonly<Record<string, MetaRobo>> = Object.freeze
   semente: robo('frio_p5', ['services/io/sementeSolarService.ts'], { carimbos: [frio('semente:')], subprioridade: 6 }),
   // Hoje carimba só a coluna convite_enviado_at: invisível ao teto (eletropostoIgConvite.ts:226).
   ep_ig_convite: robo('frio_p5', ['services/io/eletropostoIgConvite.ts'], { subprioridade: 6 }),
+  // A ponte do eletroposto (21/12/2026): pergunta se pode passar o contato do consultor. Carimba `ep_ponte_sent:<card>:<n>` (conta no frio).
+  ep_ponte: robo('frio_p5', ['services/io/eletropostoPonteConsultor.ts', 'services/io/eletropostoPonteRespostas.ts', 'services/io/eletropostoPonteQueixa.ts'], { carimbos: [frio('ep_ponte_sent:')], subprioridade: 6 }),
   // As rotas de lote passam pelo CHEFE como frio, sempre [crítica]. Sobrou a de
   // zapiAdmin, a da queda de 30/08: o /admin/io/send-text e os broadcasts do
   // admin.ts saíram na limpeza (bd7be8da), e o manual_lote_admin foi junto. É
