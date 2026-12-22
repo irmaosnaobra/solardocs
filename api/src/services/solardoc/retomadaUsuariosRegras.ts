@@ -13,6 +13,7 @@
 //   · a campanha CEDE à agenda dentro da hora (cede_a_agenda) e só começa depois que a SONDA automática passou (usu_rec_sonda_ok).
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { tetoDiaPadrao } from '../agents/whatsapp/tetoDiaAmpliado';
 import { diaBRT, horaBRT } from '../agentes5040/relogio';
 import { chaveDoTelefone, normalizarTelefoneSd } from './quizSolardoc';
 import type { MsgConversa } from '../agentes5040/tipos';
@@ -38,7 +39,8 @@ export const PREFIXO_SONDA_FALHOU_RET = 'usu_rec_sonda_falhou:';
 export const PREFIXO_SONDA_CARIMBO_RET = `${PREFIXO_CARIMBO_RET}sonda:`;
 /** Os tetos que a sonda aceita ver: o da hora e o do dia (já sem a reserva do transacional). Env que afrouxa acima disto reprova a sonda. */
 export const SONDA_TETO_HORA_MAX = 6;
-export const SONDA_TETO_DIA_MAX = 30;
+/** Frio do dia aceito pela sonda: teto padrão datado (60 até 25/12/2026, senão 40) menos a reserva padrão de 10. Não lê env. Calculado a cada chamada. */
+export const sondaTetoDiaMax = (agora: Date = new Date()): number => tetoDiaPadrao(agora) - 10;
 /** Claim da sonda sem resultado há mais que isto = o tick que a fazia morreu (a Central diz `sonda_travada`, e quem apaga o claim refaz). */
 export const SONDA_TRAVADA_MS = 10 * 60_000;
 

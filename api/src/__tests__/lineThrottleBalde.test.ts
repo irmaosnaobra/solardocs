@@ -124,12 +124,29 @@ describe('terceiro balde: ag5040_sent: e ficha_lead:', () => {
   });
 
   it('o teto do frio de 30/24 h continua valendo igual: 29 frios passam, 30 fecham, com ou sem respostas das agentes', async () => {
+    process.env.LINHA_MAX_DIA = '40';   // teto de fábrica fixo, fora da janela de 60/dia; o afterEach restaura o env
     const { dentroDoTetoHorarioLinha } = await carregar();
     poe('limpapro_recovery:', 29, i => 90 + i * 10);
     poe('ag5040_sent:', 40, i => 90 + i * 10);
     expect(await dentroDoTetoHorarioLinha()).toBe(true);
     poe('semente:', 1, () => 300);
     expect(await dentroDoTetoHorarioLinha()).toBe(false);
+  });
+
+  it('teto do frio sem env, pelo relógio: 50/24 h em 23/12/2026 (49 passam, 50 fecham) e 30/24 h em 26/12/2026 (29 passam, 30 fecham)', async () => {
+    delete process.env.LINHA_MAX_DIA;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (const [quando, limite] of [['2026-12-23T10:00:00-03:00', 50], ['2026-12-26T10:00:00-03:00', 30]] as const) {
+        vi.setSystemTime(new Date(quando));
+        db.rows = []; vi.resetModules();
+        const { dentroDoTetoHorarioLinha } = await carregar();
+        poe('limpapro_recovery:', limite - 1, i => 90 + i * 10);
+        expect(await dentroDoTetoHorarioLinha(), `${quando}: ${limite - 1} frios`).toBe(true);
+        poe('semente:', 1, () => 300);
+        expect(await dentroDoTetoHorarioLinha(), `${quando}: ${limite} frios`).toBe(false);
+      }
+    } finally { vi.useRealTimers(); }
   });
 
   it('sem robo o número de consultas do teto é o de sempre (aquecimento, 1 h e 24 h)', async () => {

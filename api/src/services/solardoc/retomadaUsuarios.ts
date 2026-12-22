@@ -56,7 +56,7 @@ import type { FatosPorteiro } from '../agentes5040/tipos';
 import { primeiroNome } from '../nexus/email';
 import {
   ADIANTO_DO_DOCUMENTO_MS, AVALIACOES_POR_RODADA, CHAVE_RESUMO_RET, INICIO_RETOMADA_ISO, JANELA_DOC_ATIVO_MS, PREFIXO_CARIMBO_RET, PREFIXO_FORA_RET,
-  PREFIXO_SONDA_CARIMBO_RET, PREFIXO_SONDA_CLAIM_RET, PREFIXO_SONDA_FALHOU_RET, PREFIXO_SONDA_OK_RET, PREFIXO_VEZ_RET, SONDA_TETO_DIA_MAX,
+  PREFIXO_SONDA_CARIMBO_RET, PREFIXO_SONDA_CLAIM_RET, PREFIXO_SONDA_FALHOU_RET, PREFIXO_SONDA_OK_RET, PREFIXO_VEZ_RET, sondaTetoDiaMax,
   SONDA_TETO_HORA_MAX, VARIACOES_RETOMADA, usouAPlataforma,
   ROBO_RETOMADA_USUARIOS, TELEFONE_DA_LINHA_5040, RESERVA_DO_QUIZ_24H, tetoCampanha24h, chaveVezRet, chavesRepetidas, classificarUsuario, cnpjDe14, inicioEfetivoMs,
   limiteCedeAAgenda, marcaDoMotivo, montarChavesDaCasa, motivoDaConversa, ordenarFila, pagaHoje, pisoDoCodigoMs, telefoneDoUsuario, textoDaRetomada,
@@ -472,7 +472,7 @@ export async function runRetomadaUsuariosTick(opts: OpcoesRet = {}, deps?: DepsR
 // ── a sonda automática antes do 1º envio (05/11/2026) ────────────────────────
 //
 // Condições do chefe-antiban. Prova, com a linha de verdade, que um carimbo da retomada come exatamente 1 vaga, que o espaçamento o enxerga,
-// que nenhuma env afrouxou os tetos (hora até 6, dia até 30) e que a chave sai sem deixar rastro. Uma vez por piso: o claim é um INSERT em
+// que nenhuma env afrouxou os tetos (hora até 6, dia até 30, ou 50 até 25/12/2026) e que a chave sai sem deixar rastro. Uma vez por piso: o claim é um INSERT em
 // `usu_rec_sonda_claim:<piso>`; só o tick que inseriu roda. Resultado em `usu_rec_sonda_ok:<piso>` ou `usu_rec_sonda_falhou:<piso>`.
 // Falhou: marca, linha no error_logs e e-mail ao dono; a campanha fica parada até alguém apagar a marca (o claim sai junto com a gravação da marca).
 
@@ -500,7 +500,7 @@ async function passadaDaSonda(chaveCarimbo: string, agora: Date, d: DepsSonda): 
   const v0 = await d.vagas();
   if (!v0) return { ok: false, motivo: 'leitura_das_vagas', repetir: false, detalhe: {} };
   // Os tetos primeiro (sem efeito colateral): env que afrouxou a linha reprova a sonda sem gravar nada.
-  if (v0.hora.teto > SONDA_TETO_HORA_MAX || v0.dia.teto > SONDA_TETO_DIA_MAX) {
+  if (v0.hora.teto > SONDA_TETO_HORA_MAX || v0.dia.teto > sondaTetoDiaMax(agora)) {
     return { ok: false, motivo: 'teto_afrouxado', repetir: false, detalhe: { teto_hora: v0.hora.teto, teto_dia: v0.dia.teto } };
   }
   // O espaçamento ANTES do carimbo tem que dar true: se já dá false, a prova de "depois" não prova nada. Não é falha da linha (alguém enviou há
@@ -527,7 +527,7 @@ async function passadaDaSonda(chaveCarimbo: string, agora: Date, d: DepsSonda): 
   }
   if (!apagou) return { ok: false, motivo: 'chave_da_sonda_ficou', repetir: false, detalhe: {} };
   if (!v1) return { ok: false, motivo: 'leitura_das_vagas', repetir: false, detalhe: {} };
-  if (v1.hora.teto > SONDA_TETO_HORA_MAX || v1.dia.teto > SONDA_TETO_DIA_MAX) {
+  if (v1.hora.teto > SONDA_TETO_HORA_MAX || v1.dia.teto > sondaTetoDiaMax(agora)) {
     return { ok: false, motivo: 'teto_afrouxado', repetir: false, detalhe: { teto_hora: v1.hora.teto, teto_dia: v1.dia.teto } };
   }
   // O espaçamento é determinístico (a chave existia nos últimos 10 min): não se repete.

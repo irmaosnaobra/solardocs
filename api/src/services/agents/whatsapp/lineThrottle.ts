@@ -23,6 +23,7 @@ import { logger } from '../../../utils/logger';
 import { ehFeriadoBR } from '../../../utils/feriadosBR';
 import { diaBRT, diaDaSemanaBRT, horaBRT } from '../../agentes5040/relogio';
 import { metaDoRobo } from '../../chefe/classes';
+import { maxPorDia } from './tetoDiaAmpliado';
 
 // Cap de segurança por hora na linha física (anti-ban). Compartilhado por todos os bots.
 //
@@ -33,13 +34,12 @@ import { metaDoRobo } from '../../chefe/classes';
 // Lidos a cada chamada de propósito (mesma razão de prefixosDaLinha): instância quente
 // não recarrega módulo, e afrouxar o teto sem redeploy é o que salva um dia ruim.
 export const maxPorHora = (): number => Number(process.env.LINHA_MAX_HORA || 6);
-export const maxPorDia  = (): number => Number(process.env.LINHA_MAX_DIA  || 40);
+export { maxPorDia }; // 40/dia, 60 até 25/12/2026 (data no código): ver tetoDiaAmpliado.ts
 
 // RESERVA PRO TRANSACIONAL. O teto do DIA não pode calar uma confirmação de agenda ou
-// um boas-vindas de quem acabou de preencher ficha: quem pediu está esperando, e o
-// custo de não responder é maior que o risco de ban (a decisão de 04/08 no comentário
-// dos prefixos). Frio gasta no máximo 30 dos 40; os 10 últimos ficam guardados pra
-// quem levantou a mão. O teto POR HORA vale igual pros dois — é ele que impede rajada.
+// um boas-vindas de quem acabou de preencher ficha: quem pediu está esperando, e o custo de não
+// responder é maior que o risco de ban (decisão de 04/08, no comentário dos prefixos). Frio gasta o
+// teto menos 10 (30 dos 40; 50 dos 60 até 25/12); os 10 últimos ficam pra quem levantou a mão. O teto POR HORA vale igual pros dois.
 const RESERVA_TRANSACIONAL = () => Number(process.env.LINHA_RESERVA_TRANSACIONAL || 10);
 
 // Compat: código antigo (painel) importava a constante. Vale o teto base da hora.
@@ -363,7 +363,7 @@ function prefixosFrios(): string[] {
  * Há folga no teto anti-ban da linha? `true` = pode enviar.
  *
  * Quem chama SEM `transacional` é envio frio (follow-up, retomada, semente): a
- * conta dele é só do frio, 6/h e 30/dia, porque senão um dia cheio de agenda
+ * conta dele é só do frio, 6/h e 30/dia (50/dia até 25/12/2026), porque senão um dia cheio de agenda
  * cala todos os follow-ups da casa — foi o que aconteceu de 14 a 17/09/2026
  * (tabela em PREFIXOS_AGENDA).
  *
@@ -448,7 +448,7 @@ export async function carimbosDaLinhaNaHora(now: Date = new Date(), limite = 5):
 }
 
 // ─── VAGA GUARDADA DA BASE (B4c, parecer do chefe de 21/10/2026) ─────────────
-// A retomada da Base das agentes (ag5040_retomada:) divide o MESMO teto frio de 30/24 h com o LimpaPro e o ep_oferta_fria.
+// A retomada da Base das agentes (ag5040_retomada:) divide o MESMO teto frio de 30/24 h (50 até 25/12/2026) com o LimpaPro e o ep_oferta_fria.
 // A vaga da Base é mín(5, teto frio vigente / 6): os outros frios só passam se o frio das 24 h estiver abaixo de
 // (teto - vagas da Base ainda não usadas), e a vaga só fica guardada com a fila da Base cheia e fresca
 // (ag5040_base_fila = { vazia: false, em < 20 min }) dentro da janela da Base.
