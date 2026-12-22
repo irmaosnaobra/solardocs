@@ -197,7 +197,7 @@ beforeEach(() => {
   grupoParado = null; grupoCabe = true; grupoEspacado = true; falhaApagar = false; aoEnviarHumano = null; cedeAgente = false;
   chamadasGrupo.length = 0; chavesDeParada.length = 0; eventos.length = 0;
   frios.length = 0; humanos.length = 0; grupo.length = 0; updatesCard.length = 0; silenciar.mockClear();
-  process.env = { ...envOriginal, EP_PONTE_LIGADO: '1' };
+  process.env = { ...envOriginal, EP_PONTE_LIGADO: '1', EP_PONTE_PERGUNTAS: '1' };
   delete process.env.EP_PONTE_OFF; delete process.env.EP_PONTE_ATE; delete process.env.ZAPI_ORCAMENTO_GRUPO_ID;
 });
 afterEach(() => { process.env = { ...envOriginal }; });
@@ -296,6 +296,38 @@ describe('janela, prazo e chaves de liga e desliga', () => {
     expect(humanos).toHaveLength(0);
     expect(state.size).toBe(0);
     expect(updatesCard).toHaveLength(0);
+  });
+});
+
+describe('perguntas e repetições pausadas (ordem do dono, 22/12/2026)', () => {
+  const QUA_10H = brt(23, 10);
+
+  it('sem EP_PONTE_PERGUNTAS, dentro da janela e com candidato elegível: nada sai', async () => {
+    delete process.env.EP_PONTE_PERGUNTAS;
+    const r = await tick(QUA_10H);
+    expect(r.motivo).toBe('perguntas_pausadas');
+    expect(r.enviados).toBe(0);
+    expect(frios).toHaveLength(0);
+    expect(state.size).toBe(0);
+  });
+
+  it('sem EP_PONTE_PERGUNTAS a manutenção segue: a checagem "Conseguiu falar com ele?" ainda sai', async () => {
+    delete process.env.EP_PONTE_PERGUNTAS;
+    const T0 = QUA_10H;
+    semear(1, { etapa: 'contato', contato_em: T0.toISOString() });
+    entradas = [{ telefone: '5534991110001', momment: depoisDe(T0, -1).toISOString() }];
+    const r = await tick(depoisDe(T0, 11));
+    expect(r.checagens).toBe(1);
+    expect(r.motivo).toBe('perguntas_pausadas');
+    expect(humanos).toEqual([{ phone: '5534991110001', bolhas: ['Conseguiu falar com ele?'] }]);
+    expect(frios).toHaveLength(0);
+  });
+
+  it('com EP_PONTE_PERGUNTAS=1 o comportamento antigo volta: a pergunta sai', async () => {
+    process.env.EP_PONTE_PERGUNTAS = '1';
+    const r = await tick(QUA_10H);
+    expect(r.enviados).toBe(1);
+    expect(frios).toHaveLength(1);
   });
 });
 

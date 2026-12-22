@@ -19,9 +19,9 @@
 //
 // ── Travas ──
 //   • Nasce DESLIGADO: só envia com EP_PONTE_LIGADO=1. EP_PONTE_OFF=1 desliga na hora.
-//   • Perguntas e repetições: segunda a sexta, 9h00 às 18h00 (Brasília), até
-//     EP_PONTE_ATE (AAAA-MM-DD, inclusive; padrão 2026-12-25). Respostas a quem
-//     escreve: 8h00 às 20h00, qualquer dia, enquanto o fluxo do card está ativo.
+//   • Perguntas e repetições PAUSADAS por padrão (ordem do dono, 22/12/2026): só com EP_PONTE_PERGUNTAS=1; sem ela o tick devolve
+//     `perguntas_pausadas`. Ligadas: seg a sex, 9h-18h, até EP_PONTE_ATE (AAAA-MM-DD, inclusive; padrão 2026-12-25). Respostas a quem
+//     escreve, contato, checagem e queixa seguem: 8h00 às 20h00, qualquer dia, enquanto o fluxo do card está ativo.
 //   • Checagem "Conseguiu falar com ele?": segunda a sábado, 9h00 às 20h00, até EP_PONTE_ATE (inclusive), de 10 a 60 min depois do contato,
 //     com teto e espaçamento da linha e carimbo `ep_ponte_sent:<id>:check` (conta no frio). A linha recusou: tenta no tick seguinte até os 60 min.
 //   • Resposta a quem escreve (sim, não, dúvida, "que bom", queixa): só se a linha pode falar com a pessoa (pausa humana, Helena, 5040,
@@ -55,7 +55,7 @@ import {
   EP_PONTE_SENT_PREFIX, EP_PONTE_CHECK_PREFIX, STATUS_ELEGIVEIS, STATUS_FINAIS, agoraIso, apagarChave, cardsPorId, carregarTravas,
   chaveEstado, COLUNAS_CARD, dataLimite, dentroDaJanelaChecagem, dentroDaJanelaPerguntas, dentroDaJanelaRespostas, entradasDesde,
   gravarEstado, lerEstados, marcarSemInteresse, partesBRT, podeFalarCom, proximoDiaUtil9h, soDigitos, telKey, tomarClaim,
-  desligadoNaHora, ligado, barrarCard, lerBarrados, temOutroCardAtivo, type CardPonte, type Consultor, type EstadoPonte, type Travas,
+  desligadoNaHora, ligado, perguntasLigadas, barrarCard, lerBarrados, temOutroCardAtivo, type CardPonte, type Consultor, type EstadoPonte, type Travas,
 } from './eletropostoPonteEstado';
 import { normalizarWa, textoPergunta } from './eletropostoPonteTextos';
 import { enviarChecagem } from './eletropostoPonteRespostas';
@@ -198,6 +198,7 @@ export async function runEletropostoPonteTick(opts: { dry?: boolean; agora?: Dat
   }
 
   // ── Perguntas e repetições ────────────────────────────────────────────────
+  if (!dry && !perguntasLigadas()) return { ...r, motivo: 'perguntas_pausadas' };
   if (!dry && !naJanelaPerguntas) {
     const p = partesBRT(agora);
     return { ...r, motivo: p.ymd > dataLimite() ? 'fora_do_prazo' : 'fora_da_janela' };
