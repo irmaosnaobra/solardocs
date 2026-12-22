@@ -1740,10 +1740,15 @@ describe('rodarSondaRetomada: a sonda sobre dependências falsas', () => {
     expect(avisos).toHaveLength(0);
   });
 
-  it('teto afrouxado (dia acima de 30 ou hora acima de 6): reprova sem gravar o carimbo, marca, avisa o dono', async () => {
+  // A sonda lê o dia do `agora` que recebe (o teto padrão tem janela até 25/12/2026): cada teste passa o dia que quer medir.
+  const FORA_DA_JANELA = new Date('2027-01-10T15:00:00-03:00');
+  const NA_JANELA = new Date('2026-12-22T12:00:00-03:00');
+  const DEPOIS_DA_JANELA = new Date('2026-12-26T00:30:00-03:00');
+
+  it('teto afrouxado (dia acima de 30 ou hora acima de 6; dia fora da janela de 60/dia): reprova sem gravar o carimbo, marca, avisa o dono', async () => {
     for (const cfg of [{ tetoDia: 31 }, { tetoDia: 40 }, { tetoHora: 7 }]) {
       const { d, chaves, ordem, avisos } = linhaFalsa({}, cfg);
-      expect(await rodarSondaRetomada(AGORA, PISO_ISO, d), JSON.stringify(cfg)).toBe('falhou');
+      expect(await rodarSondaRetomada(FORA_DA_JANELA, PISO_ISO, d), JSON.stringify(cfg)).toBe('falhou');
       expect(ordem).not.toContain('inserir:carimbo');
       expect(chaves.get(FALHOU)).toMatchObject({ motivo: 'teto_afrouxado' });
       expect(avisos).toHaveLength(1);
@@ -1754,6 +1759,29 @@ describe('rodarSondaRetomada: a sonda sobre dependências falsas', () => {
   it('teto no limite (6 por hora e 30 por dia) passa', async () => {
     const { d } = linhaFalsa({}, { tetoHora: 6, tetoDia: 30 });
     expect(await rodarSondaRetomada(AGORA, PISO_ISO, d)).toBe('ok');
+  });
+
+  it('janela de 60/dia (até 25/12/2026): frio 50 passa e 51 reprova com teto_afrouxado, sem gravar o carimbo', async () => {
+    const ok = linhaFalsa({}, { tetoDia: 50 });
+    expect(await rodarSondaRetomada(NA_JANELA, PISO_ISO, ok.d)).toBe('ok');
+    const alto = linhaFalsa({}, { tetoDia: 51 });
+    expect(await rodarSondaRetomada(NA_JANELA, PISO_ISO, alto.d)).toBe('falhou');
+    expect(alto.ordem).not.toContain('inserir:carimbo');
+    expect(alto.chaves.get(FALHOU)).toMatchObject({ motivo: 'teto_afrouxado' });
+  });
+
+  it('depois da janela (26/12/2026): frio 50 reprova com teto_afrouxado e frio 30 passa', async () => {
+    const alto = linhaFalsa({}, { tetoDia: 50 });
+    expect(await rodarSondaRetomada(DEPOIS_DA_JANELA, PISO_ISO, alto.d)).toBe('falhou');
+    expect(alto.chaves.get(FALHOU)).toMatchObject({ motivo: 'teto_afrouxado' });
+    const ok = linhaFalsa({}, { tetoDia: 30 });
+    expect(await rodarSondaRetomada(DEPOIS_DA_JANELA, PISO_ISO, ok.d)).toBe('ok');
+  });
+
+  it('na janela, env LINHA_MAX_DIA=200 (frio 190) continua reprovando: a sonda não lê a env', async () => {
+    const alto = linhaFalsa({}, { tetoDia: 190 });
+    expect(await rodarSondaRetomada(NA_JANELA, PISO_ISO, alto.d)).toBe('falhou');
+    expect(alto.chaves.get(FALHOU)).toMatchObject({ motivo: 'teto_afrouxado' });
   });
 
   it('espaçamento que não enxerga o carimbo (ESPACAMENTO_OFF, por exemplo) reprova na hora e a chave sai', async () => {
@@ -1866,7 +1894,7 @@ describe('a sonda de verdade (lineThrottle e banco em memória) e o estado dela'
 
   beforeEach(() => { delete process.env.LINHA_MAX_DIA; delete process.env.LINHA_MAX_HORA; delete process.env.ESPACAMENTO_OFF; delete process.env.LINHA_RESERVA_TRANSACIONAL; });
 
-  it('com os tetos de fábrica (6 por hora e 30 por dia), passa: o carimbo come 1 vaga, o espaçamento o vê e a chave sai', async () => {
+  it('com os tetos de fábrica (6 por hora e 30 por dia; 50 até 25/12/2026), passa: o carimbo come 1 vaga, o espaçamento o vê e a chave sai', async () => {
     const { depsReaisSonda } = await import('../services/solardoc/retomadaUsuarios');
     expect(await rodarSondaRetomada(agoraReal(), PISO_ISO, depsReaisSonda())).toBe('ok');
     expect(chaves().sort()).toEqual([`${PREFIXO_SONDA_CLAIM_RET}${PISO_ISO}`, `${PREFIXO_SONDA_OK_RET}${PISO_ISO}`].sort());
@@ -1874,10 +1902,10 @@ describe('a sonda de verdade (lineThrottle e banco em memória) e o estado dela'
     expect(await reais.sondaEstado()).toEqual({ estado: 'ok' });
   });
 
-  it('com LINHA_MAX_DIA afrouxado (60) reprova; com ESPACAMENTO_OFF=1 reprova; as duas deixam a marca de falha e o e-mail', async () => {
+  it('com LINHA_MAX_DIA afrouxado (200, acima do padrão datado de qualquer dia) reprova; com ESPACAMENTO_OFF=1 reprova; as duas deixam a marca de falha e o e-mail', async () => {
     const { depsReaisSonda } = await import('../services/solardoc/retomadaUsuarios');
     const mailer = await import('../utils/mailer');
-    process.env.LINHA_MAX_DIA = '60';
+    process.env.LINHA_MAX_DIA = '200';
     expect(await rodarSondaRetomada(agoraReal(), PISO_ISO, depsReaisSonda())).toBe('falhou');
     expect(banco.linhas('system_state').find(l => l.key === `${PREFIXO_SONDA_FALHOU_RET}${PISO_ISO}`)?.value).toMatchObject({ motivo: 'teto_afrouxado' });
     expect(mailer.sendOpsAlert).toHaveBeenCalled();

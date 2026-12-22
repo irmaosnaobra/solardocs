@@ -141,7 +141,7 @@ especificação.
    carimbo (1 por toque) e o CHEFE vai contar mensagem física: toque de 2
    bolhas passa a valer 2. [proposta]
 2. **Frio** (quem começa a conversa, mesmo sendo de agenda): 6 por hora e 30 em
-   24h corridas (`LINHA_MAX_DIA` 40 menos `LINHA_RESERVA_TRANSACIONAL` 10). Nunca
+   24h corridas (`LINHA_MAX_DIA` 40 menos `LINHA_RESERVA_TRANSACIONAL` 10; 60 menos 10 = 50 até 25/12/2026, ordem do dono de 22/12/2026). Nunca
    afrouxa. [código lineThrottle.ts:31-39; a queda de 30/08 foi a 18/h de frio]
 3. **Janela.** Frio das 9h às 20h de Brasília, de segunda a sábado; fora dela,
    adia para a próxima abertura. Transacional proativo das 7h às 21h, e o

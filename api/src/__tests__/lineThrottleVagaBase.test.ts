@@ -41,6 +41,7 @@ const QUARTA_15H = new Date('2026-10-21T18:00:00.000Z');
 beforeEach(() => {
   db.rows = []; db.chamadas = 0; vi.resetModules();
   delete process.env.LINHA_RECONECTADA_EM; delete process.env.AGENTES5040_BASE_VAGA;
+  process.env.LINHA_MAX_DIA = '40';   // teto de fábrica fixo: a janela de 60/dia (até 25/12/2026) não entra nestas contas; afterEach restaura o env
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(QUARTA_15H);
 });
 afterEach(() => { vi.useRealTimers(); process.env = { ...envOriginal }; });
