@@ -260,6 +260,8 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 .depo.dest figcaption{margin-top:20px}
 .mais-dep{margin-top:8px}
 .mais-dep button{width:auto;padding:0 22px}
+/* No celular os 11 depoimentos viram um trilho de arrastar (regras no bloco max-width:759px). No computador o trilho é só um bloco. */
+.depo-ctl{display:none}
 
 /* 7. Card de pagamento */
 .planos-in{max-width:960px;margin:0 auto}
@@ -408,6 +410,19 @@ html.travado{overflow:hidden}
   .of-lista li{padding:7px 0;font-size:15px}
   .depois{padding:20px}
   .depois li{grid-template-columns:28px 1fr;padding:12px 0;font-size:15px}
+  /* Depoimentos: trilho com encaixe, o próximo cartão aparece na borda; contador e setas embaixo. Sem giro automático. */
+  .depo-trilho{position:relative;display:flex;align-items:stretch;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 20px;padding:4px 20px 8px;margin:28px -20px 0;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .depo-trilho::-webkit-scrollbar{display:none}
+  .depo-trilho::after{content:"";flex:0 0 24px}
+  .depo-trilho:focus-visible{outline-offset:-2px}
+  .depo-trilho .depos,.depo-trilho .depo-lado{display:contents}
+  .depo-trilho .depo,.depo-trilho .depo.dest{flex:0 0 calc(100% - 36px);min-width:0;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;margin:0;padding:22px 20px;border:1px solid var(--line-2);border-radius:14px;background:var(--card)}
+  .depo-trilho [data-mais][hidden]{display:flex!important}
+  .depo-trilho .depo figcaption,.depo-trilho .depo.dest figcaption{margin-top:auto;padding-top:18px}
+  .js .depo-trilho .rv{opacity:1;transform:none}
+  .depo-ctl{display:flex}
+  .mais-dep{display:none}
+  .pix-cod{font-size:16px}
 }
 @media (min-width:760px){
   .wrap{padding:0 32px}
@@ -657,6 +672,7 @@ html.travado{overflow:hidden}
       <h2 class="h2 rv" id="t-depo">Quem usa, conta.</h2>
       <p class="lead rv d1">Uns vieram de outra plataforma, outros da planilha ou do papel. Veja o que eles disseram.</p>
     </div>
+    <div class="depo-trilho" id="depo-trilho">
     <div class="depos depo-grade">
       <figure class="depo dest rv zoom">
         <blockquote><p>“A praticidade do sistema: fazendo o download da fatura, ele calcula o consumo médio. E a agilidade de editar contrato, recibo, procuração. Uso outra plataforma, muito boa também, mas o custo é alto pelo que oferecem.”</p></blockquote>
@@ -706,6 +722,12 @@ html.travado{overflow:hidden}
         <blockquote><p>“Praticidade e agilidade. Antes eu não fazia. Era só venda formal, sem nenhum documento apresentando dados reais.”</p></blockquote>
         <figcaption><img class="depo-logo" src="/logos/alves-cardoso-solar.webp" width="114" height="120" alt="Logo da Alves Cardoso Solar" loading="lazy" decoding="async"><span><b>Ronailson Klesley</b>Alves Cardoso Solar, Abreulândia/TO</span></figcaption>
       </figure>
+    </div>
+    </div>
+    <div class="carr-ctl depo-ctl">
+      <button type="button" class="carr-bt" id="depo-ant" aria-label="Depoimento anterior" aria-controls="depo-trilho"><svg class="ic" aria-hidden="true"><use href="#i-ant"/></svg></button>
+      <span class="carr-cont" id="depo-cont" aria-live="polite">1 de 11</span>
+      <button type="button" class="carr-bt" id="depo-prox" aria-label="Próximo depoimento" aria-controls="depo-trilho"><svg class="ic" aria-hidden="true"><use href="#i-prox"/></svg></button>
     </div>
     <div class="mais-dep"><button type="button" class="cta vazio" id="ver-mais" aria-controls="depos" aria-expanded="false">Ver todos os depoimentos</button></div>
   </div>
@@ -790,7 +812,7 @@ html.travado{overflow:hidden}
   <div class="wrap">
     <svg viewBox="0 0 4077 725" role="img" aria-label="SolarDoc"><use href="#logo"/></svg>
     <p><span translate="no">SolarDoc</span>, gerador de proposta solar, 2026.</p>
-    <nav aria-label="Rodapé"><a href="/auth?mode=login">Entrar</a><a href="https://wa.me/5534998165040?text=Preciso%20de%20ajuda%20com%20o%20SolarDoc." target="_blank" rel="noopener" data-zap="rodape">Suporte no WhatsApp</a></nav>
+    <nav aria-label="Rodapé"><a href="/auth?mode=login">Entrar</a></nav>
   </div>
 </footer>
 
@@ -1418,6 +1440,37 @@ pixRetomar();
   }
   if (desk.addEventListener) desk.addEventListener('change', lugar);
   lugar();
+})();
+/* Depoimentos no celular: os 11 no trilho de arrastar, com setas e contador. Sem giro automático: a pessoa lê no tempo dela.
+   No computador nada muda (3 à vista e o botão abre o resto, pelo script de rastreio). */
+(function () {
+  var tr = document.getElementById('depo-trilho'), cont = document.getElementById('depo-cont');
+  var ant = document.getElementById('depo-ant'), prox = document.getElementById('depo-prox'), vm = document.getElementById('ver-mais');
+  if (!tr || !cont || !window.matchMedia) return;
+  var mob = window.matchMedia('(max-width:759px)'), reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var fs = Array.prototype.slice.call(tr.querySelectorAll('figure.depo')), n = fs.length, t = 0, pediu = false;
+  if (vm) vm.addEventListener('click', function () { pediu = true; });
+  function papel() {
+    if (mob.matches) {
+      fs.forEach(function (f, k) { f.hidden = false; f.setAttribute('role', 'group'); f.setAttribute('aria-roledescription', 'depoimento'); f.setAttribute('aria-label', (k + 1) + ' de ' + n); });
+      tr.setAttribute('role', 'region'); tr.setAttribute('aria-roledescription', 'carrossel'); tr.setAttribute('aria-labelledby', 't-depo'); tr.tabIndex = 0;
+      if (vm) { vm.setAttribute('aria-expanded', 'true'); vm.parentElement.hidden = true; }
+    } else {
+      /* Voltou para a tela larga (janela ou celular girado): se a pessoa não abriu os depoimentos no botão, volta a mostrar 3 e o botão */
+      if (!pediu) { fs.forEach(function (f) { if (f.hasAttribute('data-mais')) f.hidden = true; }); if (vm) { vm.setAttribute('aria-expanded', 'false'); vm.parentElement.hidden = false; } }
+      fs.forEach(function (f) { f.removeAttribute('role'); f.removeAttribute('aria-roledescription'); f.removeAttribute('aria-label'); });
+      tr.removeAttribute('role'); tr.removeAttribute('aria-roledescription'); tr.removeAttribute('aria-labelledby'); tr.removeAttribute('tabindex');
+    }
+  }
+  function inicio(k) { return fs[k].offsetLeft - fs[0].offsetLeft; }
+  function idx() { var best = 0, bd = Infinity; fs.forEach(function (f, k) { var d = Math.abs(inicio(k) - tr.scrollLeft); if (d < bd) { bd = d; best = k; } }); return best; }
+  function ir(k) { tr.scrollTo({ left: inicio((k + n) % n), behavior: reduz ? 'auto' : 'smooth' }); }
+  tr.addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(function () { cont.textContent = (idx() + 1) + ' de ' + n; }, 120); }, { passive: true });
+  ant.addEventListener('click', function () { ir(idx() - 1); });
+  prox.addEventListener('click', function () { ir(idx() + 1); });
+  tr.addEventListener('keydown', function (e) { if (!mob.matches) return; if (e.key === 'ArrowRight') { e.preventDefault(); ir(idx() + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); ir(idx() - 1); } });
+  if (mob.addEventListener) mob.addEventListener('change', papel);
+  papel();
 })();
 /* Card: no celular mostra 5 itens e o botão abre o resto (o leitor de tela já lê todos) */
 (function () {
