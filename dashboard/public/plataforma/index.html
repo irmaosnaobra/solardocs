@@ -245,6 +245,7 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 /* B2. Hero (escuro) */
 .hero{padding:calc(var(--topo) + 26px) 0 0;overflow:hidden}
 .hero-grade{display:grid;gap:0}
+.hero-rot{margin-bottom:10px;font-weight:800;font-size:15px;line-height:1.3;color:var(--marca)}
 .hero h1{font-size:clamp(30px,2.5vw + 20px,50px);line-height:1.07;letter-spacing:-.024em;max-width:15em;color:var(--luz)}
 .hero .lead{margin-top:14px;max-width:34em;color:var(--luz-2)}
 .hero-acao{margin-top:22px}
@@ -352,6 +353,7 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 /* B7. Recursos: 3 grupos ligados às imagens */
 .grupos{margin-top:24px}
 .g{border-top:1px solid var(--linha)}
+.g-bt.toque:focus-visible{outline:none}
 .g-bt{display:flex;align-items:baseline;gap:12px;width:100%;min-height:52px;padding:14px 0 4px;border:0;background:none;text-align:left;cursor:pointer;color:var(--tinta);-webkit-tap-highlight-color:transparent}
 .g-num{flex:none;align-self:center;width:10px;height:10px;border-radius:2px;background:var(--linha-forte);transition:background-color .2s}
 .g-t{color:var(--tinta);font-family:var(--f-t);font-weight:800;font-size:23px;line-height:1.15;letter-spacing:-.018em;transition:color .2s;text-wrap:balance}
@@ -438,9 +440,10 @@ button.bt-app:hover{background:var(--marca-hover)}
 button.bt-app:active{background:var(--marca-press)}
 .prop-caixa{position:relative;min-height:0;border-radius:10px;border:1px solid var(--app-borda);background:#fff;overflow:hidden}
 .prop-caixa picture,.prop-caixa img{width:100%;height:auto}
-.prop-caixa::after{content:"";position:absolute;left:0;right:0;bottom:0;height:40%;background:linear-gradient(rgba(255,255,255,0),#fff 85%);pointer-events:none}
-.prop-ver{position:absolute;left:50%;bottom:12px;z-index:2;transform:translateX(-50%);width:auto;white-space:nowrap;min-height:44px;padding:0 18px;font-size:15px;background:#fff}
-.prop-ver.cta.vazio:hover{background:#fff}
+.prop-caixa::after{content:"";position:absolute;left:0;right:0;bottom:44px;height:40%;background:linear-gradient(rgba(255,255,255,0),#fff 85%);pointer-events:none}
+.prop-caixa .cta.prop-ver{position:absolute;left:0;right:0;bottom:0;z-index:2;width:100%;min-height:44px;margin:0;padding:0 16px;border:0;border-top:1px solid var(--app-borda);border-radius:0;background:#fff;color:var(--tinta);font-size:15px;white-space:nowrap}
+.prop-caixa .cta.prop-ver:hover{background:var(--papel-2)}
+.prop-caixa .cta.prop-ver:focus-visible{outline-offset:-3px}
 .demo-p2 .demo-tela{grid-template-rows:auto minmax(0,1fr)}
 .demo-p3 .demo-tela{display:block}
 .carr-t{margin-bottom:10px;font-family:var(--f-t);font-weight:800;font-size:19px;line-height:1.2;letter-spacing:-.015em}
@@ -497,7 +500,6 @@ button.bt-app:active{background:var(--marca-press)}
 .seg-grade li .ic{width:18px;height:18px;margin-top:3px;color:var(--ok);stroke-width:2.25}
 
 /* B12. Preços */
-.planos-in .oferta,.planos-in .depois{max-width:1000px}
 .oferta{margin-top:24px;padding:24px 20px;border-radius:var(--r-preco);background:var(--marca);color:var(--sobre-marca);display:grid;gap:18px}
 .oferta :focus-visible{outline-color:var(--sobre-marca)}
 .of-nome{font-weight:800;font-size:15px;letter-spacing:.01em;color:var(--sobre-marca-2)}
@@ -580,10 +582,17 @@ button.bt-app:active{background:var(--marca-press)}
 .visor-cab .visor-mod{font-weight:700;color:var(--tinta-2)}
 .visor-erro{color:var(--tinta);text-align:center}
 .visor-x{margin-left:auto;flex:none;min-width:44px;min-height:44px;padding:0 14px;border:1.5px solid var(--tinta);border-radius:10px;background:#fff;font-weight:800;font-size:15px;cursor:pointer}
-.visor-corpo{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px))}
+.visor-corpo{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px))}
 .visor-corpo:focus{outline:none}
 .visor-carrega{display:flex;align-items:center;justify-content:center;gap:10px;padding:24px;font-weight:700;color:var(--tinta-2)}
+.visor-in{position:relative}
 .visor-folhas{display:grid;gap:12px}
+/* Ampliar (celular): a folha vai à largura do documento original (794 px), com rolagem para os lados dentro do visor */
+.visor-folhas.zoom{width:794px}
+.visor-zoom{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--tinta);color:#fff;font-weight:800;font-size:15px;box-shadow:0 6px 18px rgba(10,10,11,.28);cursor:pointer}
+.visor-zoom:focus-visible{outline-color:var(--marca);outline-offset:3px}
+@media (max-width:759px){.visor-corpo{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}.visor-folhas{cursor:zoom-in}.visor-folhas.zoom{cursor:zoom-out}}
+@media (min-width:760px){.visor-zoom{display:none}}
 .visor-folha{margin:0;background:#fff;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px var(--linha-forte)}
 .visor-folha img{position:relative;width:100%;height:auto;aspect-ratio:1190/1682}
 /* Enquanto a folha 1 chega, o aviso fica DENTRO do espaço já reservado da folha (a imagem cobre o aviso; nada sobe nem desce) */
@@ -661,15 +670,26 @@ html.travado,html.travado body{overflow:hidden}
   .depo-ctl{display:flex}
   .mais-dep{display:none}
   .pix-cod{font-size:16px}
-  /* Demonstração no celular: Rua e Cidade lado a lado (o CPF em branco fica só na tela maior); o título do carrossel repete a linha do passo e fica só para o leitor de tela */
+  /* Demonstração no celular: Rua e Cidade lado a lado, o CPF em branco embaixo; o título do carrossel repete a linha do passo e fica só para o leitor de tela */
   .demo-p1 .cp-rua{grid-column:auto}
-  .demo-p1 .cp-cpf{display:none}
+  .demo-p1 .cps{gap:6px 10px}
+  /* aba 3: folha um pouco maior, ocupa o palco sem faixa vazia embaixo */
+  .slide{flex-basis:236px}
+  .carr-trilho::after{flex-basis:calc(100% - 262px)}
+  .demo-p1 .demo-col{gap:8px}
+  .demo-p1 .cartao.feito .bt-app{margin-top:8px}
   .carr-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
 @media (max-width:379px){
   .sec{padding:48px 0}
   .demo-palco{height:520px}
   .hero h1{font-size:29px}
+  /* o rótulo do topo cabe sem empurrar o card para além de 8.000 px: espaço do topo um pouco mais justo */
+  .hero{padding-top:calc(var(--topo) + 18px)}
+  .hero-rot{margin-bottom:8px}
+  .hero .lead{margin-top:12px}
+  .hero-acao{margin-top:18px}
+  .hero-img{margin-top:14px}
   .aba{font-size:14px}
   .prova .link{margin-left:0}
 }
@@ -687,6 +707,7 @@ html.travado,html.travado body{overflow:hidden}
   .hero-acao .risco{flex:1 0 100%;margin-top:2px}
   .prova-in{flex-wrap:nowrap;gap:20px;padding-top:20px;padding-bottom:20px}
   .prova-rot{flex:none}
+  .prova .link{margin-left:12px}
   .mesa-palco{height:380px}
   .plan{width:78%}
   .doc{top:124px;width:62%}
@@ -707,7 +728,9 @@ html.travado,html.travado body{overflow:hidden}
   .passos{grid-template-columns:repeat(3,1fr);gap:28px}
   .passos li{border-top-width:2px}
   .passos li:first-child{border-top-color:var(--marca)}
-  .demo-palco{height:560px;padding:18px}
+  .demo-palco{height:538px;padding:18px}
+  /* aba 1: o cartão Revisar ocupa a altura que sobra, sem faixa vazia embaixo */
+  .demo-p1 .demo-col{align-content:stretch;grid-template-rows:minmax(0,1fr) auto}
   .slide{flex-basis:250px}
   .carr-trilho{margin:0 -18px;padding:2px 18px 6px;scroll-padding:0 18px}
   .carr-trilho::after{flex-basis:calc(100% - 268px)}
@@ -717,8 +740,7 @@ html.travado,html.travado body{overflow:hidden}
   .comp-t tbody th{grid-column:auto;padding:14px 10px 14px 0;font-size:16px}
   .comp-t tbody td{padding:14px 14px}
   .comp-t thead th{padding:0 14px 10px;font-size:15px}
-  .depo-grade{display:grid;grid-template-columns:7fr 5fr;gap:24px 40px;align-items:stretch}
-  .depo-grade>.depo.dest{display:flex;flex-direction:column;justify-content:center}
+  .depo-grade{display:grid;grid-template-columns:7fr 5fr;gap:24px 40px;align-items:start}
   .depo.dest{padding:32px;margin-bottom:0}
   .depos-mais{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:48px;margin-top:24px}
   .depo-lado .depo blockquote p{font-size:17px}
@@ -765,7 +787,7 @@ html.travado,html.travado body{overflow:hidden}
   .g-bt{padding-top:10px}
   .g-ver{display:none}
   .g-palco{position:sticky;top:96px;margin:0}
-  .demo-palco{height:480px}
+  .demo-palco{height:444px}
   .demo-p1 .demo-tela{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:stretch}
   .demo-p1 .cps{grid-template-columns:1fr 1fr}
   .demo-p1 .cp.lar{grid-column:auto}
@@ -838,6 +860,7 @@ html.travado,html.travado body{overflow:hidden}
 <section class="hero escuro" id="hero" aria-labelledby="h1">
   <div class="wrap hero-grade">
     <div class="hero-txt">
+      <p class="hero-rot">Para integradores de energia solar</p>
       <h1 id="h1">O cliente cadastrado uma vez entra na proposta, no contrato e na procuração.</h1>
       <p class="lead">Tira foto da conta de luz, confere o cadastro e gera a proposta com a logo da sua empresa, no celular ou no computador.</p>
       <div class="hero-acao">
@@ -1356,6 +1379,7 @@ html.travado,html.travado body{overflow:hidden}
         <a class="cta" href="#planos" data-cta="exemplo" id="visor-assinar">Assinar por R$&nbsp;67/mês</a>
       </div>
     </div>
+    <button type="button" class="visor-zoom" id="visor-zoom" aria-pressed="false" aria-controls="visor-folhas">Ampliar</button>
   </div>
 </div>
 
@@ -1975,12 +1999,13 @@ pixRetomar();
     carrega.textContent = 'Não foi possível abrir a proposta. Feche e tente de novo.';
     folhas.hidden = true;
     $('visor-fim').hidden = true;
+    $('visor-zoom').hidden = true;
   }
   function limpar() {
     if (!erro) return;
     erro = false; montado = false;
     if (obFim) { obFim.disconnect(); obFim = null; }
-    folhas.innerHTML = ''; folhas.hidden = false; $('visor-fim').hidden = false;
+    folhas.innerHTML = ''; folhas.hidden = false; $('visor-fim').hidden = false; $('visor-zoom').hidden = false;
     carrega.classList.remove('visor-erro');
     carrega.textContent = ''; carrega.hidden = true;
   }
@@ -1994,8 +2019,22 @@ pixRetomar();
     $('visor-fechar').focus();
     SDR.evento('exemplo_abriu', { origem: de });
   }
+  /* Ampliar e reduzir mantendo parado o ponto tocado (ou o meio da tela, pelo botão) */
+  var zoomBt = $('visor-zoom'), estreito = window.matchMedia('(max-width:759px)');
+  function zoom(liga, x, y) {
+    var a = folhas.getBoundingClientRect(), px = x - a.left, py = y - a.top;
+    folhas.classList.toggle('zoom', liga);
+    zoomBt.textContent = liga ? 'Reduzir' : 'Ampliar';
+    zoomBt.setAttribute('aria-pressed', liga ? 'true' : 'false');
+    var b = folhas.getBoundingClientRect(), k = b.width / a.width;
+    corpo.scrollLeft += b.left + px * k - x;
+    corpo.scrollTop += b.top + py * k - y;
+  }
+  folhas.addEventListener('click', function (e) { if (estreito.matches) zoom(!folhas.classList.contains('zoom'), e.clientX, e.clientY); });
+  zoomBt.addEventListener('click', function () { var r = corpo.getBoundingClientRect(); zoom(!folhas.classList.contains('zoom'), r.left + r.width / 2, r.top + r.height / 2); });
   function fechar(devolver) {
     visor.hidden = true;
+    if (folhas.classList.contains('zoom')) { folhas.classList.remove('zoom'); zoomBt.textContent = 'Ampliar'; zoomBt.setAttribute('aria-pressed', 'false'); }
     limpar();
     if ($('folha').hidden) document.documentElement.classList.remove('travado');
     if (window.sdPintarBarra) window.sdPintarBarra();
@@ -2090,6 +2129,9 @@ pixRetomar();
   }
   gs.forEach(function (g, i) {
     g.querySelector('.g-bt').addEventListener('click', function () { ativa(i, true); });
+    /* toque ou mouse não deixa anel de foco; o teclado continua com o anel */
+    g.querySelector('.g-bt').addEventListener('pointerdown', function (e) { e.currentTarget.classList.add('toque'); });
+    g.querySelector('.g-bt').addEventListener('blur', function (e) { e.currentTarget.classList.remove('toque'); });
     g.addEventListener('mouseenter', function () { if (desk.matches) ativa(i); });
     g.addEventListener('focusin', function () { if (desk.matches) ativa(i); });
   });
