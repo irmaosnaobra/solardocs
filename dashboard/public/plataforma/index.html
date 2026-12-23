@@ -558,7 +558,7 @@ button.bt-app:active{background:var(--marca-press)}
 .final .risco{margin-top:14px}
 
 /* B16. Rodapé */
-.rodape{padding:28px 0 calc(92px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--linha)}
+.rodape{padding:28px 0 calc(36px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--linha)}
 .rodape .wrap{display:grid;gap:10px}
 .rodape svg{height:20px;width:auto;color:var(--tinta)}
 .rodape p{font-size:14px;color:var(--tinta-3)}
@@ -587,11 +587,21 @@ button.bt-app:active{background:var(--marca-press)}
 .visor-carrega{display:flex;align-items:center;justify-content:center;gap:10px;padding:24px;font-weight:700;color:var(--tinta-2)}
 .visor-in{position:relative}
 .visor-folhas{display:grid;gap:12px}
-/* Ampliar (celular): a folha vai à largura do documento original (794 px), com rolagem para os lados dentro do visor */
-.visor-folhas.zoom{width:794px}
 .visor-zoom{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--tinta);color:#fff;font-weight:800;font-size:15px;box-shadow:0 6px 18px rgba(10,10,11,.28);cursor:pointer}
 .visor-zoom:focus-visible{outline-color:var(--marca);outline-offset:3px}
-@media (max-width:759px){.visor-corpo{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}.visor-folhas{cursor:zoom-in}.visor-folhas.zoom{cursor:zoom-out}}
+@media (max-width:759px){
+  .visor-corpo{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .visor-folhas{cursor:zoom-in}
+  /* Ampliar (só no celular): a folha vai à largura do documento original (794 px), com rolagem para os lados dentro do visor.
+     O corpo vira grade de uma coluna de 794 px para o bloco do fim poder ficar preso na largura da tela (sticky) e o botão Assinar sair inteiro. */
+  .visor-corpo.zoom{display:grid;grid-template-columns:794px;align-content:start}
+  .visor-folhas.zoom{width:794px;cursor:zoom-out}
+  .visor-corpo.zoom .visor-fim{position:sticky;left:12px;width:calc(100vw - 24px);max-width:none;margin-left:0;margin-right:0}
+  .visor.ampliado .visor-cab{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px}
+  .visor.ampliado .visor-cab h2{font-size:17px}
+  .visor.ampliado .visor-mod{display:none}
+  .visor.ampliado #visor-aviso{font-size:13px}
+}
 @media (min-width:760px){.visor-zoom{display:none}}
 .visor-folha{margin:0;background:#fff;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px var(--linha-forte)}
 .visor-folha img{position:relative;width:100%;height:auto;aspect-ratio:1190/1682}
@@ -740,8 +750,9 @@ html.travado,html.travado body{overflow:hidden}
   .comp-t tbody th{grid-column:auto;padding:14px 10px 14px 0;font-size:16px}
   .comp-t tbody td{padding:14px 14px}
   .comp-t thead th{padding:0 14px 10px;font-size:15px}
-  .depo-grade{display:grid;grid-template-columns:7fr 5fr;gap:24px 40px;align-items:start}
-  .depo.dest{padding:32px;margin-bottom:0}
+  .depo-grade{display:grid;grid-template-columns:13fr 11fr;gap:24px 40px;align-items:start}
+  .depo-grade>.depo.dest{align-self:center}
+  .depo.dest{padding:40px;margin-bottom:0}
   .depos-mais{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:48px;margin-top:24px}
   .depo-lado .depo blockquote p{font-size:17px}
   .seg-grade{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:40px;margin-top:32px}
@@ -1379,7 +1390,7 @@ html.travado,html.travado body{overflow:hidden}
         <a class="cta" href="#planos" data-cta="exemplo" id="visor-assinar">Assinar por R$&nbsp;67/mês</a>
       </div>
     </div>
-    <button type="button" class="visor-zoom" id="visor-zoom" aria-pressed="false" aria-controls="visor-folhas">Ampliar</button>
+    <button type="button" class="visor-zoom" id="visor-zoom" aria-controls="visor-folhas">Ampliar</button>
   </div>
 </div>
 
@@ -1536,9 +1547,9 @@ if (io) {
 
 /* Barra fixa do celular: some no hero, no plano, na chamada final e com a folha do Pix ou a proposta de exemplo abertas */
 const barra = $('barra');
-const vis = { hero: true, planos: false, final: false };
+const vis = { hero: true, planos: false, final: false, rodape: false };
 function pintarBarra() {
-  const mostrar = !vis.hero && !vis.planos && !vis.final && $('folha').hidden && $('visor').hidden;
+  const mostrar = !vis.hero && !vis.planos && !vis.final && !vis.rodape && $('folha').hidden && $('visor').hidden;
   barra.classList.toggle('fora', !mostrar);
   if (mostrar) barra.removeAttribute('inert'); else barra.setAttribute('inert', '');
 }
@@ -1547,6 +1558,7 @@ if (io) {
   const obB = new IntersectionObserver((es) => { es.forEach((e) => { vis[e.target.getAttribute('data-vis')] = e.isIntersecting; }); pintarBarra(); }, { threshold: 0 });
   $('cta-hero').setAttribute('data-vis', 'hero'); $('planos').setAttribute('data-vis', 'planos'); $('final').setAttribute('data-vis', 'final');
   obB.observe($('cta-hero')); obB.observe($('planos')); obB.observe($('final'));
+  const rod = document.querySelector('.rodape'); rod.setAttribute('data-vis', 'rodape'); obB.observe(rod);
 }
 
 /* Chamada à api com prazo */
@@ -2015,26 +2027,35 @@ pixRetomar();
     visor.hidden = false;
     document.documentElement.classList.add('travado');
     corpo.scrollTop = 0;
+    corpo.scrollLeft = 0;
     if (window.sdPintarBarra) window.sdPintarBarra();
     $('visor-fechar').focus();
     SDR.evento('exemplo_abriu', { origem: de });
   }
   /* Ampliar e reduzir mantendo parado o ponto tocado (ou o meio da tela, pelo botão) */
   var zoomBt = $('visor-zoom'), estreito = window.matchMedia('(max-width:759px)');
+  function marcar(liga) {
+    folhas.classList.toggle('zoom', liga);
+    corpo.classList.toggle('zoom', liga);
+    visor.classList.toggle('ampliado', liga);
+    zoomBt.textContent = liga ? 'Reduzir' : 'Ampliar';
+  }
   function zoom(liga, x, y) {
     var a = folhas.getBoundingClientRect(), px = x - a.left, py = y - a.top;
-    folhas.classList.toggle('zoom', liga);
-    zoomBt.textContent = liga ? 'Reduzir' : 'Ampliar';
-    zoomBt.setAttribute('aria-pressed', liga ? 'true' : 'false');
+    marcar(liga);
     var b = folhas.getBoundingClientRect(), k = b.width / a.width;
     corpo.scrollLeft += b.left + px * k - x;
     corpo.scrollTop += b.top + py * k - y;
   }
   folhas.addEventListener('click', function (e) { if (estreito.matches) zoom(!folhas.classList.contains('zoom'), e.clientX, e.clientY); });
   zoomBt.addEventListener('click', function () { var r = corpo.getBoundingClientRect(); zoom(!folhas.classList.contains('zoom'), r.left + r.width / 2, r.top + r.height / 2); });
+  /* Girou a tela para 760 px ou mais com a folha ampliada: volta ao tamanho normal (lá não há botão nem toque para reduzir) */
+  function desfazZoom() { if (!estreito.matches && folhas.classList.contains('zoom')) { marcar(false); corpo.scrollLeft = 0; } }
+  if (estreito.addEventListener) estreito.addEventListener('change', desfazZoom); else if (estreito.addListener) estreito.addListener(desfazZoom);
+  window.addEventListener('orientationchange', function () { setTimeout(desfazZoom, 300); });
   function fechar(devolver) {
     visor.hidden = true;
-    if (folhas.classList.contains('zoom')) { folhas.classList.remove('zoom'); zoomBt.textContent = 'Ampliar'; zoomBt.setAttribute('aria-pressed', 'false'); }
+    if (folhas.classList.contains('zoom')) marcar(false);
     limpar();
     if ($('folha').hidden) document.documentElement.classList.remove('travado');
     if (window.sdPintarBarra) window.sdPintarBarra();
