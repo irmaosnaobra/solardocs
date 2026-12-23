@@ -8,11 +8,11 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="canonical" href="https://solardoc.app/plataforma">
 <meta name="theme-color" content="#0A0A0B">
-<link rel="icon" type="image/svg+xml" href="/integrador/img/icone-sd.svg">
-<link rel="apple-touch-icon" href="/integrador/img/icone-sd-180.png">
-<link rel="preload" href="/integrador/fontes/archivo-800-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/integrador/fontes/nunito-sans-400-800-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" as="image" type="image/avif" imagesrcset="/integrador/img/hero-folhas-560.avif 560w, /integrador/img/hero-folhas-780.avif 780w, /integrador/img/hero-folhas-1120.avif 1120w" imagesizes="(min-width:1000px) 560px, 100vw" fetchpriority="high">
+<link rel="icon" type="image/svg+xml" href="/plataforma/img/icone-sd.svg">
+<link rel="apple-touch-icon" href="/plataforma/img/icone-sd-180.png">
+<link rel="preload" href="/plataforma/fontes/archivo-800-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/plataforma/fontes/nunito-sans-400-800-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" type="image/avif" imagesrcset="/plataforma/img/hero-folhas-560.avif 560w, /plataforma/img/hero-folhas-780.avif 780w, /plataforma/img/hero-folhas-1120.avif 1120w" imagesizes="(min-width:1000px) 560px, 100vw" fetchpriority="high">
 <!-- Movimento: a classe js liga a abertura do leque do topo. -->
 <script>
 (function () {
@@ -71,7 +71,7 @@ fbq('track', 'PageView');
    "name": "Quanto custa e quando sou cobrado?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "R$ 67 por mês, com documentos ilimitados, histórico salvo e os tipos de documento da venda. A cobrança é na hora, no cartão ou no Pix, e o acesso já é liberado. Depois, renova uma vez por mês, no mesmo dia."
+    "text": "R$ 67 por mês, com documentos ilimitados, histórico salvo e os tipos de documento da venda. A cobrança é na hora, no cartão ou no Pix, e o acesso já é liberado. Depois, renova uma vez por mês."
    }
   },
   {
@@ -174,14 +174,14 @@ fbq('track', 'PageView');
 }
 </script>
 <style>
-@font-face{font-family:Archivo;src:url(/integrador/fontes/archivo-800-latin.woff2) format("woff2");font-weight:800;font-style:normal;font-display:swap}
-@font-face{font-family:"Nunito Sans";src:url(/integrador/fontes/nunito-sans-400-800-latin.woff2) format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:Archivo;src:url(/plataforma/fontes/archivo-800-latin.woff2) format("woff2");font-weight:800;font-style:normal;font-display:swap}
+@font-face{font-family:"Nunito Sans";src:url(/plataforma/fontes/nunito-sans-400-800-latin.woff2) format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
 :root{
   --papel:#FFFFFF;--papel-2:#F5F6F8;--tinta:#0B1220;--tinta-2:#374151;--tinta-3:#4B5563;--linha:#E5E9EF;--linha-forte:#CBD2DC;--campo:#6B7280;
   --marca:#F26513;--marca-hover:#E0560A;--marca-press:#C94C08;--marca-suave:#FFF1E9;--marca-tinta:#B4480B;--sobre-marca:#0A0A0B;--sobre-marca-2:rgba(10,10,11,.86);--sobre-marca-linha:rgba(10,10,11,.2);
   --noite:#0A0A0B;--noite-2:#151517;--noite-linha:rgba(255,255,255,.12);--luz:#F5F4F1;--luz-2:#B5B1AA;--luz-3:#8F8B84;
   --app-fundo:#EEF1F4;--app-sup:#FFFFFF;--app-borda:#E5E9EF;--app-lateral:#1B2129;--app-lateral-txt:#E8EAED;
-  --ok:#15803D;--ok-soft:#E7F6EC;--erro:#B91C1C;--aviso:#92400E;--trilho:#E5E9EF;
+  --ok:#15803D;--ok-soft:#E7F6EC;--erro:#B91C1C;--trilho:#E5E9EF;
   --r-botao:10px;--r-cartao:14px;--r-tela:12px;--r-preco:20px;
   --sombra-tela:0 1px 2px rgba(11,18,32,.06),0 16px 40px -16px rgba(11,18,32,.22);
   --f-t:Archivo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--f-b:"Nunito Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--ease:cubic-bezier(.16,1,.3,1);
@@ -213,7 +213,7 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 .menu-nav{display:none}
 .menu-nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;font-weight:700;font-size:15px;color:var(--luz-2);text-decoration:none;transition:color .12s}
 .menu-nav a:hover{color:#fff}
-.entrar{display:inline-flex;align-items:center;height:44px;padding:0 18px;border:1px solid rgba(255,255,255,.28);border-radius:999px;font-weight:700;font-size:15px;color:var(--luz);text-decoration:none;transition:border-color .15s,background-color .15s}
+.entrar{display:inline-flex;align-items:center;height:44px;padding:0 18px;border:1px solid rgba(255,255,255,.28);border-radius:var(--r-botao);font-weight:700;font-size:15px;color:var(--luz);text-decoration:none;transition:border-color .15s,background-color .15s}
 .entrar:hover{border-color:rgba(255,255,255,.6);background:rgba(255,255,255,.05)}
 .menu .cta{display:none}
 
@@ -237,7 +237,7 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 .lead{font-size:clamp(17px,.25vw + 16px,19px);line-height:1.55;color:var(--tinta-2)}
 .legenda{font-size:13px;font-weight:600;line-height:1.4;color:var(--tinta-3);text-wrap:balance}
 .escuro .legenda{color:var(--luz-3)}
-.sec{padding:44px 0}
+.sec{padding:56px 0}
 .cinza{background:var(--papel-2)}
 .filete{border-top:1px solid var(--linha)}
 .cab{max-width:680px}
@@ -340,7 +340,9 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 .app-docs b{font-size:13px;font-weight:800}
 .app-docs span{font-size:12px;color:var(--tinta-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app-docs .ab{color:var(--ok);font-weight:700}
-.app-docs em{margin-left:auto;flex:none;font-style:normal;font-size:12px;font-weight:700;color:var(--tinta-3)}
+.app-docs em{font-variant-numeric:tabular-nums;margin-left:auto;flex:none;font-style:normal;font-size:12px;font-weight:700;color:var(--tinta-3)}
+.app-tit{font-weight:800;font-size:16px;line-height:1.2}
+.app-clis .dic{border-radius:50%}
 
 /* B6. Como funciona */
 .passos{list-style:none;padding:0;margin:20px 0 0;display:grid}
@@ -372,15 +374,34 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 /* Tela Arquivos desenhada (cabe no 4:3 em qualquer largura: tudo em cqi) */
 .arq{background:var(--app-fundo);padding:min(3.4cqi,20px);display:grid;gap:.7em;align-content:start;font-size:min(3.5cqi,15px);line-height:1.3;color:var(--tinta)}
 .arq-t{font-family:var(--f-b);font-weight:800;font-size:1.45em;line-height:1.1}
-.arq-abas{display:flex;gap:.45em;white-space:nowrap;overflow:hidden}
-.arq-abas span{padding:.32em .7em;border-radius:99px;background:#fff;border:1px solid var(--app-borda);font-weight:700;color:var(--tinta-2)}
-.arq-abas .on{background:var(--tinta);border-color:var(--tinta);color:#fff}
-.arq-l{background:#fff;border:1px solid var(--app-borda);border-radius:.7em;padding:.7em .85em;display:grid;gap:.35em}
-.arq-l b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.arq-l .ab{color:var(--ok);font-weight:700;font-size:.92em}
-.arq-ac{display:flex;gap:.4em;flex-wrap:nowrap}
-.arq-ac span{padding:.3em .6em;border-radius:.45em;border:1px solid var(--app-borda);font-weight:700;font-size:.88em;color:var(--tinta-2);white-space:nowrap}
+.arq-sel{justify-self:start;display:inline-flex;align-items:center;gap:.5em;padding:.38em .55em .38em .85em;border-radius:.5em;background:#fff;border:1px solid var(--linha-forte);font-weight:700}
+.arq-sel svg{width:1.15em;height:1.15em;color:var(--tinta-3)}
+.arq-tab{background:#fff;border:1px solid var(--app-borda);border-radius:.7em;overflow:hidden;font-size:.86em}
+.arq-r{font-variant-numeric:tabular-nums;display:grid;grid-template-columns:9.5em minmax(0,1fr) 6em 6.6em 10.2em;align-items:center;column-gap:.8em;padding:.75em 1em;border-top:1px solid var(--app-borda)}
+.arq-r:first-child{border-top:0}
+.arq-r>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tinta-2)}
+.arq-r>span:first-child{font-weight:800;color:var(--tinta)}
+.arq-cab{padding-top:.5em;padding-bottom:.5em;background:var(--papel-2)}
+.arq-cab>span,.arq-cab>span:first-child{font-weight:800;font-size:.9em;color:var(--tinta-3)}
+.arq-cab .arq-acs{visibility:hidden}
+.arq-r .ab{grid-column:2/-1;margin-top:.1em;color:var(--ok);font-weight:700;font-size:.92em}
+.arq-ac{display:flex;justify-content:flex-end;gap:.35em}
+.arq-ac i{font-style:normal;padding:.22em .55em;border-radius:.45em;border:1px solid var(--app-borda);font-weight:700;font-size:.9em;color:var(--tinta-2);white-space:nowrap}
 .arq-ac .pri{background:var(--marca);border-color:var(--marca);color:var(--sobre-marca)}
+.arq-ac .mais{padding-left:.45em;padding-right:.45em;letter-spacing:.05em}
+@container (max-width:679px){
+  .arq-cod{display:none}
+  .arq-r{grid-template-columns:9.5em minmax(0,1fr) 6.6em 10.2em}
+}
+@container (min-width:680px){
+  .arq-r{padding:1.05em 1.1em}
+}
+@container (max-width:480px){
+  .arq-tab{font-size:1em}
+  .arq-dt,.arq-r.arq-x{display:none}
+  .arq-r{grid-template-columns:7.4em minmax(0,1fr) 10.2em;column-gap:.7em;padding:.6em .75em}
+  .arq-r .ab{grid-column:1/-1}
+}
 
 /* B8. Demonstração por passos */
 .demo-in .cab p{margin-top:8px;font-size:15px;font-weight:600;color:var(--tinta-3)}
@@ -390,7 +411,7 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 .aba[aria-selected="true"]{color:var(--tinta)}
 .aba[aria-selected="true"]::after{content:"";position:absolute;left:14%;right:14%;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--marca)}
 .aba:focus-visible{outline-offset:-3px}
-.demo-palco{position:relative;height:468px;padding:12px}
+.demo-palco{position:relative;height:500px;padding:12px}
 .demo-p{height:100%;display:flex;flex-direction:column;gap:12px}
 .demo-linha{font-size:15px;line-height:1.45;font-weight:600;color:var(--tinta-2)}
 .demo-tela{flex:1;min-height:0;display:grid;gap:12px}
@@ -398,7 +419,7 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 .cartao-t{font-weight:800;font-size:16px}
 .aviso-ok{margin-top:8px;font-size:13px;color:var(--tinta-2)}
 .aviso-ok b{color:var(--ok)}
-.aviso-kwh{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;font-weight:800;color:var(--aviso)}
+.aviso-kwh{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;font-weight:800;color:var(--marca-tinta)}
 .aviso-kwh svg{width:15px;height:15px}
 .cps{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:10px}
 .cp{display:grid;gap:3px;min-width:0}
@@ -406,8 +427,14 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 .cp i{font-style:normal;font-size:12px;font-weight:700;color:var(--tinta-3)}
 .cp span{display:block;min-height:34px;padding:7px 10px;border:1px solid var(--linha-forte);border-radius:8px;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp span:empty{border-style:dashed;background:#FBFBFC}
-.bt-app{display:flex;align-items:center;justify-content:center;min-height:38px;margin-top:12px;padding:0 12px;border-radius:8px;background:var(--marca);color:var(--sobre-marca);font-weight:800;font-size:14px;text-align:center}
+.bt-app{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:12px;padding:8px 12px;line-height:1.25;border-radius:8px;background:var(--marca);color:var(--sobre-marca);font-weight:800;font-size:14px;text-align:center}
 .conta{display:none}
+.demo-col{display:grid;gap:10px;align-content:start;min-height:0}
+.cartao.feito{padding:12px 14px}
+.feito-t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;line-height:1.2}
+.feito-ic{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ok);color:#fff}
+.feito-ic .ic{width:15px;height:15px;stroke-width:3}
+.cartao.feito .bt-app{margin-top:10px}
 .prop-caixa{position:relative;min-height:0;border-radius:10px;border:1px solid var(--app-borda);background:#fff;overflow:hidden}
 .prop-caixa picture,.prop-caixa img{width:100%;height:auto}
 .prop-caixa::after{content:"";position:absolute;left:0;right:0;bottom:0;height:40%;background:linear-gradient(rgba(255,255,255,0),#fff 85%);pointer-events:none}
@@ -469,7 +496,7 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 .seg-grade li .ic{width:18px;height:18px;margin-top:3px;color:var(--ok);stroke-width:2.25}
 
 /* B12. Preços */
-.planos-in{max-width:1000px;margin:0 auto}
+.planos-in .oferta,.planos-in .depois{max-width:1000px}
 .oferta{margin-top:24px;padding:24px 20px;border-radius:var(--r-preco);background:var(--marca);color:var(--sobre-marca);display:grid;gap:18px}
 .oferta :focus-visible{outline-color:var(--sobre-marca)}
 .of-nome{font-weight:800;font-size:15px;letter-spacing:.01em;color:var(--sobre-marca-2)}
@@ -549,6 +576,8 @@ h1,h2{font-family:var(--f-t);font-weight:800;text-wrap:balance}
 .visor-cab{flex:none;display:flex;align-items:flex-start;gap:12px;padding:12px 12px 12px 16px;padding-top:calc(12px + env(safe-area-inset-top,0px));background:#fff;border-bottom:1px solid var(--linha)}
 .visor-cab h2{font-family:var(--f-t);font-size:19px;line-height:1.2;letter-spacing:-.015em}
 .visor-cab p{margin-top:2px;font-size:14px;line-height:1.4;color:var(--tinta-3)}
+.visor-cab .visor-mod{font-weight:700;color:var(--tinta-2)}
+.visor-erro{color:var(--tinta);text-align:center}
 .visor-x{margin-left:auto;flex:none;min-width:44px;min-height:44px;padding:0 14px;border:1.5px solid var(--tinta);border-radius:10px;background:#fff;font-weight:800;font-size:15px;cursor:pointer}
 .visor-corpo{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px))}
 .visor-corpo:focus{outline:none}
@@ -605,6 +634,15 @@ html.travado,html.travado body{overflow:hidden}
   .js .of-mais,.js .dep-mais{display:inline-flex}
   .js .depois:not(.aberta) ol{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .js .depois:not(.aberta){display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 20px}
+  /* Card no celular: preço, botões e garantia no laranja; a lista vai num painel claro logo abaixo */
+  .oferta{padding:0;background:none;color:var(--tinta);gap:12px}
+  .of-esq{padding:24px 20px;border-radius:var(--r-preco);background:var(--marca);color:var(--sobre-marca)}
+  .of-dir{padding:20px;border-radius:var(--r-cartao);background:var(--papel-2);border:1px solid var(--linha)}
+  .of-dir .of-lista li{border-top-color:var(--linha)}
+  .of-dir .ic{color:var(--ok)}
+  .of-dir .of-mais .ic{color:var(--marca-tinta)}
+  .of-dir .of-mais{color:var(--tinta);text-decoration-color:var(--marca)}
+  .of-dir :focus-visible{outline-color:var(--tinta)}
   .js .of-lista:not(.aberta) li.ext{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   /* Depoimentos: trilho com encaixe, o próximo cartão aparece na borda; contador e setas embaixo. Sem giro automático. */
   .depo-trilho{position:relative;display:flex;align-items:stretch;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 20px;padding:4px 20px 8px;margin:22px -20px 0;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
@@ -619,8 +657,17 @@ html.travado,html.travado body{overflow:hidden}
   .depo-ctl{display:flex}
   .mais-dep{display:none}
   .pix-cod{font-size:16px}
+  /* Demonstração no celular: Rua e Cidade lado a lado (o CPF em branco fica só na tela maior); o título do carrossel repete a linha do passo e fica só para o leitor de tela */
+  .demo-p1 .cp-rua{grid-column:auto}
+  .demo-p1 .cp-cpf{display:none}
+  .carr-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+@media (max-width:999px){
+  .g-bt{color:var(--tinta)}
 }
 @media (max-width:379px){
+  .sec{padding:48px 0}
+  .demo-palco{height:520px}
   .hero h1{font-size:29px}
   .aba{font-size:14px}
   .prova .link{margin-left:0}
@@ -681,7 +728,7 @@ html.travado,html.travado body{overflow:hidden}
   .depois li{border-top:0;padding:0}
   .gar-lista{grid-template-columns:repeat(3,1fr);gap:28px}
   .final{padding:88px 0}
-  .final-in{max-width:none;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px 48px;align-items:center}
+  .final-in{max-width:1184px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px 48px;align-items:center}
   .final-t{grid-row:1/span 2}
   .final-bts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .final .cta:first-of-type{margin-top:0}
@@ -716,15 +763,19 @@ html.travado,html.travado body{overflow:hidden}
   .g-bt{padding-top:10px}
   .g-ver{display:none}
   .g-palco{position:sticky;top:96px;margin:0}
-  .demo-palco{height:540px}
-  .demo-p1 .demo-tela{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}
-  .conta{display:block;background:#fff;border:1px solid var(--app-borda);border-radius:12px;padding:16px;font-size:12px;line-height:1.4;color:var(--tinta-2)}
+  .demo-palco{height:480px}
+  .demo-p1 .demo-tela{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:stretch}
+  .demo-p1 .cps{grid-template-columns:1fr 1fr}
+  .demo-p1 .cp.lar{grid-column:auto}
+  .demo-p2 .cps{grid-template-columns:1fr}
+  .conta{display:flex;flex-direction:column;background:#fff;border:1px solid var(--app-borda);border-radius:12px;padding:16px;font-size:12px;line-height:1.4;color:var(--tinta-2)}
   .conta-t{display:flex;justify-content:space-between;font-weight:800;font-size:13px;color:var(--tinta);padding-bottom:8px;border-bottom:1px solid var(--linha)}
   .conta dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:10px 0 0}
   .conta dt{color:var(--tinta-3)}
   .conta dd{margin:0;font-weight:700;color:var(--tinta);text-align:right}
-  .conta-g{display:flex;align-items:flex-end;gap:5px;height:84px;margin-top:12px;padding-top:6px;border-top:1px solid var(--linha)}
-  .conta-g i{flex:1;background:#CBD2DC;border-radius:2px 2px 0 0}
+  .conta-g{display:flex;align-items:flex-end;gap:5px;flex:1;min-height:84px;margin-top:12px;padding-top:6px;border-top:1px solid var(--linha)}
+  .conta-g i{flex:1;background:var(--marca-suave);box-shadow:inset 0 0 0 1px rgba(180,72,11,.22);border-radius:2px 2px 0 0}
+  .conta-g i:last-child{background:var(--marca);box-shadow:none}
   .demo-p2 .demo-tela{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:minmax(0,1fr)}
   .demo-p2 .prop-caixa{height:100%}
   .carr-trilho{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px;margin:0;padding:0;overflow:visible}
@@ -733,6 +784,7 @@ html.travado,html.travado body{overflow:hidden}
   .carr-leg{margin-left:0}
   .faq-in{max-width:1184px;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);column-gap:64px;align-items:start}
   .faq-in .faq-lista{margin-top:0}
+  .faq-in>.h2{position:sticky;top:96px}
   .final-t{font-size:48px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -796,9 +848,9 @@ html.travado,html.travado body{overflow:hidden}
     <figure class="hero-img">
       <!-- Leque: a MESMA imagem da /integrador recortada em 3 (contrato, procuração, proposta), uma requisição só. -->
       <div class="leque" id="leque">
-        <picture><source type="image/avif" srcset="/integrador/img/hero-folhas-560.avif 560w, /integrador/img/hero-folhas-780.avif 780w, /integrador/img/hero-folhas-1120.avif 1120w" sizes="(min-width:1000px) 560px, 100vw"><source type="image/webp" srcset="/integrador/img/hero-folhas-560.webp 560w, /integrador/img/hero-folhas-780.webp 780w, /integrador/img/hero-folhas-1120.webp 1120w" sizes="(min-width:1000px) 560px, 100vw"><img class="lq-c" src="/integrador/img/hero-folhas-780.webp" width="780" height="724" fetchpriority="high" aria-hidden="true" decoding="async" alt=""></picture>
-        <picture><source type="image/avif" srcset="/integrador/img/hero-folhas-560.avif 560w, /integrador/img/hero-folhas-780.avif 780w, /integrador/img/hero-folhas-1120.avif 1120w" sizes="(min-width:1000px) 560px, 100vw"><source type="image/webp" srcset="/integrador/img/hero-folhas-560.webp 560w, /integrador/img/hero-folhas-780.webp 780w, /integrador/img/hero-folhas-1120.webp 1120w" sizes="(min-width:1000px) 560px, 100vw"><img class="lq-p" src="/integrador/img/hero-folhas-780.webp" width="780" height="724" fetchpriority="high" aria-hidden="true" decoding="async" alt=""></picture>
-        <picture><source type="image/avif" srcset="/integrador/img/hero-folhas-560.avif 560w, /integrador/img/hero-folhas-780.avif 780w, /integrador/img/hero-folhas-1120.avif 1120w" sizes="(min-width:1000px) 560px, 100vw"><source type="image/webp" srcset="/integrador/img/hero-folhas-560.webp 560w, /integrador/img/hero-folhas-780.webp 780w, /integrador/img/hero-folhas-1120.webp 1120w" sizes="(min-width:1000px) 560px, 100vw"><img class="lq-fr" src="/integrador/img/hero-folhas-780.webp" width="780" height="724" fetchpriority="high" decoding="async" alt="Proposta solar gerada no SolarDoc, com potência do sistema, geração por mês e equipamentos, ao lado de contrato e procuração, preenchidos com dados fictícios de exemplo."></picture>
+        <picture><source type="image/avif" srcset="/plataforma/img/hero-folhas-560.avif 560w, /plataforma/img/hero-folhas-780.avif 780w, /plataforma/img/hero-folhas-1120.avif 1120w" sizes="(min-width:1000px) 560px, 100vw"><source type="image/webp" srcset="/plataforma/img/hero-folhas-560.webp 560w, /plataforma/img/hero-folhas-780.webp 780w, /plataforma/img/hero-folhas-1120.webp 1120w" sizes="(min-width:1000px) 560px, 100vw"><img class="lq-c" src="/plataforma/img/hero-folhas-780.webp" width="780" height="724" fetchpriority="high" aria-hidden="true" decoding="async" alt=""></picture>
+        <picture><source type="image/avif" srcset="/plataforma/img/hero-folhas-560.avif 560w, /plataforma/img/hero-folhas-780.avif 780w, /plataforma/img/hero-folhas-1120.avif 1120w" sizes="(min-width:1000px) 560px, 100vw"><source type="image/webp" srcset="/plataforma/img/hero-folhas-560.webp 560w, /plataforma/img/hero-folhas-780.webp 780w, /plataforma/img/hero-folhas-1120.webp 1120w" sizes="(min-width:1000px) 560px, 100vw"><img class="lq-p" src="/plataforma/img/hero-folhas-780.webp" width="780" height="724" fetchpriority="high" aria-hidden="true" decoding="async" alt=""></picture>
+        <picture><source type="image/avif" srcset="/plataforma/img/hero-folhas-560.avif 560w, /plataforma/img/hero-folhas-780.avif 780w, /plataforma/img/hero-folhas-1120.avif 1120w" sizes="(min-width:1000px) 560px, 100vw"><source type="image/webp" srcset="/plataforma/img/hero-folhas-560.webp 560w, /plataforma/img/hero-folhas-780.webp 780w, /plataforma/img/hero-folhas-1120.webp 1120w" sizes="(min-width:1000px) 560px, 100vw"><img class="lq-fr" src="/plataforma/img/hero-folhas-780.webp" width="780" height="724" fetchpriority="high" decoding="async" alt="Proposta solar gerada no SolarDoc, com potência do sistema, geração por mês e equipamentos, ao lado de contrato e procuração, preenchidos com dados fictícios de exemplo."></picture>
       </div>
       <figcaption class="legenda">Folha de exemplo do <span translate="no">SolarDoc</span>, com dados fictícios.</figcaption>
     </figure>
@@ -869,7 +921,7 @@ html.travado,html.travado body{overflow:hidden}
       <p class="lead" style="margin-top:14px">A proposta sai do celular, ainda na visita. Fechou, o contrato e a procuração saem do mesmo cadastro.</p>
     </div>
     <figure class="sol-fig">
-      <div class="app" role="img" aria-label="Ilustração da tela do app: a empresa Solar Exemplo, o cliente João Batista Moreira e os documentos dele. A proposta solar mostra que foi aberta 3 vezes.">
+      <div class="app" role="img" aria-label="Ilustração da tela Clientes do app, da empresa Solar Exemplo: a lista de clientes, cada um com a cidade e quantos documentos já tem. João Batista Moreira tem 5 documentos.">
         <div class="app-barra" aria-hidden="true">solardoc.app</div>
         <div class="app-corpo" aria-hidden="true">
           <div class="app-lat">
@@ -885,12 +937,12 @@ html.travado,html.travado body{overflow:hidden}
           </div>
           <div class="app-main">
             <div class="app-topo"><span class="app-menu-ic"></span><span class="emp"><i>SE</i>Solar Exemplo</span></div>
-            <div class="app-cli"><b>João Batista Moreira</b><span>Uberlândia-MG</span></div>
-            <ul class="app-docs">
-              <li><span class="dic"><svg class="ic"><use href="#i-doc"/></svg></span><div><b>Proposta solar</b><span class="ab">Aberta 3x · última em Uberlândia-MG ontem</span></div></li>
-              <li><span class="dic"><svg class="ic"><use href="#i-caneta"/></svg></span><div><b>Contrato solar</b><span>Do mesmo cadastro</span></div></li>
-              <li><span class="dic"><svg class="ic"><use href="#i-doc"/></svg></span><div><b>Procuração</b><span>Do mesmo cadastro</span></div></li>
-              <li><span class="dic"><svg class="ic"><use href="#i-recibo"/></svg></span><div><b>Recibo</b><span>Do mesmo cadastro</span></div></li>
+            <div class="app-tit">Clientes</div>
+            <ul class="app-docs app-clis">
+              <li><span class="dic"><svg class="ic"><use href="#i-pessoa"/></svg></span><div><b>João Batista Moreira</b><span>Uberlândia/MG</span></div><em>5 documentos</em></li>
+              <li><span class="dic"><svg class="ic"><use href="#i-pessoa"/></svg></span><div><b>Maria Aparecida Rocha</b><span>Araguari/MG</span></div><em>3 documentos</em></li>
+              <li><span class="dic"><svg class="ic"><use href="#i-pessoa"/></svg></span><div><b>Carlos Eduardo Lima</b><span>Uberaba/MG</span></div><em>2 documentos</em></li>
+              <li><span class="dic"><svg class="ic"><use href="#i-pessoa"/></svg></span><div><b>Ana Paula Mendes</b><span>Patos de Minas/MG</span></div><em>1 documento</em></li>
             </ul>
           </div>
         </div>
@@ -939,21 +991,26 @@ html.travado,html.travado body{overflow:hidden}
           <div class="g-itens">
             <div><h3>Acesso 24 horas, de qualquer lugar</h3><p>Abre no navegador do celular ou do computador, ou instala como app na tela inicial.</p></div>
             <div><h3>Link da proposta que mostra a abertura</h3><p>Manda o link da proposta em vez do arquivo e vê quantas vezes o cliente abriu, e quando.</p></div>
-            <div><h3>Quem vendeu, no rodapé</h3><p>O nome e o WhatsApp de quem vendeu podem ir no rodapé da proposta. Dá pra desligar.</p></div>
+            <div><h3>Quem vendeu, no fim da proposta</h3><p>O nome e o WhatsApp de quem vendeu saem no fim da proposta, conforme o modelo. Dá pra desligar os dois.</p></div>
           </div>
         </div>
       </div>
       <figure class="g-palco" id="g-palco">
         <div class="g-papeis">
-          <div class="g-f on arq" data-leg="Ilustração da tela Arquivos do app, com dados de exemplo." role="img" aria-label="Tela Arquivos do app com as abas Todos, Propostas, Contratos, Procurações e Recibos. A proposta solar de João Batista Moreira mostra Aberta 3x e as ações Abrir, Editar, Copiar link e Baixar PDF.">
+          <div class="g-f on arq" data-leg="Ilustração da tela Arquivos do app, com dados de exemplo." role="img" aria-label="Tela Arquivos do app, com o seletor de tipo em Todos e a lista com tipo, cliente, código e data. Os documentos de João Batista Moreira têm as ações Abrir e Editar, e o menu com Copiar link e Baixar PDF. A proposta solar mostra Aberta 3x.">
             <div class="arq-t" aria-hidden="true">Arquivos</div>
-            <div class="arq-abas" aria-hidden="true"><span class="on">Todos</span><span>Propostas</span><span>Contratos</span><span>Procurações</span><span>Recibos</span></div>
-            <div class="arq-l" aria-hidden="true"><b>Proposta solar · João Batista Moreira</b><span class="ab">Aberta 3x · última em Uberlândia-MG ontem</span><div class="arq-ac"><span class="pri">Abrir</span><span>Editar</span><span>Copiar link</span><span>Baixar PDF</span></div></div>
-            <div class="arq-l" aria-hidden="true"><b>Contrato solar · João Batista Moreira</b></div>
-            <div class="arq-l" aria-hidden="true"><b>Procuração · João Batista Moreira</b></div>
+            <div class="arq-sel" aria-hidden="true"><span>Todos</span><svg class="ic" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+            <div class="arq-tab" aria-hidden="true">
+              <div class="arq-r arq-cab"><span>Tipo</span><span>Cliente</span><span class="arq-cod">Código</span><span class="arq-dt">Data</span><span class="arq-acs">Ações</span></div>
+              <div class="arq-r"><span>Proposta Solar</span><span>João Batista Moreira</span><span class="arq-cod">20260142</span><span class="arq-dt">22/12/2026</span><span class="arq-ac"><i class="pri">Abrir</i><i>Editar</i><i class="mais">…</i></span><span class="ab">Aberta 3x · última em Uberlândia-MG ontem</span></div>
+              <div class="arq-r"><span>Contrato Solar</span><span>João Batista Moreira</span><span class="arq-cod">-</span><span class="arq-dt">22/12/2026</span><span class="arq-ac"><i>Abrir</i><i>Editar</i><i class="mais">…</i></span></div>
+              <div class="arq-r"><span>Procuração</span><span>João Batista Moreira</span><span class="arq-cod">-</span><span class="arq-dt">22/12/2026</span><span class="arq-ac"><i>Abrir</i><i>Editar</i><i class="mais">…</i></span></div>
+              <div class="arq-r arq-x"><span>Recibo</span><span>João Batista Moreira</span><span class="arq-cod">-</span><span class="arq-dt">22/12/2026</span><span class="arq-ac"><i>Abrir</i><i>Editar</i><i class="mais">…</i></span></div>
+              <div class="arq-r arq-x"><span>Proposta Bancária</span><span>João Batista Moreira</span><span class="arq-cod">-</span><span class="arq-dt">22/12/2026</span><span class="arq-ac"><i>Abrir</i><i>Editar</i><i class="mais">…</i></span></div>
+            </div>
           </div>
-          <picture class="g-f" data-leg="Proposta com a logo e a cor da empresa. Dados fictícios."><source type="image/avif" srcset="/integrador/img/grupo-documentos.avif"><img src="/integrador/img/grupo-documentos.webp" width="880" height="660" loading="lazy" decoding="async" alt="Página Como trabalhamos de uma proposta de exemplo, com a logo e a cor laranja da empresa no topo, o prazo até o sistema ligado e as etapas da visita técnica à instalação."></picture>
-          <picture class="g-f" data-leg="Fim da proposta, com quem vendeu e o WhatsApp. Dados fictícios."><source type="image/avif" srcset="/integrador/img/grupo-diaadia.avif"><img src="/integrador/img/grupo-diaadia.webp" width="880" height="660" loading="lazy" decoding="async" alt="Fim de uma proposta de exemplo com as assinaturas e o bloco Fale com Ricardo Alves, com telefone, e-mail e botão do WhatsApp."></picture>
+          <picture class="g-f" data-leg="Proposta com a logo e a cor da empresa. Dados fictícios."><source type="image/avif" srcset="/plataforma/img/grupo-documentos.avif"><img src="/plataforma/img/grupo-documentos.webp" width="880" height="660" loading="lazy" decoding="async" alt="Página Como trabalhamos de uma proposta de exemplo, com a logo e a cor laranja da empresa no topo, o prazo até o sistema ligado e as etapas da visita técnica à instalação."></picture>
+          <picture class="g-f" data-leg="Fim da proposta, com quem vendeu e o WhatsApp. Dados fictícios."><source type="image/avif" srcset="/plataforma/img/grupo-diaadia.avif"><img src="/plataforma/img/grupo-diaadia.webp" width="880" height="660" loading="lazy" decoding="async" alt="Fim de uma proposta de exemplo com as assinaturas e o bloco Fale com Ricardo Alves, com telefone, e-mail e botão do WhatsApp."></picture>
         </div>
         <figcaption class="legenda" id="g-leg">Ilustração da tela Arquivos do app, com dados de exemplo.</figcaption>
       </figure>
@@ -973,39 +1030,47 @@ html.travado,html.travado body{overflow:hidden}
       <div class="abas" role="tablist" aria-label="Passos no app">
         <button type="button" class="aba" role="tab" id="aba-1" aria-selected="true" aria-controls="demo-1" data-passo="1">Ler a conta</button>
         <button type="button" class="aba" role="tab" id="aba-2" aria-selected="false" aria-controls="demo-2" data-passo="2" tabindex="-1">Gerar</button>
-        <button type="button" class="aba" role="tab" id="aba-3" aria-selected="false" aria-controls="demo-3" data-passo="3" tabindex="-1">Do mesmo cadastro</button>
+        <button type="button" class="aba" role="tab" id="aba-3" aria-selected="false" aria-controls="demo-3" data-passo="3" tabindex="-1">Mais documentos</button>
       </div>
       <div class="demo-palco">
         <div class="demo-p demo-p1" id="demo-1" role="tabpanel" aria-labelledby="aba-1" tabindex="0">
           <p class="demo-linha">Sobe a foto ou o PDF da conta. O app lê os dados, e você confere.</p>
-          <div class="demo-tela" role="img" aria-label="Conta de luz de exemplo e a tela Revisar dados da conta: Li a conta e preenchi os campos abaixo. Confira e complete o que faltar. Consumo médio detectado: 780 kWh/mês. Nome, endereço e cidade preenchidos e o CPF em branco.">
+          <div class="demo-tela" role="img" aria-label="Conta de luz de exemplo e a tela Revisar dados da conta: Li a conta e preenchi os campos abaixo. Confira e complete o que faltar. Consumo médio detectado: 780 kWh/mês. Nome completo, rua e cidade preenchidos, o CPF em branco e o botão Salvar. Depois de salvar, a tela Cliente cadastrado! com o botão Gerar proposta com os dados preenchidos.">
             <div class="conta" aria-hidden="true">
               <div class="conta-t"><span>Conta de energia</span><span>Exemplo</span></div>
               <dl><dt>Titular</dt><dd>João Batista Moreira</dd><dt>UC</dt><dd>3009876543</dd><dt>Endereço</dt><dd>Rua das Acácias, 245</dd><dt>Consumo</dt><dd>780 kWh</dd></dl>
               <div class="conta-g"><i style="height:62%"></i><i style="height:70%"></i><i style="height:84%"></i><i style="height:76%"></i><i style="height:92%"></i><i style="height:88%"></i><i style="height:72%"></i><i style="height:66%"></i><i style="height:74%"></i><i style="height:81%"></i><i style="height:90%"></i><i style="height:86%"></i></div>
             </div>
-            <div class="cartao" aria-hidden="true">
-              <div class="cartao-t">Revisar dados da conta</div>
-              <p class="aviso-ok"><b>Li a conta e preenchi os campos abaixo.</b> Confira e complete o que faltar.</p>
-              <p class="aviso-kwh"><svg class="ic"><use href="#i-raio"/></svg>Consumo médio detectado: 780 kWh/mês</p>
-              <div class="cps">
-                <div class="cp lar"><i>Nome</i><span>João Batista Moreira</span></div>
-                <div class="cp lar"><i>Endereço</i><span>Rua das Acácias, 245</span></div>
-                <div class="cp"><i>Cidade</i><span>Uberlândia</span></div>
-                <div class="cp"><i>CPF</i><span></span></div>
+            <div class="demo-col" aria-hidden="true">
+              <div class="cartao">
+                <div class="cartao-t">Revisar dados da conta</div>
+                <p class="aviso-ok"><b>Li a conta e preenchi os campos abaixo.</b> Confira e complete o que faltar.</p>
+                <p class="aviso-kwh"><svg class="ic"><use href="#i-raio"/></svg>Consumo médio detectado: 780 kWh/mês</p>
+                <div class="cps">
+                  <div class="cp lar"><i>Nome completo</i><span>João Batista Moreira</span></div>
+                  <div class="cp lar cp-rua"><i>Rua</i><span>Rua das Acácias, 245</span></div>
+                  <div class="cp"><i>Cidade</i><span>Uberlândia</span></div>
+                  <div class="cp cp-cpf"><i>CPF</i><span></span></div>
+                </div>
+                <div class="bt-app">Salvar</div>
               </div>
-              <div class="bt-app">Gerar proposta com os dados preenchidos</div>
+              <div class="cartao feito">
+                <div class="feito-t"><span class="feito-ic"><svg class="ic"><use href="#i-check"/></svg></span>Cliente cadastrado!</div>
+                <div class="bt-app">Gerar proposta com os dados preenchidos</div>
+              </div>
             </div>
           </div>
         </div>
         <div class="demo-p demo-p2" id="demo-2" role="tabpanel" aria-labelledby="aba-2" tabindex="0" hidden>
           <p class="demo-linha">Completa o equipamento e o valor, toca em Gerar Proposta e ela sai com a sua logo.</p>
           <div class="demo-tela">
-            <div class="cartao" role="img" aria-label="Formulário da proposta solar com 15 módulos de 550 W, 1 inversor de 8 kW, valor do projeto de R$ 38.900 e o botão Gerar Proposta.">
+            <div class="cartao" role="img" aria-label="Formulário da proposta solar já preenchido com o cliente João Batista Moreira e o consumo de 780 kWh por mês, com 15 módulos de 550 W, preço do projeto de R$ 38.900 e o botão Gerar Proposta.">
               <div class="cps" aria-hidden="true" style="margin-top:0">
-                <div class="cp"><i>Módulos</i><span>15 × 550 W</span></div>
-                <div class="cp"><i>Inversor</i><span>1 × 8 kW</span></div>
-                <div class="cp lar"><i>Valor do projeto</i><span>R$&nbsp;38.900</span></div>
+                <div class="cp"><i>Nome do cliente</i><span>João Batista Moreira</span></div>
+                <div class="cp"><i>Consumo médio (kWh/mês)</i><span>780</span></div>
+                <div class="cp"><i>Quantidade de módulos</i><span>15</span></div>
+                <div class="cp"><i>Potência por módulo (W)</i><span>550</span></div>
+                <div class="cp lar"><i>Preço do projeto (R$)</i><span>38.900</span></div>
               </div>
               <div class="bt-app" aria-hidden="true">Gerar Proposta</div>
             </div>
@@ -1020,11 +1085,11 @@ html.travado,html.travado body{overflow:hidden}
             <div class="carr" id="carr" role="region" aria-roledescription="carrossel" aria-labelledby="t-carr">
               <h3 class="carr-t" id="t-carr">Mais documentos do mesmo cadastro</h3>
               <div class="carr-trilho" id="carr-trilho" tabindex="0">
-                <figure class="slide" role="group" aria-roledescription="folha" aria-label="1 de 5"><div class="papel"><picture><source type="image/avif" srcset="/integrador/img/folha-contrato.avif"><img src="/integrador/img/folha-contrato.webp" width="560" height="792" loading="lazy" decoding="async" alt="Topo do contrato de instalação de usina fotovoltaica de exemplo, com contratada, cliente, potência e valor."></picture></div><figcaption>Contrato</figcaption></figure>
-                <figure class="slide" role="group" aria-roledescription="folha" aria-label="2 de 5"><div class="papel"><picture><source type="image/avif" srcset="/integrador/img/folha-procuracao.avif"><img src="/integrador/img/folha-procuracao.webp" width="560" height="792" loading="lazy" decoding="async" alt="Procuração de exemplo, com outorgante, unidade consumidora, concessionária e poderes conferidos."></picture></div><figcaption>Procuração</figcaption></figure>
-                <figure class="slide" role="group" aria-roledescription="folha" aria-label="3 de 5"><div class="papel"><picture><source type="image/avif" srcset="/integrador/img/folha-recibo.avif"><img src="/integrador/img/folha-recibo.webp" width="560" height="792" loading="lazy" decoding="async" alt="Recibo de pagamento de exemplo, com valor pago, demonstrativo e saldo restante."></picture></div><figcaption>Recibo</figcaption></figure>
-                <figure class="slide" role="group" aria-roledescription="folha" aria-label="4 de 5"><div class="papel"><picture><source type="image/avif" srcset="/integrador/img/folha-banco.avif"><img src="/integrador/img/folha-banco.webp" width="560" height="792" loading="lazy" decoding="async" alt="Proposta de banco de exemplo, com dados da operação e documentos para aprovação do faturamento."></picture></div><figcaption>Proposta pro banco</figcaption></figure>
-                <figure class="slide" role="group" aria-roledescription="folha" aria-label="5 de 5"><div class="papel"><picture><source type="image/avif" srcset="/integrador/img/folha-vistoria.avif"><img src="/integrador/img/folha-vistoria.webp" width="560" height="792" loading="lazy" decoding="async" alt="Checklist de vistoria técnica de exemplo, com consumo, padrão elétrico e telhado."></picture></div><figcaption>Vistoria</figcaption></figure>
+                <figure class="slide" role="group" aria-roledescription="folha" aria-label="1 de 5"><div class="papel"><picture><source type="image/avif" srcset="/plataforma/img/folha-contrato.avif"><img src="/plataforma/img/folha-contrato.webp" width="560" height="792" loading="lazy" decoding="async" alt="Topo do contrato de instalação de usina fotovoltaica de exemplo, com contratada, cliente, potência e valor."></picture></div><figcaption>Contrato</figcaption></figure>
+                <figure class="slide" role="group" aria-roledescription="folha" aria-label="2 de 5"><div class="papel"><picture><source type="image/avif" srcset="/plataforma/img/folha-procuracao.avif"><img src="/plataforma/img/folha-procuracao.webp" width="560" height="792" loading="lazy" decoding="async" alt="Procuração de exemplo, com outorgante, unidade consumidora, concessionária e poderes conferidos."></picture></div><figcaption>Procuração</figcaption></figure>
+                <figure class="slide" role="group" aria-roledescription="folha" aria-label="3 de 5"><div class="papel"><picture><source type="image/avif" srcset="/plataforma/img/folha-recibo.avif"><img src="/plataforma/img/folha-recibo.webp" width="560" height="792" loading="lazy" decoding="async" alt="Recibo de pagamento de exemplo, com valor pago, demonstrativo e saldo restante."></picture></div><figcaption>Recibo</figcaption></figure>
+                <figure class="slide" role="group" aria-roledescription="folha" aria-label="4 de 5"><div class="papel"><picture><source type="image/avif" srcset="/plataforma/img/folha-banco.avif"><img src="/plataforma/img/folha-banco.webp" width="560" height="792" loading="lazy" decoding="async" alt="Proposta de banco de exemplo, com dados da operação e documentos para aprovação do faturamento."></picture></div><figcaption>Proposta pro banco</figcaption></figure>
+                <figure class="slide" role="group" aria-roledescription="folha" aria-label="5 de 5"><div class="papel"><picture><source type="image/avif" srcset="/plataforma/img/folha-vistoria.avif"><img src="/plataforma/img/folha-vistoria.webp" width="560" height="792" loading="lazy" decoding="async" alt="Checklist de vistoria técnica de exemplo, com consumo, padrão elétrico e telhado."></picture></div><figcaption>Vistoria</figcaption></figure>
               </div>
               <div class="carr-ctl">
                 <button type="button" class="carr-bt" id="carr-ant" aria-label="Folha anterior" aria-controls="carr-trilho"><svg class="ic" aria-hidden="true"><use href="#i-ant"/></svg></button>
@@ -1228,7 +1293,7 @@ html.travado,html.travado body{overflow:hidden}
     <h2 class="h2" id="t-faq">Dúvidas frequentes</h2>
     <div class="faq-lista">
       <details data-i="1"><summary>Já pago uma plataforma. Por que trocaria?<svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg></summary><p>Se usa a sua mais pra proposta, compare as duas na próxima venda. Aqui proposta e documentos saem do mesmo cadastro. Não precisa cancelar a sua. Se em 7 dias não servir, devolvemos o valor integral.</p></details>
-      <details data-i="2"><summary>Quanto custa e quando sou cobrado?<svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg></summary><p>R$ 67 por mês, com documentos ilimitados, histórico salvo e os tipos de documento da venda. A cobrança é na hora, no cartão ou no Pix, e o acesso já é liberado. Depois, renova uma vez por mês, no mesmo dia.</p></details>
+      <details data-i="2"><summary>Quanto custa e quando sou cobrado?<svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg></summary><p>R$ 67 por mês, com documentos ilimitados, histórico salvo e os tipos de documento da venda. A cobrança é na hora, no cartão ou no Pix, e o acesso já é liberado. Depois, renova uma vez por mês.</p></details>
       <details data-i="3"><summary>Dá pra pagar no Pix?<svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg></summary><p>Dá, se o seu banco aceitar Pix Automático. Você paga a primeira mensalidade aqui na página, pelo QR, e o seu banco debita os meses seguintes sozinho. Pra parar, cancela a autorização no app do banco.</p></details>
       <details data-i="4"><summary>E se eu não gostar, ou quiser cancelar?<svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg></summary><p>São 7 dias de garantia: chama no WhatsApp nesse prazo e devolvemos o valor integral. Depois, cancela quando quiser, sem multa: no cartão, em Minha conta, Gerenciar assinatura; no Pix, no app do banco ou dentro do SolarDoc.</p></details>
       <details data-i="5"><summary>O que acontece depois que eu assino?<svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg></summary><p>Você paga no cartão, pela Stripe, ou no Pix, aqui na página. Depois cria a sua senha; se fechar a aba, o link chega no seu e-mail. Aí cadastra a empresa com CNPJ, sobe a logo e gera o primeiro documento com a sua marca.</p></details>
@@ -1278,7 +1343,7 @@ html.travado,html.travado body{overflow:hidden}
 <div class="visor" id="visor" hidden role="dialog" aria-modal="true" aria-labelledby="visor-t" aria-describedby="visor-aviso">
   <div class="visor-in">
     <div class="visor-cab">
-      <div><h2 id="visor-t">Proposta como sai do SolarDoc</h2><p id="visor-aviso">Solar Exemplo é uma empresa fictícia. Dados de exemplo.</p></div>
+      <div><h2 id="visor-t">Proposta como sai do SolarDoc</h2><p class="visor-mod">Exemplo do modelo Moderno. O SolarDoc tem 5 modelos.</p><p id="visor-aviso">Solar Exemplo é uma empresa fictícia. Dados de exemplo.</p></div>
       <button type="button" class="visor-x" id="visor-fechar" aria-label="Fechar a proposta de exemplo">Fechar</button>
     </div>
     <div class="visor-corpo" id="visor-corpo">
@@ -1400,7 +1465,7 @@ document.querySelectorAll('[data-nav]').forEach((a) => a.addEventListener('click
 if ('IntersectionObserver' in window) {
   const secVistas = new Set();
   const obS = new IntersectionObserver((es) => { es.forEach((e) => { const n = e.target.getAttribute('data-sec'); if (e.isIntersecting && !secVistas.has(n)) { secVistas.add(n); SDR.evento('section', { section: n }); obS.unobserve(e.target); } }); }, { threshold: 0, rootMargin: '0px 0px -40% 0px' });
-  [['hero', 'hero'], ['prova', 'prova'], ['dor', 'dor'], ['solucao', 'solucao'], ['como', 'como'], ['recursos', 'cura'], ['demo', 'demo'], ['comparativo', 'comparativo'], ['depoimentos', 'depoimentos'], ['seguranca', 'seguranca'], ['garantia', 'garantia'], ['faq', 'faq'], ['final', 'final']].forEach(([id, n]) => { const el = $(id); if (el) { el.setAttribute('data-sec', n); obS.observe(el); } });
+  [['prova', 'prova'], ['dor', 'dor'], ['solucao', 'solucao'], ['como', 'como'], ['recursos', 'cura'], ['demo', 'demo'], ['comparativo', 'comparativo'], ['depoimentos', 'depoimentos'], ['seguranca', 'seguranca'], ['garantia', 'garantia'], ['faq', 'faq'], ['final', 'final']].forEach(([id, n]) => { const el = $(id); if (el) { el.setAttribute('data-sec', n); obS.observe(el); } });
 }
 
 /* Carrossel das folhas: arrasto com o dedo (scroll-snap), setas e contador. Sem giro automático. */
@@ -1892,12 +1957,30 @@ pixRetomar();
     for (var i = 1; i <= 6; i++) h += '<figure class="visor-folha">' + pic(i, i === 1) + '</figure>';
     folhas.innerHTML = h;
     var p = folhas.querySelector('img');
-    var pronto = function () { carrega.hidden = true; };
-    if (p.complete) pronto(); else { p.addEventListener('load', pronto); p.addEventListener('error', pronto); }
+    var pronto = function () { if (p.naturalWidth) { carrega.hidden = true; } else { falhou(); } };
+    if (p.complete) pronto(); else { p.addEventListener('load', pronto); p.addEventListener('error', falhou); }
     if ('IntersectionObserver' in window) {
       obFim = new IntersectionObserver(function (es) { if (!fimVisto && es.some(function (e) { return e.isIntersecting; })) { fimVisto = true; SDR.evento('exemplo_fim', {}); obFim.disconnect(); } }, { root: corpo, threshold: 0 });
       obFim.observe($('visor-fim'));
     }
+  }
+  /* Folha 1 não veio (rede caiu, arquivo faltando): avisa em vez de deixar a janela em branco; ao fechar, a próxima abertura tenta de novo */
+  var erro = false;
+  function falhou() {
+    erro = true;
+    carrega.hidden = false;
+    carrega.classList.add('visor-erro');
+    carrega.textContent = 'Não foi possível abrir a proposta. Feche e tente de novo.';
+    folhas.hidden = true;
+    $('visor-fim').hidden = true;
+  }
+  function limpar() {
+    if (!erro) return;
+    erro = false; montado = false;
+    if (obFim) { obFim.disconnect(); obFim = null; }
+    folhas.innerHTML = ''; folhas.hidden = false; $('visor-fim').hidden = false;
+    carrega.classList.remove('visor-erro');
+    carrega.innerHTML = '<span class="spin" aria-hidden="true"></span>Abrindo a proposta';
   }
   function abrir(op, de) {
     origem = op || null;
@@ -1911,6 +1994,7 @@ pixRetomar();
   }
   function fechar(devolver) {
     visor.hidden = true;
+    limpar();
     if ($('folha').hidden) document.documentElement.classList.remove('travado');
     if (window.sdPintarBarra) window.sdPintarBarra();
     if (devolver !== false && origem && document.contains(origem)) origem.focus();
@@ -1953,6 +2037,13 @@ pixRetomar();
     if (k === 1 && !$('demo-prop').querySelector('picture')) $('demo-prop').insertAdjacentHTML('afterbegin', pic(1, true).replace(' alt="' + ALT[0] + '"', ' alt=""'));
     var passo = k + 1;
     if (!vistos[passo]) { vistos[passo] = 1; SDR.evento('demo_passo', { passo: passo }); }
+  }
+  /* O passo 1 já está à vista: conta como visto quando a demonstração entra na tela, uma vez só */
+  if ('IntersectionObserver' in window) {
+    var obD = new IntersectionObserver(function (es) {
+      if (es.some(function (e) { return e.isIntersecting; })) { obD.disconnect(); if (!vistos[1] && !$('demo-1').hidden) { vistos[1] = 1; SDR.evento('demo_passo', { passo: 1 }); } }
+    }, { threshold: 0, rootMargin: '0px 0px -40% 0px' });
+    obD.observe($('demo'));
   }
   abas.forEach(function (a, i) {
     a.addEventListener('click', function () { ativar(i, false); });
