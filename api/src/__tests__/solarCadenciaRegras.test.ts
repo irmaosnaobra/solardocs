@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DIAS_DA_ESCADA, PREFIXO_CADENCIA, chaveDoToque, formatarWhats, inicioDoDiaBRT, lerChaveDoToque, motivoDeFora, paradoDesde, proximoToque,
+  DIAS_DA_ESCADA, PREFIXO_CADENCIA, DONAS_DA_CADENCIA, DONOS_QUE_TIRAM_O_TELEFONE, cardTiraOTelefone, chaveDoToque, formatarWhats, inicioDoDiaBRT, lerChaveDoToque, motivoDeFora, paradoDesde, proximoToque,
   type CardParado, type ToqueEnviado,
 } from '../services/io/solarCadenciaRegras';
-import { MENSAIS, textoCru, montarMensagem, saudacaoDaHora, CONDICAO_21X_VALE, type TextoId } from '../services/io/solarCadenciaTextos';
+import { MENSAIS, textoCru, montarMensagem, saudacaoDaHora, CONDICAO_21X_VALE, ehDonoMasculino, type TextoId } from '../services/io/solarCadenciaTextos';
 
 const DIA = 24 * 3_600_000;
 const T0 = Date.parse('2026-06-01T12:00:00Z');   // quando o card parou
@@ -88,14 +88,16 @@ describe('o salto para a fase mensal nos cards antigos', () => {
 
 describe('quem entra e quem fica de fora', () => {
   const agora = em(10);
-  it('o card parado da Giovanna e da Nilce entra', () => {
+  it('o card parado da Giovanna, da Nilce e do Diego (desde 24/12/2026) entra', () => {
     expect(motivoDeFora(card(), agora)).toBeNull();
     expect(motivoDeFora(card({ vendedor_nome: 'Nilce' }), agora)).toBeNull();
+    expect(motivoDeFora(card({ vendedor_nome: 'Diego' }), agora)).toBeNull();
+    expect(DONAS_DA_CADENCIA).toEqual(['Giovanna', 'Nilce', 'Diego']);
     expect(motivoDeFora(card({ status: 'agendado', quando: new Date(em(1)).toISOString() }), agora)).toBeNull();
   });
-  it('Thiago e Diego ficam fora (o Thiago tem follow-up próprio em outro sistema)', () => {
+  it('o Thiago fica fora (follow-up próprio, pelo WhatsApp dele, em outro sistema); o Diego eletroposto continua fora pelo veto de eletroposto', () => {
     expect(motivoDeFora(card({ vendedor_nome: 'Thiago' }), agora)).toBe('dona_fora');
-    expect(motivoDeFora(card({ vendedor_nome: 'Diego' }), agora)).toBe('dona_fora');
+    expect(motivoDeFora(card({ vendedor_nome: 'Diego', created_by: 'lp_eletroposto' }), agora)).toBe('eletroposto');
     expect(motivoDeFora(card({ vendedor_nome: null }), agora)).toBe('dona_fora');
   });
   it('eletroposto e o que não é solar ficam fora', () => {
@@ -170,6 +172,40 @@ describe('o carimbo e os textos', () => {
     }
     expect(CONDICAO_21X_VALE).toBe(false);
     expect(textoCru('M2')).toBe('A papelada com a distribuidora fica toda com a gente. Quer que a {VENDEDORA} comece pelo seu estudo? O número dela é {WHATS_VENDEDORA}.');
+  });
+
+  it('o Diego (cadência desde 24/12/2026): os mesmos textos na forma masculina, trocando só a concordância; os femininos não mudam', () => {
+    const todos: TextoId[] = ['T1', 'T2', 'T3', 'T4', 'T5', 'M1', 'M2', 'M3', 'M4'];
+    expect(ehDonoMasculino('Diego')).toBe(true);
+    expect(ehDonoMasculino(' diego ')).toBe(true);
+    for (const n of ['Giovanna', 'Nilce', 'Thiago', '']) expect(ehDonoMasculino(n), n).toBe(false);
+    for (const t of todos) {
+      const fem = montarMensagem(t, { hora: 10, nome: 'Maria', vendedora: 'Nilce', whats: '(34) 98888-7777' });
+      const masc = montarMensagem(t, { hora: 10, nome: 'Maria', vendedora: 'Diego', whats: '(34) 97777-6666' });
+      expect(masc, t).toContain('Diego');
+      expect(masc, t).toContain('(34) 97777-6666');
+      expect(masc, t).not.toMatch(/\{[A-Z_]+\}/);
+      expect(masc, t).not.toMatch(/\b(a Diego|A Diego|da Diego|Ela te|com ela|dela)\b/);
+      expect(fem, t).not.toMatch(/\b(o Nilce|O Nilce|do Nilce|Ele te|com ele|dele)\b/);
+      // Trocando a concordância do masculino de volta, sai exatamente o texto feminino.
+      const volta = masc.replace('Diego', 'Nilce').replace('(34) 97777-6666', '(34) 98888-7777')
+        .replace(/\bo Nilce\b/g, 'a Nilce').replace(/\bO Nilce\b/g, 'A Nilce').replace(/\bdo Nilce\b/g, 'da Nilce')
+        .replace(/\bEle te\b/g, 'Ela te').replace(/\bcom ele\b/g, 'com ela').replace(/\bdele\b/g, 'dela');
+      expect(volta, t).toBe(fem);
+    }
+    expect(montarMensagem('T1', { hora: 10, nome: 'Maria', vendedora: 'Diego', whats: '(34) 97777-6666' })).toContain('Quem faz o seu estudo é o Diego, (34) 97777-6666. Ele te chama de manhã ou de tarde?');
+    expect(textoCru('M2', true)).toBe('A papelada com a distribuidora fica toda com a gente. Quer que o {VENDEDORA} comece pelo seu estudo? O número dele é {WHATS_VENDEDORA}.');
+    expect(textoCru('M2')).toBe('A papelada com a distribuidora fica toda com a gente. Quer que a {VENDEDORA} comece pelo seu estudo? O número dela é {WHATS_VENDEDORA}.');
+  });
+
+  it('o telefone com card do Diego NÃO sai mais da cadência; com card do Thiago ou de eletroposto (do Diego também) continua saindo', () => {
+    expect(DONOS_QUE_TIRAM_O_TELEFONE).toEqual(['thiago']);
+    const base = { status: 'agendado', created_by: 'lp_solar' };
+    expect(cardTiraOTelefone({ ...base, vendedor_nome: 'Diego' })).toBe(false);
+    expect(cardTiraOTelefone({ ...base, vendedor_nome: 'Thiago' })).toBe(true);
+    expect(cardTiraOTelefone({ ...base, vendedor_nome: 'Diego', created_by: 'lp_eletroposto' })).toBe(true);
+    expect(cardTiraOTelefone({ ...base, vendedor_nome: 'Diego', created_by: 'manychat_eletroposto' })).toBe(true);
+    expect(cardTiraOTelefone({ ...base, vendedor_nome: 'Diego', status: 'fechou' })).toBe(true);
   });
 
   it('o primeiro toque é o do arquivo, palavra por palavra', () => {

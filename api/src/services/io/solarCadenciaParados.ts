@@ -1,8 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // A DUDA E OS CARDS SOLARES PARADOS (16/12/2026, ordem do dono: "a Duda nunca esquece um cliente solar parado no CRM sem orçamento").
 // Robô `solar_cadencia` (frio_p5, 1 bolha, sendFrio, respeita pausa humana, carimbo `solar_cadencia_sent:<telefone>:<n>`). As regras
-// puras moram em solarCadenciaRegras.ts, os textos em solarCadenciaTextos.ts. Quem recebe: card solar da Giovanna ou da Nilce parado
-// (nao_atendeu, ou agendado com horário vencido há mais de 24 h). Thiago e Diego ficam fora: o Thiago tem follow-up próprio, pelo WhatsApp
+// puras moram em solarCadenciaRegras.ts, os textos em solarCadenciaTextos.ts. Quem recebe: card solar da Giovanna, da Nilce ou do Diego (este desde 24/12/2026) parado
+// (nao_atendeu, ou agendado com horário vencido há mais de 24 h). O Thiago fica fora: ele tem follow-up próprio, pelo WhatsApp
 // dele, em outro sistema.
 //
 // UM envio por rodada (cron de 10 em 10 min), nesta ordem (a primeira trava que barrar encerra a rodada sem reservar nada):
@@ -81,7 +81,7 @@ export interface DepsCadencia {
   /** Os toques já enviados, por chave de contato (DDD + 8). */
   toques(chaves: string[]): Promise<Map<string, ToqueEnviado[]> | null>;
   reagenda(ids: number[]): Promise<Set<number> | null>;
-  /** Das chaves de contato, as que têm QUALQUER card que tira o número da cadência (status andou/encerrou, dono Thiago/Diego, eletroposto). null = não deu para ler (ninguém é tocado). */
+  /** Das chaves de contato, as que têm QUALQUER card que tira o número da cadência (status andou/encerrou, dono Thiago, eletroposto). null = não deu para ler (ninguém é tocado). */
   vetados(chaves: string[]): Promise<Set<string> | null>;
   whats(): Promise<Map<string, string> | null>;
   cotaDoDia(agora: number): Promise<number | null>;
@@ -140,7 +140,7 @@ export async function runSolarCadenciaTick(opts: { dry?: boolean; agora?: Date }
     }
     r.puladas.card_duplicado = elegiveis.length - porTelefone.size - (r.puladas.telefone_invalido ?? 0);
     if (!r.puladas.card_duplicado) delete r.puladas.card_duplicado;
-    // Um telefone com QUALQUER card avançado/encerrado, do Thiago/Diego ou de eletroposto fica fora (uma leitura por lote de telefones; falha fechada).
+    // Um telefone com QUALQUER card avançado/encerrado, do Thiago ou de eletroposto fica fora (uma leitura por lote de telefones; falha fechada).
     if (porTelefone.size) {
       const vetados = await deps.vetados([...porTelefone.keys()]);
       if (!vetados) return { ...r, ok: false, erros: 1, motivo: 'erro_vetos' };

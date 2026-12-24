@@ -48,7 +48,7 @@ vi.mock('../services/io/eletropostoVagas', async (orig) => ({
 }));
 
 import router from '../routes/ioSolar';
-import { runSolarQuizAvisosTick, camposDeRecuperacao, hidratarLead, CHAVES } from '../services/io/solarQuizAviso';
+import { runSolarQuizAvisosTick, camposDeRecuperacao, hidratarLead, candidatosDoCardSaiu, CHAVES } from '../services/io/solarQuizAviso';
 import { _limparCacheDivisao } from '../services/agenda/divisaoSolar';
 import { vagasSolar, rebaixarSaiuAMudo, cancelarCardsSaiuSemMarcar, remarcarCardSolar, tirarMarcaSaiuDoCard, silenciarLembretesDoCard } from '../services/agentes5040/agendaSolar';
 import { textoDeAbertura, bolhaDeAbertura } from '../services/agentes5040/textosAgenda';
@@ -248,20 +248,20 @@ describe('o card MUDO: cada condição do A que falha', () => {
     delete process.env.SOLAR_DIVISAO_OFF;
   });
 
-  // 16/12/2026 (ordem do dono): uma pessoa por faixa, sem rodízio. O card de "saiu sem marcar" segue a mesma tabela.
-  it('com a divisão ligada, dois leads seguidos de conta de R$ 400 a R$ 800 são da Nilce (sem rodízio), um 14:20 e o outro 14:25', async () => {
+  // 24/12/2026 (ordem do dono): rodízio por déficit dentro de cada faixa. O card de "saiu sem marcar" segue a mesma tabela.
+  it('com a divisão ligada, dois leads seguidos de conta de R$ 400 a R$ 800 são o 1º da Nilce e o 2º da Giovanna (Nilce 80 / Giovanna 20), os dois às 14:20 (agendas diferentes)', async () => {
     delete process.env.SOLAR_DIVISAO_OFF;
     const c = leadsDeN(3), d = leadsDeN(4);
     semearLead(c.id, { tel: c.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '400_800' } });
     semearLead(d.id, { tel: d.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '400_800' } });
     await tick(SEXTA_14H + 12 * MIN);
     const novos = cartoes().filter((x: any) => x.cliente_telefone === c.tel || x.cliente_telefone === d.tel);
-    expect(novos.map((x: any) => x.vendedor_nome)).toEqual(['Nilce', 'Nilce']);
-    expect(novos.map((x: any) => hhmmBRT(x.quando)).sort()).toEqual(['14:20', '14:25']);
+    expect(novos.map((x: any) => x.vendedor_nome)).toEqual(['Nilce', 'Giovanna']);
+    expect(novos.map((x: any) => hhmmBRT(x.quando)).sort()).toEqual(['14:20', '14:20']);   // donos diferentes: cada um com a agenda dele, sem empurrar +5 min
   });
 
-  it('o dono do card SAIU pela faixa: ate400 Giovanna, 400_800 Nilce; acima de R$ 800 Thiago 70 / Nilce 30 (1º do meio Thiago, 2º do meio Nilce, 1º do alto Thiago); o Diego nunca', async () => {
-    const casos: Array<[string, string]> = [['ate400', 'Giovanna'], ['400_800', 'Nilce'], ['800_1200', 'Thiago'], ['1200_2000', 'Nilce'], ['2000_mais', 'Thiago']];
+  it('o dono do card SAIU pela faixa: o 1º da tabela de cada grupo (ate400 Giovanna, 400_800 Nilce, 800_1200 Thiago, 1200_2000 Thiago, alto Thiago); o Diego só entra por déficit', async () => {
+    const casos: Array<[string, string]> = [['ate400', 'Giovanna'], ['400_800', 'Nilce'], ['800_1200', 'Thiago'], ['1200_2000', 'Thiago'], ['2000_mais', 'Thiago']];
     for (let i = 0; i < casos.length; i++) {
       const l = leadsDeN(i + 1);
       semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: casos[i][0] } });
@@ -271,7 +271,7 @@ describe('o card MUDO: cada condição do A que falha', () => {
       const l = leadsDeN(i + 1);
       expect(cartoes().find((x: any) => x.cliente_telefone === l.tel)?.vendedor_nome, casos[i][0]).toBe(casos[i][1]);
     }
-    expect(cartoes().map((x: any) => x.vendedor_nome)).not.toContain('Diego');
+    expect(cartoes().map((x: any) => x.vendedor_nome)).not.toContain('Diego');   // 1 lead por grupo: o 1º da tabela, nunca o Diego
   });
 
   it('o card SAIU de conta de R$ 800 para cima é do Thiago e o aviso (WhatsApp) vai para o Thiago, não para o Diego nem para a Nilce', async () => {
@@ -300,26 +300,71 @@ describe('o card MUDO: cada condição do A que falha', () => {
     expect(ehCardMudo(cartoes()[0].observacao)).toBe(false);
   });
 
-  it('Thiago sem horário no card SAIU: o card cai na Nilce (a reserva) e o aviso vai para ela', async () => {
+  it('Thiago sem horário no card SAIU (alto): o card cai no Diego, o próximo da lista, e o aviso vai para ele; com os dois sem horário, na Nilce (a reserva)', async () => {
+    const bloqueio = (id: number, nome: string) => h.ger.tabela('agenda_bloqueios').push({ id, vendedor_nome: nome, inicio: new Date(SEXTA_14H - 86_400_000).toISOString(), fim: new Date(SEXTA_14H + 40 * 86_400_000).toISOString() });
     const l = leadsDeN(7);
     semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '2000_mais' } });
-    h.ger.tabela('agenda_bloqueios').push({ id: 1, vendedor_nome: 'Thiago', inicio: new Date(SEXTA_14H - 86_400_000).toISOString(), fim: new Date(SEXTA_14H + 40 * 86_400_000).toISOString() });
+    bloqueio(1, 'Thiago');
     await tick(SEXTA_14H + 12 * MIN);
-    expect(cartoes().find((x: any) => x.cliente_telefone === l.tel)?.vendedor_nome).toBe('Nilce');
+    expect(cartoes().find((x: any) => x.cliente_telefone === l.tel)?.vendedor_nome).toBe('Diego');
     expect(h.enviados.filter(e => e.numero === TEL_AVISO['thiago'])).toHaveLength(0);
-    expect(h.enviados.filter(e => e.numero === TEL_AVISO['diego'])).toHaveLength(0);
-    expect(paraNilce().length).toBeGreaterThan(0);                      // o aviso vai para a Nilce, a dona do card
+    expect(h.enviados.filter(e => e.numero === TEL_AVISO['diego']).length).toBeGreaterThan(0);   // o aviso vai para o Diego, o dono do card
+    expect(paraNilce()).toHaveLength(0);
+    const m = leadsDeN(9);
+    semearLead(m.id, { tel: m.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '2000_mais' } });
+    bloqueio(2, 'Diego');
+    h.enviados.length = 0;
+    await tick(SEXTA_14H + 24 * MIN);
+    expect(cartoes().find((x: any) => x.cliente_telefone === m.tel)?.vendedor_nome).toBe('Nilce');
+    expect(h.enviados.filter(e => e.numero === TEL_AVISO['thiago'])).toHaveLength(0);
+    expect(paraNilce().length).toBeGreaterThan(0);
   });
 
-  it('dono gravado no rascunho (Thiago) sem horário: o card nasce com a reserva da faixa (Nilce), em vez de repetir a rodada sem card', async () => {
+  it('dono gravado no rascunho (Thiago, alto) sem horário: o card cai no outro membro do grupo (Diego), em vez de repetir a rodada sem card; com os dois sem horário, na reserva (Nilce)', async () => {
+    const bloqueio = (id: number, nome: string) => h.ger.tabela('agenda_bloqueios').push({ id, vendedor_nome: nome, inicio: new Date(SEXTA_14H - 86_400_000).toISOString(), fim: new Date(SEXTA_14H + 40 * 86_400_000).toISOString() });
     const l = leadsDeN(8);
     semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '2000_mais' } });
     h.ger.tabela('leads_meta').find((x: any) => x.lead_id === l.id).consultor = 'Thiago';
-    h.ger.tabela('agenda_bloqueios').push({ id: 1, vendedor_nome: 'Thiago', inicio: new Date(SEXTA_14H - 86_400_000).toISOString(), fim: new Date(SEXTA_14H + 40 * 86_400_000).toISOString() });
+    bloqueio(1, 'Thiago');
     await tick(SEXTA_14H + 12 * MIN);
-    expect(cartoes().find((x: any) => x.cliente_telefone === l.tel)?.vendedor_nome).toBe('Nilce');
+    expect(cartoes().find((x: any) => x.cliente_telefone === l.tel)?.vendedor_nome).toBe('Diego');
     expect(h.enviados.filter(e => e.numero === TEL_AVISO['thiago'])).toHaveLength(0);
+    const m = leadsDeN(10);
+    semearLead(m.id, { tel: m.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '2000_mais' } });
+    h.ger.tabela('leads_meta').find((x: any) => x.lead_id === m.id).consultor = 'Thiago';
+    bloqueio(2, 'Diego');
+    await tick(SEXTA_14H + 24 * MIN);
+    expect(cartoes().find((x: any) => x.cliente_telefone === m.tel)?.vendedor_nome).toBe('Nilce');
     expect(paraNilce().length).toBeGreaterThan(0);
+  });
+
+  it('candidatosDoCardSaiu com dono gravado: dono primeiro, os outros membros do grupo, a reserva no fim, sem repetir; a Giovanna nunca acima de R$ 800', async () => {
+    const lista = (conta: string, dono: string) => candidatosDoCardSaiu({ dono, ficha: { resp: { conta } } } as any);
+    expect(await lista('800_1200', 'Diego')).toEqual(['Diego', 'Thiago', 'Nilce']);
+    expect(await lista('1200_2000', 'Nilce')).toEqual(['Nilce', 'Thiago', 'Diego']);
+    expect(await lista('2000_mais', 'Thiago')).toEqual(['Thiago', 'Diego', 'Nilce']);
+    expect(await lista('2000_mais', 'Diego')).toEqual(['Diego', 'Thiago', 'Nilce']);
+    expect(await lista('ate400', 'Giovanna')).toEqual(['Giovanna', 'Nilce']);
+    for (const conta of ['800_1200', '1200_2000', '2000_mais']) for (const dono of ['Thiago', 'Nilce', 'Diego']) expect(await lista(conta, dono), `${conta} ${dono}`).not.toContain('Giovanna');
+  });
+
+  it('SAIU de 800_1200 (sem reserva) com dono Diego gravado e sem vaga: cai em outro membro do grupo (Thiago ou Nilce), nunca fica sem card; a Giovanna não aparece acima de R$ 800', async () => {
+    const bloqueio = (id: number, nome: string) => h.ger.tabela('agenda_bloqueios').push({ id, vendedor_nome: nome, inicio: new Date(SEXTA_14H - 86_400_000).toISOString(), fim: new Date(SEXTA_14H + 40 * 86_400_000).toISOString() });
+    const l = leadsDeN(11);
+    semearLead(l.id, { tel: l.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '800_1200' } });
+    h.ger.tabela('leads_meta').find((x: any) => x.lead_id === l.id).consultor = 'Diego';
+    bloqueio(1, 'Diego');
+    await tick(SEXTA_14H + 12 * MIN);
+    const dono = cartoes().find((x: any) => x.cliente_telefone === l.tel)?.vendedor_nome;
+    expect(['Thiago', 'Nilce']).toContain(dono);
+    // Diego e Thiago sem vaga: sobra a Nilce (membro do 800_1200).
+    const m = leadsDeN(12);
+    semearLead(m.id, { tel: m.tel, atividade: SEXTA_14H, resp: { ...RESP_BOA, conta: '800_1200' } });
+    h.ger.tabela('leads_meta').find((x: any) => x.lead_id === m.id).consultor = 'Diego';
+    bloqueio(2, 'Thiago');
+    await tick(SEXTA_14H + 24 * MIN);
+    expect(cartoes().find((x: any) => x.cliente_telefone === m.tel)?.vendedor_nome).toBe('Nilce');
+    expect(cartoes().map((x: any) => x.vendedor_nome)).not.toContain('Giovanna');
   });
 });
 
@@ -412,6 +457,7 @@ describe('quando o card nasce, e quando NÃO nasce', () => {
     const a = leadsDeN(1), b = leadsDeN(2);
     semearLead(a.id, { tel: a.tel, atividade: SEXTA_14H });
     semearLead(b.id, { tel: b.tel, atividade: SEXTA_14H });
+    for (const x of h.ger.tabela('leads_meta')) x.consultor = 'Nilce';   // 400_800 divide Nilce 80 / Giovanna 20 desde 24/12: fixa a dona para contar os avisos de uma só
     await tick(SEXTA_14H + 11 * MIN);
     expect(cartoes()).toHaveLength(2);
     expect(paraNilce()).toHaveLength(1);

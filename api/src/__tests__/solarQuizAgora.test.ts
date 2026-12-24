@@ -45,7 +45,7 @@ import {
 } from '../services/io/solarQuiz';
 import { decidirCaminho } from '../services/agenda/solarRota';
 import { TEL_AVISO } from '../services/io/solarEquipe';
-import { _limparCacheDivisao, SOLAR_DIVISAO_INICIO, SOLAR_DIVISAO_INICIO_ALTO } from '../services/agenda/divisaoSolar';
+import { _limparCacheDivisao, SOLAR_DIVISAO_INICIO_2412 } from '../services/agenda/divisaoSolar';
 import {
   runSolarQuizAvisosTick, avisarAgora, avisarAgendado, marcarFalei, camposDeRecuperacao, CHAVES, type PedidoAvisoAgora,
 } from '../services/io/solarQuizAviso';
@@ -720,6 +720,7 @@ describe('o abandono (saiu sem marcar)', () => {
     const sexta1815 = brt('2026-10-23', '18:15');
     semearLead(h.ger, LEAD, { atividade: sexta1815 });
     semearLead(h.ger, 'quiz_3488887777', { nome: 'Beto Lima', tel: '5534988887777', atividade: sexta1815 + MIN, cidade: 'Araguari-MG' });
+    for (const l of h.ger.tabela('leads_meta')) l.consultor = 'Nilce';   // desde 24/12 o 400_800 divide Nilce 80 / Giovanna 20: fixa a dona para a lista ser uma só
     await runSolarQuizAvisosTick({ agora: sexta1815 + 12 * MIN });
     expect(h.enviados).toHaveLength(0);                                              // fora do horário: nada sai
     expect(h.main.tabela('system_state').filter((l: any) => l.key.startsWith(CHAVES.manha))).toHaveLength(2);
@@ -933,24 +934,24 @@ describe('avisarAgendado (T7 sai pelo solarQuizAviso, nunca direto da rota)', ()
   });
 });
 
-describe('POST /quiz/agendar com o dono da divisão (16/12/2026: uma pessoa por faixa)', () => {
-  /** Card do grupo alto: criado depois do início da contagem dele (início + 1 h). */
-  const DEPOIS_DO_ALTO = new Date(Date.parse(SOLAR_DIVISAO_INICIO_ALTO) + 3_600_000).toISOString();
+describe('POST /quiz/agendar com o dono da divisão (24/12/2026: cinco grupos, rodízio por déficit, Diego de volta)', () => {
+  /** Card de qualquer grupo criado depois do início da contagem (SOLAR_DIVISAO_INICIO_2412 + 1 h). */
+  const DEPOIS_DO_ALTO = new Date(Date.parse(SOLAR_DIVISAO_INICIO_2412) + 3_600_000).toISOString();
   const ALTO_TXT = 'R$ 2.000 a R$ 5.000';
-  /** `n` cards solares de `vendedor` depois do início da divisão (23/11/2026), na faixa de conta pedida. `createdAt` troca a data. */
+  /** `n` cards solares de `vendedor` depois do início da divisão (24/12/2026), na faixa de conta pedida. `createdAt` troca a data. */
   const semearCards = (vendedor: string, contaTxt: string, n: number, createdAt?: string): void => {
     for (let i = 0; i < n; i++) {
       h.ger.tabela('agendamentos').push({
         id: 9000 + h.ger.tabela('agendamentos').length, vendedor_nome: vendedor, status: 'agendado', created_by: 'lp_solar', cliente_telefone: `553499800${String(i).padStart(4, '0')}`,
         observacao: `LP SOLAR QUIZ · Casa · LIGAÇÃO
-Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(Date.parse(SOLAR_DIVISAO_INICIO) + 3_600_000).toISOString(),
+Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? DEPOIS_DO_ALTO,
       });
     }
   };
   beforeEach(() => { _limparCacheDivisao(); delete process.env.SOLAR_DIVISAO_OFF; });
   afterEach(() => { delete process.env.SOLAR_DIVISAO_OFF; });
 
-  it('/quiz grava o dono da vitrine em leads_meta.consultor e devolve o mesmo dono; um caso por faixa, o Diego nunca', async () => {
+  it('/quiz grava o dono da vitrine em leads_meta.consultor e devolve o mesmo dono; um caso por faixa (o 1º da tabela com a contagem zerada)', async () => {
     const casos: Array<[string, string]> = [['ate400', 'Giovanna'], ['400_800', 'Nilce'], ['800_1200', 'Thiago'], ['1200_2000', 'Thiago'], ['2000_mais', 'Thiago'], ['1200_mais', 'Thiago']];
     for (const [conta, dono] of casos) {
       h.ger.tabela('leads_meta').length = 0;
@@ -985,15 +986,27 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
     expect(h.enviados.map(e => e.numero)).toEqual([TEL_AVISO['thiago']]);
   });
 
-  it('o Diego nunca recebe: o horário dele é recusado (409) em qualquer faixa, e nada é gravado', async () => {
-    for (const conta of ['ate400', '400_800', '800_1200', '2000_mais']) {
+  it('o Diego só atende de R$ 800 para cima: o horário dele é recusado (409) no ate400 e no 400_800, e nada é gravado', async () => {
+    for (const conta of ['ate400', '400_800']) {
       const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '08:30', dono: 'Diego' }, { ...RESP_BOA, conta }));
       expect(r.status, conta).toBe(409);
     }
     expect(h.ger.tabela('agendamentos')).toHaveLength(0);
   });
 
-  it('Thiago sem horário nos 14 dias: a vitrine é da Nilce, a reserva', async () => {
+  it('o Diego atende 800_1200, 1200_2000 e alto: o horário dele é aceito, o card é dele e o aviso ☀️📞 vai SÓ para ele (fluxo padrão das consultoras)', async () => {
+    for (const conta of ['800_1200', '1200_2000', '2000_5000']) {
+      h.ger.tabela('agendamentos').length = 0; h.ger.tabela('leads_meta').length = 0; h.enviados.length = 0;
+      _limparCacheDivisao();
+      const r = await request(app).post('/io/solar/quiz/agendar').send(corpo({ ymd: '2026-10-26', h: '08:30', dono: 'Diego' }, { ...RESP_BOA, conta }));
+      expect(r.status, conta).toBe(200);
+      expect(r.body.dono, conta).toBe('Diego');
+      expect(h.ger.tabela('agendamentos')[0], conta).toMatchObject({ vendedor_nome: 'Diego', created_by: 'lp_solar' });
+      expect(h.enviados.map(e => e.numero), conta).toEqual([TEL_AVISO['diego']]);
+    }
+  });
+
+  it('Thiago sem horário nos 14 dias: a vitrine é do próximo da lista do 800_1200 que tem horário (a Nilce)', async () => {
     h.ger.tabela('agendamentos').push({ id: 8800, vendedor_nome: 'Thiago', status: 'agendado', created_by: 'lp_eletroposto', cliente_telefone: '5534988776655',
       quando: new Date(Date.parse('2026-10-23T17:00:00Z') - 3_600_000).toISOString(), observacao: 'reunião', created_at: '2026-10-20T10:00:00.000Z' });
     h.ger.tabela('agenda_bloqueios').push({ id: 1, vendedor_nome: 'Thiago', inicio: '2026-10-01T00:00:00.000Z', fim: '2026-12-31T00:00:00.000Z' });
@@ -1024,7 +1037,7 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
   // 23/11/2026: o "ligar agora" vale para os quatro donos, com a trava de agoraPermitido: o instante dentro da grade de trabalho do dono,
   // o dia sem agenda fechada (sócios) e nada marcado nos 30 minutos seguintes (fora a Nilce).
   const SEG_1435 = brt('2026-10-26', '14:35');   // segunda: a meia hora das 14:30 é da grade dos sócios (GRADE_SOCIOS_SOLAR)
-  const poeThiagoNaFrente = (): void => semearCards('Diego', ALTO_TXT, 1, DEPOIS_DO_ALTO);   // card antigo do Diego no alto: não muda nada, o Thiago é sempre o 1º
+  const poeThiagoNaFrente = (): void => semearCards('Diego', ALTO_TXT, 1, DEPOIS_DO_ALTO);   // 1 card do Diego no alto: o Diego fica acima dos 50% e o Thiago é o 1º
   const corpoAlta = () => corpo({}, { ...RESP_BOA, conta: '2000_5000' });
   const cartaoDe = (dono: string, quandoMs: number): void => {
     h.ger.tabela('agendamentos').push({
@@ -1073,7 +1086,7 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
   it('Thiago em dia de agenda fechada não ganha o "agora" (a vitrine dele segue nos outros dias)', async () => {
     vi.setSystemTime(SEG_1435);
     h.fechados.add('2026-10-26');
-    semearCards('Thiago', ALTO_TXT, 5, DEPOIS_DO_ALTO);
+    semearCards('Diego', ALTO_TXT, 5, DEPOIS_DO_ALTO);   // o Diego acima dos 50%: o Thiago é o 1º
     const v = await request(app).post('/io/solar/quiz').send(corpoAlta());
     expect(v.body).toMatchObject({ dono: 'Thiago', horario_agora: false });
     expect(v.body.dias.length).toBeGreaterThan(0);
@@ -1083,13 +1096,20 @@ Conta de luz: ${contaTxt} (~1.000 kWh/mês)`, created_at: createdAt ?? new Date(
     expect(h.ger.tabela('agendamentos').some((c: any) => c.cliente_telefone === '5534991112222')).toBe(false);
   });
 
-  it('Thiago livre num dia aberto ganha o "agora" mesmo com 5 cards dele (sem rodízio), e o card nunca é do Diego', async () => {
+  it('com 5 cards do Thiago no alto (depois do início), a vez e o "agora" são do Diego; com 5 do Diego, são do Thiago (falha se a contagem não funcionar)', async () => {
     vi.setSystemTime(SEG_1435);
-    semearCards('Thiago', ALTO_TXT, 5, DEPOIS_DO_ALTO);
-    expect((await request(app).post('/io/solar/quiz').send(corpoAlta())).body.dono).toBe('Thiago');
+    semearCards('Thiago', ALTO_TXT, 5, DEPOIS_DO_ALTO);   // com a contagem zerada o 1º seria o Thiago
+    const v = await request(app).post('/io/solar/quiz').send(corpoAlta());
+    expect(v.body.dono).toBe('Diego');
     const r = await request(app).post('/io/solar/quiz/agora').send(corpoAlta());
     expect(r.status).toBe(200);
-    expect(r.body.dono).toBe('Thiago');
+    expect(r.body.dono).toBe('Diego');
+    h.ger.tabela('agendamentos').length = 0; h.ger.tabela('leads_meta').length = 0; _limparCacheDivisao();
+    semearCards('Diego', ALTO_TXT, 5, DEPOIS_DO_ALTO);
+    expect((await request(app).post('/io/solar/quiz').send(corpoAlta())).body.dono).toBe('Thiago');
+    const r2 = await request(app).post('/io/solar/quiz/agora').send(corpoAlta());
+    expect(r2.status).toBe(200);
+    expect(r2.body.dono).toBe('Thiago');
   });
 
   it('Giovanna (ate400) só ganha o "agora" dentro da grade dela (08:00 às 17:00): às 17:30 a Nilce ainda atende, a Giovanna não', async () => {

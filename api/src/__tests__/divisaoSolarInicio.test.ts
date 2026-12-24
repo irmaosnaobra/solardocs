@@ -23,7 +23,7 @@ vi.mock('../utils/supabaseGerador', () => ({ supabaseGerador: { from: () => cade
 vi.mock('../utils/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
 
 import { candidatosDoGrupo, desdeDaContagem, _limparCacheDivisao, SOLAR_DIVISAO_INICIO } from '../services/agenda/divisaoSolar';
-import { SOLAR_DIVISAO_INICIO as INICIO_DA_ROTA, SOLAR_DIVISAO_INICIO_800 } from '../services/agenda/solarRota';
+import { SOLAR_DIVISAO_INICIO as INICIO_DA_ROTA, SOLAR_DIVISAO_INICIO_2412, INICIO_DO_GRUPO as INICIO_DO_GRUPO_DA_ROTA } from '../services/agenda/solarRota';
 
 const INICIO_MS = Date.parse(SOLAR_DIVISAO_INICIO);   // a constante, nunca uma data escrita à mão: o horário exato muda na entrada no ar
 const DIA = 86_400_000;
@@ -59,24 +59,33 @@ describe('o início da divisão', () => {
     expect(gtes).toEqual([new Date(INICIO_MS).toISOString()]);
   });
 
-  it('card de depois do início é lido, mas não muda a ordem (16/12/2026: uma pessoa por faixa, sem rodízio)', async () => {
+  it('card de depois do início da divisão antiga, mas de antes de SOLAR_DIVISAO_INICIO_2412, não conta (24/12/2026: a contagem de todos os grupos recomeçou)', async () => {
     const agora = INICIO_MS + 2 * DIA;
     for (let i = 0; i < 20; i++) banco.push(card('Nilce', INICIO_MS - (i + 1) * DIA));
     banco.push(card('Nilce', INICIO_MS + 3_600_000), card('Nilce', INICIO_MS + 7_200_000));
     expect(await candidatosDoGrupo('400_800', { agoraMs: agora })).toEqual(['Nilce', 'Giovanna']);
   });
 
-  it('o meio e o alto (Thiago 70 / Nilce 30) recomeçam em SOLAR_DIVISAO_INICIO_800: o que a Nilce recebeu antes não faz o Thiago compensar', async () => {
-    const ini800 = Date.parse(SOLAR_DIVISAO_INICIO_800);
-    const agora = ini800 + 2 * DIA;
+  it('os cinco grupos recomeçam em SOLAR_DIVISAO_INICIO_2412: o que Nilce e Thiago receberam antes não faz ninguém compensar; depois do início o déficit conta', async () => {
+    const ini = Date.parse(SOLAR_DIVISAO_INICIO_2412);
+    expect(INICIO_DO_GRUPO_DA_ROTA).toEqual({ ate400: SOLAR_DIVISAO_INICIO_2412, '400_800': SOLAR_DIVISAO_INICIO_2412, '800_1200': SOLAR_DIVISAO_INICIO_2412, '1200_2000': SOLAR_DIVISAO_INICIO_2412, alto: SOLAR_DIVISAO_INICIO_2412 });
+    const agora = ini + 2 * DIA;
     const cardDe = (vendedor: string, createdMs: number, conta: string): Row => ({ ...card(vendedor, createdMs), observacao: `LP SOLAR QUIZ\nConta de luz: ${conta}` });
-    for (const [g, conta] of [['meio', 'R$ 800 a R$ 1.200'], ['alto', 'R$ 2.000 a R$ 5.000']] as const) {
+    // [grupo, conta típica, quem recebeu antes, quem recebe depois, a lista esperada sem card contado, a lista com os cards novos]
+    const casos = [
+      ['ate400', 'Menos de R$ 400', 'Giovanna', 'Giovanna', ['Giovanna', 'Nilce'], ['Giovanna', 'Nilce']],
+      ['400_800', 'R$ 400 a R$ 800', 'Nilce', 'Nilce', ['Nilce', 'Giovanna'], ['Giovanna', 'Nilce']],
+      ['800_1200', 'R$ 800 a R$ 1.200', 'Nilce', 'Thiago', ['Thiago', 'Nilce', 'Diego'], ['Nilce', 'Diego', 'Thiago']],
+      ['1200_2000', 'R$ 1.200 a R$ 2.000', 'Thiago', 'Thiago', ['Thiago', 'Nilce', 'Diego'], ['Diego', 'Nilce', 'Thiago']],
+      ['alto', 'R$ 2.000 a R$ 5.000', 'Thiago', 'Thiago', ['Thiago', 'Diego', 'Nilce'], ['Diego', 'Thiago', 'Nilce']],
+    ] as const;
+    for (const [g, conta, antes, depois, semContar, comCards] of casos) {
       _limparCacheDivisao(); banco = []; gtes = [];
-      for (let i = 0; i < 10; i++) banco.push(cardDe('Nilce', ini800 - (i + 1) * 3_600_000, conta));   // a Nilce sozinha, de antes do início
-      expect(await candidatosDoGrupo(g, { agoraMs: agora }), g).toEqual(['Thiago', 'Nilce']);
+      for (let i = 0; i < 10; i++) banco.push(cardDe(antes, ini - (i + 1) * 3_600_000, conta));   // de antes do início
+      expect(await candidatosDoGrupo(g, { agoraMs: agora }), `${g} antes`).toEqual([...semContar]);
       _limparCacheDivisao();
-      banco.push(cardDe('Thiago', ini800 + 3_600_000, conta), cardDe('Thiago', ini800 + 7_200_000, conta));   // depois do início: o Thiago tem 2 e a Nilce 0
-      expect(await candidatosDoGrupo(g, { agoraMs: agora }), g).toEqual(['Nilce', 'Thiago']);
+      banco.push(cardDe(depois, ini + 3_600_000, conta), cardDe(depois, ini + 7_200_000, conta));   // depois do início: 2 para quem recebeu, 0 para os outros
+      expect(await candidatosDoGrupo(g, { agoraMs: agora }), `${g} depois`).toEqual([...comCards]);
     }
   });
 });

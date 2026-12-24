@@ -40,7 +40,7 @@ import { marcarAvisoAntigo, chaveAvisoAntigo } from '../agentes5040/chaves';
 import { agenteAtendeEste, lerPosse, chaveDaPosse } from '../agentes5040/posse';
 import { gravarCardAgora, gravarCardSolar, vagasSolar, agoraLiberadoSolar, rebaixarSaiuAMudo, type CardGravado } from '../agentes5040/agendaSolar';
 import { estaBloqueado } from '../agents/whatsapp/silenciar';
-import { rotuloDaFaixa, decidirCaminho, DONA_SOLAR, DONOS_DE_SOLAR, divisaoSolarDesligada, artigoDe, MARCA_QUIZ, MARCA_SAIU, PONTOS_CURIOSO, CHAVE_PRIMEIRO_CONTATO, ehCardSaiu, comReserva, grupoDaFaixaConta } from '../agenda/solarRota';
+import { rotuloDaFaixa, decidirCaminho, DONA_SOLAR, DONOS_DE_SOLAR, divisaoSolarDesligada, artigoDe, MARCA_QUIZ, MARCA_SAIU, PONTOS_CURIOSO, CHAVE_PRIMEIRO_CONTATO, ehCardSaiu } from '../agenda/solarRota';
 import { candidatosPorFaixa } from '../agenda/divisaoSolar';
 import { TEL_AVISO } from './solarEquipe';
 import { chaveDescartadoSolar, marcaDescartaRascunho } from './solarDescarte';
@@ -512,12 +512,16 @@ export async function donoDoCardSaiu(hid: LeadHidratado): Promise<string> {
   return (await candidatosDoCardSaiu(hid))[0] ?? DONA_SOLAR;
 }
 
-/** A lista de quem pode ficar com o card de quem saiu sem marcar, pela tabela da faixa (ate400 Giovanna, 400_800 Nilce, de R$ 800
- *  para cima Thiago 70 e Nilce 30 desde 18/12/2026, cada um com a reserva da tabela no fim). Com dono já gravado no rascunho: ele primeiro e a reserva da faixa depois; com o freio, só a Nilce. Nunca lança. */
+/** A lista de quem pode ficar com o card de quem saiu sem marcar, pela tabela da faixa (ate400 Giovanna, 400_800 Nilce 80 e Giovanna 20,
+ *  800_1200 Thiago 30 / Nilce 40 / Diego 30, 1200_2000 Thiago 40 / Nilce 20 / Diego 40, alto Thiago 50 / Diego 50 desde 24/12/2026, cada um com a reserva da tabela, se houver, no fim). Com dono já gravado no rascunho: ele primeiro, depois os outros membros do grupo por déficit e a reserva; com o freio, só a Nilce. Nunca lança. */
 export async function candidatosDoCardSaiu(hid: LeadHidratado): Promise<string[]> {
   if (divisaoSolarDesligada()) return [DONA_SOLAR];
-  // Com dono já gravado no rascunho: ele primeiro e, atrás, a reserva da faixa (Thiago sem vaga cai na Nilce em vez de repetir a rodada sem card).
-  if (hid.dono) return comReserva(grupoDaFaixaConta(hid.ficha.resp.conta), [hid.dono]);
+  // Com dono já gravado no rascunho: ele primeiro; atrás, os OUTROS membros do grupo por déficit e, no fim, a reserva do grupo (se houver), sem repetir nome.
+  // Nos grupos sem reserva (800_1200 e 1200_2000), dono sem vaga cai em outro membro em vez de deixar o lead sem card. Quem não é do grupo (a Giovanna acima de R$ 800) nunca entra.
+  if (hid.dono) {
+    const doGrupo = await candidatosPorFaixa(hid.ficha.resp.conta);   // membros por déficit + reserva; leitura pura, não reserva nada
+    return [hid.dono, ...doGrupo.filter(n => n !== hid.dono)];
+  }
   const lista = await candidatosPorFaixa(hid.ficha.resp.conta, { reservar: true });
   return lista.length ? lista : [DONA_SOLAR];
 }

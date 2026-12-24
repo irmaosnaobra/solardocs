@@ -52,7 +52,7 @@ interface Cenario {
 }
 const novo = (): Cenario => ({
   outros: {}, outrosIlegiveis: false, cards: [], toques: {}, mudos: [], mudosIlegiveis: false, erroDeEnvio: null, reagenda: [], conversas: {}, suprimidos: [], cota: 0, teto: true, espaco: true, pausa: true, claim: 'ok', envio: 'ok',
-  whats: { giovanna: '5534988887777', nilce: '5534977776666' },
+  whats: { giovanna: '5534988887777', nilce: '5534977776666', diego: '5534966665555' },
 });
 const enviados: Array<{ tel: string; mensagem: string }> = [];
 const claims: string[] = [];
@@ -133,10 +133,10 @@ describe('o que sai e como sai', () => {
 });
 
 describe('quem fica de fora', () => {
-  it('Thiago, Diego, eletroposto, mudo e status que encerra não recebem; a rodada diz o que sobrou', async () => {
+  it('Thiago, eletroposto (do Diego também), mudo e status que encerra não recebem; a rodada diz o que sobrou', async () => {
     const c = novo();
     c.cards = [
-      card(1, 5, { vendedor_nome: 'Thiago' }), card(2, 5, { vendedor_nome: 'Diego' }), card(3, 5, { created_by: 'lp_eletroposto' }),
+      card(1, 5, { vendedor_nome: 'Thiago' }), card(2, 5, { vendedor_nome: 'Diego', created_by: 'lp_eletroposto' }), card(3, 5, { created_by: 'lp_eletroposto' }),
       card(4, 5, { observacao: 'LP SOLAR QUIZ · SAIU SEM MARCAR · MUDO' }), card(5, 5, { status: 'fez_orcamento' }), card(6, 5, { status: 'sem_interesse' }),
       card(7, 5, { status: 'cancelado' }), card(8, 5, { status: 'perdido' }), card(9, 5, { status: 'fechou' }),
     ];
@@ -409,14 +409,31 @@ describe('o telefone com outro card que o tira da cadência', () => {
     expect(enviados).toHaveLength(0); expect(claims).toHaveLength(0);
   });
 
-  it('(b) outro card com dono Thiago ou Diego tira o telefone', async () => {
-    for (const dono of ['Thiago', 'Diego']) {
-      const c = um(); c.outros['3499001001'] = [{ status: 'agendado', vendedor_nome: dono, created_by: 'lp_solar' }];
-      const r = await rodar(c);
-      expect(r.enviou, dono).toBe(false);
-      expect(r.puladas.telefone_com_outro_card, dono).toBe(1);
-    }
+  it('(b) outro card com dono Thiago tira o telefone; o do Diego não (desde 24/12/2026); eletroposto do Diego tira', async () => {
+    const c = um(); c.outros['3499001001'] = [{ status: 'agendado', vendedor_nome: 'Thiago', created_by: 'lp_solar' }];
+    const r = await rodar(c);
+    expect(r.enviou).toBe(false);
+    expect(r.puladas.telefone_com_outro_card).toBe(1);
     expect(enviados).toHaveLength(0);
+    const ep = um(); ep.outros['3499001001'] = [{ status: 'agendado', vendedor_nome: 'Diego', created_by: 'lp_eletroposto' }];
+    const r2 = await rodar(ep);
+    expect(r2.enviou).toBe(false);
+    expect(r2.puladas.telefone_com_outro_card).toBe(1);
+    const dg = um(); dg.outros['3499001001'] = [{ status: 'agendado', vendedor_nome: 'Diego', created_by: 'lp_solar' }];
+    expect((await rodar(dg)).enviou).toBe(true);
+  });
+
+  it('o card do Diego recebe a cadência com o WhatsApp dele e o texto masculino; o do Diego sem WhatsApp não sai', async () => {
+    const c = novo(); c.cards = [card(1, 8, { vendedor_nome: 'Diego', cliente_telefone: '34999001001' })];
+    const r = await rodar(c);
+    expect(r.enviou).toBe(true);
+    expect(enviados[0]!.mensagem).toContain('Quem faz o seu estudo é o Diego, (34) 96666-5555. Ele te chama');
+    expect(claims).toEqual(['solar_cadencia_sent:3499001001:0']);
+    const sem = novo(); sem.whats = { giovanna: '5534988887777', nilce: '5534977776666' };
+    sem.cards = [card(2, 8, { vendedor_nome: 'Diego', cliente_telefone: '34999002002' })];
+    const r2 = await rodar(sem);
+    expect(r2.enviou).toBe(false);
+    expect(r2.puladas.sem_whats_da_consultora).toBe(1);
   });
 
   it('(c) outro card de eletroposto (qualquer origem da família) tira o telefone', async () => {
