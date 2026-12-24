@@ -30,8 +30,8 @@ export const INTERVALO_MENSAL_DIAS = 30;
 export const ESPERA_DA_LINHA_MS = 48 * 3_600_000;
 /** Cota própria do robô: no máximo isto por dia (dia de Brasília). */
 export const COTA_POR_DIA = 10;
-/** As consultoras de quem a Duda acompanha os cards. Thiago e Diego têm follow-up próprio, fora deste sistema. */
-export const DONAS_DA_CADENCIA: readonly string[] = ['Giovanna', 'Nilce'];
+/** Os donos de quem a Duda acompanha os cards: Giovanna, Nilce e (desde 24/12/2026, quando ele voltou à divisão do solar) Diego. O Thiago tem follow-up próprio, pelo WhatsApp dele, fora deste sistema. */
+export const DONAS_DA_CADENCIA: readonly string[] = ['Giovanna', 'Nilce', 'Diego'];
 /** As origens de card que são SOLAR de quem fez a simulação (mesma lista das boas-vindas do solar). */
 export const ORIGENS_DA_CADENCIA: readonly string[] = ['lead-meta', 'leads-meta', 'lp_solar', 'manychat'];
 /** Status em que o card está parado de verdade. */
@@ -59,9 +59,11 @@ export function paradoDesde(c: Pick<CardParado, 'quando' | 'created_at'>): numbe
   return Number.isFinite(cr) ? cr : null;
 }
 
-export const DONOS_QUE_TIRAM_O_TELEFONE: readonly string[] = ['thiago', 'diego'];
+/** Só o Thiago tira o número da cadência (follow-up dele pelo WhatsApp pessoal). O Diego saiu desta lista em 24/12/2026: ele é dono da cadência como a Giovanna e a Nilce.
+ *  O card de ELETROPOSTO continua tirando o telefone (de qualquer dono, inclusive o Diego) pelo `ehOrigemEletroposto` em `cardTiraOTelefone`. */
+export const DONOS_QUE_TIRAM_O_TELEFONE: readonly string[] = ['thiago'];
 
-/** Um card QUALQUER do telefone tira o número da cadência: (a) status fora de nao_atendeu/agendado (o cliente andou ou encerrou), (b) dono Thiago ou Diego (atendido pelo WhatsApp do Thiago), (c) eletroposto. */
+/** Um card QUALQUER do telefone tira o número da cadência: (a) status fora de nao_atendeu/agendado (o cliente andou ou encerrou), (b) dono Thiago (atendido pelo WhatsApp dele), (c) eletroposto (de qualquer dono, o Diego inclusive). */
 export function cardTiraOTelefone(c: Pick<CardParado, 'status' | 'vendedor_nome' | 'created_by'>): boolean {
   if (!STATUS_PARADOS.includes(String(c.status ?? '').trim())) return true;
   if (DONOS_QUE_TIRAM_O_TELEFONE.includes(String(c.vendedor_nome ?? '').trim().toLowerCase())) return true;

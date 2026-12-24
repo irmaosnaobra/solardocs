@@ -35,11 +35,10 @@ describe('a vitrine', () => {
     expect(dias[0].horas.every(x => x.dono === 'Nilce')).toBe(true);
     expect(dias[0].horas).toHaveLength(18);   // 08:00 a 16:30 em :00 e :30 (09/10)
   });
-  it('lead novo de 2.000 kWh em Catalão: ligação do grupo do meio (Thiago, a Nilce de reserva), nada de visita do Diego (16/12/2026)', () => {
+  it('lead novo de 2.000 kWh em Catalão: ligação do grupo 1200_2000 (Thiago, Nilce e Diego, desde 24/12/2026), a visita do Diego só como informação', () => {
     const dec = decidirCaminho({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE });
-    expect(dec).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'], qualifica: 'vistoria' });
-    expect(dec.candidatos).not.toContain('Diego');
-    expect(montarVitrine(dec, [], AGORA)[0].horas.every(x => ['Thiago', 'Nilce'].includes(x.dono))).toBe(true);
+    expect(dec).toMatchObject({ caminho: 'ligacao', candidatos: ['Thiago', 'Nilce', 'Diego'], qualifica: 'vistoria' });
+    expect(montarVitrine(dec, [], AGORA)[0].horas.every(x => ['Thiago', 'Nilce', 'Diego'].includes(x.dono))).toBe(true);
   });
   it('visita em Catalão (cliente que já é do Diego): uma chegada por manhã, com o Diego saindo de Uberlândia', () => {
     const dec = decidirCaminho({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE }, 'Diego');
@@ -70,12 +69,12 @@ describe('a vitrine', () => {
     expect(b.dias[0].horas[0].dono).toBe('Nilce');
     expect(montarObservacao(r, b.dec, null, true)).toContain('SEM HORÁRIO DE VISITA DO DIEGO: marcar no atendimento');
   });
-  it('lead novo: nunca desce a escada de reservas, o 1º da lista tem horário e fica com a vitrine', () => {
+  it('lead novo: os sócios cheios, a vitrine fica com o próximo da lista que tem horário (a Nilce), nunca com quem está fora da tabela', () => {
     const r = resp({ conta: '1200_mais', cidade: 'Catalão', ...QUENTE });
     const sociosCheios: Ocupacao[] = ['Thiago', 'Diego'].map(dono => ({ dono, ini: AGORA, fim: AGORA + 20 * 86_400_000 }));
     const a = decidirEMontar(r, null, sociosCheios, AGORA);
-    // O Thiago sem horário: a vitrine cai na Nilce, a reserva da faixa dele. O Diego nunca entra na lista.
-    expect(a).toMatchObject({ semHorario: false, dono: 'Nilce', dec: { caminho: 'ligacao', candidatos: ['Thiago', 'Nilce'], qualifica: 'vistoria' } });
+    // O Thiago e o Diego sem horário: a vitrine cai na Nilce, a que sobra da tabela do 1200_2000.
+    expect(a).toMatchObject({ semHorario: false, dono: 'Nilce', dec: { caminho: 'ligacao', candidatos: ['Thiago', 'Nilce', 'Diego'], qualifica: 'vistoria' } });
     // A visita que ele faria vai escrita na ficha, só como informação para quem atende.
     expect(montarObservacao(r, a.dec, null)).toContain('QUALIFICA PARA VISITA DO DIEGO');
   });
@@ -314,12 +313,13 @@ describe('o treino da Giovanna (09/10) ACABOU em 24/10/2026; desde 23/11/2026 o 
     expect(d.motivo).not.toContain('treino');
   });
 
-  it('ate400 é da Giovanna (reserva Nilce), 400_800 da Nilce (reserva Giovanna) e acima de R$ 800 do Thiago (reserva Nilce), com ou sem a vez de treino', () => {
+  it('ate400 é da Giovanna (reserva Nilce), 400_800 da Nilce e Giovanna, 800_1200 e 1200_2000 de Thiago, Nilce e Diego, alto de Thiago e Diego (reserva Nilce), com ou sem a vez de treino', () => {
     const pequena = resp({ conta: 'ate400', cidade: 'Uberaba', ...MORNO });
     expect(decidirCaminho(pequena, null, normal).candidatos).toEqual(['Giovanna', 'Nilce']);
     expect(decidirCaminho(pequena, null, treino).candidatos).toEqual(['Giovanna', 'Nilce']);
     expect(decidirCaminho(media, null, treino).candidatos).toEqual(['Nilce', 'Giovanna']);
-    for (const c of ['800_1200', '1200_2000', '2000_mais', '1200_mais']) expect(decidirCaminho(resp({ conta: c, cidade: 'Uberaba', ...MORNO }), null, treino).candidatos, c).toEqual(['Thiago', 'Nilce']);
+    for (const c of ['800_1200', '1200_2000', '1200_mais']) expect(decidirCaminho(resp({ conta: c, cidade: 'Uberaba', ...MORNO }), null, treino).candidatos, c).toEqual(['Thiago', 'Nilce', 'Diego']);
+    expect(decidirCaminho(resp({ conta: '2000_mais', cidade: 'Uberaba', ...MORNO }), null, treino).candidatos).toEqual(['Thiago', 'Diego', 'Nilce']);
   });
 
   it('com horário logo, a vitrine é do 1º da lista (a Nilce)', () => {

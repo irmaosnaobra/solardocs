@@ -51,7 +51,7 @@ import { estadoMaterializado } from '../services/gerador/jornadaSolar';
 import { marcarVendaCompleta } from '../services/gerador/jornadaVendaCompleta';
 import { tokenIndicacao, lerIndicacaoDoCard } from '../services/gerador/indicacaoJornada';
 import { assinarLigacao, invalidarCachesHub } from '../services/gerador/vendaSolarHub';
-import { _limparCacheDivisao } from '../services/agenda/divisaoSolar';
+import { _limparCacheDivisao, SOLAR_DIVISAO_INICIO_2412 } from '../services/agenda/divisaoSolar';
 
 const r = Router();
 mountJornadaMensagens(r);
@@ -195,16 +195,25 @@ describe('o link público de indicação', () => {
     await envia();
     expect(agendados()[0].vendedor_nome).toBe('Nilce');
   });
-  it('sem rodízio (16/12/2026): mesmo com a Nilce cheia de cards, o indicado sem conta no link continua com a Nilce (grupo 400_800); a reserva é a Giovanna', async () => {
-    h.ger.tabela('agendamentos').find((a: any) => a.id === INDICADOR).vendedor_nome = 'Diego';
-    // Cards solares da Nilce depois do início da divisão (data futura: o filtro é só "a partir de"); sem "Conta de luz" na observação = grupo da Nilce.
+  // 24/12/2026: o grupo 400_800 (e o do indicado sem conta no link) é Nilce 80 / Giovanna 20, por déficit. Datas fixas relativas ao início da contagem, nunca o relógio.
+  const semearNilce = (createdAt: string): void => {
     for (let i = 0; i < 3; i++) {
-      h.ger.tabela('agendamentos').push(card(950 + i, { cliente_telefone: `5534977000${i}00`, vendedor_nome: 'Nilce', created_by: 'lp_solar', status: 'agendado', observacao: 'LP SOLAR QUIZ', created_at: new Date(Date.now() + 3_600_000).toISOString() }));
+      h.ger.tabela('agendamentos').push(card(950 + i, { cliente_telefone: `5534977000${i}00`, vendedor_nome: 'Nilce', created_by: 'lp_solar', status: 'agendado', observacao: 'LP SOLAR QUIZ', created_at: createdAt }));   // sem "Conta de luz" = grupo 400_800
     }
+  };
+  it('o indicado sem conta no link é do grupo 400_800: card da Nilce de ANTES do início (24/12) não conta e ele fica com a Nilce, nunca com o Diego', async () => {
+    h.ger.tabela('agendamentos').find((a: any) => a.id === INDICADOR).vendedor_nome = 'Diego';
+    semearNilce(new Date(Date.parse(SOLAR_DIVISAO_INICIO_2412) - 3_600_000).toISOString());
     _limparCacheDivisao();
     await envia();
     expect(agendados()[0].vendedor_nome).toBe('Nilce');
-    expect(agendados()[0].vendedor_nome).not.toBe('Diego');
+  });
+  it('com 3 cards da Nilce DEPOIS do início, o indicado sem conta vai para a Giovanna (abaixo dos 20%), nunca para o Diego', async () => {
+    h.ger.tabela('agendamentos').find((a: any) => a.id === INDICADOR).vendedor_nome = 'Diego';
+    semearNilce(new Date(Date.parse(SOLAR_DIVISAO_INICIO_2412) + 3_600_000).toISOString());
+    _limparCacheDivisao();
+    await envia();
+    expect(agendados()[0].vendedor_nome).toBe('Giovanna');
   });
   it('honeypot não grava nada; bloqueado grava só a linha; telefone repetido (pela cauda) não cria card novo', async () => {
     expect((await envia({ website: 'http://spam' })).body).toEqual({ ok: true });
