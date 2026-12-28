@@ -38,6 +38,8 @@ const CORES: Record<string, string> = {
   'EP Tráfego': '#0EA5E9',
   'EP Organic': '#67E8F9',
   'EP Bio': '#2EE6D6',
+  'EP Google': '#1E3A8A',
+  'EP Site': '#A5B4FC',
   'EP Prospec': '#1D4ED8',
   'Indicado': '#10B981',
   'Import': '#94A3B8',
@@ -146,7 +148,7 @@ export default function LeadsOrigemPanel() {
         <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>Leads por Origem</h1>
         <p style={{ color: 'var(--color-text-muted)', fontSize: 13, marginTop: 4, maxWidth: 720 }}>
           De onde cada lead está vindo — por <strong>etiqueta</strong> (produto × canal). Tráfego = anúncio pago no Meta;
-          Organic = automação do Instagram. Toda fonte nova gera uma etiqueta nova aqui, automaticamente.
+          Organic = automação do Instagram; Google = anúncio pago no Google; Site = site da NEXUS. Toda fonte nova gera uma etiqueta nova aqui, automaticamente.
         </p>
       </header>
 
