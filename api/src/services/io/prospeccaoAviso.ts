@@ -62,10 +62,12 @@ export async function rodarAvisosProspeccao(): Promise<{ checkouts: number; vend
   // ── 1. VENDA. O aviso que importa. ────────────────────────────────────────
   try {
     const { data } = await supabase.from('sales')
-      .select('id, nome, email, valor, plano, utm_content, created_at')
+      .select('id, nome, email, valor, plano, utm_content, created_at, meta_skip_motivo')
       .eq('utm_source', UTM_SOURCE).gte('created_at', desde).limit(50);
 
     for (const v of data ?? []) {
+      // Upsell anual herda a UTM da compra original, que já foi avisada. Filtro aqui: `.neq` no banco descartaria as linhas nulas.
+      if (v.meta_skip_motivo === 'upsell') continue;
       if (!await primeiraVez(`prosp_aviso_venda:${v.id}`)) continue;
       const c = await empresaDoToken(v.utm_content);
       const linha = comoFalar(c);

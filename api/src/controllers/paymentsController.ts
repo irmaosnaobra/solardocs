@@ -22,6 +22,8 @@ import { adicionaisLigado, normalizarAdicionais } from '../services/produtos/adi
 import {
   ErroLeituraDaAssinatura, assinaturaSoDeAdicional, faturaEhSoDeAdicional, itemDoPlano, linhasDoBump, liberarAdicionaisDaSessao, processarFaturaDeAdicionais,
 } from '../services/produtos/adicionaisStripe';
+import { precoDaCompraOriginal, urlDepoisDoCheckout } from '../services/upsellAnualRegras';
+import { purchaseJaSaiu, registrarUpsellDaFatura, renovacaoDoUpsell } from '../services/upsellAnualWebhook';
 import { tentarBonusPosPagamento } from '../services/agentes5040/planilhaBonus';
 import {
   buscarCupomValido, aplicarCupom, garantirCupomStripe, garantirPromotionCode, cupomAtivoParaPlano,
@@ -583,7 +585,7 @@ export async function createCheckout(req: Request, res: Response): Promise<void>
     // Pós-pagamento: cai em /documentos pra ele ver os tipos de doc, conhecer
     // a plataforma. Banner sugere (não obriga) cadastrar empresa. CompanyRequiredGate
     // só bloqueia quando ele clica num tipo específico de doc.
-    success_url: `${dashboardUrl}/documentos?welcome=1&plan=${encodeURIComponent(planInfo.plano)}`,
+    success_url: urlDepoisDoCheckout(dashboardUrl, planInfo.plano, ehAnual),
     cancel_url:  cancelUrl,
     custom_text: {
       submit: {
@@ -987,10 +989,12 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
     const email   = session.customer_email ?? (session.customer_details as any)?.email;
 
     let priceId = '';
+    let original: string | null = null; // o preço vendido nesta sessão, quando a assinatura já passou pelo upsell anual
     if (session.subscription) {
       const sub = await stripe.subscriptions.retrieve(session.subscription as string);
+      original = precoDaCompraOriginal(sub, session, PLAN_MAP);
       // O item do PLANO, não o primeiro: com adicionais na assinatura o plano nem sempre vem primeiro.
-      priceId = (itemDoPlano(sub.items.data as never[]) as { price?: { id?: string } } | undefined)?.price?.id ?? '';
+      priceId = original ?? (itemDoPlano(sub.items.data as never[]) as { price?: { id?: string } } | undefined)?.price?.id ?? '';
     }
 
     const planInfo = await planByPrice(priceId);
@@ -1016,7 +1020,7 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
       const totalPago = typeof session.amount_total === 'number' ? session.amount_total / 100 : null;
       // Com adicional no checkout (metadata.adicionais) o que entrou no caixa também é o total da sessão, não o preço do plano.
       const comAdicional = !!(session.metadata as Record<string, string | undefined> | null)?.adicionais;
-      const valor = ((codigoCupom || descontou || comAdicional) && totalPago && totalPago > 0) ? totalPago : planInfo.valor;
+      const valor = ((codigoCupom || descontou || comAdicional || original) && totalPago && totalPago > 0) ? totalPago : planInfo.valor;
 
       // Contabiliza o uso AQUI, no pagamento confirmado — não na criação da
       // sessão. `referencia` = session.id, que é único: reentrega do webhook
@@ -1330,7 +1334,7 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
         }).catch((err) => console.error('[venda] aviso do dono falhou (venda intacta):', err));
         if (!emSegundoPlano(avisoDaVenda, 'venda-aviso')) await avisoDaVenda;
 
-        if (saleId) await sendPurchaseForSale(saleId);
+        if (saleId && !(original && await purchaseJaSaiu(saleId))) await sendPurchaseForSale(saleId);
 
         // Espelha a venda na UTMify como 'waiting_payment' (trial começou, ainda sem
         // cobrança). orderId = subscription_id → o invoice.payment_succeeded depois
@@ -1561,6 +1565,7 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
     }
     const { soAdicional: faturaSoDeAdicional, liberados } = resultadoFatura;
     if (liberados.length) console.info(`[adicionais] fatura ${invoice.id}: liberado ${liberados.join(', ')}`);
+    if (!(await registrarUpsellDaFatura(stripe, invoice))) { res.status(500).json({ error: 'upsell_sem_registro' }); return; }
     // 'subscription_create' entrou por causa da oferta SEM trial: nela a primeira
     // fatura chega com esse motivo, e sem ele o espelho 'paid' na UTMify nunca
     // dispararia pra esses clientes — a atribuição de mídia ficaria errada pra
@@ -1598,6 +1603,8 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
         }
       }
 
+      const anual = await renovacaoDoUpsell(stripe, invoice); // null para quem não fez o upsell
+
       // Espelha o pagamento REAL na UTMify → 'paid' (trial converteu ou renovou).
       // Reusa a venda já gravada em `sales` pelo subscription_id: mesmo orderId,
       // mesmos UTMs e o MESMO createdAt do envio 'waiting_payment' → a UTMify só
@@ -1623,8 +1630,8 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
               name: sale.nome ?? null,
               phone: sale.phone ?? null,
               productId: sale.plano ?? 'solardoc',
-              productName: sale.produto ?? 'SolarDoc',
-              priceInReais: Number(sale.valor) || 0,
+              productName: anual?.produto ?? sale.produto ?? 'SolarDoc',
+              priceInReais: anual?.valor ?? (Number(sale.valor) || 0),
               utm_source: sale.utm_source ?? null,
               utm_medium: sale.utm_medium ?? null,
               utm_campaign: sale.utm_campaign ?? null,
@@ -1680,7 +1687,7 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
           // Stripe roda DENTRO do aviso, depois da trava (reentrega barrada não consulta) e fora do caminho da resposta.
           // Se a Stripe não responder, vale renovação (o comportamento de antes).
           const avisoDaRenovacao = avisarRenovacaoAoDono(invoice.id as string, {
-            produto,
+            produto: anual?.produto ?? produto,
             valor: (invoice.amount_paid ?? 0) / 100,
             email: emailR,
             nome: (customer?.name as string | undefined) || null,

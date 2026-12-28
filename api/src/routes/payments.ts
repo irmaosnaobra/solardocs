@@ -4,6 +4,7 @@ import {
   criarPixRecorrenteHandler, statusPixRecorrenteHandler, cancelarPixRecorrenteHandler, asaasWebhookHandler,
   criarPixPublicoHandler, statusPixPublicoHandler, criarPixAvulsoPublicoHandler, statusPixAvulsoPublicoHandler, leadLpPublicoHandler,
 } from '../controllers/asaasPixController';
+import { ofertaAnualHandler, aceitarAnualHandler } from '../controllers/upsellAnualController';
 import { authMiddleware } from '../middleware/auth';
 import { pixStatusPublicoLimiter } from '../middleware/rateLimiter';
 import { pixPublicoRateLimit, pixAvulsoRateLimit, pixLeadLpRateLimit } from '../middleware/pixPublicoRateLimit';
@@ -13,6 +14,9 @@ const router = Router();
 router.post('/public-checkout', createPublicCheckout); // sem auth — LP → Stripe antes do cadastro
 router.post('/create-checkout', authMiddleware, createCheckout);
 router.post('/billing-portal', authMiddleware, createBillingPortal);
+// Upsell do anual para quem já assina o mensal no cartão: troca na mesma assinatura, pagando a diferença.
+router.get('/anual/oferta', authMiddleware, ofertaAnualHandler);
+router.post('/anual/aceitar', authMiddleware, aceitarAnualHandler);
 router.post('/webhook', stripeWebhook); // sem auth — assinado pelo Stripe
 router.get('/checkout-info/:sessionId', getCheckoutInfo); // sem auth — retorna só email+plano
 router.get('/cupom/:codigo', getCupomInfo); // sem auth — a tela /assinar mostra o preço do 1º mês

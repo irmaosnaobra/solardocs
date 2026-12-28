@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plano anual | SolarDoc</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F172A">
+<link rel="icon" type="image/svg+xml" href="/oferta-anual/img/icone-sd.svg">
+<link rel="preload" href="/oferta-anual/fontes/archivo-800-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/oferta-anual/fontes/nunito-sans-400-800-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Archivo;font-weight:800;font-style:normal;font-display:swap;src:url(/oferta-anual/fontes/archivo-800-latin.woff2) format("woff2")}
+@font-face{font-family:"Nunito Sans";font-weight:400 800;font-style:normal;font-display:swap;src:url(/oferta-anual/fontes/nunito-sans-400-800-latin.woff2) format("woff2")}
+:root{
+  --fundo:#0F172A;--sup:#1E293B;--borda:#334155;--texto:#F1F5F9;--sec:#CBD5E1;--nota:#94A3B8;--casa:#64748B;
+  --laranja:#F26513;--laranja-claro:#FF7A2E;--ok:#5BD08C;--erro:#FF8A7A;
+  --tit:Archivo,"Arial Black",Arial,sans-serif;--txt:"Nunito Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--fundo);-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-bottom:96px}
+body{margin:0;color:var(--texto);font:400 17px/1.45 var(--txt);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:rgba(242,101,19,.25)}
+h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}
+ul{list-style:none}
+h1,h2,h3,.num{font-family:var(--tit);font-weight:800;letter-spacing:-.012em;word-spacing:.05em}
+h1{font-size:30px;line-height:1.08;text-wrap:balance}
+h1 .f{display:block}
+h2{font-size:24px;line-height:1.15;text-wrap:balance}
+button,a,summary{touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--texto);outline-offset:3px;border-radius:6px}
+h1:focus{outline:none}
+.pg{max-width:1160px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left))}
+
+.topo{display:flex;align-items:center;justify-content:space-between;gap:16px;height:52px}
+.topo svg.marca{display:block;width:118px;height:21px}
+.ativa{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:700;color:var(--ok);white-space:nowrap}
+
+.bt{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:10px 18px;border:0;border-radius:10px;background:var(--laranja);color:#0F172A;font-size:18px;font-weight:800;line-height:1.2;text-align:center;text-decoration:none;transition:background-color .15s}
+.bt2{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:8px 18px;border:0;background:none;color:var(--sec);font-size:17px;font-weight:700;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px;transition:color .15s}
+@media(hover:hover){.bt:hover:not(:disabled){background:var(--laranja-claro)}.bt2:hover:not(:disabled){color:#fff}}
+.bt:active:not(:disabled){background:#DD5A0E}
+.bt[aria-busy=true]{background:var(--borda);color:var(--texto);cursor:progress}
+.bt:disabled:not([aria-busy=true]){background:var(--borda);color:var(--sec);cursor:not-allowed}
+.bt2:disabled{color:var(--nota);text-decoration:none;cursor:not-allowed}
+.letra{margin-top:8px;font-size:15px;line-height:1.3;color:var(--sec);text-align:center;text-wrap:balance}
+
+/* 1. DECISAO */
+.decisao{padding:8px 0 0}
+.apoio{margin-top:8px;color:var(--sec);line-height:1.38;text-wrap:pretty}
+.apoio.recado{padding:10px 12px;border:1px solid var(--casa);border-radius:10px;color:var(--texto);font-weight:600}
+.bloco{margin-top:14px;padding:12px 14px;background:var(--sup);border:1px solid var(--borda);border-radius:12px}
+.acao{margin-top:14px}
+
+/* A regua do ano: 12 casas em escala, uma por mensalidade. --cheias e --pedaco vem do JS (anual / mensal). */
+.regua{--g:4px;--w:calc((100% - 11*var(--g))/12);--ate:calc(var(--cheias)*(var(--w) + var(--g)) + var(--pedaco)*var(--w))}
+.linha{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.linha b{font-weight:800;white-space:nowrap}
+.regua .linha{font-size:15px;line-height:1.3;color:var(--sec)}
+.regua .linha b{color:var(--texto);font-size:17px}
+.cota{height:9px;margin:4px 0;border:solid var(--nota);border-width:0 1.5px;position:relative}
+.cota::before{content:"";position:absolute;left:0;right:0;top:50%;height:1.5px;margin-top:-.75px;background:var(--nota)}
+.casas{position:relative;height:30px}
+.casas>div{position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr);gap:var(--g)}
+.casas i{border-radius:4px}
+.vazias i{border:1.5px solid var(--casa)}
+.cheia{clip-path:inset(0 calc(100% - var(--ate)) 0 0)}
+.cheia i{background:var(--laranja)}
+.cheia i:first-child{background:var(--texto);display:grid;place-items:center;color:#0F172A}
+.pes{display:grid;grid-template-columns:var(--ate) 1fr;gap:0}
+.pes .cota{margin:4px 0 3px}
+.pes>div:first-child .cota{border-color:var(--laranja)}
+.pes>div:first-child .cota::before{background:var(--laranja)}
+.pes>div:last-child{padding-left:var(--g)}
+.pes .linha,.pes .menos{line-height:22px}
+.pes .menos{text-align:right;font-size:15px;font-weight:800;color:var(--texto)}
+.pes .menos span{white-space:nowrap}
+.pes .linha{justify-content:flex-start;gap:8px}
+.hoje{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--borda)}
+.hoje span{font-size:16px;line-height:1.2;font-weight:600}
+.hoje .num{font-size:clamp(32px,9.5vw,40px);line-height:1;color:var(--laranja);white-space:nowrap}
+.simples .linha{padding:9px 0;color:var(--sec)}
+.simples .linha+.linha{border-top:1px solid var(--borda)}
+.simples .linha b{color:var(--texto)}
+
+/* 2. FERRAMENTAS (telas desenhadas com o visual do app, dado ficticio) */
+.sec{margin-top:52px}
+.duas{display:grid;gap:36px;margin-top:18px}
+.duas h3{font-size:20px;line-height:1.2}
+.duas p{margin-top:6px;color:var(--sec)}
+.duas .preco{color:var(--texto);font-weight:700}
+.tela{margin:16px 0 0}
+.tela figcaption{margin-top:8px;font-size:14px;color:var(--nota)}
+.app{padding:12px;background:#EEF1F4;border-radius:12px;color:#0B1220;font-size:14px;line-height:1.3}
+.cartao{background:#fff;border:1px solid #E5E9EF;border-radius:12px;overflow:hidden}
+.so-largo{display:none}
+.e-faixa{align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding:9px 9px 9px 16px;border:1px solid #FAD9C5;border-radius:12px;background:#FFF1E9;color:#B45309;font-size:15px;font-weight:700}
+.e-faixa i{padding:9px 14px;border-radius:8px;background:#C2410C;color:#fff;font-style:normal;font-weight:700}
+.e-add{align-items:center;justify-content:center;gap:6px;min-height:46px;border-top:1px solid #E5E9EF;color:#B9470A;font-weight:700}
+.e-topo{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.e-topo svg{color:#B45309}
+.e-nome{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.e-nome b{font-size:16px;font-weight:800}
+.e-nome span{font-size:14px;font-weight:600;color:#6B7280}
+.e-topo .chev{color:#6B7280}
+.e-item{display:flex;align-items:center;gap:10px;padding:9px 12px 9px 14px;border-top:1px solid #E5E9EF}
+.e-item.baixo{background:#FEF7EC}
+.e-item>svg{flex:none;color:#6B7280}
+.e-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.e-txt b{font-size:15px;font-weight:700}
+.e-txt span{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;font-weight:600;color:#374151}
+.selo{padding:2px 8px;border:1px solid #FAD9C5;border-radius:99px;background:#FFF1E9;color:#B45309;font-size:13px;font-weight:800;font-style:normal;white-space:nowrap}
+.e-bt{display:flex;gap:6px}
+.e-bt i{display:grid;place-items:center;min-height:40px;padding:0 10px;border:1px solid #D5DBE3;border-radius:8px;background:#fff;color:#0B1220;font-style:normal;font-weight:700}
+.p-card{padding:14px 16px 16px}
+.p-tit{font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#374151;margin-bottom:4px}
+.p-l{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #E5E9EF}
+.p-l span{color:#374151}
+.p-l b{font-weight:800;white-space:nowrap}
+.p-l.total span{color:#0B1220;font-weight:800}
+.p-l.nf{border-bottom:0}
+.p-preco{margin-top:8px;padding:14px;background:#FFF1E9;border:1px solid #FAD9C5;border-radius:12px;text-align:center}
+.p-preco span{display:block;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#374151}
+.p-preco b{display:block;margin-top:4px;font-size:32px;line-height:1.1;font-weight:800;letter-spacing:-.5px;color:#D9540A}
+
+/* 3 e 4 */
+.par{display:grid;gap:48px}
+.extrato{margin-top:16px;border-top:1px solid var(--borda)}
+.extrato div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--borda)}
+.extrato dt{color:var(--sec)}
+.extrato dd{font-weight:700;white-space:nowrap}
+.extrato .agora dt{color:var(--texto);font-weight:800}
+.extrato .agora dd{font-size:22px;font-weight:800;color:var(--laranja)}
+.duvidas{margin-top:16px;border-top:1px solid var(--borda)}
+details{border-bottom:1px solid var(--borda)}
+summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 0;font-weight:700;line-height:1.3;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary svg{flex:none;color:var(--nota);transition:transform .15s}
+details[open] summary svg{transform:rotate(180deg)}
+details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
+
+/* 5. FECHO */
+.fecho{margin:48px 0 0;padding:26px 0 calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--borda)}
+.fecho h2{margin-bottom:18px}
+
+/* Barra fixa: so no celular */
+.barra{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;align-items:center;gap:14px;padding:10px max(16px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--sup);border-top:1px solid var(--casa)}
+.barra p{flex:none;font-size:15px;line-height:1.15;color:var(--sec)}
+.barra p b{display:block;font-size:19px;font-weight:800;color:var(--texto);white-space:nowrap}
+.barra .bt{min-height:50px;font-size:17px;padding:8px 10px}
+
+/* Telas de estado */
+.estado{max-width:560px;padding:48px 0 64px}
+.estado .sinal{display:block;margin-bottom:18px}
+.estado p{margin-top:12px;font-size:18px;color:var(--sec);text-wrap:pretty}
+.estado .acoes{margin-top:28px}
+.estado .bt2{margin-top:6px}
+.t-ok .sinal{color:var(--ok)}.t-erro .sinal{color:var(--erro)}.t-neutro .sinal{color:var(--sec)}
+.espera{padding:72px 0 64px;max-width:560px}
+.espera p{font-size:18px;font-weight:600}
+.fila{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:30px;margin:0 0 20px}
+.fila i{border-radius:4px;border:1.5px solid var(--casa)}
+.espera .bt{margin-top:28px}
+
+@media(prefers-reduced-motion:no-preference){
+  .entra .cheia{animation:enche .6s cubic-bezier(.2,.7,.2,1) .15s backwards}
+  .fila i{animation:pisca 1.44s linear infinite}
+  .fila i:nth-child(n){animation-delay:calc(var(--i)*.12s)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@keyframes enche{from{clip-path:inset(0 100% 0 0)}}
+@keyframes pisca{0%,30%{background:var(--casa)}60%,100%{background:transparent}}
+
+@media(min-width:900px){
+  body{font-size:18px}
+  h1{font-size:44px;line-height:1.05}
+  h2{font-size:32px;line-height:1.12}
+  .topo{height:76px}
+  .topo svg.marca{width:146px;height:26px}
+  .ativa{font-size:16px}
+  .decisao{display:grid;grid-template-columns:5.2fr 6.8fr;grid-template-areas:"tit bloco" "acao bloco";grid-template-rows:auto 1fr;column-gap:56px;padding-top:40px}
+  .tit{grid-area:tit}.bloco{grid-area:bloco}.acao{grid-area:acao}
+  .apoio{margin-top:16px}
+  .acao{margin-top:28px}
+  .bloco{margin:0;padding:34px 34px 32px;align-self:start}
+  .simples .linha:first-child{padding-top:0}
+  .letra{margin-top:12px}
+  .regua{--g:6px}
+  .regua .linha{font-size:18px}.regua .linha b{font-size:24px}
+  .regua .pes .linha{gap:12px}
+  .cota{height:13px;margin:8px 0}
+  .pes .cota{margin:8px 0 6px}
+  .casas{height:78px}
+  .pes .linha,.pes .menos{line-height:32px}
+  .casas i{border-radius:5px}
+  .cheia i:first-child svg{width:24px;height:24px}
+  .pes .menos{font-size:18.5px;letter-spacing:-.01em}
+  .hoje{margin-top:28px;padding-top:26px}
+  .hoje span{font-size:20px}
+  .hoje .num{font-size:62px}
+  .simples .linha{padding:16px 0;font-size:20px}
+  .sec{margin-top:96px}
+  .duas{grid-template-columns:1fr 1fr;gap:64px;margin-top:32px}
+  .duas.uma{grid-template-columns:1fr}
+  .duas.uma article{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;column-gap:64px}
+  .duas.uma .tela{grid-area:1/2/span 3;margin:0}
+  .duas h3{font-size:22px}
+  .duas .preco{font-size:16px}
+  .p-l{padding:8px 0}
+  .so-largo{display:flex}
+  .app{padding:18px}
+  .e-item{padding:17px 14px}
+  .e-bt i{min-width:76px;min-height:44px}
+  .par{grid-template-columns:1fr 1fr;gap:64px}
+  .fecho{display:grid;grid-template-columns:1fr minmax(0,440px);gap:64px;align-items:center;margin-top:96px;padding:56px 0 72px}
+  .fecho h2{margin:0;font-size:36px;max-width:12em}
+  .barra{display:none!important}
+  .estado,.espera{padding-top:96px}
+  .estado .acoes{max-width:400px}
+}
+@media(max-width:374px){.pg{padding-left:16px;padding-right:16px}h1{font-size:27px}body{font-size:16px}.e-bt i{padding:0 7px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-aviso" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6M12 16.6v.1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="pg topo">
+  <svg class="marca" viewBox="0 0 4077 725" role="img" aria-label="SolarDoc"><g transform="translate(-46 715) scale(1 -1)"><path fill="#FFF" d="M320 -10Q265 -10 214.5 -0.5Q164 9 121.5 27Q79 45 46 70L85 171Q118 148 154.5 131.5Q191 115 232.5 106.5Q274 98 320 98Q399 98 435 124.5Q471 151 471 193Q471 216 460 232.5Q449 249 424 261Q399 273 358 281L248 304Q153 324 106.5 371.5Q60 419 60 497Q60 563 95 612Q130 661 192 688Q254 715 335 715Q383 715 427.5 705.5Q472 696 509.5 677.5Q547 659 575 633L536 537Q494 572 444 589.5Q394 607 334 607Q288 607 255 594Q222 581 204.5 557.5Q187 534 187 502Q187 466 211 444.5Q235 423 293 411L402 388Q501 367 549.5 322Q598 277 598 202Q598 139 564 91Q530 43 467.5 16.5Q405 -10 320 -10ZM899 -10Q823 -10 767 21Q711 52 680 109.5Q649 167 649 245Q649 323 680 380Q711 437 767 468Q823 499 899 499Q975 499 1031 468Q1087 437 1118 380Q1149 323 1149 245Q1149 167 1118 109.5Q1087 52 1031 21Q975 -10 899 -10ZM899 85Q955 85 989 125.5Q1023 166 1023 246Q1023 325 989 364.5Q955 404 899 404Q843 404 809 364.5Q775 325 775 246Q775 166 809 125.5Q843 85 899 85ZM1402 -10Q1315 -10 1273.5 37.5Q1232 85 1232 177L1232 705L1357 705L1357 183Q1357 154 1365.5 133.5Q1374 113 1391 103Q1408 93 1433 93Q1444 93 1455 94Q1466 95 1476 98L1474 -1Q1456 -5 1438.5 -7.5Q1421 -10 1402 -10ZM1692 -10Q1639 -10 1597.5 10.5Q1556 31 1532.5 66Q1509 101 1509 145Q1509 199 1537 230.5Q1565 262 1628 276Q1691 290 1797 290L1847 290L1847 218L1798 218Q1751 218 1719 214.5Q1687 211 1667.5 203.5Q1648 196 1639.5 183Q1631 170 1631 151Q1631 118 1654 97Q1677 76 1718 76Q1751 76 1776.5 91.5Q1802 107 1817 134Q1832 161 1832 196L1832 311Q1832 361 1810 383Q1788 405 1736 405Q1695 405 1652 392.5Q1609 380 1565 354L1529 439Q1555 457 1590.5 470.5Q1626 484 1665.5 491.5Q1705 499 1740 499Q1812 499 1858.5 477Q1905 455 1928 410.5Q1951 366 1951 296L1951 0L1834 0L1834 104L1842 104Q1835 69 1814.5 43.5Q1794 18 1763 4Q1732 -10 1692 -10ZM2058 0L2058 489L2180 489L2180 371L2170 371Q2184 431 2225 462.5Q2266 494 2334 499L2372 502L2380 396L2308 389Q2247 383 2216 351.5Q2185 320 2185 263L2185 0Z"/><path fill="#F26513" d="M2442 0L2442 705L2704 705Q2822 705 2904.5 664Q2987 623 3030.5 544.5Q3074 466 3074 353Q3074 240 3030.5 161Q2987 82 2904.5 41Q2822 0 2704 0ZM2570 106L2696 106Q2819 106 2879.5 167.5Q2940 229 2940 353Q2940 477 2879 538Q2818 599 2696 599L2570 599ZM3395 -10Q3319 -10 3263 21Q3207 52 3176 109.5Q3145 167 3145 245Q3145 323 3176 380Q3207 437 3263 468Q3319 499 3395 499Q3471 499 3527 468Q3583 437 3614 380Q3645 323 3645 245Q3645 167 3614 109.5Q3583 52 3527 21Q3471 -10 3395 -10ZM3395 85Q3451 85 3485 125.5Q3519 166 3519 246Q3519 325 3485 364.5Q3451 404 3395 404Q3339 404 3305 364.5Q3271 325 3271 246Q3271 166 3305 125.5Q3339 85 3395 85ZM3954 -10Q3877 -10 3820 21.5Q3763 53 3732 111Q3701 169 3701 247Q3701 325 3732 381.5Q3763 438 3820 468.5Q3877 499 3954 499Q4001 499 4047 484Q4093 469 4123 442L4086 355Q4060 378 4027.5 390Q3995 402 3965 402Q3900 402 3864.5 361.5Q3829 321 3829 246Q3829 172 3864.5 129.5Q3900 87 3965 87Q3994 87 4027 99Q4060 111 4086 135L4123 47Q4093 21 4046.5 5.5Q4000 -10 3954 -10Z"/></g></svg>
+  <span class="ativa"><svg width="20" height="20" aria-hidden="true"><use href="#i-ok"/></svg>Assinatura ativa</span>
+</header>
+
+<main class="pg">
+  <noscript><p>Assinatura ativa. <a href="/documentos?welcome=1">Entrar no SolarDoc</a></p><style>#v-espera{display:none}</style></noscript>
+
+  <!-- CARREGANDO -->
+  <section class="espera" id="v-espera">
+    <div class="fila" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i></div>
+    <p role="status">Assinatura ativa. Consultando o seu plano.</p>
+    <a class="bt" id="espera-entrar" data-entrar hidden>Entrar no SolarDoc</a>
+  </section>
+
+  <!-- ESTADOS: sucesso, cartao recusado, fora do ar, confirmando... Texto e botoes vem do JS. -->
+  <section class="estado" id="v-estado" hidden>
+    <div class="fila" id="estado-fila" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i></div>
+    <svg class="sinal" id="estado-sinal" width="48" height="48" aria-hidden="true"><use id="estado-icone" href="#i-ok"/></svg>
+    <div id="estado-fala">
+      <h1 id="estado-titulo" tabindex="-1"></h1>
+      <p id="estado-texto"></p>
+    </div>
+    <div class="acoes" id="estado-acoes">
+      <button type="button" class="bt" id="estado-tentar" hidden>Tentar de novo</button>
+      <a class="bt" id="estado-entrar" data-entrar>Entrar no SolarDoc</a>
+    </div>
+  </section>
+
+  <!-- OFERTA. Todo valor do cliente entra pelo data-v, vindo da API. -->
+  <div id="v-oferta" hidden>
+    <section class="decisao" aria-labelledby="oferta-titulo">
+      <div class="tit">
+        <h1 id="oferta-titulo" tabindex="-1">
+          <span data-so="67"><span class="f">Você já assinou.</span> No plano anual, paga <span data-v="economiaAno"></span> a menos.</span>
+          <span data-so="neutra"><span class="f">Você já assinou.</span> O que resta do mês pago vira crédito no plano anual.</span>
+          <span data-so="mudou">O valor de hoje mudou para <span data-v="valorAgora"></span>.</span>
+        </h1>
+        <p class="apoio" id="apoio">São 12 meses de documentos ilimitados por <span data-v="valorAnual"></span> (dá <span data-v="equivMes"></span> por mês) com <span data-prec="com">Estoque em Dia e Precificação incluídos</span><span data-prec="sem">Estoque em Dia incluído</span>.</p>
+        <p class="apoio recado" id="recado" hidden></p>
+      </div>
+
+      <div class="bloco">
+        <div data-bloco="67">
+          <div role="img" id="regua-fala">
+            <div class="regua" id="regua">
+              <div class="linha"><span>12 mensalidades de <span data-v="valorMensal"></span></span><b data-v="dozeMensais"></b></div>
+              <div class="cota"></div>
+              <div class="casas">
+                <div class="vazias"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="cheia"><i><svg width="16" height="16" viewBox="0 0 24 24"><path d="m5 12.6 4.6 4.6L19 7.2" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+              <div class="pes">
+                <div><div class="cota"></div><div class="linha"><span>Plano anual</span><b data-v="valorAnual"></b></div></div>
+                <div><div class="cota"></div><div class="menos"><span data-v="economiaAno"></span> <span>a menos</span></div></div>
+              </div>
+            </div>
+          </div>
+          <p class="hoje"><span>Hoje, descontado o que&nbsp;pagou</span> <b class="num" data-v="valorAgora"></b></p>
+        </div>
+        <div class="simples" data-bloco="neutra">
+          <p class="linha"><span>Plano anual</span> <b data-v="valorAnual"></b></p>
+          <p class="linha"><span>Crédito do mês já pago</span> <b data-v="credito"></b></p>
+          <p class="hoje"><span>Hoje no cartão</span> <b class="num" data-v="valorAgora"></b></p>
+        </div>
+      </div>
+
+      <div class="acao" id="acao-topo">
+        <button type="button" class="bt" data-aceitar="topo"><span data-rotulo>Trocar para o anual por <span data-v="valorAgora"></span></span></button>
+        <p class="letra"></p>
+        <button type="button" class="bt2" data-recusar="topo">Continuar no mensal</button>
+      </div>
+    </section>
+
+    <section class="sec" aria-labelledby="t-ferr">
+      <h2 id="t-ferr"><span data-prec="com">Duas ferramentas que o mensal não inclui</span><span data-prec="sem">Uma ferramenta que o mensal não inclui</span></h2>
+      <div class="duas" id="duas">
+        <article>
+          <h3>Estoque em Dia</h3>
+          <p>Véspera de obra e o conector acabou? Quando um item chega ao seu mínimo, o Estoque mostra "Falta repor".</p>
+          <p class="preco">Incluído no anual. No mensal, R$&nbsp;17 por mês à parte.</p>
+          <figure class="tela">
+            <div class="app" role="img" aria-label="Tela do Estoque em Dia com três materiais no depósito e o aviso &quot;Falta repor&quot; no conector MC4.">
+              <div class="e-faixa so-largo"><span><b>1</b> item no mínimo.</span><i>Ver lista de compra</i></div>
+              <div class="cartao">
+                <div class="e-topo">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 8v8M11 8v8M15 8v8M18.5 8.5h.01M18.5 11.5h.01"/></svg>
+                  <div class="e-nome"><b>Depósito</b><span>3 itens · R$&nbsp;2.053,80</span></div>
+                  <svg class="chev" width="18" height="18" style="transform:rotate(180deg)"><use href="#i-seta"/></svg>
+                </div>
+                <div class="e-item">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5h4.5a5.5 5.5 0 0 1 0 11H3M21 17.5h-4.5a5.5 5.5 0 0 1 0-11H21"/></svg>
+                  <div class="e-txt"><b>Cabo solar 6mm</b><span>200 m</span></div>
+                  <div class="e-bt"><i>Saiu</i><i>Chegou</i></div>
+                </div>
+                <div class="e-item baixo">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5M7 8.5h4.5v7H7ZM12.5 8.5H17v7h-4.5ZM17 12h5M11.7 9.7c4.6 0 7.8 2.6 7.8 6s-3.5 5.8-7.8 5.8-7.8-2.4-7.8-5.8c0-1.7.8-3.1 2.2-4.2"/></svg>
+                  <div class="e-txt"><b>Conector MC4</b><span>12 par <em class="selo">Falta repor</em></span></div>
+                  <div class="e-bt"><i>Saiu</i><i>Chegou</i></div>
+                </div>
+                <div class="e-item">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8.5"/><circle cx="11" cy="11" r="3.2"/><path d="M19 14.5 22 21l-4-1.5"/></svg>
+                  <div class="e-txt"><b>Fita isolante</b><span>10 un</span></div>
+                  <div class="e-bt"><i>Saiu</i><i>Chegou</i></div>
+                </div>
+                <div class="e-add so-largo"><span>+</span> Adicionar em Depósito</div>
+              </div>
+            </div>
+            <figcaption>Exemplo com dados fictícios</figcaption>
+          </figure>
+        </article>
+
+        <article data-prec="com">
+          <h3>Precificação</h3>
+          <p>Com o kit cotado, lance mão de obra, nota e margem. A tela mostra o preço de venda sugerido.</p>
+          <p class="preco">Incluída no anual. No mensal, R$&nbsp;67 à parte, em pagamento único.</p>
+          <figure class="tela">
+            <div class="app" role="img" aria-label="Tela da Precificação com os custos de um projeto de exemplo e o preço de venda sugerido.">
+              <div class="cartao p-card">
+                <div class="p-tit">Resultado</div>
+                <div class="p-l"><span>Kit</span><b>R$&nbsp;15.000,00</b></div>
+                <div class="p-l"><span>Material C.A</span><b>R$&nbsp;1.500,00</b></div>
+                <div class="p-l"><span>Mão de obra / Instalação</span><b>R$&nbsp;3.000,00</b></div>
+                <div class="p-l"><span>Deslocamento / Logística</span><b>R$&nbsp;300,00</b></div>
+                <div class="p-l"><span>Homologação</span><b>R$&nbsp;600,00</b></div>
+                <div class="p-l"><span>ART</span><b>R$&nbsp;300,00</b></div>
+                <div class="p-l total"><span>Custo direto</span><b>R$&nbsp;20.700,00</b></div>
+                <div class="p-l nf"><span>NF total (6%)</span><b>R$&nbsp;1.940,63</b></div>
+                <div class="p-preco"><span>Preço de venda sugerido</span><b>R$&nbsp;32.343,75</b></div>
+              </div>
+            </div>
+            <figcaption>Exemplo com dados fictícios</figcaption>
+          </figure>
+        </article>
+      </div>
+    </section>
+
+    <div class="sec par">
+      <section aria-labelledby="t-conta">
+        <h2 id="t-conta">Quanto sai hoje e na renovação</h2>
+        <dl class="extrato">
+          <div><dt>Plano anual, 12 meses</dt><dd data-v="valorAnualCent"></dd></div>
+          <div><dt>Crédito do mês já pago</dt><dd>−&nbsp;<span data-v="credito"></span></dd></div>
+          <div class="agora"><dt>Hoje no cartão</dt><dd data-v="valorAgora"></dd></div>
+          <div><dt>Renovação em <span data-v="renovaEm"></span></dt><dd data-v="valorAnualCent"></dd></div>
+        </dl>
+      </section>
+
+      <section aria-labelledby="t-duv">
+        <h2 id="t-duv">Antes de decidir</h2>
+        <div class="duvidas">
+          <details><summary>Quando vem a próxima cobrança do plano?<svg width="20" height="20" aria-hidden="true"><use href="#i-seta"/></svg></summary>
+            <p>Em <span data-v="renovaEm"></span>, no valor de <span data-v="valorAnual"></span>, no mesmo cartão. Até lá, não há mensalidade do plano.</p></details>
+          <details><summary>Onde gerencio a minha assinatura?<svg width="20" height="20" aria-hidden="true"><use href="#i-seta"/></svg></summary>
+            <p>Em Minha conta, no botão Gerenciar assinatura. A renovação está marcada para <span data-v="renovaEm"></span>, por <span data-v="valorAnual"></span>, no mesmo cartão.</p></details>
+          <details><summary><span>Dá para parcelar os <span data-v="valorAgora"></span>?</span><svg width="20" height="20" aria-hidden="true"><use href="#i-seta"/></svg></summary>
+            <p>Nesta troca, não. É uma cobrança só, no cartão que você usou na assinatura. Se preferir pagar por mês, o seu mensal já está ativo.</p></details>
+          <details><summary>E se o cartão não passar?<svg width="20" height="20" aria-hidden="true"><use href="#i-seta"/></svg></summary>
+            <p>Nada muda. Você continua no mensal, com o mesmo acesso, e entra no SolarDoc normalmente.</p></details>
+        </div>
+      </section>
+    </div>
+
+    <section class="fecho" id="fecho" aria-labelledby="t-fecho">
+      <h2 id="t-fecho"><span data-bloco="67">12 meses por menos do que custam 9 mensalidades</span><span data-bloco="neutra">Fique com o plano anual ou continue no mensal</span></h2>
+      <div>
+        <button type="button" class="bt" data-aceitar="fecho"><span data-rotulo>Trocar para o anual por <span data-v="valorAgora"></span></span></button>
+        <p class="letra"></p>
+        <button type="button" class="bt2" data-recusar="fecho">Continuar no mensal</button>
+      </div>
+    </section>
+
+    <div class="barra" id="barra" hidden>
+      <p>Hoje no cartão <b data-v="valorAgora"></b></p>
+      <button type="button" class="bt" data-aceitar="barra"><span data-rotulo>Trocar para o anual</span></button>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ───────── O QUE SE MUDA NESTA PÁGINA ───────── */
+  // Para onde a pessoa vai ao sair daqui (aceitando ou não). O ?welcome=1 abre as boas-vindas do app.
+  var DESTINO = '/documentos?welcome=1';
+  // false = tira o cartão da Precificação e todo texto que cita a ferramenta.
+  // Desligada em 28/12/2026: a tela da Precificação ainda mostra a tarja "Beta · pode ser encerrada".
+  var MOSTRAR_PRECIFICACAO = false;
+  /* ────────────────────────────────────────────── */
+
+  // Quem assina já logado chega com ?plan=; o valor segue para o app em toda saída. Fora do padrão, é ignorado.
+  var PLANO = new URLSearchParams(location.search).get('plan') || '';
+  if (!/^[a-z_]{1,20}$/.test(PLANO)) PLANO = '';
+  if (PLANO) DESTINO += '&plan=' + PLANO;
+  var LOGIN = '/auth?mode=login&next=' + (PLANO ? encodeURIComponent('/oferta-anual?plan=' + PLANO) : '/oferta-anual');
+  var API = location.hostname === 'localhost' ? 'http://localhost:3001' : '/_api';
+  var COOKIE = 'solardoc_token';
+  var ESPERA_GET = 8000, ESPERA_POST = 45000, ESPERA_REENVIO = 20000, BOTAO_DEPOIS = 3000, PASSO_CONFIRMA = 3000, VEZES_CONFIRMA = 5, PASSO_COMPRA = 2000, VEZES_COMPRA = 3;
+  var MEMO_RECUSA = 'sd-anual-recusou', MEMO_VISTO = 'sd-anual-visto';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var todos = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var oferta = null, v67 = false, cobrando = false, escolheu = false, pintouEm = 0, inicioGet = 0;
+
+  /* ── login, memória e eventos ── */
+  function token() {
+    var m = document.cookie.match(new RegExp('(?:^|; )' + COOKIE + '=([^;]*)'));
+    if (!m) return '';
+    try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+  }
+  function lembrar(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } }
+  function lembra(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  // Quem chega aqui já pagou (ou já é assinante). A marca da ida ao checkout (lib/saidaCheckout.ts) ainda está de pé:
+  // sem tirá-la, o "voltar" do navegador levaria quem acabou de assinar para /quase-la ("faltou pouco").
+  try { sessionStorage.removeItem('sd-saida-checkout'); } catch (e) { /* sem armazenamento */ }
+
+  function evento(tipo, dados) {
+    try {
+      fetch(API + '/feature-events', {
+        method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
+        body: JSON.stringify({ feature: 'upsell_anual', event_type: tipo, event_data: dados || {} })
+      }).catch(function () { /* evento nunca atrapalha a tela */ });
+    } catch (e) { /* idem */ }
+  }
+
+  function sair() { escolheu = true; travarSaida(false); location.replace(DESTINO); }
+  function pular(motivo) { evento('pulado', { motivo: motivo }); sair(); }
+  function irLogin(apagarCookie) {
+    // Com o cookie vencido ainda vivo, o proxy devolve quem abre /auth para dentro do app.
+    if (apagarCookie) document.cookie = COOKIE + '=; Max-Age=0; path=/';
+    escolheu = true; travarSaida(false);
+    location.replace(LOGIN);
+  }
+
+  function chamar(caminho, corpo, limite) {
+    var ctl = new AbortController();
+    var t = setTimeout(function () { ctl.abort(); }, limite);
+    return fetch(API + caminho, {
+      method: corpo ? 'POST' : 'GET', cache: 'no-store', signal: ctl.signal,
+      headers: Object.assign({ Authorization: 'Bearer ' + token() }, corpo ? { 'Content-Type': 'application/json' } : {}),
+      body: corpo ? JSON.stringify(corpo) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        clearTimeout(t);
+        return { status: r.status, corpo: d || {} };
+      });
+    }, function () {
+      clearTimeout(t);
+      return { status: 0, corpo: {} };
+    });
+  }
+
+  /* ── valores ── */
+  function reais(n, centavos) {
+    var fixo = centavos || Math.round(n * 100) % 100 !== 0 ? 2 : 0;
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: fixo, maximumFractionDigits: fixo }).format(n);
+  }
+  function dia(iso) { var p = String(iso).split('-'); return p[2].slice(0, 2) + '/' + p[1] + '/' + p[0]; }
+  function valida(o) {
+    return ['valorAgora', 'credito', 'valorAnual', 'equivMes', 'valorMensal', 'economiaAno'].every(function (k) {
+      return typeof o[k] === 'number' && isFinite(o[k]);
+    }) && o.valorAgora > 0 && /^\d{4}-\d{2}-\d{2}/.test(o.renovaEm || '');
+  }
+  function cartaoTexto(c) {
+    if (!c || !c.bandeira || !c.final || c.bandeira === 'unknown') return 'Uma cobrança hoje, no mesmo cartão da assinatura.';
+    var b = String(c.bandeira);
+    return 'Uma cobrança hoje no ' + b.charAt(0).toUpperCase() + b.slice(1) + ' final ' + c.final + '.';
+  }
+
+  /* ── pintura ── */
+  function ver(qual) {
+    ['v-espera', 'v-estado', 'v-oferta'].forEach(function (id) { $(id).hidden = id !== qual; });
+    if (qual !== 'v-oferta') $('barra').hidden = true;
+  }
+
+  // aviso: undefined | 'mudou' | 'nao_concluida'
+  function pintarOferta(o, aviso) {
+    oferta = o;
+    // A conta dos 12 meses só é verdade para quem paga R$ 67 cheios. Com cupom ou outro preço, versão neutra.
+    v67 = o.valorMensal === 67 && o.valorAnual === 564 && o.credito >= 66.9 && o.credito <= 68;
+    var v = {
+      valorAgora: reais(o.valorAgora, true), credito: reais(o.credito, true),
+      valorAnual: reais(o.valorAnual), valorAnualCent: reais(o.valorAnual, true), equivMes: reais(o.equivMes),
+      valorMensal: reais(o.valorMensal), dozeMensais: reais(o.valorMensal * 12), economiaAno: reais(o.economiaAno),
+      renovaEm: dia(o.renovaEm)
+    };
+    todos('[data-v]').forEach(function (el) { el.textContent = v[el.getAttribute('data-v')]; });
+    var versao = v67 ? '67' : 'neutra';
+    todos('[data-bloco]').forEach(function (el) { el.hidden = el.getAttribute('data-bloco') !== versao; });
+    todos('[data-so]').forEach(function (el) { el.hidden = el.getAttribute('data-so') !== (aviso === 'mudou' ? 'mudou' : versao); });
+    todos('.letra').forEach(function (el) { el.textContent = cartaoTexto(o.cartao) + ' Renova em ' + v.renovaEm + ' por ' + v.valorAnual + '.'; });
+
+    if (v67) {
+      var casas = o.valorAnual / o.valorMensal;
+      $('regua').style.setProperty('--cheias', Math.floor(casas));
+      $('regua').style.setProperty('--pedaco', (casas % 1).toFixed(4));
+      $('regua-fala').setAttribute('aria-label', '12 mensalidades de ' + v.valorMensal + ' somam ' + v.dozeMensais + '. O plano anual custa ' + v.valorAnual + ', ' + v.economiaAno + ' a menos.');
+    }
+
+    var recado = $('recado');
+    recado.hidden = !aviso; $('apoio').hidden = !!aviso;
+    recado.removeAttribute('role');
+    if (aviso) {
+      recado.textContent = aviso === 'mudou'
+        ? 'Ainda não cobramos nada. Confira os números e toque de novo para trocar.'
+        : 'A troca não foi concluída e você continua no mensal. Se quiser, confira o valor e toque de novo.';
+      recado.setAttribute('role', 'alert');
+    }
+
+    travar(false);
+    ver('v-oferta');
+    if (aviso) { window.scrollTo(0, 0); $('oferta-titulo').focus({ preventScroll: true }); }
+    else $('regua').classList.add('entra');
+    vigiarBarra();
+
+    if (!pintouEm) pintouEm = Date.now();
+    if (!lembra(MEMO_VISTO)) {
+      lembrar(MEMO_VISTO, '1');
+      evento('visto', { valor_agora: o.valorAgora, credito: o.credito, ms_api: Date.now() - inicioGet, largura: window.innerWidth });
+    }
+  }
+
+  function pintarEstado(e) {
+    ver('v-estado');
+    $('v-estado').className = 'estado t-' + e.tom;
+    $('estado-icone').setAttribute('href', e.tom === 'ok' ? '#i-ok' : '#i-aviso');
+    // Enquanto confirma, a régua corre no lugar do sinal: ainda não é erro nem acerto.
+    $('estado-fila').hidden = !e.travado;
+    $('estado-sinal').toggleAttribute('hidden', !!e.travado);
+    $('estado-fala').setAttribute('role', e.tom === 'erro' ? 'alert' : 'status');
+    $('estado-titulo').textContent = e.titulo;
+    $('estado-texto').textContent = e.texto;
+    $('estado-acoes').hidden = !!e.travado;
+    // Um botão cheio por tela: com "Tentar de novo" ligado, ele e "Entrar" trocam de peso conforme o caso.
+    $('estado-tentar').hidden = !e.tentar;
+    $('estado-tentar').className = e.tentar === 'principal' ? 'bt' : 'bt2';
+    $('estado-entrar').className = e.tentar === 'principal' ? 'bt2' : 'bt';
+    var acoes = $('estado-acoes');
+    acoes.insertBefore(e.tentar === 'principal' ? $('estado-tentar') : $('estado-entrar'), acoes.firstChild);
+    window.scrollTo(0, 0);
+    $('estado-titulo').focus({ preventScroll: true });
+  }
+
+  var LIBERADAS = MOSTRAR_PRECIFICACAO ? 'Estoque em Dia e Precificação estão liberados no seu menu.' : 'Estoque em Dia está liberado no seu menu.';
+  function telaSucesso(valorPago) {
+    var pagou = typeof valorPago === 'number' && isFinite(valorPago) && valorPago > 0;
+    pintarEstado({
+      tom: 'ok', titulo: 'Plano anual ativo.',
+      texto: (pagou ? 'Pagamento de ' + reais(valorPago, true) + ' confirmado. A renovação é em ' + dia(oferta.renovaEm) + ', por ' + reais(oferta.valorAnual) + '. ' : '') + LIBERADAS
+    });
+  }
+  function telaRecusado() { pintarEstado({ tom: 'erro', titulo: 'O cartão não passou.', texto: 'Nada mudou no seu plano. O mensal continua ativo, com o mesmo acesso.', tentar: 'apoio' }); }
+  function telaNaoVale() { pintarEstado({ tom: 'neutro', titulo: 'Esta troca não está disponível para a sua conta.', texto: 'Nada foi cobrado. Confira o seu plano em Minha conta.' }); }
+  function telaForaDoAr() { pintarEstado({ tom: 'erro', titulo: 'Não deu para trocar agora.', texto: 'Nada foi cobrado e o seu mensal continua ativo.', tentar: 'principal' }); }
+  function telaConfirmando() { pintarEstado({ tom: 'neutro', titulo: 'Estamos confirmando a sua troca.', texto: 'Isso leva alguns segundos. Não feche esta tela.', travado: true }); }
+  function telaSemResposta() { pintarEstado({ tom: 'neutro', titulo: 'Ainda não conseguimos confirmar a troca.', texto: 'Antes de tentar de novo, confira o plano em Minha conta, no botão Gerenciar assinatura.' }); }
+
+  /* ── trava durante a cobrança ── */
+  function segurar(e) { e.preventDefault(); e.returnValue = ''; }
+  function travarSaida(sim) { window[sim ? 'addEventListener' : 'removeEventListener']('beforeunload', segurar); }
+  function travar(sim) {
+    cobrando = sim;
+    travarSaida(sim);
+    todos('[data-aceitar]').forEach(function (b) {
+      b.disabled = sim;
+      if (sim) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
+      var r = b.querySelector('[data-rotulo]');
+      if (sim) { r.hidden = true; if (!b.querySelector('[data-espera]')) { var s = document.createElement('span'); s.setAttribute('data-espera', ''); s.textContent = 'Trocando o seu plano...'; b.appendChild(s); } }
+      else { r.hidden = false; var x = b.querySelector('[data-espera]'); if (x) x.remove(); }
+    });
+    todos('[data-recusar]').forEach(function (b) { b.disabled = sim; });
+    if (sim) todos('.letra').forEach(function (el) { el.textContent = 'Não feche esta tela.'; });
+  }
+
+  /* ── fluxo ── */
+  function novaTentativa() {
+    var a = new Uint8Array(12), s = '';
+    crypto.getRandomValues(a);
+    for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
+    return 'p-' + s;
+  }
+
+  // Lê a oferta de novo. ok = elegível e com os números inteiros.
+  function buscar(limite) {
+    return chamar('/payments/anual/oferta', null, limite).then(function (r) {
+      if (r.status === 401) return { login: true };
+      if (r.status !== 200) return { falhou: r.status ? 'http_' + r.status : 'sem_resposta' };
+      if (r.corpo.elegivel !== true) return { motivo: r.corpo.motivo || 'nao_elegivel' };
+      return valida(r.corpo) ? { ok: r.corpo } : { falhou: 'resposta_invalida' };
+    });
+  }
+
+  // Quem acabou de pagar pode chegar antes de a compra do mensal ser registrada. Só nesse motivo a página espera
+  // e pergunta de novo, sem mudar a tela. Qualquer outra resposta volta na hora.
+  function buscarEsperandoCompra(rebuscas) {
+    inicioGet = Date.now();
+    return buscar(ESPERA_GET).then(function (r) {
+      var processando = r.motivo === 'compra_em_processamento';
+      if (processando && rebuscas < VEZES_COMPRA && !escolheu) {
+        return new Promise(function (ok) { setTimeout(ok, PASSO_COMPRA); }).then(function () {
+          return escolheu ? r : buscarEsperandoCompra(rebuscas + 1);
+        });
+      }
+      if (processando || rebuscas) evento('esperou_compra', { tentativas: rebuscas, resultado: r.ok ? 'elegivel' : r.motivo || r.falhou || 'login' });
+      return r;
+    });
+  }
+
+  function abrir() {
+    if (!token()) return irLogin(false);
+    if (lembra(MEMO_RECUSA)) return pular('ja_recusou');
+    ver('v-espera');
+    $('espera-entrar').hidden = true;
+    var t = setTimeout(function () { $('espera-entrar').hidden = false; }, BOTAO_DEPOIS);
+    buscarEsperandoCompra(0).then(function (r) {
+      clearTimeout(t);
+      if (escolheu) return;
+      if (r.login) return irLogin(true);
+      if (r.ok) return pintarOferta(r.ok);
+      pular(r.motivo || r.falhou);
+    });
+  }
+
+  // "Tentar de novo" nunca cobra sozinho: volta à oferta com os números do momento e espera outro toque.
+  function voltarOferta(aviso) {
+    ver('v-espera'); $('espera-entrar').hidden = false;
+    buscar(ESPERA_GET).then(function (r) {
+      if (escolheu) return;
+      if (r.login) return irLogin(true);
+      if (r.ok) return pintarOferta(r.ok, aviso);
+      if (r.motivo === 'ja_anual') return telaSucesso();
+      if (r.motivo && r.motivo !== 'indisponivel') return telaNaoVale();
+      telaForaDoAr();
+    });
+  }
+
+  // O pedido leva os números da oferta que está na tela: valor e data do cálculo andam sempre juntos.
+  function montarPedido() {
+    var p = { valorVisto: oferta.valorAgora, tentativa: novaTentativa() };
+    if (Number.isInteger(oferta.prorataEm)) p.prorataEm = oferta.prorataEm;
+    return p;
+  }
+  function codigoDoErro(r) {
+    if (/^[a-z_]{1,40}$/.test(r.corpo.error || '')) return r.corpo.error;
+    return r.status ? 'http_' + r.status : 'sem_resposta';
+  }
+  function deuCerto(c) {
+    travar(false);
+    evento('sucesso', { valor_pago: c.valorPago == null ? null : c.valorPago, ja_anual: !!c.jaAnual });
+    telaSucesso(c.jaAnual ? null : c.valorPago);
+  }
+
+  function aceitar(lugar) {
+    if (cobrando || !oferta) return;
+    travar(true);
+    escolheu = true;
+    var pedido = montarPedido();
+    evento('aceito', { valor_agora: oferta.valorAgora, lugar: lugar });
+    chamar('/payments/anual/aceitar', pedido, ESPERA_POST).then(function (r) {
+      var erro = codigoDoErro(r);
+      if (r.status === 200 && r.corpo.ok) return deuCerto(r.corpo);
+      if (erro === 'valor_mudou') {
+        evento('valor_mudou', { de: oferta.valorAgora, para: r.corpo.valorAgora });
+        travar(false); escolheu = false;
+        return voltarOferta('mudou');
+      }
+      evento('cobranca_falhou', { erro: erro });
+      // Sem resposta, 200 estranho ou 5xx sem motivo claro (nao_confirmado, em_andamento): ninguém sabe se cobrou.
+      if (r.status === 0 || r.status === 200 || r.status === 408 || (r.status >= 500 && erro !== 'indisponivel')) {
+        telaConfirmando();
+        return setTimeout(function () { reenviar(pedido); }, PASSO_CONFIRMA);
+      }
+      travar(false); escolheu = false;
+      if (r.status === 401) return irLogin(true);
+      if (erro === 'cartao_recusado') return telaRecusado();
+      if (erro === 'nao_elegivel') return telaNaoVale();
+      telaForaDoAr();
+    });
+  }
+
+  // O mesmo clique, uma vez só, com os três campos iguais: a Stripe reconhece a tentativa e não cobra duas vezes.
+  // Aqui só valem "cobrou" e "cartão recusado". Qualquer outra resposta não diz o que houve com o primeiro envio.
+  function reenviar(pedido) {
+    chamar('/payments/anual/aceitar', pedido, ESPERA_REENVIO).then(function (r) {
+      if (r.status === 200 && r.corpo.ok) return deuCerto(r.corpo);
+      if (codigoDoErro(r) === 'cartao_recusado') { travar(false); escolheu = false; return telaRecusado(); }
+      confirmar(1);
+    });
+  }
+
+  // Só "já é anual" encerra antes da hora: a cobrança pode estar no meio, então "continua no mensal" espera a última consulta.
+  function confirmar(vez) {
+    setTimeout(function () {
+      buscar(ESPERA_GET).then(function (r) {
+        if (r.motivo === 'ja_anual') {
+          travar(false);
+          evento('sucesso', { valor_pago: null, ja_anual: true });
+          return telaSucesso();
+        }
+        if (vez < VEZES_CONFIRMA) return confirmar(vez + 1);
+        travar(false); escolheu = false;
+        if (r.ok) return pintarOferta(r.ok, 'nao_concluida');
+        telaSemResposta();
+      });
+    }, PASSO_CONFIRMA);
+  }
+
+  function recusar(lugar) {
+    if (cobrando) return;
+    lembrar(MEMO_RECUSA, '1');
+    evento('recusado', { lugar: lugar, segundos_na_tela: Math.round((Date.now() - pintouEm) / 1000) });
+    sair();
+  }
+
+  /* ── barra fixa do celular: só entre o botão do topo e o fecho ── */
+  var olho = null, topoFora = false, fechoDentro = false;
+  function vigiarBarra() {
+    if (olho || !('IntersectionObserver' in window)) return;
+    olho = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.target.id === 'fecho') fechoDentro = e.isIntersecting || e.boundingClientRect.top < 0;
+        else topoFora = !e.isIntersecting && e.boundingClientRect.top < 0;
+      });
+      $('barra').hidden = !topoFora || fechoDentro || $('v-oferta').hidden;
+    }, { threshold: 0 });
+    olho.observe(document.querySelector('[data-aceitar=topo]'));
+    olho.observe($('fecho'));
+  }
+
+  /* ── ligação ── */
+  todos('[data-prec]').forEach(function (el) {
+    if ((el.getAttribute('data-prec') === 'com') !== MOSTRAR_PRECIFICACAO) el.remove();
+  });
+  if (!MOSTRAR_PRECIFICACAO) $('duas').className += ' uma';
+  todos('[data-entrar]').forEach(function (a) {
+    a.href = DESTINO;
+    a.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault(); sair();
+    });
+  });
+  todos('[data-aceitar]').forEach(function (b) { b.addEventListener('click', function () { aceitar(b.getAttribute('data-aceitar')); }); });
+  todos('[data-recusar]').forEach(function (b) { b.addEventListener('click', function () { recusar(b.getAttribute('data-recusar')); }); });
+  $('estado-tentar').addEventListener('click', function () { voltarOferta(); });
+
+  window.addEventListener('pagehide', function () {
+    if (escolheu || !pintouEm || $('v-oferta').hidden) return;
+    var alto = document.documentElement.scrollHeight - window.innerHeight;
+    evento('saiu', { rolagem: alto > 0 ? Math.round(window.scrollY / alto * 100) : 100, segundos_na_tela: Math.round((Date.now() - pintouEm) / 1000) });
+  });
+  // Voltar do navegador: a tela guardada pode mostrar a oferta a quem já trocou. Consulta de novo.
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted && !cobrando) { escolheu = false; abrir(); }
+  });
+
+  abrir();
+})();
+</script>
+</body>
+</html>
