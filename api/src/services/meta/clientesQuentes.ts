@@ -44,7 +44,7 @@ import {
 } from './clientesQuentesPuro';
 import { lerFontesDeValor } from './clientesQuentesValor';
 
-const GRAPH = 'https://graph.facebook.com/v23.0';
+export const GRAPH = 'https://graph.facebook.com/v23.0';
 const CHAVE_DIA = 'clientes_quentes_publico';
 const CHAVE_BASELINE = 'clientes_quentes_baseline';
 /** Parada dos eventos: o master da Vercel morre em 300 s e o Meta pode estar lento. */
@@ -64,8 +64,8 @@ const DESCRICAO: Record<ProdutoMeta, string> = {
   eletroposto: 'Clientes de eletroposto que fecharam, avançaram na negociação ou têm capital, com valor para criar lookalike.',
 };
 
-const token = (): string => (process.env.META_SYSTEM_USER_TOKEN || process.env.META_PIXEL_TOKEN || '').trim();
-const conta = (): string => {
+export const token = (): string => (process.env.META_SYSTEM_USER_TOKEN || process.env.META_PIXEL_TOKEN || '').trim();
+export const conta = (): string => {
   const c = (process.env.META_MONITOR_ACCOUNT_ID || 'act_545732112868250').trim();
   return c.startsWith('act_') ? c : `act_${c}`;
 };
@@ -270,7 +270,7 @@ async function rodarEventos(cards: AgCard[], planilha: Awaited<ReturnType<typeof
 // ── A. Público ───────────────────────────────────────────────────────────────
 interface RespGraph { ok: boolean; status: number; json: any; erro?: string }
 
-async function graph(metodo: 'GET' | 'POST', url: string, corpo?: unknown): Promise<RespGraph> {
+export async function graph(metodo: 'GET' | 'POST', url: string, corpo?: unknown): Promise<RespGraph> {
   try {
     const res = await fetch(url, {
       method: metodo,
