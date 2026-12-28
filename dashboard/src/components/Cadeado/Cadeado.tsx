@@ -5,6 +5,7 @@ import { Lock } from 'lucide-react';
 import { useAcessos } from '@/hooks/useAcessos';
 import { produtoPorId } from '@/lib/produtos';
 import { ehAdicional, useOfertaAdicionais } from '@/lib/loja/adicionais';
+import { logCadeado } from '@/utils/logProduto';
 import styles from './Cadeado.module.css';
 
 /**
@@ -58,7 +59,7 @@ export default function Cadeado({
         <div className={styles.acoes}>
           {/* Para a página de venda de DENTRO do app, a mesma do cadeado do menu: ali a pessoa compra por Pix
               sem sair. Quem não tem página interna (Precificação) é repassado para a /lp/ pela própria rota. */}
-          <Link href={`/produtos/${p.slug}`} className={styles.btnPrimary}>
+          <Link href={`/produtos/${p.slug}`} className={styles.btnPrimary} onClick={() => logCadeado(p.slug, 'tela')}>
             Ver o que tem dentro
           </Link>
           {p.experimentar && (

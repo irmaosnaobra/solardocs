@@ -331,7 +331,7 @@ describe('runDisputeWatch (stripe e supabase falsos)', () => {
     banco.reset();
     banco.poe('users', { id: 'u1', email: 'fulano@exemplo.com', created_at: '2026-06-01T10:00:00Z', plano: 'pro' });
     banco.poe('documents', { user_id: 'u1', created_at: '2026-10-20T04:00:00Z', tipo: 'proposta' }, { user_id: 'u1', created_at: '2026-10-26T14:00:00Z', tipo: 'proposta' });
-    banco.poe('feature_events', { user_id: 'u1', created_at: '2026-10-26T15:00:00Z' });
+    banco.poe('feature_events', { user_id: 'u1', feature: 'offgrid', created_at: '2026-10-26T15:00:00Z' });
     banco.poe('company', { user_id: 'u1', nome: 'Solar Tal Ltda', cnpj: '12.345.678/0001-90', cidade: 'Cacoal / RO' });
     S.disputes.list.mockResolvedValue({ data: [d] });
     S.disputes.update.mockResolvedValue({ id: d.id, status: 'under_review' });
@@ -564,6 +564,34 @@ describe('runDisputeWatch (stripe e supabase falsos)', () => {
     await runDisputeWatch();
     expect(S.disputes.update).not.toHaveBeenCalled();
     expect(mail.sendOpsAlert.mock.calls[0]![1]).toContain('a conta existe');
+  });
+
+  // Clique em cadeado, página de venda e botão de comprar (feature "loja") é interesse, não uso: não vai como prova à Stripe.
+  const daLoja = { user_id: 'u1', feature: 'loja', event_type: 'cadeado_clique', created_at: '2026-10-26T15:00:00Z' };
+
+  it('só eventos da loja e 0 documentos: cai em avisar_sem_uso e não envia', async () => {
+    preparar(disputa({ created: seg(AGORA - 3 * D) }));
+    banco.tabelas['documents'] = [];
+    banco.tabelas['feature_events'] = [{ ...daLoja }];
+    await runDisputeWatch();
+    expect(S.disputes.update).not.toHaveBeenCalled();
+    expect(mail.sendOpsAlert.mock.calls[0]![1]).toContain('a conta existe');
+    const estado = banco.linhas('system_state').find((x) => x.key === 'stripe_dispute_watch')!.value;
+    expect(estado.auto.du_1.acao).toBe('avisar_sem_uso');
+  });
+
+  it('evento de outra feature continua valendo como uso, e o da loja não entra na conta nem na data do último', async () => {
+    preparar(disputa({ created: seg(AGORA - 3 * D) }));
+    banco.tabelas['documents'] = [];
+    banco.tabelas['feature_events'] = [
+      { user_id: 'u1', feature: 'offgrid', event_type: 'open', created_at: '2026-10-20T15:00:00Z' },
+      { ...daLoja },
+    ];
+    const r = await runDisputeWatch();
+    expect(r.defendidas).toBe(1);
+    const log = S.disputes.update.mock.calls[0]![1].evidence.access_activity_log;
+    expect(log).toContain('Usos de ferramenta registrados: 1, o último em 20/10/2026');
+    expect(log).not.toContain('Houve uso registrado depois de a contestação ser aberta');
   });
 
   it('prévia: razão social de MEI com CPF, cidade e CPF solto não aparecem; a evidência enviada continua inteira', async () => {

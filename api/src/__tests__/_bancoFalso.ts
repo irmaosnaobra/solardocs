@@ -105,7 +105,8 @@ class Consulta implements PromiseLike<any> {
     this.filtros.push(c.includes('->>') ? (r => { const x = caminho(r, c); return x != null && v != null && String(x) === String(v); }) : (r => caminho(r, c) === v));
     return this;
   }
-  neq(c: string, v: any) { this.filtros.push(r => caminho(r, c) !== v); return this; }
+  // Como o PostgREST (e o SQL): comparar com nulo não é verdadeiro, então a linha com o campo nulo ou ausente fica de fora.
+  neq(c: string, v: any) { this.filtros.push(r => caminho(r, c) != null && caminho(r, c) !== v); return this; }
   in(c: string, vs: any[]) { this.filtros.push(r => vs.includes(caminho(r, c))); return this; }
   is(c: string, v: any) { this.filtros.push(r => (v === null ? caminho(r, c) == null : caminho(r, c) === v)); return this; }
   gte(c: string, v: any) { this.filtros.push(r => caminho(r, c) != null && cmp(caminho(r, c), v) >= 0); return this; }
