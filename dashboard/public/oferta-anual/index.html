@@ -267,6 +267,7 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
           <span data-so="67"><span class="f">Você já assinou.</span> No plano anual, paga <span data-v="economiaAno"></span> a menos.</span>
           <span data-so="neutra"><span class="f">Você já assinou.</span> O que resta do mês pago vira crédito no plano anual.</span>
           <span data-so="mudou">O valor de hoje mudou para <span data-v="valorAgora"></span>.</span>
+          <span data-so="atualizada">Atualizamos a oferta.</span>
         </h1>
         <p class="apoio" id="apoio">São 12 meses de documentos ilimitados por <span data-v="valorAnual"></span> (dá <span data-v="equivMes"></span> por mês) com <span data-prec="com">Estoque em Dia e Precificação incluídos</span><span data-prec="sem">Estoque em Dia incluído</span>.</p>
         <p class="apoio recado" id="recado" hidden></p>
@@ -509,6 +510,8 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
 
   // aviso: undefined | 'mudou' | 'nao_concluida'
   function pintarOferta(o, aviso) {
+    // A oferta vence e volta recalculada, às vezes com o mesmo valor: aí a tela não pode dizer que ele mudou.
+    if (aviso === 'mudou' && oferta && Math.round(oferta.valorAgora * 100) === Math.round(o.valorAgora * 100)) aviso = 'atualizada';
     oferta = o;
     // A conta dos 12 meses só é verdade para quem paga R$ 67 cheios. Com cupom ou outro preço, versão neutra.
     v67 = o.valorMensal === 67 && o.valorAnual === 564 && o.credito >= 66.9 && o.credito <= 68;
@@ -521,7 +524,7 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
     todos('[data-v]').forEach(function (el) { el.textContent = v[el.getAttribute('data-v')]; });
     var versao = v67 ? '67' : 'neutra';
     todos('[data-bloco]').forEach(function (el) { el.hidden = el.getAttribute('data-bloco') !== versao; });
-    todos('[data-so]').forEach(function (el) { el.hidden = el.getAttribute('data-so') !== (aviso === 'mudou' ? 'mudou' : versao); });
+    todos('[data-so]').forEach(function (el) { el.hidden = el.getAttribute('data-so') !== (aviso === 'mudou' || aviso === 'atualizada' ? aviso : versao); });
     todos('.letra').forEach(function (el) { el.textContent = cartaoTexto(o.cartao) + ' Renova em ' + v.renovaEm + ' por ' + v.valorAnual + '.'; });
 
     if (v67) {
@@ -535,7 +538,7 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
     recado.hidden = !aviso; $('apoio').hidden = !!aviso;
     recado.removeAttribute('role');
     if (aviso) {
-      recado.textContent = aviso === 'mudou'
+      recado.textContent = aviso !== 'nao_concluida'
         ? 'Ainda não cobramos nada. Confira os números e toque de novo para trocar.'
         : 'A troca não foi concluída e você continua no mensal. Se quiser, confira o valor e toque de novo.';
       recado.setAttribute('role', 'alert');

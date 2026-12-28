@@ -8,7 +8,7 @@ import { concederAcesso } from './produtos/acessos';
 import { sendOpsAlert } from '../utils/mailer';
 import { carregarPonteEmailConta } from './stripeContaLink';
 import { itemDoPlano } from './produtos/adicionaisStripe';
-import { anotarUpsell, prepararCarimbo, type AssinaturaDeUpsell } from './upsellAnualSync';
+import { anotarUpsell, prepararCarimbo, linhasCarimbaveis, carimbarPlano, type AssinaturaDeUpsell } from './upsellAnualSync';
 
 const stripe = new Stripe((process.env.STRIPE_SECRET_KEY || '').trim());
 
@@ -326,15 +326,20 @@ export async function syncStripePlans(): Promise<{
     // fica 100% igual à Stripe — sem erro de registro. Best-effort.
     const salesStatus = realStatus ?? 'canceled';
     const salesPatch: Record<string, unknown> = { status: salesStatus, updated_at: new Date().toISOString() };
-    if (stripeTruth?.priceId && podeCarimbar(u.email)) {
-      salesPatch.produto = produtoFromPrice(stripeTruth.priceId);
-      if (stripeTruth.valorReais > 0) salesPatch.valor = stripeTruth.valorReais;
-    }
+    // Produto e valor nunca vão por e-mail: só nas linhas que não são de upsell, lidas agora.
+    const doPlano = !!stripeTruth?.priceId && podeCarimbar(u.email);
+    const ids = doPlano ? await linhasCarimbaveis(u.email.toLowerCase()) : [];
+    if (!ids) errors++; // sem a lista, só produto e valor ficam de fora: o resto da conta segue
     await supabase
       .from('sales')
       .update(salesPatch)
       .eq('email', u.email.toLowerCase())
       .then(() => {}, () => {});
+    if (ids?.length) {
+      const plano: Record<string, unknown> = { produto: produtoFromPrice(stripeTruth!.priceId) };
+      if (stripeTruth!.valorReais > 0) plano.valor = stripeTruth!.valorReais;
+      await carimbarPlano(ids, plano);
+    }
 
     // ── FERRAMENTAS DO ANUAL (backstop pro webhook) ──────────────────────────
     // O webhook concede Precificação e Inventário na venda do anual. Se ele

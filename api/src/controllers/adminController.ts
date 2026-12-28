@@ -1275,6 +1275,7 @@ async function calcularBilling(): Promise<BillingCompleto> {
         .gte('card_passed_at', desde30)
         .not('card_passed_at', 'is', null);
       for (const r of origRows ?? []) {
+        if (r.meta_skip_motivo === 'upsell') continue; // troca para o anual de quem já era cliente: não é venda nova
         const o = String(r.origem ?? '');
         if (o === 'anuncio' || o === 'followup' || o === 'direto') vendasPorOrigem[o]++;
         else vendasPorOrigem.sem_classificacao++;   // venda anterior à migração

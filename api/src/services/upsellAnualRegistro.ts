@@ -13,7 +13,7 @@ import { FERRAMENTAS_DO_ANUAL } from './precoAnual';
 import { concederAcesso, ErroDeBanco } from './produtos/acessos';
 import { avisarVendaAoDono } from './vendaAviso';
 import { sendUtmifyOrder } from './utmifyOrders';
-import { PRODUTO_UPSELL, ehFaturaDaTroca, fezUpsell, idDe, resumoDoErro } from './upsellAnualRegras';
+import { PRODUTO_UPSELL, ehFaturaDaTroca, fezUpsell, idDe, resumoDoErro, avisarForaDaRegra } from './upsellAnualRegras';
 import type { OrigemVenda } from './salesLedger';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -169,7 +169,11 @@ export async function consertarRegistro(stripe: any, sub: any, contaLida?: Conta
   if (!fezUpsell(sub)) return null;
   const { data: pagas } = await stripe.invoices.list({ subscription: sub.id, status: 'paid', limit: 100 });
   const trocas: any[] = (pagas ?? []).filter(ehFaturaDaTroca);
-  if (!trocas.length) return null;
+  if (!trocas.length) {
+    // Só avisa quando nada foi reconhecido: com a troca achada, um adicional no meio do mês repetiria o aviso a cada hora.
+    for (const fatura of pagas ?? []) avisarForaDaRegra(fatura);
+    return null;
+  }
   const { data, error } = await supabase.from('sales').select('checkout_session_id').in('checkout_session_id', trocas.map((f) => f.id));
   if (error) throw new ErroDeBanco('sales', error);
   const registradas = new Set(((data ?? []) as Array<{ checkout_session_id: string }>).map((v) => v.checkout_session_id));

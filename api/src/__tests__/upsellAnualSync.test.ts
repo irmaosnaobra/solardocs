@@ -21,7 +21,7 @@ vi.mock('../services/vendaAviso', () => ({ avisarVendaAoDono: vi.fn(async () => 
 vi.mock('../services/utmifyOrders', () => ({ sendUtmifyOrder: vi.fn(async () => true) }));
 vi.mock('../utils/mailer', () => ({ sendOpsAlert: vi.fn(async () => {}), sendCheckoutCompletionEmail: vi.fn() }));
 
-import { banco } from './_bancoFalso';
+import { banco, supabase } from './_bancoFalso';
 import { syncStripePlans } from '../services/stripeSyncService';
 import { avisarVendaAoDono } from '../services/vendaAviso';
 
@@ -39,10 +39,13 @@ const venda = (id: string, email: string, produto: string, valor: number) =>
   ({ id, checkout_session_id: id, email, produto, valor, status: 'trialing', updated_at: '2026-01-01T00:00:00.000Z' });
 const linha = (id: string) => banco.linhas('sales').find((v) => v.id === id)!;
 const logs = () => vi.mocked(console.error).mock.calls.map((c) => String(c[0]));
+// Gravações de produto e valor no ledger (o banco falso com `.in('id', [])` não casa nada: só contando dá para provar).
+const carimbos = () => banco.escritas.filter((e) => e.tabela === 'sales' && e.op === 'update' && 'produto' in e.payload);
 
 beforeEach(() => {
   process.env.STRIPE_PRICE_VIP_ANUAL = ANUAL;
   banco.reset();
+  banco.projeta = true; // como o PostgREST: coluna que o select não pediu não vem
   vi.clearAllMocks();
   Object.assign(s, { faturas: [], listas: 0, listaFora: false });
   s.subs = [sub('a@x.com', ANUAL, 56_400), sub('b@x.com', VIP, 6_700)];
@@ -78,6 +81,67 @@ describe('sync diário e o upsell anual', () => {
     expect(logs().some((l) => l.includes('[upsell-anual] sync sem lista de upsell'))).toBe(true);
   });
 
+  describe('troca no meio da rodada (a lista de upsell já foi lida)', () => {
+    const doB = () => ({ ...venda('in_b', 'b@x.com', 'VIP ANUAL (upsell)', 520), meta_skip_motivo: 'upsell' });
+    // `users` é lido depois da lista de upsell e antes de qualquer gravação em `sales`.
+    const aoLerUsuarios = (fazer: () => void) => {
+      const from = supabase.from;
+      let feito = false;
+      return vi.spyOn(supabase, 'from').mockImplementation((t: string) => {
+        if (t === 'users' && !feito) { feito = true; fazer(); }
+        return from(t);
+      });
+    };
+
+    it('a linha do upsell mantém produto e valor; a venda original é carimbada como sempre', async () => {
+      const espiao = aoLerUsuarios(() => banco.poe('sales', doB()));
+      await syncStripePlans();
+      espiao.mockRestore();
+      expect(linha('in_b')).toMatchObject({ produto: 'VIP ANUAL (upsell)', valor: 520, status: 'active' });
+      expect(linha('promo_b')).toMatchObject({ produto: 'VIP', valor: 67, status: 'active' });
+    });
+
+    it('e-mail sem upsell: produto, valor e status em todas as linhas, qualquer que seja o motivo', async () => {
+      banco.poe('sales', { ...venda('dup_b', 'b@x.com', 'PRO', 27), meta_skip_motivo: 'duplicada' }, { ...venda('nula_b', 'b@x.com', 'PRO', 27), meta_skip_motivo: null });
+      await syncStripePlans();
+      for (const id of ['promo_b', 'dup_b', 'nula_b']) expect(linha(id)).toMatchObject({ produto: 'VIP', valor: 67, status: 'active' });
+      expect(carimbos()).toHaveLength(2); // um por cliente
+    });
+
+    it('cliente sem nenhuma linha carimbável: nenhuma gravação de produto e valor sai', async () => {
+      banco.tabelas.sales = [venda('outro', 'z@x.com', 'PRO', 27)];
+      const espiao = aoLerUsuarios(() => banco.poe('sales', doB())); // b@x.com só tem a linha do upsell
+      await expect(syncStripePlans()).resolves.toMatchObject({ scanned: 2, errors: 0 });
+      espiao.mockRestore();
+      expect(carimbos()).toHaveLength(0);
+      expect(linha('outro')).toMatchObject({ produto: 'PRO', valor: 27, status: 'trialing' });
+      expect(linha('in_b')).toMatchObject({ produto: 'VIP ANUAL (upsell)', valor: 520 });
+    });
+
+    it('as linhas do cliente não puderam ser lidas: só produto e valor ficam sem gravar, o resto da conta segue', async () => {
+      Object.assign(banco.linhas('users')[0]!, { plano: 'free', billing_status: 'past_due' });
+      // Leituras de `sales` antes: ponte, lista de upsell e compras confirmadas. A 4ª é a do primeiro cliente.
+      banco.falhas['sales.select'] = { erro: { code: 'XX000', message: 'a@x.com fora' }, uma: true, pular: 3 };
+      await expect(syncStripePlans()).resolves.toMatchObject({ errors: 1, recovered: 1, upgraded: 1 });
+      expect(linha('mensal_a')).toMatchObject({ produto: 'VIP', valor: 67, status: 'active' });
+      expect(banco.linhas('users')[0]).toMatchObject({ plano: 'ilimitado', billing_status: 'active' });
+      expect(banco.linhas('entitlements')).toHaveLength(2);
+      expect(linha('promo_b')).toMatchObject({ produto: 'VIP', valor: 67, status: 'active' });
+      expect(logs()).toContain('[upsell-anual] sync nao leu as linhas de venda (produto e valor nao gravados):');
+      expect(vi.mocked(console.error).mock.calls.join(' ')).not.toContain('a@x.com');
+    });
+
+    it('a gravação de produto e valor falha: log com etiqueta e código, o status fica e o próximo segue', async () => {
+      // 1º update: status do primeiro cliente. 2º: produto e valor dele.
+      banco.falhas['sales.update'] = { erro: { code: 'XX000', message: 'a@x.com fora' }, uma: true, pular: 1 };
+      await expect(syncStripePlans()).resolves.toMatchObject({ scanned: 2, errors: 0 });
+      expect(linha('mensal_a')).toMatchObject({ produto: 'VIP', valor: 67, status: 'active' });
+      expect(linha('promo_b')).toMatchObject({ produto: 'VIP', valor: 67 });
+      const chamada = vi.mocked(console.error).mock.calls.find((c) => String(c[0]) === '[upsell-anual] sync nao gravou produto e valor:')!;
+      expect(chamada[1]).toBe('tipo=erro codigo=XX000');
+    });
+  });
+
   describe('troca cobrada que não chegou ao ledger', () => {
     const INICIO = 1_798_000_000;
     const ANO = 365 * 86_400;
@@ -104,6 +168,18 @@ describe('sync diário e o upsell anual', () => {
       expect(s.listas).toBe(1);
       await syncStripePlans();
       expect(upsells()).toHaveLength(1);
+      expect(avisarVendaAoDono).toHaveBeenCalledTimes(1);
+    });
+
+    it('toda assinatura com a marca tem as faturas conferidas; a linha e o aviso de quem já está registrado não se repetem', async () => {
+      const marcada = (email: string) => ({ ...sub(email, ANUAL, 56_400), metadata: { userId: 'u1', upsell_anual_tentativa: 't' } });
+      s.subs = [marcada('a@x.com'), marcada('c@x.com'), marcada('d@x.com')];
+      s.faturas = ['a', 'c', 'd'].map((x) => fatura(`in_${x}`, { subscription: `sub_${x}@x.com` }));
+      const registrada = (x: string) => ({ ...venda(`in_${x}`, `${x}@x.com`, 'VIP ANUAL (upsell)', 520), meta_skip_motivo: 'upsell' });
+      banco.poe('sales', registrada('c'), registrada('d'));
+      await syncStripePlans();
+      expect(s.listas).toBe(3);
+      expect(upsells().map((v) => v.checkout_session_id).sort()).toEqual(['in_a', 'in_c', 'in_d']);
       expect(avisarVendaAoDono).toHaveBeenCalledTimes(1);
     });
 

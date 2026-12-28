@@ -1,8 +1,9 @@
 /**
  * O que a sincronização com a Stripe precisa saber sobre o upsell anual.
  *
- * O sync carimba `produto` e `valor` do plano atual em TODAS as linhas `sales` do e-mail. Depois de um upsell isso
- * escreveria "VIP ANUAL" e R$ 564 na mensal antiga e na linha do upsell (que guarda o que de fato foi pago).
+ * O sync carimba `produto` e `valor` do plano atual nas linhas `sales` do e-mail, o que depois de um upsell escreveria
+ * "VIP ANUAL" e R$ 564 por cima do que de fato foi pago. Por isso o e-mail que já passou pelo upsell não é carimbado, e a
+ * linha do upsell nunca é, nem quando nasce no meio da rodada: as linhas são lidas na hora e a gravação vai por id.
  */
 
 import { supabase } from '../utils/supabase';
@@ -50,4 +51,25 @@ export async function prepararCarimbo(stripe: any, comUpsell: AssinaturaDeUpsell
     console.error('[upsell-anual] sync sem lista de upsell: nesta rodada só o status é gravado:', resumoDoErro(err));
     return () => false;
   }
+}
+
+/**
+ * As linhas deste e-mail que podem receber o produto e o valor do plano atual. Lidas na hora de gravar: a troca para o anual
+ * pode acontecer no meio da rodada, e a linha do upsell guarda o que foi pago. null = não deu para ler.
+ */
+export async function linhasCarimbaveis(email: string): Promise<string[] | null> {
+  const { data, error } = await supabase.from('sales').select('id, meta_skip_motivo').eq('email', email);
+  if (error) {
+    console.error('[upsell-anual] sync nao leu as linhas de venda (produto e valor nao gravados):', resumoDoErro(error));
+    return null;
+  }
+  // Filtro em JS: `.neq()` descartaria as linhas com o motivo nulo, que são quase todas.
+  return ((data ?? []) as Array<{ id: string; meta_skip_motivo?: string | null }>)
+    .filter((l) => l.meta_skip_motivo !== 'upsell').map((l) => l.id);
+}
+
+/** Grava produto e valor só nas linhas escolhidas. Nunca lança: a falha vai para o log e a próxima rodada tenta de novo. */
+export async function carimbarPlano(ids: string[], plano: Record<string, unknown>): Promise<void> {
+  const falhou = (err: unknown) => console.error('[upsell-anual] sync nao gravou produto e valor:', resumoDoErro(err));
+  await supabase.from('sales').update(plano).in('id', ids).then((r) => { if (r?.error) falhou(r.error); }, falhou);
 }

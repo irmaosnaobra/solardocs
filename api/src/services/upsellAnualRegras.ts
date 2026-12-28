@@ -21,7 +21,7 @@ export const assinaturaDe = (fatura: any): string =>
 const TREZENTOS_DIAS_S = 300 * 86_400;
 
 /** Cobra um ano inteiro? Separa a troca de um adicional somado à mesma assinatura no meio do mês (também `subscription_update`). */
-const cobraUmAno = (fatura: any): boolean => (fatura?.lines?.data ?? [])
+export const cobraUmAno = (fatura: any): boolean => (fatura?.lines?.data ?? [])
   .some((l: any) => l.amount > 0 && Number(l.period?.end) - Number(l.period?.start) > TREZENTOS_DIAS_S);
 
 const pagaDeUmAno = (fatura: any, motivo: string): boolean =>
@@ -29,6 +29,19 @@ const pagaDeUmAno = (fatura: any, motivo: string): boolean =>
 
 export const ehFaturaDaTroca = (fatura: any): boolean => pagaDeUmAno(fatura, 'subscription_update');
 export const ehRenovacaoAnual = (fatura: any): boolean => pagaDeUmAno(fatura, 'subscription_cycle');
+
+/** Fatura paga que não é renovação nem compra nova e não casa a regra da troca: pode ser a Stripe mandando outro formato. */
+export const foraDaRegraSuspeita = (fatura: any): boolean =>
+  (fatura?.status ?? 'paid') === 'paid' && fatura?.amount_paid > 0
+  && fatura.billing_reason !== 'subscription_cycle' && fatura.billing_reason !== 'subscription_create' && !ehFaturaDaTroca(fatura);
+
+/** Só observabilidade, para assinatura que TEM a marca do upsell. Sem id, e-mail nem valor. */
+export function avisarForaDaRegra(fatura: any): void {
+  if (!foraDaRegraSuspeita(fatura)) return;
+  const linhas: any[] = fatura.lines?.data ?? [];
+  const dias = linhas.map((l) => Math.round((Number(l.period?.end) - Number(l.period?.start)) / 86_400) || 0);
+  console.warn(`[upsell-anual] fatura paga fora da regra da troca billing_reason=${fatura.billing_reason ?? 'sem_motivo'} linhas=${linhas.length} maior_periodo_dias=${Math.max(0, ...dias)}`);
+}
 
 /** Para o log: só tipo e código. A mensagem da Stripe e a do banco podem trazer o e-mail do cliente. */
 export function resumoDoErro(err: unknown): string {

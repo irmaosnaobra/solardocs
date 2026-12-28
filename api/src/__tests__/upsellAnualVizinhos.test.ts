@@ -18,6 +18,7 @@ import { sendWhatsApp } from '../services/agents/zapiClient';
 import { sendMetaEvent } from '../utils/metaPixel';
 import { getMetaAds } from '../controllers/metaAdsController';
 import { urlDepoisDoCheckout } from '../services/upsellAnualRegras';
+import { avisarVendaAoDono, historicoDoCliente } from '../services/vendaAviso';
 
 const haMinutos = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 const venda = (id: string, o: Record<string, unknown> = {}) => ({
@@ -76,6 +77,32 @@ describe('painel de anúncios', () => {
     expect(p.faturamento.solardoc).toMatchObject({ hoje: 1, receitaHoje: 587, acumulado: 587 });
     expect(p.mapaOrigem.totalVendas).toBe(1);
     expect(p.mapaOrigem.buckets).toEqual([expect.objectContaining({ vendas: 1, receita: 587 })]);
+  });
+});
+
+describe('compra original que chega depois da troca para o anual', () => {
+  // Como o webhook do checkout: apura o histórico e avisa.
+  async function avisar() {
+    const historico = await historicoDoCliente({ email: 'c@x.com', checkoutSessionIdAtual: 'cs_1', subscriptionIdAtual: 'sub_1', vendaEm: haMinutos(0), assinaturaViva: async () => true });
+    await avisarVendaAoDono(null, { produto: 'VIP', valor: 67, cobrado: 67,cobrouAgora: true, historico, email: 'c@x.com', nome: 'Cliente', phone: null } as never);
+    return { historico, textos: vi.mocked(sendWhatsApp).mock.calls.map((c) => String(c[1])).join('\n') };
+  }
+  beforeEach(() => { process.env.VENDA_AVISO_RESUMO = 'off'; process.env.VENDA_AVISO_INTERVALO_MS = '0'; });
+  afterEach(() => { delete process.env.VENDA_AVISO_RESUMO; delete process.env.VENDA_AVISO_INTERVALO_MS; });
+
+  it('a linha do upsell não faz do cliente um recorrente: venda nova, sem "cobrança dobrada"', async () => {
+    banco.poe('sales', upsell({ status: 'paid' }), venda('cs_1', { subscription_id: 'sub_1' }));
+    const { historico, textos } = await avisar();
+    expect(historico).toMatchObject({ tipo: 'novo', comprasAnteriores: 0, assinaturaAtiva: false });
+    expect(textos).toContain('Nova assinatura');
+    expect(textos).not.toMatch(/cobran[çc]a dobrada/i);
+  });
+
+  it('controle: compra anterior de verdade continua marcando a cobrança dobrada', async () => {
+    banco.poe('sales', upsell(), venda('cs_velha', { subscription_id: 'sub_0', status: 'paid' }), venda('cs_1', { subscription_id: 'sub_1' }));
+    const { historico, textos } = await avisar();
+    expect(historico).toMatchObject({ tipo: 'recorrente', comprasAnteriores: 1, assinaturaAtiva: true });
+    expect(textos).toMatch(/cobran[çc]a dobrada/i);
   });
 });
 

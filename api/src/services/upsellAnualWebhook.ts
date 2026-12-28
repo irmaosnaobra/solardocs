@@ -2,7 +2,7 @@
 
 import { supabase } from '../utils/supabase';
 import { lerConta, registrarUpsell } from './upsellAnualRegistro';
-import { PRODUTO_ANUAL, assinaturaDe, ehFaturaDaTroca, ehRenovacaoAnual, fezUpsell, resumoDoErro } from './upsellAnualRegras';
+import { PRODUTO_ANUAL, assinaturaDe, ehFaturaDaTroca, ehRenovacaoAnual, fezUpsell, resumoDoErro, avisarForaDaRegra, foraDaRegraSuspeita } from './upsellAnualRegras';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -24,7 +24,11 @@ async function assinaturaDoUpsell(stripe: any, fatura: any): Promise<any | null>
  * false = cobrado e o ledger não gravou: o webhook responde 500 e a Stripe reenvia.
  */
 export async function registrarUpsellDaFatura(stripe: any, fatura: any): Promise<boolean> {
-  if (!ehFaturaDaTroca(fatura)) return true;
+  if (!ehFaturaDaTroca(fatura)) {
+    // A assinatura só é lida para a fatura suspeita, e só para o aviso: a resposta ao webhook não muda.
+    if (foraDaRegraSuspeita(fatura) && await assinaturaDoUpsell(stripe, fatura)) avisarForaDaRegra(fatura);
+    return true;
+  }
   const sub = await assinaturaDoUpsell(stripe, fatura);
   if (!sub) return true;
   try {
