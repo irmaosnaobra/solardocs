@@ -15,6 +15,7 @@ import { useNexusPortal } from '@/hooks/useNexusPortal';
 import { trilhaPendente, useNexusTrilhaResumo } from '@/hooks/useNexusTrilhaResumo';
 import { produtoPorId } from '@/lib/produtos';
 import { logMenu, type EventoMenu } from '@/utils/logMenu';
+import { logCadeado } from '@/utils/logProduto';
 import PlanBadge from '../PlanBadge/PlanBadge';
 import LogoTexto from '../Logo/LogoTexto';
 import {
@@ -272,6 +273,7 @@ export default function Sidebar({ user, hasCompany, companyNome, onUpgradeClick 
         // propria ferramenta, e por que, e' hrefVendaDoProduto (./itensMenu.ts): a /inicio usa a
         // mesma regra.
         <Link key={item.href} href={destino} aria-current={naFerramenta ? 'page' : undefined}
+              onClick={() => logCadeado(prod.slug, 'menu')}
               className={naFerramenta ? `${styles.navItem} ${styles.navItemActive}` : styles.navItem}
               title={`${prod.nome}: ver o que tem dentro`}>
           <item.icon className={styles.navIcon} size={18} strokeWidth={1.75} aria-hidden="true" />

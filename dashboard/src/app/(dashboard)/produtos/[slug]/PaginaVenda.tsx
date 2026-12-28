@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -8,10 +8,11 @@ import { ArrowLeft, Check, ChevronDown } from 'lucide-react';
 import { useAcessos } from '@/hooks/useAcessos';
 import { brl, estadoLiberado, type ProdutoDaLoja } from '@/lib/loja/catalogo';
 import { paginaDaOferta, type PaginaDeVenda } from '@/lib/loja/paginasVenda';
-import { ativoQueCobre, avulsasAtivas, useAdicionais, useOfertaAdicionais } from '@/lib/loja/adicionais';
+import { ativoQueCobre, avulsasAtivas, ehAdicional, useAdicionais, useOfertaAdicionais } from '@/lib/loja/adicionais';
 import VejaTambem from '@/components/Loja/VejaTambem';
 import { CartaoPacote, EstadoAdicional, SeloAtivo } from '@/components/Loja/Adicional';
 import { useComprar } from '@/components/CheckoutAdicional/useComprar';
+import { logComprar, logProdutoVisto } from '@/utils/logProduto';
 import s from './venda.module.css';
 
 /**
@@ -40,9 +41,24 @@ export default function PaginaVenda({ produto: p, pagina: base }: { produto: Pro
     if (!carregando && !bastidor) router.replace('/dashboard');
   }, [carregando, bastidor, router]);
 
+  const comprar = (id: string) => {
+    logComprar(p.slug, id === 'pacote' ? 'pacote' : mensal && ehAdicional(id) ? 'mensal' : 'produto', 'pagina');
+    abrir(id);
+  };
+
   const liberado = carregando ? null : estadoLiberado(p.id, { tem, origem, plano, assinante });
   // Quem paga o adicional vê "Ativo, renova em" no lugar do "Você já tem". O cancelado continua com acesso até a data.
   const pagaAdicional = !carregando && !!ativo;
+
+  // Só quem está trancado, uma vez por produto aberto: o `carregando` volta a oscilar e o "Veja também" troca de slug.
+  const trancado = !carregando && bastidor && !liberado && !pagaAdicional;
+  const vistoRef = useRef('');
+  useEffect(() => {
+    if (!trancado || vistoRef.current === p.slug) return;
+    vistoRef.current = p.slug;
+    logProdutoVisto(p.slug);
+  }, [trancado, p.slug]);
+
   const Selo = c.iconeSelo;
   const btnAbrir = (grande: boolean) => (
     <Link href={p.rotaAbrir} className={`${s.btn} ${grande ? s.btnGrande : ''} ${s.btnPrim}`}>{p.abrirBotao}</Link>
@@ -72,7 +88,7 @@ export default function PaginaVenda({ produto: p, pagina: base }: { produto: Pro
       );
     }
     return (
-      <button type="button" className={`${s.btn} ${grande ? s.btnGrande : ''} ${s.btnPrim}`} onClick={() => abrir(p.id)}>
+      <button type="button" className={`${s.btn} ${grande ? s.btnGrande : ''} ${s.btnPrim}`} onClick={() => comprar(p.id)}>
         {c.botao}
       </button>
     );
@@ -176,7 +192,7 @@ export default function PaginaVenda({ produto: p, pagina: base }: { produto: Pro
               preco={oferta.precos.pacoteApp}
               avulso={oferta.precos.avulso}
               jaPagaAvulsas={avulsasAtivas(ad.ativos).length > 0}
-              onComprar={() => abrir('pacote')}
+              onComprar={() => comprar('pacote')}
             />
           </div>
         )}

@@ -4,7 +4,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { brl, type EstadoLiberado, type ProdutoDaLoja } from '@/lib/loja/catalogo';
-import { ativoQueCobre, useAdicionais, useOfertaAdicionais } from '@/lib/loja/adicionais';
+import { ativoQueCobre, ehAdicional, useAdicionais, useOfertaAdicionais } from '@/lib/loja/adicionais';
+import { logCadeado, logComprar } from '@/utils/logProduto';
 import { EstadoAdicional } from './Adicional';
 import s from './Loja.module.css';
 
@@ -64,7 +65,7 @@ export default function CartaoProduto({ produto: p, liberado, onLiberar }: {
 
   return (
     <article className={s.cartao} data-produto={p.id}>
-      <Link href={p.hrefVer} aria-label={p.ver} tabIndex={-1}>{imagem}</Link>
+      <Link href={p.hrefVer} aria-label={p.ver} tabIndex={-1} onClick={() => logCadeado(p.slug, 'card')}>{imagem}</Link>
       <div className={s.corpo}>
         <h3>{p.nome}</h3>
         {oferta.ligado ? (
@@ -77,10 +78,10 @@ export default function CartaoProduto({ produto: p, liberado, onLiberar }: {
         )}
         <p>{p.promessa}</p>
         <div className={s.acoes}>
-          <button type="button" className={`${s.btn} ${s.btnPrim}`} onClick={() => onLiberar?.(p.id)}>
+          <button type="button" className={`${s.btn} ${s.btnPrim}`} onClick={() => { logComprar(p.slug, oferta.ligado && ehAdicional(p.id) ? 'mensal' : 'produto', 'cartao'); onLiberar?.(p.id); }}>
             {oferta.ligado ? `Liberar por ${brl(oferta.precos.avulso)} por mês` : `Liberar por ${brl(p.preco)}`}
           </button>
-          <Link href={p.hrefVer} className={`${s.btn} ${s.btnSec}`}>{p.ver}</Link>
+          <Link href={p.hrefVer} className={`${s.btn} ${s.btnSec}`} onClick={() => logCadeado(p.slug, 'card')}>{p.ver}</Link>
         </div>
       </div>
     </article>

@@ -8,10 +8,13 @@ import {
   proximaDoCurso, textoBloqueio, textoDias, diasAte,
   type AulaCurso, type CursoResposta, type EstadoCertificado,
 } from '@/lib/limpapro/tipos';
+import { produtoDaLoja } from '@/lib/loja/catalogo';
+import { logCadeado } from '@/utils/logProduto';
 import './limpapro.css';
 
-/** Página de venda interna do LimpaPro (catalogo.ts: slug "limpapro"). */
-const PAGINA_DE_VENDA = '/produtos/limpapro';
+/** Página de venda interna do LimpaPro. */
+const SLUG = produtoDaLoja('curso-limpapro')?.slug ?? 'limpapro';
+const PAGINA_DE_VENDA = `/produtos/${SLUG}`;
 
 function Anel({ feitos, total }: { feitos: number; total: number }) {
   const r = 26;
@@ -104,7 +107,7 @@ export default function LimpaProPage() {
           <img src="/limpapro/limpapro-curso.webp" alt="" />
           <h1>LimpaPro</h1>
           <p>Aprenda a limpar placa solar e cobrar por isso. Esta conta ainda não tem o curso.</p>
-          <Link href={PAGINA_DE_VENDA} className="lp-btn lp-btn-primario">Conhecer o LimpaPro</Link>
+          <Link href={PAGINA_DE_VENDA} className="lp-btn lp-btn-primario" onClick={() => logCadeado(SLUG, 'tela')}>Conhecer o LimpaPro</Link>
         </div>
       </div>
     );

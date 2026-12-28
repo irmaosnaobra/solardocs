@@ -11,6 +11,7 @@ import lojaStyles from '@/components/Loja/Loja.module.css';
 import { useComprar } from '@/components/CheckoutAdicional/useComprar';
 import { CartaoPacote } from '@/components/Loja/Adicional';
 import { avulsasAtivas, useAdicionais, useOfertaAdicionais } from '@/lib/loja/adicionais';
+import { logComprar } from '@/utils/logProduto';
 import styles from './produtos.module.css';
 
 /**
@@ -88,7 +89,7 @@ export default function LojaPage() {
                 preco={oferta.precos.pacoteApp}
                 avulso={oferta.precos.avulso}
                 jaPagaAvulsas={avulsasAtivas(ad.ativos).length > 0}
-                onComprar={() => abrir('pacote')}
+                onComprar={() => { logComprar('pacote', 'pacote', 'loja'); abrir('pacote'); }}
               />
             </div>
           )}

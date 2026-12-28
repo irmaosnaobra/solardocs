@@ -1,7 +1,10 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { Lock, Check } from 'lucide-react';
+import { produtoDaLoja } from '@/lib/loja/catalogo';
+import { logComprar, logProdutoVisto, type ItemCompra } from '@/utils/logProduto';
 import { brl } from './util';
 import VejaTambem from '@/components/Loja/VejaTambem';
 import { CartaoPacote } from '@/components/Loja/Adicional';
@@ -19,6 +22,8 @@ const FOLHAS = [
   { src: '/off-grid/folha-proprio-3.webp', alt: 'Folha 3 da proposta com o equipamento do integrador: investimento e formas de pagamento', legenda: 'Com o seu equipamento' },
 ];
 
+const SLUG = produtoDaLoja('offgrid')?.slug ?? 'dimensionamento-off-grid';
+
 export default function OfertaAddon({
   preco, motivo, abrir,
 }: {
@@ -34,6 +39,18 @@ export default function OfertaAddon({
   const ad = useAdicionais(mensal);
   const pacoteAtivo = ad.ativos.some((x) => x.id === 'pacote' && !x.cancelado);
   const avulso = oferta.precos.avulso;
+  // Uma vez por montagem da oferta.
+  const vistoRef = useRef(false);
+  useEffect(() => {
+    if (vistoRef.current) return;
+    vistoRef.current = true;
+    logProdutoVisto(SLUG);
+  }, []);
+  // O "Veja também" recebe o `abrir` puro: o cartão dele conta o próprio clique.
+  const comprar = (id: string, item: ItemCompra) => {
+    logComprar(SLUG, item, 'oferta');
+    abrir(id);
+  };
   return (
     <>
     <section className="og-card og-trancado og2-venda" aria-labelledby="og2-venda-t">
@@ -74,7 +91,7 @@ export default function OfertaAddon({
             <li>Cancele quando quiser e use até o fim do mês pago.</li>
             <li>7 dias de garantia.</li>
           </ul>
-          <button type="button" className="og-btn og-btn-primary" onClick={() => abrir('offgrid')}>
+          <button type="button" className="og-btn og-btn-primary" onClick={() => comprar('offgrid', 'mensal')}>
             <Check size={16} /> Liberar por {brl(avulso)} por mês
           </button>
           {!ad.carregando && !pacoteAtivo && (ad.podeComprar.length === 0 || ad.podeComprar.includes('pacote')) && (
@@ -83,7 +100,7 @@ export default function OfertaAddon({
                 preco={oferta.precos.pacoteApp}
                 avulso={avulso}
                 jaPagaAvulsas={avulsasAtivas(ad.ativos).length > 0}
-                onComprar={() => abrir('pacote')}
+                onComprar={() => comprar('pacote', 'pacote')}
               />
             </div>
           )}
@@ -99,7 +116,7 @@ export default function OfertaAddon({
             <li><strong>Os {brl(preco)} voltam</strong> como desconto no primeiro kit da casa.</li>
             <li>7 dias de garantia.</li>
           </ul>
-          <button type="button" className="og-btn og-btn-primary" onClick={() => abrir('offgrid')}>
+          <button type="button" className="og-btn og-btn-primary" onClick={() => comprar('offgrid', 'produto')}>
             <Check size={16} /> Liberar o Off-grid por {brl(preco)}
           </button>
           <p className="og-hint og2-centro">Pague por Pix sem sair desta tela: o acesso libera sozinho.</p>

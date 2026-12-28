@@ -14,6 +14,7 @@ import Logo from '@/components/Logo/Logo';
 import NexusConvite from '@/components/NexusTrilhaCartao/NexusTrilhaCartao';
 import PrimeirosPassos from '@/components/PrimeirosPassos/PrimeirosPassos';
 import { usuarioComum } from '@/utils/usuarioComum';
+import { logCadeado } from '@/utils/logProduto';
 import {
   novaPropostaItem, lerContaItem, lojaItem, nexusItem, papeladaItems, outrosDocsItems,
   hrefVendaDoProduto, organizarMenu, type ItemMenu,
@@ -523,7 +524,8 @@ function Ferramenta({ item, comprar = false }: { item: ItemMenu; comprar?: boole
   );
   if (prod) {
     return (
-      <Link href={hrefVendaDoProduto(prod)} className="ini-ferramenta" title={`${prod.nome}: ver o que tem dentro`}>
+      <Link href={hrefVendaDoProduto(prod)} className="ini-ferramenta" title={`${prod.nome}: ver o que tem dentro`}
+        onClick={() => logCadeado(prod.slug, 'inicio')}>
         {conteudo}
       </Link>
     );
