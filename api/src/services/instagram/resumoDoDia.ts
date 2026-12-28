@@ -161,7 +161,7 @@ async function lerFunil(dia: string) {
   } catch (err) { logger.error('resumo-dia', 'agendamentos falharam', err); }
   try {
     const linhas = await lerTodas<LinhaNota1>((a, b) => supabaseGerador
-      .from('eletroposto_nota1').select('origem')
+      .from('eletroposto_nota1').select('origem, utm_source, utm_medium')
       .gte('created_at', de).lt('created_at', ate)
       .order('id', { ascending: true }).range(a, b) as unknown as PromiseLike<{ data: LinhaNota1[] | null; error: unknown }>);
     nota1PorOrigem = classificarNota1(linhas);

@@ -76,6 +76,9 @@ function etiquetaCor(etiqueta) {
   if (/organic/.test(e))    return familia + '-organic';
   if (/\bbio\b/.test(e))    return familia + '-bio';
   if (/prosp/.test(e))      return familia + '-prospec';
+  // Google e Site só existem no eletroposto: no solar não há classe com esses nomes.
+  if (familia === 'ep' && /\bgoogle\b/.test(e)) return 'ep-google';
+  if (familia === 'ep' && /\bsite\b/.test(e))   return 'ep-site';
   return familia;
 }
 
@@ -104,6 +107,11 @@ function etiquetaDeLead(createdBy, src) {
   // Vazio ou nome de consultor → cadastro na mão.
   if (!cb) return 'Manual';
   if (ETIQUETA_CONSULTORES.indexOf(cb) >= 0) return 'Manual';
+
+  // Quiz do eletroposto com origem própria: anúncio do Google (src=google) e site institucional da NEXUS (src=site).
+  // Vale também para quem saiu do quiz sem marcar: lead do Google não pode aparecer como tráfego do Meta.
+  if ((cb === 'lp_eletroposto' || cb === 'saiu_eletroposto') && s === 'google') return 'EP Google';
+  if ((cb === 'lp_eletroposto' || cb === 'saiu_eletroposto') && s === 'site') return 'EP Site';
 
   // O src organic flipa o canal ANTES do mapa fixo (mesmo intake, dois canais).
   if (ETIQUETA_SRC_ORGANIC.indexOf(s) >= 0 || s === ETIQUETA_SRC_BIO) {

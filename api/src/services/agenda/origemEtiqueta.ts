@@ -157,6 +157,11 @@ export function etiquetaDeLead(
   if (!cb) return 'Manual';
   if (consultores.has(cb)) return 'Manual';
 
+  // Quiz do eletroposto com origem própria: anúncio do Google (src=google) e site institucional da NEXUS (src=site).
+  // Vale também para quem saiu do quiz sem marcar: lead do Google não pode aparecer como tráfego do Meta.
+  if ((cb === 'lp_eletroposto' || cb === ORIGEM_SAIU_EP) && s === 'google') return 'EP Google';
+  if ((cb === 'lp_eletroposto' || cb === ORIGEM_SAIU_EP) && s === 'site') return 'EP Site';
+
   // Canal orgânico marcado via ?src flipa o PRODUTO pra Organic (mesmo intake
   // que serve os dois canais). Roda antes do mapa fixo de propósito.
   if (SRC_ORGANIC.has(s) || s === SRC_BIO) {
@@ -185,6 +190,8 @@ export const ETIQUETAS_ORDEM: string[] = [
   'EP Tráfego',
   'EP Organic',
   'EP Bio',
+  'EP Google',
+  'EP Site',
   'EP Prospec',
   'Indicado',
   'Import',
