@@ -8,13 +8,14 @@ import { concederAcesso } from './produtos/acessos';
 import { sendOpsAlert } from '../utils/mailer';
 import { carregarPonteEmailConta } from './stripeContaLink';
 import { itemDoPlano } from './produtos/adicionaisStripe';
+import { anotarUpsell, prepararCarimbo, linhasCarimbaveis, carimbarPlano, type AssinaturaDeUpsell } from './upsellAnualSync';
 
 const stripe = new Stripe((process.env.STRIPE_SECRET_KEY || '').trim());
 
 // price_id → plano interno + limite. Sincronizado com PLAN_MAP em
 // paymentsController.ts — se mudar lá, mudar aqui.
 // price_1TKPoS é o PRO antigo (R$47), mantido como alias pra clientes legados.
-const PRICE_TO_PLAN: Record<string, { plano: 'pro' | 'ilimitado'; limite: number }> = {
+export const PRICE_TO_PLAN: Record<string, { plano: 'pro' | 'ilimitado'; limite: number }> = {
   [(process.env.STRIPE_PRICE_PRO || 'price_1TKNtbCkkgzQ4IHeCr0mYSXn').trim()]: { plano: 'pro',       limite: 90 },
   [(process.env.STRIPE_PRICE_VIP || 'price_1TUh2yCkkgzQ4IHeZqy52Zu2').trim()]: { plano: 'ilimitado', limite: 999999 },
   // VIP PROMO (downsell LP, R$49) — ilimitado. Sem isto o cron REBAIXAVA esses clientes pra free.
@@ -74,6 +75,7 @@ interface VarreduraStripe {
   truth: Map<string, StripeTruth>;
   vistos: Set<string>;
   ativas: { id: string; keys: string[] }[];
+  comUpsell: AssinaturaDeUpsell[];
 }
 
 async function fetchStripeTruth(): Promise<VarreduraStripe> {
@@ -81,6 +83,7 @@ async function fetchStripeTruth(): Promise<VarreduraStripe> {
   const seenEmail = new Set<string>();
   const vistos = new Set<string>();
   const ativas: { id: string; keys: string[] }[] = [];
+  const comUpsell: AssinaturaDeUpsell[] = [];
 
   // O price anual é resolvido em runtime (services/precoAnual.ts), então ele não
   // cabe no mapa estático acima. `criar: false`: o cron LÊ preço, não inventa.
@@ -132,6 +135,7 @@ async function fetchStripeTruth(): Promise<VarreduraStripe> {
       // bookkeeping abaixo, uma sub cancelada podia tomar a chave de uma viva.
       for (const k of keys) vistos.add(k);
       if (ACTIVE_STATUSES.has(s.status)) ativas.push({ id: s.id, keys });
+      anotarUpsell(comUpsell, s, keys);
 
       // Stripe lista por created desc → primeira sub ativa que aparecer pra esse
       // email é a vigente. Subs canceladas posteriores não devem sobrescrever.
@@ -160,7 +164,7 @@ async function fetchStripeTruth(): Promise<VarreduraStripe> {
     cursor = subs.data[subs.data.length - 1]?.id;
   }
 
-  return { truth, vistos, ativas };
+  return { truth, vistos, ativas, comUpsell };
 }
 
 /**
@@ -221,6 +225,8 @@ export async function syncStripePlans(): Promise<{
     throw err;
   }
   const { truth, vistos, ativas } = varredura;
+  // Quem fez o upsell anual mantém o produto e o valor que pagou; a troca cobrada que não foi registrada entra agora.
+  const podeCarimbar = await prepararCarimbo(stripe, varredura.comUpsell);
 
   // Contas com COMPRA CONFIRMADA no ledger. Campos que este cron nunca escreve:
   // `card_passed_at` (webhook do checkout) e `subscription_id` (nasce na venda).
@@ -320,15 +326,20 @@ export async function syncStripePlans(): Promise<{
     // fica 100% igual à Stripe — sem erro de registro. Best-effort.
     const salesStatus = realStatus ?? 'canceled';
     const salesPatch: Record<string, unknown> = { status: salesStatus, updated_at: new Date().toISOString() };
-    if (stripeTruth?.priceId) {
-      salesPatch.produto = produtoFromPrice(stripeTruth.priceId);
-      if (stripeTruth.valorReais > 0) salesPatch.valor = stripeTruth.valorReais;
-    }
+    // Produto e valor nunca vão por e-mail: só nas linhas que não são de upsell, lidas agora.
+    const doPlano = !!stripeTruth?.priceId && podeCarimbar(u.email);
+    const ids = doPlano ? await linhasCarimbaveis(u.email.toLowerCase()) : [];
+    if (!ids) errors++; // sem a lista, só produto e valor ficam de fora: o resto da conta segue
     await supabase
       .from('sales')
       .update(salesPatch)
       .eq('email', u.email.toLowerCase())
       .then(() => {}, () => {});
+    if (ids?.length) {
+      const plano: Record<string, unknown> = { produto: produtoFromPrice(stripeTruth!.priceId) };
+      if (stripeTruth!.valorReais > 0) plano.valor = stripeTruth!.valorReais;
+      await carimbarPlano(ids, plano);
+    }
 
     // ── FERRAMENTAS DO ANUAL (backstop pro webhook) ──────────────────────────
     // O webhook concede Precificação e Inventário na venda do anual. Se ele

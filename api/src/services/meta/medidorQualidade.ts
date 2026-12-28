@@ -450,8 +450,8 @@ async function conferir(opts: { dry?: boolean; agora?: number }, cancelado: () =
         .not('utm_campaign', 'is', null).gte('created_at', j.deUtc).lt('created_at', j.ateUtc)
         .order('id', { ascending: true }).range(de, ate)),
     ]);
-    // Teste do dono e cobrança repetida nunca viraram Purchase: contá-los aqui seria divergência falsa.
-    const vendasReais = vendas.filter((v) => v.meta_skip_motivo !== 'teste' && v.meta_skip_motivo !== 'duplicada');
+    // Teste do dono, cobrança repetida e upsell anual nunca viraram Purchase: contá-los aqui seria divergência falsa.
+    const vendasReais = vendas.filter((v) => !['teste', 'duplicada', 'upsell'].includes(String(v.meta_skip_motivo)));
 
     const { linhas, semCampanhaNoMeta, semProduto } = cruzar(campanhas, mapaProduto, vendasReais, agendamentos);
     const alertas = linhas.filter((l) => l.alerta);

@@ -265,6 +265,13 @@ describe('conferirMetaVsBanco', () => {
     expect(salvo.alertas).toBe(1);
   });
 
+  it('linha do upsell anual (nunca vira Purchase) não entra na contagem de vendas', async () => {
+    h.insights = [camp('111111111111', 'SolarDoc - Venda', 10, 0)];
+    h.tabelas.sales = [...vendas('111111111111', 10), { utm_campaign: '111111111111', meta_skip_motivo: 'upsell' }];
+    const r = await conferirMetaVsBanco({ dry: true, agora: TERCA_12H });
+    expect(r.linhas!.find((l) => l.campanha_id === '111111111111')).toMatchObject({ banco: 10, alerta: false });
+  });
+
   it('com 20% de diferença, não avisa (mas grava o resultado)', async () => {
     h.insights = [camp('111111111111', 'SolarDoc - Venda', 10, 0)];
     h.tabelas.sales = vendas('111111111111', 8);

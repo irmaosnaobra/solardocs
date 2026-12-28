@@ -123,8 +123,9 @@ export async function historicoDoCliente(args: {
 
   // Filtro em JS de propósito: `.neq()` no Postgres descarta linha com a coluna
   // NULL (NULL <> 'x' é NULL), o que esconderia compras antigas em silêncio.
+  // A linha do upsell anual é a troca da própria assinatura, não outra compra: sem isto, o checkout atrasado vira "dobrada".
   const anteriores = linhas.filter((r) =>
-    r.checkout_session_id !== args.checkoutSessionIdAtual
+    r.checkout_session_id !== args.checkoutSessionIdAtual && r.meta_skip_motivo !== 'upsell'
     && !(args.subscriptionIdAtual && r.subscription_id === args.subscriptionIdAtual));
 
   if (!anteriores.length) {

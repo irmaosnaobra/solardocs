@@ -46,28 +46,31 @@ function inicioDiaBRT(): string {
   return `${ymd}T00:00:00-03:00`;
 }
 
+// Upsell anual é receita de quem já era cliente: entra na soma, nunca na contagem de vendas.
+const contaComoVenda = (v: { meta_skip_motivo?: string | null }): boolean => v.meta_skip_motivo !== 'upsell';
+
 // Faturamento REAL por produto (fonte da verdade = nossas vendas, não pixel Meta):
 // acumulado (escada até 1M) + o DIA de hoje (meta diária). SolarDoc: sales.
 // LimpaPro: limpapro_events. Metas diferentes por produto.
 async function faturamentoPorProduto() {
   const hoje = inicioDiaBRT();
   const [sdTot, lpTot, sdHoje, lpHoje] = await Promise.all([
-    supabase.from('sales').select('valor').not('card_passed_at', 'is', null),
+    supabase.from('sales').select('valor, meta_skip_motivo').not('card_passed_at', 'is', null),
     supabase.from('limpapro_events').select('amount_cents').eq('event_type', 'purchase').eq('status', 'paid'),
-    supabase.from('sales').select('valor').gte('card_passed_at', hoje).not('card_passed_at', 'is', null),
+    supabase.from('sales').select('valor, meta_skip_motivo').gte('card_passed_at', hoje).not('card_passed_at', 'is', null),
     supabase.from('limpapro_events').select('amount_cents').eq('event_type', 'purchase').eq('status', 'paid').gte('created_at', hoje),
   ]);
   for (const r of [sdTot, lpTot, sdHoje, lpHoje]) if (r.error) logger.error('meta-ads', 'faturamento produto falhou', r.error);
 
   const sdAcum = (sdTot.data ?? []).reduce((s, r) => s + (Number(r.valor) || 0), 0);
   const lpAcum = (lpTot.data ?? []).reduce((s, r) => s + (Number(r.amount_cents) || 0) / 100, 0);
-  const sdVendasHoje = sdHoje.data?.length ?? 0;                          // SolarDoc: meta é CONTAGEM
+  const sdVendasHoje = (sdHoje.data ?? []).filter(contaComoVenda).length;                          // SolarDoc: meta é CONTAGEM
   const sdReceitaHoje = (sdHoje.data ?? []).reduce((s, r) => s + (Number(r.valor) || 0), 0);
   const lpReceitaHoje = (lpHoje.data ?? []).reduce((s, r) => s + (Number(r.amount_cents) || 0) / 100, 0); // LimpaPro: meta é RECEITA
 
   return {
     total: sdAcum + lpAcum,
-    vendas: (sdTot.data?.length ?? 0) + (lpTot.data?.length ?? 0),
+    vendas: (sdTot.data ?? []).filter(contaComoVenda).length + (lpTot.data?.length ?? 0),
     solardoc: {
       acumulado: sdAcum,
       metaTipo: 'clientes' as const, metaAlvo: META_SOLARDOC_DIA,
@@ -94,7 +97,7 @@ async function mapaOrigemVendas(): Promise<{ buckets: Array<{ origem: string; ve
   // Vendas SolarDoc 30d + a visita (1 por sessão).
   const { data: vendas } = await supabase
     .from('sales')
-    .select('valor, utm_source, utm_medium, attribution_session_id')
+    .select('valor, utm_source, utm_medium, attribution_session_id, meta_skip_motivo')
     .gte('card_passed_at', desde).not('card_passed_at', 'is', null);
 
   const sessoes = [...new Set((vendas ?? []).map(v => v.attribution_session_id).filter(Boolean))] as string[];
@@ -120,7 +123,8 @@ async function mapaOrigemVendas(): Promise<{ buckets: Array<{ origem: string; ve
   for (const v of (vendas ?? [])) {
     const k = classifica(v);
     const cur = agg.get(k) ?? { vendas: 0, receita: 0 };
-    cur.vendas++; cur.receita += Number(v.valor) || 0;
+    if (contaComoVenda(v)) cur.vendas++;
+    cur.receita += Number(v.valor) || 0;
     agg.set(k, cur);
   }
   const buckets = [...agg.entries()]
@@ -132,7 +136,7 @@ async function mapaOrigemVendas(): Promise<{ buckets: Array<{ origem: string; ve
     .from('limpapro_events').select('*', { count: 'exact', head: true })
     .eq('event_type', 'purchase').eq('status', 'paid').gte('created_at', desde);
 
-  return { buckets, totalVendas: (vendas ?? []).length, limpapro: { vendas: lpCount ?? 0, cego: true } };
+  return { buckets, totalVendas: (vendas ?? []).filter(contaComoVenda).length, limpapro: { vendas: lpCount ?? 0, cego: true } };
 }
 
 function montaEscada(total: number) {

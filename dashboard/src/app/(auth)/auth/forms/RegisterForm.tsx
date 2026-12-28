@@ -251,7 +251,8 @@ function RegisterContent() {
       }
 
       if (isPaidCheckout) {
-        router.push('/documentos?welcome=1');
+        // Oferta do anual (public/oferta-anual, fora do Next). Quem não pode trocar passa direto para /documentos?welcome=1.
+        window.location.assign('/oferta-anual');
         return;
       }
 
@@ -291,7 +292,7 @@ function RegisterContent() {
       if (code === 'JA_TEM_CONTA_PLANO_ATIVADO') {
         const plano = e.response?.data?.planoAtivado;
         // window.location e não router.push: o push para o mesmo /auth mudando só a query não navegava em produção (04/11/2026).
-        window.location.assign(`/auth?mode=login&plano_ativado=${plano ?? '1'}`);
+        window.location.assign(`/auth?mode=login&plano_ativado=${plano ?? '1'}&next=/oferta-anual`);
         return;
       }
       if (code === 'Email já cadastrado') {

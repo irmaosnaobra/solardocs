@@ -249,7 +249,8 @@ async function temVendaNas24hAnteriores(email: string, saleIdAtual: string): Pro
     return false;
   }
   return (data ?? []).some((r) => {
-    if (r.meta_skip_motivo === 'duplicada' || r.meta_skip_motivo === 'teste') return false;
+    // 'upsell' = a troca para o anual de quem já era cliente: não é compra anterior e não derruba o Purchase de outra venda.
+    if (['duplicada', 'teste', 'upsell'].includes(r.meta_skip_motivo)) return false;
     const tr = t(r);
     return !!tr && tr < tAtual && tAtual - tr < JANELA_DUPLICADA_MS;
   });
