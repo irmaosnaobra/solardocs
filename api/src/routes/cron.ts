@@ -78,6 +78,7 @@ import { runWinback } from '../services/winbackService';
 import { runCapiLeads } from '../services/agenda/capiLeadsService';
 import { runCapiLeadQualificado } from '../services/agenda/capiLeadQualificadoService';
 import { runClientesQuentes } from '../services/meta/clientesQuentes';
+import { runClientesAtivosSolardoc } from '../services/meta/clientesAtivosSolardoc';
 import { medirQualidadeSemanal, conferirMetaVsBanco } from '../services/meta/medidorQualidade';
 import { runCapiCardNovo } from '../services/meta/capiCardNovo';
 import { runInventoryLowStockAlert } from '../services/inventoryAlertService';
@@ -1621,6 +1622,20 @@ router.get('/clientes-quentes', async (req: Request, res: Response) => {
   }
 });
 
+// Clientes ativos do SolarDoc → público do Meta usado só como exclusão.
+// ?dry=1 só conta (não chama o Meta nem grava); ?forcar=1 refaz hoje mesmo se já rodou.
+router.get('/clientes-ativos-solardoc', async (req: Request, res: Response) => {
+  if (!verifyCronSecret(req, res)) return;
+  try {
+    const dry = req.query.dry === '1' || req.query.dry === 'true';
+    const forcar = req.query.forcar === '1' || req.query.forcar === 'true';
+    res.json({ ok: true, dry, ...(await runClientesAtivosSolardoc({ dry, forcar })) });
+  } catch (err: any) {
+    logger.error('cron', 'clientes-ativos-solardoc falhou', err);
+    res.status(500).json({ error: 'Cron failed', detail: String(err?.message || err) });
+  }
+});
+
 // Medidor dos pixels do Meta (só GET no Meta). ?dry=1 pula horário e trava, não grava e não avisa.
 // /cron/meta-qualidade: nota de correspondência semanal (segunda, 12:00 UTC em diante).
 // /cron/meta-conferencia: Meta x banco (compras e agendamentos dos 7 dias completos), diária, depois das 11:00 UTC.
@@ -1755,6 +1770,7 @@ router.get('/master', async (req: Request, res: Response) => {
     ['capi-leads',                  () => runCapiLeads()],         // loop: fechamento (planilha) → lead → Meta (conversão de leads, otimiza perfil)
     ['capi-lead-qualificado',       () => runCapiLeadQualificado()], // solar >700 kWh que orçou → Meta aprende o perfil do cliente bom (CAPI_QUALIFICADO_OFF desliga)
     ['clientes-quentes',            () => runClientesQuentes()],     // Meta aprende os melhores clientes: público com valor (1x/dia) + evento ao avançar card (CLIENTE_QUENTE_OFF / PUBLICO_QUENTE_OFF desligam)
+    ['clientes-ativos-solardoc',    () => runClientesAtivosSolardoc()], // Meta: quem tem plano pago no SolarDoc vira público de exclusão, 1x/dia (PUBLICO_ATIVOS_SOLARDOC_OFF desliga)
     ['meta-qualidade',              () => medirQualidadeSemanal()],  // Meta: nota dos 3 pixels, segunda 12:00 UTC em diante (1x/semana ISO); aviso por e-mail se evento chave < 8 (MEDIDOR_META_OFF=1 desliga)
     ['meta-conferencia',            () => conferirMetaVsBanco()],    // Meta x banco: compras e agendamentos dos últimos 7 dias, 1x/dia depois das 11:00 UTC; aviso se divergir 30%+ (MEDIDOR_META_OFF=1 desliga)
     ['zapi-health',                 () => runZapiHealthCheck()],   // monitor: linha IO caída → 1 email pro Thiago (2 checagens seguidas). Toda a mensageria depende dela.
