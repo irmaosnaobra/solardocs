@@ -7,6 +7,7 @@ import { ArrowRight, Lock, WifiOff } from 'lucide-react';
 import styles from '../curso.module.css';
 import { produtoPorId } from '@/lib/produtos';
 import { CONTAGENS } from '../_conteudo/kit-fechamento';
+import { logCadeado } from '@/utils/logProduto';
 
 export function Carregando({ texto = 'Carregando o curso…' }: { texto?: string }) {
   return <div className={styles.carregando} role="status">{texto}</div>;
@@ -27,7 +28,8 @@ export function ErroCarregar({ aoTentar }: { aoTentar: () => void }) {
 /** O servidor respondeu e o curso não está na conta: leva à página de venda interna. */
 export function Bloqueado({ nome }: { nome: string }) {
   const produto = produtoPorId('curso-fechamento');
-  const href = `/produtos/${produto?.slug ?? 'kit-fecha-vendas'}`;
+  const slug = produto?.slug ?? 'kit-fecha-vendas';
+  const href = `/produtos/${slug}`;
   const preco = produto?.preco;
   return (
     <div className={styles.estado}>
@@ -37,7 +39,7 @@ export function Bloqueado({ nome }: { nome: string }) {
         {CONTAGENS.objecoes} objeções com fala pronta e versão de WhatsApp, {CONTAGENS.mensagens} mensagens
         de prospecção e follow-up, em {CONTAGENS.licoes} lições.
       </p>
-      <Link href={href} className={styles.btnPrimario}>
+      <Link href={href} className={styles.btnPrimario} onClick={() => logCadeado(slug, 'tela')}>
         Ver o {nome} <ArrowRight size={16} aria-hidden="true" />
       </Link>
       <span className={styles.estadoNota}>
