@@ -381,7 +381,7 @@ export default function PixAutomaticoModal({ origem, whatsappUrl, emailInicial =
   }
 
   const emailConta = (cobranca?.email || email).trim().toLowerCase();
-  const hrefConta = cobranca?.temConta ? hrefEntrarPelaOferta() : hrefCriarSenhaPelaOferta(emailConta);
+  const hrefConta = cobranca?.temConta ? hrefEntrarPelaOferta() : hrefCriarSenhaPelaOferta(emailConta) + (emailConta ? '' : '&pix=1');
 
   return (
     <div className={styles.fundo}>

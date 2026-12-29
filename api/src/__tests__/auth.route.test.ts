@@ -5,6 +5,7 @@ import request from 'supertest';
 const mockInsert  = vi.fn();
 const mockSingle  = vi.fn();
 const mockLimit   = vi.fn();
+const mockUpdate  = vi.fn();
 
 vi.mock('../utils/supabase', () => ({
   supabase: {
@@ -21,7 +22,11 @@ vi.mock('../utils/supabase', () => ({
       // update().eq() precisa resolver numa Promise (o register chama .then()
       // pra registrar whatsapp_welcome_sent_at). eq isolado pra não afetar o
       // eq de topo usado pela cadeia SELECT.
-      update: vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ data: null, error: null }) }),
+      // A ativação de conta sem senha encadeia .update().eq().select().single(); mockUpdate grava o que foi atualizado.
+      update: (...args: unknown[]) => {
+        mockUpdate(...args);
+        return { eq: () => Object.assign(Promise.resolve({ data: null, error: null }), { select: vi.fn().mockReturnThis(), single: mockSingle }) };
+      },
       single: mockSingle,
       // Login, recuperação e /auth/me leem com maybeSingle (erro de banco não pode
       // virar "não achei"). Mesma fila de respostas do single.
@@ -69,6 +74,9 @@ vi.mock('../services/agents/whatsapp/whatsappAgentService', () => ({
 
 import app from '../app';
 import { sendMetaEvent } from '../utils/metaPixel';
+import { sendWelcomeEmail, sendPurchaseEmail } from '../utils/mailer';
+import { sendWelcomeWhatsApp } from '../services/agents/whatsapp/whatsappAgentService';
+import { FREE_LIMIT } from '../services/planService';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -311,6 +319,98 @@ describe('POST /auth/register', () => {
   });
 });
 
+// ─── Conta nova só ganha documento com prova de pagamento ───────────
+describe('POST /auth/register: conta nova sem pagamento nasce travada', () => {
+  beforeEach(() => {
+    mockSingle.mockReset();
+    mockLimit.mockReset();
+    mockLimit.mockResolvedValue({ data: [], error: null });
+  });
+
+  const criada = (extra: Record<string, unknown> = {}) => ({
+    data: { id: 'uid-novo', email: 'novo@a.com', plano: 'free', limite_documentos: 0, documentos_usados: 0, ...extra }, error: null,
+  });
+  const linhasDeUsers = () => mockInsert.mock.calls.map(c => c[0] as Record<string, unknown>).filter(l => 'password_hash' in l);
+  const eventos = () => vi.mocked(sendMetaEvent).mock.calls.map(c => c[0]);
+  const corpo = { email: 'novo@a.com', password: 'senha123', nome: 'Ana Souza', whatsapp: WHATSAPP_OK, cnpj: CNPJ_VALIDO };
+
+  it('sem contexto: free com limite 0, sem boas-vindas, Lead e CompleteRegistration como antes', async () => {
+    mockSingle.mockResolvedValueOnce({ data: null }).mockResolvedValueOnce(criada());
+
+    const res = await request(app).post('/auth/register').send(corpo);
+
+    expect(res.status).toBe(201);
+    expect(linhasDeUsers()[0]).toMatchObject({ plano: 'free', limite_documentos: 0 });
+    expect(linhasDeUsers()[0]).not.toHaveProperty('origem_aquisicao');
+    expect(sendWelcomeEmail).not.toHaveBeenCalled();
+    expect(sendWelcomeWhatsApp).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled(); // whatsapp_welcome_sent_at não é gravado
+    expect(eventos()).toEqual(['Lead', 'CompleteRegistration']);
+  });
+
+  it('origem nexus: marca a conta, limite 0, sem Lead e sem boas-vindas', async () => {
+    mockSingle.mockResolvedValueOnce({ data: null }).mockResolvedValueOnce(criada());
+
+    const res = await request(app).post('/auth/register').send({ ...corpo, origem: 'nexus' });
+
+    expect(res.status).toBe(201);
+    expect(linhasDeUsers()[0]).toMatchObject({ plano: 'free', limite_documentos: 0, origem_aquisicao: 'nexus' });
+    expect(eventos()).toEqual([]);
+    expect(sendWelcomeEmail).not.toHaveBeenCalled();
+    expect(sendWelcomeWhatsApp).not.toHaveBeenCalled();
+  });
+
+  it('origem nexus: a segunda tentativa de insert mantém a marca e o limite 0', async () => {
+    mockSingle
+      .mockResolvedValueOnce({ data: null })
+      .mockResolvedValueOnce({ data: null, error: { code: '42703', message: 'column fbc does not exist' } })
+      .mockResolvedValueOnce(criada());
+
+    const res = await request(app).post('/auth/register').send({ ...corpo, origem: 'nexus', fbc: 'fb.1.1.abc' });
+
+    expect(res.status).toBe(201);
+    expect(linhasDeUsers()).toHaveLength(2);
+    expect(linhasDeUsers()[1]).toMatchObject({ limite_documentos: 0, origem_aquisicao: 'nexus' });
+  });
+
+  it('comprador do kit (pedido pago, sem Stripe): limite grátis, marca do kit e boas-vindas como antes', async () => {
+    mockLimit.mockResolvedValue({ data: [{ id: 'pedido-1', status: 'paid' }], error: null });
+    mockSingle.mockResolvedValueOnce({ data: null }).mockResolvedValueOnce(criada({ limite_documentos: FREE_LIMIT }));
+
+    const res = await request(app).post('/auth/register').send({ ...corpo, origem: 'kit' });
+
+    expect(res.status).toBe(201);
+    expect(linhasDeUsers()[0]).toMatchObject({ plano: 'free', limite_documentos: FREE_LIMIT, origem_aquisicao: 'kit-integrador' });
+    expect(sendWelcomeEmail).toHaveBeenCalledTimes(1);
+    expect(sendWelcomeWhatsApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('session Stripe válida: plano e limite da Stripe, pacote de compra', async () => {
+    mockSessionRetrieve.mockResolvedValueOnce({ metadata: { source: 'public_checkout' }, subscription: 'sub_1', customer_email: 'novo@a.com' });
+    mockSubRetrieve.mockResolvedValueOnce({ items: { data: [{ price: { id: PRICE_VIP } }] } });
+    mockSingle.mockResolvedValueOnce({ data: null }).mockResolvedValueOnce(criada({ plano: 'ilimitado', limite_documentos: 999999 }));
+
+    const res = await request(app).post('/auth/register').send({ email: 'novo@a.com', password: 'senha123', session: 'cs_test_1', fromCheckout: true });
+
+    expect(res.status).toBe(201);
+    expect(linhasDeUsers()[0]).toMatchObject({ plano: 'ilimitado', limite_documentos: 999999 });
+    expect(sendPurchaseEmail).toHaveBeenCalledTimes(1);
+    expect(sendWelcomeEmail).not.toHaveBeenCalled();
+  });
+
+  it('conta existente sem senha é ativada com o plano e o limite que já tinha', async () => {
+    mockSingle
+      .mockResolvedValueOnce({ data: { id: 'uid-pend', password_hash: null, plano: 'pro', limite_documentos: 90, whatsapp_welcome_sent_at: null } })
+      .mockResolvedValueOnce(criada({ plano: 'pro', limite_documentos: 90 }));
+
+    const res = await request(app).post('/auth/register').send(corpo);
+
+    expect(res.status).toBe(201);
+    expect(mockUpdate.mock.calls[0][0]).toMatchObject({ plano: 'pro', limite_documentos: 90 });
+    expect(linhasDeUsers()).toHaveLength(0);
+  });
+});
+
 // ─── POST /auth/login ────────────────────────────────────────────────
 describe('POST /auth/login', () => {
   it('retorna 401 para email não cadastrado', async () => {
@@ -426,5 +526,66 @@ describe('GET /auth/me', () => {
     const res = await request(app).get('/auth/me').set('Authorization', `Bearer ${signToken('uid-sumiu')}`);
 
     expect(res.status).toBe(401);
+  });
+});
+
+describe('POST /auth/register: session de assinatura encerrada não religa o plano', () => {
+  beforeEach(() => {
+    mockSingle.mockReset();
+    mockLimit.mockReset();
+    mockLimit.mockResolvedValue({ data: [], error: null });
+  });
+
+  const corpo = { email: 'novo@a.com', password: 'senha123', session: 'cs_test_1', fromCheckout: true };
+  const sessao = (status: string) => {
+    mockSessionRetrieve.mockResolvedValueOnce({ metadata: { source: 'public_checkout' }, subscription: 'sub_1', customer_email: 'novo@a.com' });
+    mockSubRetrieve.mockResolvedValueOnce({ status, items: { data: [{ price: { id: PRICE_VIP } }] } });
+  };
+  const contaCriada = { data: { id: 'uid-novo', email: 'novo@a.com', plano: 'ilimitado', limite_documentos: 999999 }, error: null };
+  const linhasDeUsers = () => mockInsert.mock.calls.map(c => c[0] as Record<string, unknown>).filter(l => 'password_hash' in l);
+
+  it.each(['canceled', 'incomplete_expired', 'unpaid'])('%s: conta nova não nasce, 402', async (status) => {
+    sessao(status);
+    mockSingle.mockResolvedValueOnce({ data: null }).mockResolvedValueOnce(contaCriada);
+
+    const res = await request(app).post('/auth/register').send(corpo);
+
+    expect(res.status).toBe(402);
+    expect(res.body.error).toBe('PAGAMENTO_NAO_DETECTADO');
+    expect(linhasDeUsers()).toHaveLength(0);
+  });
+
+  it('canceled numa conta que já existe: não grava plano', async () => {
+    sessao('canceled');
+    mockSingle.mockResolvedValueOnce({ data: { id: 'uid-x', password_hash: 'hash', plano: 'free', limite_documentos: 10 } });
+
+    const res = await request(app).post('/auth/register').send(corpo);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('Email já cadastrado');
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each(['active', 'trialing', 'incomplete', 'past_due'])('%s: concede o plano como antes', async (status) => {
+    sessao(status);
+    mockSingle.mockResolvedValueOnce({ data: null }).mockResolvedValueOnce(contaCriada);
+
+    const res = await request(app).post('/auth/register').send(corpo);
+
+    expect(res.status).toBe(201);
+    expect(linhasDeUsers()[0]).toMatchObject({ plano: 'ilimitado', limite_documentos: 999999 });
+  });
+
+  it('erro ao ler a assinatura: decide pela busca por e-mail, como antes', async () => {
+    mockSessionRetrieve.mockResolvedValueOnce({ metadata: { source: 'public_checkout' }, subscription: 'sub_1', customer_email: 'novo@a.com' });
+    mockSubRetrieve.mockRejectedValueOnce(new Error('stripe fora'));
+    mockCustomerList.mockResolvedValueOnce({ data: [{ id: 'cus_1' }] });
+    mockSubList.mockResolvedValueOnce({ data: [{ status: 'active', items: { data: [{ price: { id: PRICE_VIP } }] } }] });
+    mockSingle.mockResolvedValueOnce({ data: null }).mockResolvedValueOnce(contaCriada);
+
+    const res = await request(app).post('/auth/register').send(corpo);
+
+    expect(res.status).toBe(201);
+    expect(linhasDeUsers()[0]).toMatchObject({ plano: 'ilimitado' });
   });
 });

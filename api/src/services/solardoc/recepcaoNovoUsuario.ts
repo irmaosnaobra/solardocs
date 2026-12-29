@@ -20,6 +20,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { supabase } from '../../utils/supabase';
+import { contaSemPlano } from '../../utils/contaSemPlano';
 import { logger } from '../../utils/logger';
 import { sendFrio, solardocViaIo } from '../agents/zapiClient';
 import { respeitaEspacamentoLinha, vagasDoFrioLinha } from '../agents/whatsapp/lineThrottle';
@@ -110,6 +111,7 @@ export function instanciaDaLinhaSolardoc(): string {
 
 interface UsuarioRecep {
   id: string; email: string | null; nome: string | null; whatsapp: string | null; plano: string | null; created_at: string | null;
+  limite_documentos?: number | null;
   whatsapp_opt_out: boolean | null; email_opt_out: boolean | null; is_admin: boolean | null;
   // As 4 colunas da trava de "1 e-mail nosso por dia" (followupService.recebeuEmailRecente).
   followup_email_last_sent_at?: string | null; upgrade_nudge_last_sent_at?: string | null;
@@ -128,7 +130,7 @@ const emLotes = <T>(lista: readonly T[], tamanho: number): T[][] => {
  */
 async function lerPublico(agoraMs: number): Promise<UsuarioRecep[] | null> {
   const { data, error } = await supabase.from('users')
-    .select('id, email, nome, whatsapp, plano, created_at, whatsapp_opt_out, email_opt_out, is_admin, followup_email_last_sent_at, upgrade_nudge_last_sent_at, contract_reminder_last_sent_at, confianca_last_sent_at')
+    .select('id, email, nome, whatsapp, plano, limite_documentos, created_at, whatsapp_opt_out, email_opt_out, is_admin, followup_email_last_sent_at, upgrade_nudge_last_sent_at, contract_reminder_last_sent_at, confianca_last_sent_at')
     .gte('created_at', new Date(agoraMs - JANELA_RECEPCAO_MS).toISOString())
     .not('password_hash', 'is', null)
     .order('created_at', { ascending: true }).limit(1000);
@@ -136,7 +138,8 @@ async function lerPublico(agoraMs: number): Promise<UsuarioRecep[] | null> {
   const base = ((data ?? []) as UsuarioRecep[]).filter(u => {
     const nasceu = tsMs(u.created_at);
     return nasceu > 0 && agoraMs - nasceu >= ESPERA_TOQUE_MS[1] && agoraMs - nasceu <= JANELA_RECEPCAO_MS
-      && !ehContaDeTeste({ is_admin: u.is_admin, email: u.email, nome: u.nome });
+      && !ehContaDeTeste({ is_admin: u.is_admin, email: u.email, nome: u.nome })
+      && !contaSemPlano(u); // sem pagamento não há próximo passo: a proposta daria LIMIT_REACHED
   });
   if (!base.length) return [];
 

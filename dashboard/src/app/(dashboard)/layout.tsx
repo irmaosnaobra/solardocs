@@ -146,8 +146,37 @@ function BillingSuspendedPage({ email }: { email: string }) {
   );
 }
 
-function UpgradePage({ email }: { email: string }) {
+function UpgradePage({ email, semGratis, parceiroNexus }: { email: string; semGratis: boolean; parceiroNexus: boolean }) {
   const [loading, setLoading] = useState<string | null>(null);
+  const { setUser } = useDashboard();
+
+  // Quem acabou de pagar não precisa recarregar: com a parede de limite 0 na tela, relê o /auth/me a cada 10 s
+  // (por até 3 min) e quando a aba volta ao foco. Quando o plano muda, a parede sai sozinha.
+  useEffect(() => {
+    if (!semGratis) return;
+    let lendo = false;
+    let montado = true;
+    const reler = () => {
+      if (lendo) return;
+      lendo = true;
+      api.get('/auth/me', { timeout: 12000 })
+        .then(({ data }) => { if (montado) setUser(data.user); })
+        .catch(() => {})
+        .finally(() => { lendo = false; });
+    };
+    const aoVoltar = () => { if (document.visibilityState === 'visible') reler(); };
+    const intervalo = setInterval(reler, 10_000);
+    const fim = setTimeout(() => clearInterval(intervalo), 180_000);
+    window.addEventListener('focus', reler);
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => {
+      montado = false;
+      clearInterval(intervalo);
+      clearTimeout(fim);
+      window.removeEventListener('focus', reler);
+      document.removeEventListener('visibilitychange', aoVoltar);
+    };
+  }, [semGratis, setUser]);
 
   async function assinar(planKey: string) {
     setLoading(planKey);
@@ -179,12 +208,17 @@ function UpgradePage({ email }: { email: string }) {
       <div style={{ textAlign: 'center', marginBottom: 40 }}>
 
         <h1 style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--color-text)', margin: '0 0 8px' }}>
-          Seus 10 documentos gratuitos acabaram
+          {semGratis ? 'Conta criada, falta a assinatura' : 'Seus 10 documentos gratuitos acabaram'}
         </h1>
         <p style={{ color: 'var(--color-text-muted)', fontSize: '1rem', margin: 0 }}>
-          Uma assinatura só, tudo incluso — continue gerando documentos profissionais agora
+          {semGratis
+            ? 'O SolarDoc é liberado com a assinatura. Assine pra gerar suas propostas e documentos.'
+            : 'Uma assinatura só, tudo incluso — continue gerando documentos profissionais agora'}
         </p>
-        <p style={{ color: '#64748b', fontSize: '0.8rem', marginTop: 6 }}>{email}</p>
+        {semGratis && (
+          <p style={{ color: '#475569', fontSize: '0.8rem', marginTop: 6 }}>Acabou de pagar? A confirmação pode levar alguns instantes. Atualize a página.</p>
+        )}
+        <p style={{ color: '#475569', fontSize: '0.8rem', marginTop: 6 }}>{email}</p>
       </div>
 
       {/* Um card só: a largura acompanha a oferta única (nos 860px do
@@ -218,7 +252,7 @@ function UpgradePage({ email }: { email: string }) {
           <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 8px', display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
             {OFERTA.features.map((f) => (
               <li key={f} style={{ fontSize: '0.88rem', color: '#cbd5e1', paddingLeft: 18, position: 'relative', lineHeight: 1.4 }}>
-                <span style={{ position: 'absolute', left: 0, color: 'var(--color-text-muted)', fontWeight: 700 }}>✓</span>
+                <span style={{ position: 'absolute', left: 0, color: '#fbbf24', fontWeight: 700 }}>✓</span>
                 {f}
               </li>
             ))}
@@ -258,17 +292,22 @@ function UpgradePage({ email }: { email: string }) {
           "fale conosco". */}
       <LinkPagarPix
         style={{
-          color: '#cbd5e1', fontSize: '0.92rem', fontWeight: 600, marginTop: 26,
+          color: 'var(--color-text-muted)', fontSize: '0.92rem', fontWeight: 600, marginTop: 26,
           textDecoration: 'underline', textUnderlineOffset: 3,
         }}
       />
 
       <p style={{ color: '#475569', fontSize: '0.78rem', marginTop: 16 }}>
         Já assinou?{' '}
-        <a href="/auth?mode=login" style={{ color: '#63b3ed', textDecoration: 'underline' }}>
+        <a href="/auth?mode=login" onClick={() => removeToken()} style={{ color: 'var(--ink-blue)', textDecoration: 'underline' }}>
           Entre novamente com o e-mail da compra
         </a>
       </p>
+      {parceiroNexus && (
+        <p style={{ color: '#475569', fontSize: '0.78rem', marginTop: 8 }}>
+          <a href="/parceiro-nexus" style={{ color: 'var(--ink-blue)', textDecoration: 'underline' }}>Voltar ao Parceiro NEXUS</a>
+        </p>
+      )}
     </div>
   );
 }
@@ -496,7 +535,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   // portões abaixo. Ele pagou por uma coisa específica; esbarrar no paywall de
   // OUTRO produto minutos depois de pagar é o caminho mais curto pro reembolso.
   // O campo vem do /auth/me (uma fonte só, sem segunda chamada async aqui).
-  const compradorKit = !!user.tem_kit || !!user.tem_produto_avulso;
+  // `tem_curso` (compra de curso paga) só vale para a parede de limite 0; nas outras contas nada muda.
+  const cursoNoLimiteZero = user.limite_documentos === 0 && !!user.tem_curso;
+  const compradorKit = !!user.tem_kit || !!user.tem_produto_avulso || cursoNoLimiteZero;
   // A tela de pagamento por Pix fica FORA de todos os portões abaixo (CNPJ,
   // suspensão, free esgotado). Bloquear quem está tentando pagar é o único erro
   // caro aqui — as três telas que seguem levam pra cá.
@@ -536,13 +577,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   // isca de R$27 continua vendo essa tela quando esgota os documentos — ele é
   // exatamente quem o funil quer converter em assinante, e tirá-lo daí apagaria
   // uma alavanca que já está funcionando hoje.
-  const limitReached = isFree && docsRestantes === 0 && !user.tem_produto_avulso;
+  //
+  // Na conta que nasceu sem documento (limite 0), a compra de curso também passa: ela pagou e nunca teve documento.
+  // O parceiro NEXUS sem documento passa só nas duas telas para onde a trilha dele leva.
+  const parceiroNaTrilha = user.limite_documentos === 0 && user.origem_aquisicao === 'nexus'
+    && (pathname === '/empresa' || pathname === '/clientes');
+  const limitReached = isFree && docsRestantes === 0 && !user.tem_produto_avulso && !cursoNoLimiteZero && !parceiroNaTrilha;
 
   // Créditos esgotados → tela cheia de upgrade (sem sidebar, sem distrações)
   if (limitReached) {
     // Mesma exceção da suspensão: a tela de pagar por Pix abre sozinha.
     if (deixaPassar) return <div style={{ minHeight: '100vh', background: 'var(--color-bg)', padding: '32px 20px' }}>{children}</div>;
-    return <UpgradePage email={user.email} />;
+    return <UpgradePage email={user.email} semGratis={user.limite_documentos === 0} parceiroNexus={user.origem_aquisicao === 'nexus'} />;
   }
 
   return (
@@ -612,7 +658,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </main>
-      {showUpgrade && <UpgradeModal onClose={() => setShowUpgrade(false)} plano={user.plano} />}
+      {showUpgrade && <UpgradeModal onClose={() => setShowUpgrade(false)} plano={user.plano} limiteDocumentos={user.limite_documentos} />}
       <WhatsAppFab />
       {/* Convite pra instalar o app: aparece no primeiro acesso (?welcome=1) ou na
           3a visita. É dentro do (dashboard) porque só faz sentido pra quem entrou. */}

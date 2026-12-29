@@ -18,6 +18,7 @@ import { diaBRT, horaBRT } from '../agentes5040/relogio';
 import { chaveDoTelefone, normalizarTelefoneSd } from './quizSolardoc';
 import type { MsgConversa } from '../agentes5040/tipos';
 import { PLANO_MENSAL } from '../agentes5040/conhecimento/solardoc';
+import { contaSemPlano } from '../../utils/contaSemPlano';
 
 // ── nomes e chaves (fonte única) ─────────────────────────────────────────────
 
@@ -243,6 +244,7 @@ export interface UsuarioRet {
   last_canceled_at?: string | null;
   /** Quantos documentos a conta gerou (users.documentos_usados). Separa quem nunca pagou em `usou` e `nunca usou`. */
   documentos_usados?: number | null;
+  limite_documentos?: number | null;
   /** Como a conta nasceu (users.origem_aquisicao): 'kit-integrador' e 'plugcash' são compradores de outro produto e ficam fora. */
   origem_aquisicao?: string | null;
 }
@@ -287,7 +289,7 @@ export interface ContextoClassificar {
 }
 
 export type MotivoDeFora =
-  | 'sem_telefone' | 'sem_segredo' | 'telefone_fora_do_padrao' | 'admin_ou_teste' | 'linha_nossa' | 'paga_hoje' | 'opt_out'
+  | 'sem_telefone' | 'sem_segredo' | 'telefone_fora_do_padrao' | 'admin_ou_teste' | 'linha_nossa' | 'paga_hoje' | 'sem_plano' | 'opt_out'
   | 'saiu_ha_pouco' | 'kit_integrador' | 'plugcash'
   | 'depois_da_largada' | 'data_ilegivel' | 'telefone_em_mais_de_uma_conta' | 'mudo_antigo' | 'ja_na_campanha' | 'email_nexus_24h'
   | 'respondeu_pesquisa_saida' | 'email_saida_hoje' | 'recepcao_14d' | 'estorno_ou_contestacao'
@@ -449,6 +451,7 @@ export function classificarUsuario(u: UsuarioRet, x: ExtrasRet, ctx: ContextoCla
   if (ehContaDeTeste(u)) return { ok: false, motivo: 'admin_ou_teste' };
   if (ehLinhaNossa(t.chave, ctx.chavesDaCasa)) return { ok: false, motivo: 'linha_nossa' };
   if (pagaHoje(u, ctx.agoraMs)) return { ok: false, motivo: 'paga_hoje' };
+  if (contaSemPlano(u)) return { ok: false, motivo: 'sem_plano' };
   if (u.whatsapp_opt_out === true) return { ok: false, motivo: 'opt_out' };
   // Comprador de outro produto (o kit do integrador e o PlugCash criam conta free com esta marca): não é ex-usuário da SolarDoc.
   const origem = String(u.origem_aquisicao ?? '').trim().toLowerCase();

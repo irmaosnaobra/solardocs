@@ -4,7 +4,8 @@ import { useState, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import api from '@/services/api';
-import { setToken, setUser } from '@/services/auth';
+import { removeToken, setToken, setUser } from '@/services/auth';
+import { caminhoInterno } from '@/utils/caminhoInterno';
 import styles from './login.module.css';
 
 function getStrength(pw: string): { score: 0 | 1 | 2 | 3; label: string; cls: string } {
@@ -59,9 +60,9 @@ function RedefinirSenhaContent() {
         // Comprador de ferramenta avulsa chega com ?next= no link do e-mail e
         // aterrissa no que ele comprou. Sem isso ele cairia na tela de CNPJ, que
         // é do gerador — produto que ele não comprou.
-        const proximo = new URLSearchParams(window.location.search).get('next');
-        // Só caminho interno: "//site" seria outro domínio.
-        router.push(proximo && proximo.startsWith('/') && !proximo.startsWith('//') ? proximo : '/empresa?reset=ok');
+        // Só caminho interno (o mesmo validador do login): "//site" e "/\site" seriam outro domínio.
+        const proximo = caminhoInterno(new URLSearchParams(window.location.search).get('next'), window.location.origin);
+        router.push(proximo ?? '/empresa?reset=ok');
       } else {
         // window.location e não router.push: o push para o mesmo /auth mudando só a query não navegava em produção (04/11/2026).
         window.location.assign('/auth?mode=login&reset=ok');
@@ -88,9 +89,10 @@ function RedefinirSenhaContent() {
         <p className={styles.subtitle}>
           Esse link de recuperação não é válido. Solicita um novo abaixo.
         </p>
-        <Link href="/auth?mode=esqueci" className={styles.submit} style={{ display: 'inline-flex', textDecoration: 'none' }}>
+        {/* Com outra conta aberta no aparelho o proxy desviaria para o app: sai antes. <a> para não usar rota pré-carregada. */}
+        <a href="/auth?mode=esqueci" onClick={() => removeToken()} className={styles.submit} style={{ display: 'inline-flex', textDecoration: 'none' }}>
           Solicitar novo link
-        </Link>
+        </a>
       </div>
     );
   }

@@ -230,7 +230,7 @@ export default function PixAutomaticoCliente() {
       copiado={copiado}
       onCopiar={() => copiar(espera.payload)}
       temConta={espera.temConta}
-      hrefConta={espera.temConta ? hrefEntrarPelaOferta() : hrefCriarSenhaPelaOferta(emailConta)}
+      hrefConta={espera.temConta ? hrefEntrarPelaOferta() : hrefCriarSenhaPelaOferta(emailConta) + (emailConta ? '' : '&pix=1')}
       onGerar={gerarOutro}
       cartao={{ href: hrefCartao }}
       css={{ card: `${styles.card} ${styles.cardPix}`, titulo: styles.cardTitleGrande, texto: `${styles.cardText} ${styles.instrucao}`, btn: styles.btnPrimary, btn2: styles.btnSecondary }}
