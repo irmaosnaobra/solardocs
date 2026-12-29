@@ -16,6 +16,7 @@ import {
   TXT_PIX, type PixStatus,
 } from '@/lib/pixEspera';
 import { PixCodigoBloco, PixEsperaAviso, PixPagoBloco, PixSemPagamentoBloco } from '@/components/PixPago/PixEstados';
+import { hrefCriarSenhaPelaOferta, hrefEntrarPelaOferta } from '@/lib/ofertaAnual';
 import { digitosFone, docValido, foneValido, mascaraDoc, mascaraFone, soDigitos } from './pixDoc';
 import styles from './PixAutomaticoModal.module.css';
 
@@ -380,9 +381,7 @@ export default function PixAutomaticoModal({ origem, whatsappUrl, emailInicial =
   }
 
   const emailConta = (cobranca?.email || email).trim().toLowerCase();
-  const hrefConta = cobranca?.temConta
-    ? '/auth?mode=login'
-    : `/auth?mode=register${emailConta ? `&email=${encodeURIComponent(emailConta)}` : ''}`;
+  const hrefConta = cobranca?.temConta ? hrefEntrarPelaOferta() : hrefCriarSenhaPelaOferta(emailConta);
 
   return (
     <div className={styles.fundo}>

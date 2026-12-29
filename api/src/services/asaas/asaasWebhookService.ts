@@ -22,6 +22,8 @@ import {
 import { PIX_MES_VALOR } from '../../utils/pixInfo';
 import type { AvisoVendaCurto } from '../avisoVendaCurto';
 import { emSegundoPlano } from '../../utils/waitUntil';
+import { anualPixLigado, ehRefDoAnual, valorEhDoAnual } from '../anualPixRegras';
+import { linkPelaOfertaAnual } from '../anualPixLinks';
 
 const THIAGO_PHONE = '34991360223';
 
@@ -619,7 +621,8 @@ async function creditarPagamento(
 /** O endereço do app: com token = a tela de definir senha (`/auth?mode=redefinir&token=`); sem token = a tela de entrar (`/auth`). Uma base só (DASHBOARD_URL), para o e-mail e o WhatsApp. */
 function urlDeAcessoSolarDoc(token?: string | null): string {
   const base = (process.env.DASHBOARD_URL || 'https://solardoc.app').trim();
-  return token ? `${base}/auth?mode=redefinir&token=${token}` : `${base}/auth`;
+  const url = token ? `${base}/auth?mode=redefinir&token=${token}` : `${base}/auth`;
+  return anualPixLigado() ? linkPelaOfertaAnual(url, !!token) : url;
 }
 
 /**
@@ -774,6 +777,17 @@ async function conciliarPrimeiroPagamento(b: AsaasWebhookBody, linha: LinhaPixRe
   if (!pagamento?.payment?.id) return;
   logger.info('asaas-webhook', `ACTIVATED achou o pagamento ${pagamento.payment.id} que chegou antes (${linha.contract_id})`);
   await creditarPagamento(pagamento, linha, 'qr');
+  await conferirAnualPorPix(pagamento, linha);
+}
+
+/** Mensalidade que cai depois do anual por Pix: encerra de novo e avisa o dono. Conta sem anual não muda. Nunca lança. */
+async function conferirAnualPorPix(b: AsaasWebhookBody, linha: LinhaPixRecorrente): Promise<void> {
+  try {
+    const { depoisDaMensalidade } = await import('../anualPixEntrada');
+    await depoisDaMensalidade(b.payment, linha);
+  } catch (err) {
+    logger.error('asaas-webhook', `conferir o anual por Pix falhou (${linha.contract_id}; mês creditado)`, err);
+  }
 }
 
 // ── Pix AVULSO do funil (QR estático de R$ 67, sem CPF) ──────────────────────
@@ -935,7 +949,9 @@ async function creditarAvulsoCorpo(
       const dashboardUrl = (process.env.DASHBOARD_URL || 'https://solardoc.app').trim();
       await sendPixAutomaticoAcessoEmail({
         to: email, nome, avulso: true,
-        acessoUrl: `${dashboardUrl}/auth?mode=redefinir&token=${tokenContaNova}`,
+        acessoUrl: anualPixLigado()
+          ? linkPelaOfertaAnual(`${dashboardUrl}/auth?mode=redefinir&token=${tokenContaNova}`, true)
+          : `${dashboardUrl}/auth?mode=redefinir&token=${tokenContaNova}`,
       });
       emailDeAcessoFalhou = false;
     } catch (err) {
@@ -1046,6 +1062,21 @@ export async function processarWebhookAsaas(b: AsaasWebhookBody): Promise<{ trat
     logger.error('asaas-webhook', `não gravei o evento ${eventId} (segue o processamento)`, dupErr);
   }
 
+  // ── Plano anual por Pix (R$ 564) ANTES de tudo ──────────────────────────────
+  // externalReference `anual:<cobranca>:<usuario>`. O mesmo cliente tem contrato mensal no mesmo customer: sem este desvio o pagamento
+  // creditaria 1 mês. Só responde pelo que reconhece; o resto devolve null e segue.
+  if (ehRefDoAnual(b.payment?.externalReference) || valorEhDoAnual(b.payment?.value)) {
+    try {
+      const { tratarWebhookAnualPix } = await import('../anualPixEntrada');
+      const doAnual = await tratarWebhookAnualPix(evento, b.payment);
+      if (doAnual) return doAnual;
+    } catch (err) {
+      // Reentrega do Asaas: tira a marca de "evento já visto", senão ela morreria em 'evento repetido'.
+      await supabase.from('asaas_webhook_events').delete().eq('event_id', eventId);
+      throw err;
+    }
+  }
+
   // ── Produto da loja "Para crescer" (Pix dentro do app) ANTES de tudo ────────
   // externalReference `prod:<produto>:<cobranca>:<usuario>`. Sem este desvio, o pagamento cairia no fallback por
   // customer do trilho de assinatura (o mesmo CPF pode ter contrato) e creditaria o mes do plano. Carregado sob
@@ -1131,6 +1162,7 @@ Pagamento ${b.payment?.id} de R$ ${b.payment?.value} chegou sem o contrato do ad
         return { tratado: false, motivo: 'pagamento fora do trilho Pix recorrente' };
       }
       await creditarPagamento(b, alvo, via);
+      await conferirAnualPorPix(b, alvo);
       return { tratado: true, motivo: 'pagamento creditado' };
     }
 

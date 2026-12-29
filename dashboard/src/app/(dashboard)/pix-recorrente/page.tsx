@@ -227,7 +227,7 @@ export default function PixRecorrentePage() {
       onCopiar={() => copiar(criado.qrPayload as string)}
       temConta
       logado
-      hrefConta="/dashboard"
+      hrefConta="/oferta-anual?depois=%2Fdashboard"
       onGerar={() => { setCriado(null); setCopiado(false); setErro(null); }}
       cartao={null}
       css={{ card: `${styles.card} ${styles.cardPix}`, titulo: styles.cardTitleGrande, texto: `${styles.cardText} ${styles.instrucao}`, btn: styles.btnPrimary, btn2: styles.btnSecondary }}

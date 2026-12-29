@@ -7,6 +7,7 @@ import { registrarEvento } from '@/hooks/useLpTracking';
 import {
   guardarPix, lerPixGuardado, limparPixGuardado, primeiraVezPago, usePixEspera, validadeTexto, type PixStatus,
 } from '@/lib/pixEspera';
+import { hrefCriarSenhaPelaOferta, hrefEntrarPelaOferta } from '@/lib/ofertaAnual';
 import PixCartao from '@/components/PixPago/PixCartao';
 import styles from './pix-automatico.module.css';
 
@@ -229,9 +230,7 @@ export default function PixAutomaticoCliente() {
       copiado={copiado}
       onCopiar={() => copiar(espera.payload)}
       temConta={espera.temConta}
-      hrefConta={espera.temConta
-        ? '/auth?mode=login'
-        : `/auth?mode=register${emailConta ? `&email=${encodeURIComponent(emailConta)}` : ''}`}
+      hrefConta={espera.temConta ? hrefEntrarPelaOferta() : hrefCriarSenhaPelaOferta(emailConta)}
       onGerar={gerarOutro}
       cartao={{ href: hrefCartao }}
       css={{ card: `${styles.card} ${styles.cardPix}`, titulo: styles.cardTitleGrande, texto: `${styles.cardText} ${styles.instrucao}`, btn: styles.btnPrimary, btn2: styles.btnSecondary }}

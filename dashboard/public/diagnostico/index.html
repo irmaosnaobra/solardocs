@@ -1625,7 +1625,11 @@ function pixChegou(id) {
 }
 /* Pix pago: selo verde, título grande, frase curta e o botão. "Acesso liberado" só com status 'ativo'. */
 function pixPago(liberado, aoReabrir, demorou) {
-  const href = liberado && !PIX.temConta ? '/auth?mode=register' + (PIX.em ? '&email=' + encodeURIComponent(PIX.em) : '') : '/auth?mode=login';
+  /* `depois` = o destino de hoje: quem não tem a oferta do anual cai nele. */
+  const oferta = (depois) => '&next=' + encodeURIComponent('/oferta-anual?depois=' + encodeURIComponent(depois));
+  const href = liberado && !PIX.temConta
+    ? '/auth?mode=register' + (PIX.em ? '&email=' + encodeURIComponent(PIX.em) : '') + oferta('/documentos?tipo=proposta&welcome=1')
+    : '/auth?mode=login' + oferta(window.innerWidth <= 768 ? '/inicio' : '/empresa');
   const final = liberado || !!demorou;
   pixMostrar('<section class="pix-ok" aria-labelledby="pix-ok-t"><div class="pix-selo" aria-hidden="true"><span>' + PIX_CHECK + '</span></div>'
     + '<div class="pix-ok-st" id="pix-ok-st" role="status" tabindex="-1"><h2 id="pix-ok-t">' + esc(PIX_T.pagoT) + '</h2>'
