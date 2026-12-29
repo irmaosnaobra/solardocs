@@ -77,7 +77,8 @@ export function proxy(request: NextRequest) {
   // O app tem que abrir SEMPRE na tela de atalho: no celular, todo acesso logado
   // via /auth (start_url antigo de instalações já existentes, ou pós-login) cai
   // no launcher /inicio. No PC segue pra plataforma como antes.
-  if (token && pathname.startsWith('/auth')) {
+  // Menos o link de redefinir senha: quem pagou por Pix recebe esse link e pode estar com outra conta aberta no aparelho.
+  if (token && pathname.startsWith('/auth') && request.nextUrl.searchParams.get('mode') !== 'redefinir') {
     const ua = request.headers.get('user-agent') || '';
     const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
     return NextResponse.redirect(new URL(isMobile ? '/inicio' : '/empresa', request.url));

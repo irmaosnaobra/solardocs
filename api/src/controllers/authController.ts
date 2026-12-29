@@ -16,6 +16,7 @@ import { logger } from '../utils/logger';
 import { FREE_LIMIT } from '../services/planService';
 import { acessoDoUsuario } from '../services/kitIntegradorService';
 import { comprouAlgumProduto } from '../services/produtos/acessos';
+import { cursoNaParede } from '../services/produtos/cursoNaParede';
 import { itemDoPlano } from '../services/produtos/adicionaisStripe';
 
 const stripe = new Stripe((process.env.STRIPE_SECRET_KEY || '').trim());
@@ -104,7 +105,8 @@ async function detectPlanFromSession(sessionId: string): Promise<{ plano: string
     const sub = await stripe.subscriptions.retrieve(session.subscription as string);
     const priceId = (itemDoPlano(sub.items.data as never[]) as { price?: { id?: string } } | undefined)?.price?.id ?? '';
     const info = PRICE_TO_PLAN[priceId];
-    if (!info) return null;
+    // Session antiga de assinatura encerrada não religa o plano.
+    if (!info || ['canceled', 'incomplete_expired', 'unpaid'].includes(sub.status)) return null;
     const email = session.customer_email
       ?? (session.customer_details as { email?: string } | null)?.email
       ?? null;
@@ -391,7 +393,12 @@ export async function register(req: Request, res: Response): Promise<void> {
     const password_hash = await bcrypt.hash(body.password, 12);
 
     const plano             = stripePlan?.plano  ?? 'free';
-    const limite_documentos = stripePlan?.limite ?? FREE_LIMIT;
+    // Conta nova só ganha documento com prova de pagamento (Stripe ou pedido do kit). Sem isso nasce travada: limite 0 até assinar.
+    const semPagamento = !stripePlan && !compradorKit;
+    const limite_documentos = stripePlan?.limite ?? (compradorKit ? FREE_LIMIT : 0);
+    // Portal do Parceiro NEXUS (origem 'nexus' no corpo): conta nasce sem as boas-vindas do SolarDoc e sem o Lead do
+    // Meta, para não contaminar as campanhas do SolarDoc. Só lê o corpo cru; o resto do cadastro não muda.
+    const origemNexus = String(corpo?.origem || '') === 'nexus';
 
     const dataReset = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
     // Atribuição do navegador (corpo) entra POR BAIXO: o que veio do metadata da Stripe
@@ -407,7 +414,7 @@ export async function register(req: Request, res: Response): Promise<void> {
       // rápido, ou reentrega atrasada da Kiwify): sem este carimbo ele
       // ficaria sem origem, e é justamente o caminho principal agora que a
       // página de obrigado manda direto pro cadastro.
-      ...(compradorKit ? { origem_aquisicao: 'kit-integrador' } : {}),
+      ...(compradorKit ? { origem_aquisicao: 'kit-integrador' } : origemNexus ? { origem_aquisicao: 'nexus' } : {}),
     });
     const colunasUser = 'id, email, nome, plano, limite_documentos, documentos_usados, created_at';
     let { data: user, error } = await supabase
@@ -444,10 +451,6 @@ export async function register(req: Request, res: Response): Promise<void> {
 
     const token = signToken(user.id);
 
-    // Portal do Parceiro NEXUS (origem 'nexus' no corpo): conta nasce sem as boas-vindas do SolarDoc e sem o Lead do
-    // Meta, para não contaminar as campanhas do SolarDoc. Só lê o corpo cru; o resto do cadastro não muda.
-    const origemNexus = String(corpo?.origem || '') === 'nexus';
-
     // Meta CAPI — Lead (server-side, deduplica com pixel client)
     if (!origemNexus) {
       waitUntil(sendMetaEvent('Lead', {
@@ -474,7 +477,8 @@ export async function register(req: Request, res: Response): Promise<void> {
 
     // Boas-vindas: WhatsApp (Giovanna) + email (Resend).
     // Quem COMPROU (stripePlan) recebe o pacote de compra (agradece + confirma
-    // plano + instruções completas); quem é FREE recebe a boas-vindas padrão.
+    // plano + instruções completas); o comprador do kit recebe a boas-vindas padrão;
+    // conta sem pagamento não recebe nada (a boas-vindas promete documentos grátis).
     // AWAIT é obrigatório em serverless — sem ele, a função encerra antes
     // das bolhas terminarem (vimos: só a 1ª chegava). Resposta demora ~20s
     // mas user só vê depois das mensagens enviadas (mais coerente).
@@ -489,7 +493,7 @@ export async function register(req: Request, res: Response): Promise<void> {
         tasks.push(sendPurchaseWhatsApp(body.whatsapp, stripePlan.plano, body.nome || null).catch(() => {}));
       }
       tasks.push(sendPurchaseEmail({ to: body.email, userId: user.id, nome: body.nome || null, plano: stripePlan.plano }).catch(() => {}));
-    } else if (!origemNexus) {
+    } else if (!origemNexus && !semPagamento) {
       if (body.whatsapp) {
         whatsappAttempted = true;
         tasks.push(sendWelcomeWhatsApp(body.whatsapp, body.email, body.nome || null).catch(() => {}));
@@ -855,7 +859,7 @@ export async function getMe(req: Request, res: Response): Promise<void> {
     // apagar o cookie.
     const user = await lerDoBanco(() => supabase
       .from('users')
-      .select('id, email, nome, plano, limite_documentos, documentos_usados, data_reset, created_at, is_admin, billing_status, past_due_since, app_instalado_em, whatsapp')
+      .select('id, email, nome, plano, limite_documentos, documentos_usados, data_reset, created_at, is_admin, billing_status, past_due_since, app_instalado_em, whatsapp, origem_aquisicao')
       .eq('id', req.userId)
       .maybeSingle());
 
@@ -869,6 +873,7 @@ export async function getMe(req: Request, res: Response): Promise<void> {
     // CNPJ pra /empresa. Sem este campo, quem paga R$27 bate num muro de CNPJ
     // logo depois de criar a senha — ele comprou um curso, não o gerador.
     // Falha aqui não pode esconder o app: no erro, segue como se não tivesse kit.
+    const curso = cursoNaParede(user); // começa já, para correr junto com as leituras abaixo
     let temKit = false;
     try {
       const acesso = await acessoDoUsuario(user.id, user.email);
@@ -900,6 +905,7 @@ export async function getMe(req: Request, res: Response): Promise<void> {
       user: {
         ...user,
         tem_kit: temKit,
+        tem_curso: await curso,
         tem_produto_avulso: temAvulso,
         app_instalado: !!user.app_instalado_em,
       },

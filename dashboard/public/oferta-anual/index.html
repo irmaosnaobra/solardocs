@@ -151,6 +151,41 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
 .barra p b{display:block;font-size:19px;font-weight:800;color:var(--texto);white-space:nowrap}
 .barra .bt{min-height:50px;font-size:17px;padding:8px 10px}
 
+/* 6. PIX: mesma grade da decisão, com os itens embaixo da ação (celular) ou do bloco (computador) */
+.sob{min-height:20px;margin-top:8px;font-size:15px;line-height:1.3;color:var(--sec);text-align:center;text-wrap:balance}
+.unico{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+.unico .num{font-size:clamp(40px,12vw,48px);line-height:1;color:var(--laranja);white-space:nowrap}
+.unico span{font-size:18px;font-weight:700}
+.lisa{margin-top:10px}
+.lisa>.linha{justify-content:flex-end}
+.lisa .cheia i:first-child{background:var(--laranja)}
+.conta{margin-top:8px;font-size:16px;line-height:1.35;color:var(--sec);text-wrap:pretty}
+.ate{margin-top:10px;padding-top:10px;border-top:1px solid var(--borda);font-size:16px;line-height:1.35;font-weight:600}
+.conta b,.ate b{color:var(--texto);font-weight:800;white-space:nowrap}
+.itens{display:grid;align-content:start;gap:10px;margin-top:18px;padding-top:20px;border-top:1px solid var(--borda)}
+.itens li{display:flex;gap:10px;line-height:1.38;text-wrap:pretty}
+.itens svg{flex:none;margin-top:2px;color:var(--ok)}
+.campo{margin-bottom:14px}
+.campo label{display:block;font-weight:700;line-height:1.3}
+.campo p{margin-top:2px;font-size:15px;line-height:1.35;color:var(--sec)}
+.campo input{display:block;width:100%;height:52px;margin-top:8px;padding:0 14px;border:1.5px solid var(--casa);border-radius:10px;background:var(--fundo);color:var(--texto);font:600 18px/1.2 var(--txt);letter-spacing:.01em}
+.campo input[aria-invalid=true]{border-color:var(--erro)}
+.campo .erro{margin-top:6px;font-weight:700;color:var(--erro)}
+.so-voz{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pagar{padding:8px 0 48px}
+.passos{margin:14px 0 0;padding:0;list-style:none;counter-reset:passo;display:grid;gap:8px}
+.passos li{counter-increment:passo;display:flex;gap:10px;line-height:1.38;color:var(--sec)}
+.passos li::before{content:counter(passo);flex:none;display:grid;place-items:center;width:24px;height:24px;border:1.5px solid var(--casa);border-radius:6px;font-size:14px;font-weight:800;color:var(--texto)}
+.passos b{color:var(--texto);font-weight:800;white-space:nowrap}
+.codigo{display:block;width:100%;height:48px;margin:16px 0 10px;padding:0 12px;border:1.5px solid var(--casa);border-radius:10px;background:var(--sup);color:var(--sec);font:400 16px/1.4 ui-monospace,Consolas,Menlo,monospace;text-overflow:ellipsis}
+.pagar-notas{margin-top:12px;padding-top:12px;border-top:1px solid var(--borda);font-size:16px;color:var(--sec)}
+.pagar-notas p+p{margin-top:4px}
+.pagar-notas b{color:var(--texto);font-weight:700}
+.pagar-qr{margin-top:20px;padding:16px;background:#fff;border-radius:12px;width:min(100%,260px);margin-inline:auto}
+.pagar-qr img{display:block;width:100%;height:auto;aspect-ratio:1;image-rendering:pixelated}
+#pix-copiado{min-height:40px}
+.pagar .bt2{margin-top:14px}
+
 /* Telas de estado */
 .estado{max-width:560px;padding:48px 0 64px}
 .estado .sinal{display:block;margin-bottom:18px}
@@ -217,6 +252,23 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
   .fecho{display:grid;grid-template-columns:1fr minmax(0,440px);gap:64px;align-items:center;margin-top:96px;padding:56px 0 72px}
   .fecho h2{margin:0;font-size:36px;max-width:12em}
   .barra{display:none!important}
+  .sob{margin-top:12px}
+  .decisao.pix{grid-template-areas:"tit bloco" "acao bloco" "acao itens";grid-template-rows:auto auto 1fr}
+  .pix .itens{grid-area:itens;margin:0;padding:26px 34px 0;border:0}
+  .pix .bloco{padding:30px 34px 28px}
+  .unico .num{font-size:62px}
+  .unico span{font-size:22px}
+  .lisa{margin-top:18px}
+  .lisa .casas{height:56px}
+  .conta{margin-top:14px;font-size:18px}
+  .ate{margin-top:18px;padding-top:18px;font-size:18px}
+  .campo p{font-size:16px}
+  .pagar{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0 80px;align-items:start;padding:40px 0 72px}
+  .pagar-qr{grid-area:1/2;width:360px;margin:0;padding:22px}
+  .passos{margin-top:24px;gap:12px}
+  .codigo{margin-top:26px}
+  #pix-copiado{min-height:20px}
+  .pagar .bt2{grid-column:1}
   .estado,.espera{padding-top:96px}
   .estado .acoes{max-width:400px}
 }
@@ -408,6 +460,124 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
       <button type="button" class="bt" data-aceitar="barra"><span data-rotulo>Trocar para o anual</span></button>
     </div>
   </div>
+
+  <!-- PIX: quem paga o mensal por Pix. Tela à parte: nada dos textos do cartão vale aqui. Valor e data entram pelo data-p, vindos da API. -->
+  <div id="v-pix" hidden>
+    <div id="pix-oferta" data-tela>
+      <section class="decisao pix" aria-labelledby="pix-titulo">
+        <div class="tit">
+          <h1 id="pix-titulo" tabindex="-1"><span class="f">Um Pix agora,</span> 12 meses sem a mensalidade do plano.</h1>
+          <p class="apoio">No mensal, se o Pix do mês não cai, o plano pode vencer no meio de uma proposta. No anual, você paga uma vez e fica 12 meses sem cobrança do plano.</p>
+        </div>
+
+        <div class="bloco">
+          <p class="unico"><b class="num" data-p="valorAnual"></b> <span>em um Pix único</span></p>
+          <!-- A régua repete em desenho a conta escrita logo abaixo, por isso fica fora do leitor de tela. -->
+          <div class="regua lisa" id="pix-regua" aria-hidden="true" data-pix67>
+            <div class="linha"><b data-p="dozeMensais"></b></div>
+            <div class="cota"></div>
+            <div class="casas">
+              <div class="vazias"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="cheia"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="pes">
+              <div><div class="cota"></div><div class="linha"><b data-p="valorAnual"></b></div></div>
+              <div><div class="cota"></div><div class="menos" data-p="economiaAno"></div></div>
+            </div>
+          </div>
+          <p class="conta">Dá <b data-p="equivMes"></b> por mês.<span data-pix67> São <b data-p="economiaAno"></b> a menos que 12 mensalidades de <span data-p="valorMensal"></span> (<span data-p="dozeMensais"></span>).</span></p>
+          <p class="ate">Com o anual, o seu acesso vai até <b data-p="acessoAte"></b>.</p>
+        </div>
+
+        <form class="acao" id="pix-form" novalidate>
+          <div class="campo" id="pix-campo" hidden>
+            <label for="pix-doc">CPF ou CNPJ</label>
+            <p id="pix-doc-ajuda">Precisamos deste número para gerar o seu Pix.</p>
+            <input id="pix-doc" name="cpfCnpj" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-describedby="pix-doc-ajuda pix-doc-erro">
+            <p class="erro" id="pix-doc-erro" role="alert"></p>
+          </div>
+          <button type="submit" class="bt" id="pix-gerar" data-gerar="topo"><span>Gerar Pix do anual</span></button>
+          <p class="sob">O acesso é liberado quando o Pix é confirmado, em geral em instantes.</p>
+          <button type="button" class="bt2" data-recusar-pix="topo">Continuar no mensal</button>
+        </form>
+
+        <ul class="itens">
+          <li><svg width="20" height="20" aria-hidden="true"><use href="#i-ok"/></svg><span>12 meses somados ao prazo que você já pagou</span></li>
+          <li data-mensalidade><svg width="20" height="20" aria-hidden="true"><use href="#i-ok"/></svg><span>A mensalidade por Pix que você paga hoje é encerrada</span></li>
+          <li><svg width="20" height="20" aria-hidden="true"><use href="#i-ok"/></svg><span>Estoque em Dia incluído, pelos mesmos 12 meses</span></li>
+          <li><svg width="20" height="20" aria-hidden="true"><use href="#i-ok"/></svg><span>Não renova sozinho: quando os 12 meses acabam, nada é cobrado pelo plano</span></li>
+        </ul>
+      </section>
+
+      <div class="sec par">
+        <section aria-labelledby="pix-t-ferr">
+          <h2 id="pix-t-ferr">Estoque em Dia</h2>
+          <div id="pix-ferr"></div>
+        </section>
+        <section aria-labelledby="pix-t-duv">
+          <h2 id="pix-t-duv">Antes de decidir</h2>
+          <div class="duvidas">
+            <details><summary>Renova sozinho?<svg width="20" height="20" aria-hidden="true"><use href="#i-seta"/></svg></summary>
+              <p>Não. O seu acesso vai até <span data-p="acessoAte"></span> e, quando esse prazo acaba, nada é cobrado pelo plano.</p></details>
+            <details data-mensalidade><summary>E a mensalidade que eu pago hoje?<svg width="20" height="20" aria-hidden="true"><use href="#i-seta"/></svg></summary>
+              <p>Ela é encerrada quando o Pix do anual é confirmado. O prazo que você já pagou continua valendo, e os 12 meses entram depois dele.</p></details>
+            <details><summary>E se eu não pagar o Pix?<svg width="20" height="20" aria-hidden="true"><use href="#i-seta"/></svg></summary>
+              <p>Nada muda. Você continua no mensal, com o mesmo acesso.</p></details>
+          </div>
+        </section>
+      </div>
+
+      <section class="fecho" id="pix-fecho" aria-labelledby="pix-t-fecho">
+        <h2 id="pix-t-fecho"><span data-p="valorAnual"></span> em um Pix único</h2>
+        <div>
+          <button type="button" class="bt" data-gerar="fecho"><span>Gerar Pix do anual</span></button>
+          <p class="sob">O acesso é liberado quando o Pix é confirmado, em geral em instantes.</p>
+          <button type="button" class="bt2" data-recusar-pix="fecho">Continuar no mensal</button>
+        </div>
+      </section>
+
+      <div class="barra" id="pix-barra" hidden>
+        <p><b data-p="valorAnual"></b> em um Pix único</p>
+        <button type="button" class="bt" data-gerar="barra"><span>Gerar Pix do anual</span></button>
+      </div>
+    </div>
+
+    <section class="pagar" id="pix-pagar" data-tela aria-labelledby="pix-pagar-titulo" hidden>
+      <div>
+        <h1 id="pix-pagar-titulo" tabindex="-1">Pague o Pix para ativar o anual</h1>
+        <ol class="passos">
+          <li>Copie o código ou leia o QR no app do seu banco.</li>
+          <li><span>Confira o valor de <b data-p="valorPix"></b> e confirme.</span></li>
+          <li>Volte para esta página.</li>
+        </ol>
+        <label class="so-voz" for="pix-codigo">Código Pix</label>
+        <input class="codigo" id="pix-codigo" type="text" readonly spellcheck="false" autocomplete="off">
+        <button type="button" class="bt" id="pix-copiar">Copiar código Pix</button>
+        <p class="sob" id="pix-copiado" role="status"></p>
+        <div class="pagar-notas">
+          <p>Este código vale até <b data-p="expiraEm"></b>.</p>
+          <p>Esta página confirma o pagamento sozinha.</p>
+        </div>
+      </div>
+      <div class="pagar-qr" id="pix-qr-caixa"><img id="pix-qr" alt="" width="360" height="360"></div>
+      <a class="bt2" id="pix-seguir" data-entrar>Seguir sem pagar</a>
+    </section>
+
+    <!-- Pago, confirmado, vencido e falhas. Texto e botões vêm do JS. -->
+    <section class="estado" id="pix-recado" data-tela hidden>
+      <div class="fila" id="pix-fila" aria-hidden="true"></div>
+      <svg class="sinal" id="pix-sinal" width="48" height="48" aria-hidden="true"><use id="pix-icone" href="#i-ok"/></svg>
+      <div id="pix-fala" role="status">
+        <h1 id="pix-recado-titulo" tabindex="-1"></h1>
+        <div id="pix-linhas"></div>
+      </div>
+      <div class="acoes" id="pix-acoes">
+        <button type="button" class="bt" id="pix-outro" data-gerar="outro"><span></span></button>
+        <button type="button" class="bt" id="pix-consultar">Consultar de novo</button>
+        <a class="bt" id="pix-entrar" data-entrar>Entrar no SolarDoc</a>
+      </div>
+    </section>
+  </div>
 </main>
 
 <script>
@@ -425,8 +595,12 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
   // Quem assina já logado chega com ?plan=; o valor segue para o app em toda saída. Fora do padrão, é ignorado.
   var PLANO = new URLSearchParams(location.search).get('plan') || '';
   if (!/^[a-z_]{1,20}$/.test(PLANO)) PLANO = '';
-  if (PLANO) DESTINO += '&plan=' + PLANO;
-  var LOGIN = '/auth?mode=login&next=' + (PLANO ? encodeURIComponent('/oferta-anual?plan=' + PLANO) : '/oferta-anual');
+  // ?depois=/caminho é para onde a pessoa já ia antes de passar por aqui. Vale no lugar do DESTINO, no cartão e no Pix.
+  var DEPOIS = caminhoInterno(new URLSearchParams(location.search).get('depois'));
+  if (DEPOIS) DESTINO = DEPOIS;
+  else if (PLANO) DESTINO += '&plan=' + PLANO;
+  var volta = [PLANO && 'plan=' + PLANO, DEPOIS && 'depois=' + encodeURIComponent(DEPOIS)].filter(Boolean).join('&');
+  var LOGIN = '/auth?mode=login&next=' + (volta ? encodeURIComponent('/oferta-anual?' + volta) : '/oferta-anual');
   var API = location.hostname === 'localhost' ? 'http://localhost:3001' : '/_api';
   var COOKIE = 'solardoc_token';
   var ESPERA_GET = 8000, ESPERA_POST = 45000, ESPERA_REENVIO = 20000, BOTAO_DEPOIS = 3000, PASSO_CONFIRMA = 3000, VEZES_CONFIRMA = 5, PASSO_COMPRA = 2000, VEZES_COMPRA = 3;
@@ -435,6 +609,17 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
   var $ = function (id) { return document.getElementById(id); };
   var todos = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
   var oferta = null, v67 = false, cobrando = false, escolheu = false, pintouEm = 0, inicioGet = 0;
+
+  // Só caminho deste site. O navegador apaga tab e quebra de linha ("/<tab>/site.com" vira "//site.com"), por isso
+  // se confere o texto e também a URL já resolvida. A própria oferta fica de fora: seria uma volta sem fim.
+  function caminhoInterno(c) {
+    if (!c || !/^\/(?!\/)[^\\\u0000-\u001f\u007f]*$/.test(c) || c.indexOf('://') >= 0) return '';
+    try {
+      var u = new URL(c, location.origin);
+      if (u.origin !== location.origin || u.pathname.slice(0, 2) === '//' || /^\/oferta-anual(\/|$)/.test(u.pathname)) return '';
+      return u.pathname + u.search + u.hash;
+    } catch (e) { return ''; }
+  }
 
   /* ── login, memória e eventos ── */
   function token() {
@@ -459,7 +644,7 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
   }
 
   function sair() { escolheu = true; travarSaida(false); location.replace(DESTINO); }
-  function pular(motivo) { evento('pulado', { motivo: motivo }); sair(); }
+  function pular(motivo, meio) { evento('pulado', meio ? { motivo: motivo, meio: meio } : { motivo: motivo }); sair(); }
   function irLogin(apagarCookie) {
     // Com o cookie vencido ainda vivo, o proxy devolve quem abre /auth para dentro do app.
     if (apagarCookie) document.cookie = COOKIE + '=; Max-Age=0; path=/';
@@ -504,7 +689,7 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
 
   /* ── pintura ── */
   function ver(qual) {
-    ['v-espera', 'v-estado', 'v-oferta'].forEach(function (id) { $(id).hidden = id !== qual; });
+    ['v-espera', 'v-estado', 'v-oferta', 'v-pix'].forEach(function (id) { $(id).hidden = id !== qual; });
     if (qual !== 'v-oferta') $('barra').hidden = true;
   }
 
@@ -617,12 +802,13 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
     return 'p-' + s;
   }
 
-  // Lê a oferta de novo. ok = elegível e com os números inteiros.
+  // Lê a oferta de novo. ok = cartão, elegível e com os números inteiros. pix = o mesmo, para quem paga por Pix.
   function buscar(limite) {
     return chamar('/payments/anual/oferta', null, limite).then(function (r) {
       if (r.status === 401) return { login: true };
       if (r.status !== 200) return { falhou: r.status ? 'http_' + r.status : 'sem_resposta' };
       if (r.corpo.elegivel !== true) return { motivo: r.corpo.motivo || 'nao_elegivel' };
+      if (r.corpo.meio === 'pix') return validaPix(r.corpo) ? { pix: r.corpo } : { falhou: 'resposta_invalida' };
       return valida(r.corpo) ? { ok: r.corpo } : { falhou: 'resposta_invalida' };
     });
   }
@@ -633,12 +819,12 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
     inicioGet = Date.now();
     return buscar(ESPERA_GET).then(function (r) {
       var processando = r.motivo === 'compra_em_processamento';
-      if (processando && rebuscas < VEZES_COMPRA && !escolheu) {
+      if (processando && !DEPOIS && rebuscas < VEZES_COMPRA && !escolheu) {
         return new Promise(function (ok) { setTimeout(ok, PASSO_COMPRA); }).then(function () {
           return escolheu ? r : buscarEsperandoCompra(rebuscas + 1);
         });
       }
-      if (processando || rebuscas) evento('esperou_compra', { tentativas: rebuscas, resultado: r.ok ? 'elegivel' : r.motivo || r.falhou || 'login' });
+      if (processando || rebuscas) evento('esperou_compra', { tentativas: rebuscas, resultado: r.ok || r.pix ? 'elegivel' : r.motivo || r.falhou || 'login' });
       return r;
     });
   }
@@ -653,7 +839,9 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
       clearTimeout(t);
       if (escolheu) return;
       if (r.login) return irLogin(true);
-      if (r.ok) return pintarOferta(r.ok);
+      // `depois` só vem das portas do Pix: a troca no cartão não é oferecida para quem acabou de pagar por Pix.
+      if (r.ok) return DEPOIS ? pular('cartao_na_porta_do_pix') : pintarOferta(r.ok);
+      if (r.pix) return pintarPix(r.pix);
       pular(r.motivo || r.falhou);
     });
   }
@@ -664,7 +852,8 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
     buscar(ESPERA_GET).then(function (r) {
       if (escolheu) return;
       if (r.login) return irLogin(true);
-      if (r.ok) return pintarOferta(r.ok, aviso);
+      if (r.ok) return DEPOIS ? pular('cartao_na_porta_do_pix') : pintarOferta(r.ok, aviso);
+      if (r.pix) return pintarPix(r.pix);
       if (r.motivo === 'ja_anual') return telaSucesso();
       if (r.motivo && r.motivo !== 'indisponivel') return telaNaoVale();
       telaForaDoAr();
@@ -764,6 +953,348 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
     olho.observe($('fecho'));
   }
 
+  /* ───────── PIX ─────────
+     Gerar o código não cobra ninguém: a API devolve sempre o mesmo enquanto ele vale. Por isso aqui não há trava de
+     saída, e um código por vez é regra do servidor. A tela só pergunta se o dinheiro entrou; nunca decide sozinha. */
+  var PASSO_PIX = 5000, FALHAS_PIX = 3, DEMORA_LIBERAR = 120000, ESPERA_GERAR = 30000, PASSO_OUTRO = 3000, VEZES_OUTRO = 5;
+  var MEMO_PIX = 'sd-anual-pix';
+  var pix = null, cobranca = null, passoPix = '', gerando = false, consultando = false, rodada = 0, falhas = 0, relogio = 0, relogioDemora = 0, relogioCopia = 0;
+
+  function validaCobranca(c) {
+    return !!c && typeof c.cobrancaId === 'string' && !!c.cobrancaId && typeof c.valor === 'number' && isFinite(c.valor) && c.valor > 0 &&
+      typeof c.qrPayload === 'string' && !!c.qrPayload && !isNaN(Date.parse(c.expiraEm));
+  }
+  function ehData(d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d); }
+  function validaPix(o) {
+    return ['valorAnual', 'equivMes', 'valorMensal', 'economiaAno'].every(function (k) {
+      return typeof o[k] === 'number' && isFinite(o[k]) && o[k] > 0;
+    }) && ehData(o.acessoAte) && (o.pendente == null || validaCobranca(o.pendente));
+  }
+  function dataHora(iso) {
+    var p = {};
+    new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(iso)).forEach(function (x) { p[x.type] = x.value; });
+    return p.day + '/' + p.month + '/' + p.year + ' às ' + p.hour + ':' + p.minute;
+  }
+
+  // CPF ou CNPJ com os dígitos verificadores batendo (o CNPJ novo pode ter letras). Devolve limpo, ou ''.
+  function documento(v) {
+    var c = String(v).toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (/^(.)\1*$/.test(c)) return '';
+    function digito(ate, topo) {
+      for (var i = ate - 1, peso = 2, s = 0; i >= 0; i--) { s += (c.charCodeAt(i) - 48) * peso; peso = peso === topo ? 2 : peso + 1; }
+      return s % 11 < 2 ? 0 : 11 - s % 11;
+    }
+    if (/^\d{11}$/.test(c)) return digito(9, 99) === +c[9] && digito(10, 99) === +c[10] ? c : '';
+    if (/^[0-9A-Z]{12}\d{2}$/.test(c)) return digito(12, 9) === +c[12] && digito(13, 9) === +c[13] ? c : '';
+    return '';
+  }
+
+  function escrever(v) { todos('[data-p]').forEach(function (el) { var k = el.getAttribute('data-p'); if (k in v) el.textContent = v[k]; }); }
+  function pararPix() { rodada++; consultando = false; falhas = 0; clearTimeout(relogio); clearTimeout(relogioDemora); travarPix(false); }
+  function telaPix(id, passo) {
+    passoPix = passo;
+    todos('#v-pix [data-tela]').forEach(function (el) { el.hidden = el.id !== id; });
+    ver('v-pix');
+  }
+  function noTopo(titulo) { window.scrollTo(0, 0); $(titulo).focus({ preventScroll: true }); }
+
+  function travarPix(sim) {
+    gerando = sim;
+    todos('[data-gerar]').forEach(function (b) {
+      var r = b.querySelector('span');
+      if (sim && !r.hasAttribute('data-era')) { r.setAttribute('data-era', r.textContent); r.textContent = 'Gerando o seu Pix...'; }
+      if (!sim && r.hasAttribute('data-era')) { r.textContent = r.getAttribute('data-era'); r.removeAttribute('data-era'); }
+      b.disabled = sim;
+      if (sim) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
+    });
+    todos('[data-recusar-pix]').forEach(function (b) { b.disabled = sim; });
+    $('pix-doc').readOnly = sim;
+  }
+
+  function pintarPix(o) {
+    pararPix();
+    pix = o;
+    // Mesma regra do cartão: a conta dos 12 meses só aparece para quem paga R$ 67 cheios, e só se os números fecham.
+    var doze = o.valorMensal * 12;
+    var com67 = o.valorMensal === 67 && Math.round((doze - o.valorAnual - o.economiaAno) * 100) === 0;
+    escrever({
+      valorAnual: reais(o.valorAnual), equivMes: reais(o.equivMes), valorMensal: reais(o.valorMensal),
+      economiaAno: reais(o.economiaAno), dozeMensais: reais(doze), acessoAte: dia(o.acessoAte)
+    });
+    todos('[data-pix67]').forEach(function (el) { el.hidden = !com67; });
+    todos('[data-mensalidade]').forEach(function (el) { el.hidden = o.mensalidadeViva !== true; });
+    if (com67) {
+      var casas = o.valorAnual / o.valorMensal;
+      $('pix-regua').style.setProperty('--cheias', Math.floor(casas));
+      $('pix-regua').style.setProperty('--pedaco', (casas % 1).toFixed(4));
+    }
+    $('pix-campo').hidden = o.precisaCpf !== true;
+    erroDocumento('');
+    if (!pintouEm) pintouEm = Date.now();
+    if (o.pendente) return pintarCobranca(o.pendente);
+
+    telaPix('pix-oferta', 'oferta');
+    $('pix-regua').classList.add('entra');
+    vigiarBarraPix();
+    if (!lembra(MEMO_VISTO)) {
+      lembrar(MEMO_VISTO, '1');
+      evento('visto', { meio: 'pix', valor_anual: o.valorAnual, precisa_cpf: o.precisaCpf === true, ms_api: Date.now() - inicioGet, largura: window.innerWidth });
+    }
+  }
+
+  function erroDocumento(texto) {
+    $('pix-doc-erro').textContent = texto;
+    if (texto) $('pix-doc').setAttribute('aria-invalid', 'true'); else $('pix-doc').removeAttribute('aria-invalid');
+  }
+  function pedirDocumento(comErro) {
+    $('pix-campo').hidden = false;
+    if (passoPix !== 'oferta') { telaPix('pix-oferta', 'oferta'); vigiarBarraPix(); }
+    erroDocumento(comErro ? 'Este CPF ou CNPJ não é válido. Confira os números.' : '');
+    $('pix-doc').focus({ preventScroll: true });
+    $('pix-campo').scrollIntoView({ block: 'center' });
+  }
+
+  function gerarPix(lugar) {
+    if (gerando || !pix) return;
+    var doc = '';
+    if (!$('pix-campo').hidden) {
+      doc = documento($('pix-doc').value);
+      // Quem toca lá embaixo pode nem ter visto o campo: vai até ele, sem levar bronca.
+      if (!doc) return pedirDocumento(lugar === 'topo' || !!$('pix-doc').value.trim());
+    }
+    erroDocumento('');
+    pararPix();
+    travarPix(true);
+    var minha = rodada;
+    chamar('/payments/anual/pix', doc ? { cpfCnpj: doc } : {}, ESPERA_GERAR).then(function (r) {
+      if (minha !== rodada || escolheu) return;
+      if (r.status === 200 && r.corpo.status === 'pendente' && validaCobranca(r.corpo)) {
+        evento('pix_gerado', { meio: 'pix', valor: r.corpo.valor, lugar: lugar });
+        return pintarCobranca(r.corpo);
+      }
+      // O código anterior já tinha sido pago: a consulta diz se o acesso já saiu.
+      if (r.status === 200 && r.corpo.status === 'pago' && r.corpo.cobrancaId) {
+        cobranca = { cobrancaId: String(r.corpo.cobrancaId) };
+        telaLiberando();
+        return consultar();
+      }
+      if (r.status === 401) return irLogin(true);
+      var erro = codigoDoErro(r);
+      if (erro === 'nao_elegivel') return pular(r.corpo.motivo || erro, 'pix');
+      if (erro === 'em_andamento') return esperarOutro(1, minha);
+      evento('cobranca_falhou', { meio: 'pix', erro: erro });
+      travarPix(false);
+      if (erro === 'documento_invalido') return pedirDocumento(true);
+      telaNaoGerou();
+    });
+  }
+
+  // Outra aba (ou o primeiro toque) já está gerando: espera o código aparecer na oferta em vez de pedir outro.
+  function esperarOutro(vez, minha) {
+    setTimeout(function () {
+      if (minha !== rodada || escolheu) return;
+      buscar(ESPERA_GET).then(function (r) {
+        if (minha !== rodada || escolheu) return;
+        if (r.login) return irLogin(true);
+        if (r.pix && r.pix.pendente) return pintarPix(r.pix);
+        if (r.ok) return pintarOferta(r.ok);
+        if (r.motivo && r.motivo !== 'indisponivel') return pular(r.motivo, 'pix');
+        if (vez < VEZES_OUTRO) return esperarOutro(vez + 1, minha);
+        evento('cobranca_falhou', { meio: 'pix', erro: 'em_andamento' });
+        travarPix(false);
+        telaNaoGerou();
+      });
+    }, PASSO_OUTRO);
+  }
+
+  function pintarCobranca(c) {
+    pararPix();
+    cobranca = c;
+    lembrar(MEMO_PIX, c.cobrancaId);
+    escrever({ valorPix: reais(c.valor), expiraEm: dataHora(c.expiraEm) });
+    $('pix-codigo').value = c.qrPayload;
+    clearTimeout(relogioCopia);
+    $('pix-copiar').textContent = 'Copiar código Pix';
+    $('pix-copiado').textContent = '';
+    var imagem = String(c.qrImagemBase64 || '').replace(/^data:image\/png;base64,/, '');
+    var temImagem = /^[A-Za-z0-9+/=\s]+$/.test(imagem);
+    $('pix-qr-caixa').hidden = !temImagem;
+    if (temImagem) { $('pix-qr').src = 'data:image/png;base64,' + imagem; $('pix-qr').alt = 'QR Code do Pix de ' + reais(c.valor); }
+    telaAguardando();
+    agendar();
+  }
+  function telaAguardando() { telaPix('pix-pagar', 'aguardando'); noTopo('pix-pagar-titulo'); }
+
+  function copiarPix() {
+    var campo = $('pix-codigo'), botao = $('pix-copiar');
+    function copiou() {
+      botao.textContent = 'Código copiado';
+      $('pix-copiado').textContent = 'Agora cole no app do seu banco, em Pix copia e cola.';
+      evento('pix_copiado', { meio: 'pix' });
+      clearTimeout(relogioCopia);
+      relogioCopia = setTimeout(function () { botao.textContent = 'Copiar código Pix'; }, 4000);
+    }
+    // Sem a API de cópia (navegador de dentro de app, por exemplo): seleciona e copia do jeito antigo.
+    // Se nem isso der, o código fica selecionado para a pessoa copiar.
+    function doJeitoAntigo() {
+      campo.focus({ preventScroll: true }); campo.select(); campo.setSelectionRange(0, campo.value.length);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { /* fica selecionado */ }
+      if (ok) { botao.focus({ preventScroll: true }); copiou(); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(campo.value).then(copiou, doJeitoAntigo);
+    else doJeitoAntigo();
+  }
+
+  /* consulta: a cada 5 s com a aba à vista, na hora quando ela volta */
+  function agendar() { clearTimeout(relogio); if (!document.hidden) relogio = setTimeout(consultar, PASSO_PIX); }
+  function ocuparConsulta(sim) {
+    $('pix-consultar').disabled = sim;
+    if (sim) $('pix-consultar').setAttribute('aria-busy', 'true'); else $('pix-consultar').removeAttribute('aria-busy');
+  }
+  function consultar() {
+    clearTimeout(relogio);
+    if (!cobranca || consultando) return;
+    consultando = true;
+    var minha = rodada;
+    chamar('/payments/anual/pix/' + encodeURIComponent(cobranca.cobrancaId), null, ESPERA_GET).then(function (r) {
+      if (minha !== rodada || escolheu) return;
+      consultando = false;
+      setTimeout(function () { ocuparConsulta(false); }, 600);
+      if (r.status === 401) return irLogin(true);
+      var s = r.status === 200 ? r.corpo.status : '';
+      if (s === 'pago' && r.corpo.liberado === true) return telaConfirmado(r.corpo);
+      if (s === 'reembolsado') return pular(s, 'pix');
+      if (s === 'pago') { falhas = 0; if (passoPix !== 'liberando') telaLiberando(); return agendar(); }
+      // Já vimos "pago": nenhuma resposta atrasada volta a pedir pagamento.
+      if (passoPix === 'liberando') return agendar();
+      if (s === 'expirado' || s === 'cancelado') {
+        evento('pix_expirado', { meio: 'pix', status: s });
+        return telaVencido();
+      }
+      if (s === 'pendente') {
+        falhas = 0;
+        if (passoPix === 'sem_consulta') { if (!cobranca.qrPayload) return reabrirPix(); telaAguardando(); }
+        return agendar();
+      }
+      falhas++;
+      if (falhas >= FALHAS_PIX && passoPix === 'aguardando') telaSemConsulta();
+      agendar();
+    });
+  }
+  // Só o número da cobrança ficou guardado: o código para pagar volta pela oferta.
+  function reabrirPix() {
+    var minha = rodada;
+    buscar(ESPERA_GET).then(function (r) {
+      if (minha !== rodada || escolheu) return;
+      if (r.pix) return pintarPix(r.pix);
+      agendar();
+    });
+  }
+
+  /* telas de estado do Pix */
+  function recadoPix(e) {
+    telaPix('pix-recado', e.passo);
+    $('pix-recado').className = 'estado t-' + e.tom;
+    $('pix-icone').setAttribute('href', e.tom === 'ok' ? '#i-ok' : '#i-aviso');
+    $('pix-fila').hidden = !e.espera;
+    $('pix-sinal').toggleAttribute('hidden', !!e.espera);
+    $('pix-fala').setAttribute('role', e.tom === 'erro' ? 'alert' : 'status');
+    $('pix-recado-titulo').textContent = e.titulo;
+    $('pix-linhas').textContent = '';
+    e.linhas.forEach(linhaPix);
+    $('pix-acoes').hidden = !!e.espera;
+    $('pix-outro').hidden = !e.gerar;
+    if (e.gerar) $('pix-outro').querySelector('span').textContent = e.gerar;
+    $('pix-consultar').hidden = !e.consultar;
+    $('pix-entrar').className = e.gerar || e.consultar ? 'bt2' : 'bt';
+    noTopo('pix-recado-titulo');
+  }
+  function linhaPix(texto) { var p = document.createElement('p'); p.textContent = texto; $('pix-linhas').appendChild(p); }
+
+  function telaLiberando() {
+    recadoPix({ passo: 'liberando', tom: 'ok', espera: true, titulo: 'Pix recebido.', linhas: ['Estamos liberando os seus 12 meses.'] });
+    clearTimeout(relogioDemora);
+    relogioDemora = setTimeout(function () {
+      linhaPix('O seu Pix já foi recebido e o acesso sai sozinho. Você pode seguir para o SolarDoc.');
+      $('pix-acoes').hidden = false;
+    }, DEMORA_LIBERAR);
+  }
+  function telaConfirmado(c) {
+    pararPix();
+    var valor = cobranca.valor || pix.valorAnual;
+    evento('sucesso', { meio: 'pix', valor_pago: valor });
+    recadoPix({
+      passo: 'confirmado', tom: 'ok', titulo: 'Plano anual ativo.',
+      linhas: ['Pix de ' + reais(valor) + ' confirmado.' + (ehData(c.acessoAte) ? ' O seu acesso vai até ' + dia(c.acessoAte) + '.' : '')]
+        .concat(c.mensalidadeEncerrada === true ? ['A mensalidade por Pix do seu plano foi encerrada.'] : [])
+        .concat(['O Estoque em Dia faz parte do seu anual.'])
+    });
+  }
+  function telaVencido() {
+    pararPix();
+    recadoPix({ passo: 'vencido', tom: 'neutro', titulo: 'Este código não vale mais.', linhas: ['Se você ainda não pagou, gere outro.'], gerar: 'Gerar outro Pix' });
+  }
+  // "Nada foi cobrado" só é verdade se nenhum código chegou a aparecer, nem antes de a página ser recarregada.
+  function telaNaoGerou() {
+    var anterior = lembra(MEMO_PIX) || (cobranca && cobranca.cobrancaId);
+    if (anterior) {
+      if (!cobranca) cobranca = { cobrancaId: anterior };
+      telaSemConsulta();
+      return agendar();
+    }
+    recadoPix({ passo: 'nao_gerou', tom: 'erro', titulo: 'Não deu para gerar o Pix agora.', linhas: ['Nada foi cobrado e o seu mensal continua ativo.'], gerar: 'Tentar de novo' });
+  }
+  function telaSemConsulta() {
+    recadoPix({
+      passo: 'sem_consulta', tom: 'erro', titulo: 'Não conseguimos consultar o seu Pix agora.',
+      linhas: ['Se você já pagou, não pague outra vez: o acesso é liberado quando o Pix for confirmado.'], consultar: true
+    });
+  }
+
+  function recusarPix(lugar) {
+    if (gerando) return;
+    lembrar(MEMO_RECUSA, '1');
+    evento('recusado', { meio: 'pix', lugar: lugar, segundos_na_tela: Math.round((Date.now() - pintouEm) / 1000) });
+    sair();
+  }
+
+  var olhoPix = null, topoForaPix = false, fechoDentroPix = false;
+  function vigiarBarraPix() {
+    if (olhoPix || !('IntersectionObserver' in window)) return;
+    olhoPix = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.target.id !== 'pix-gerar') fechoDentroPix = e.isIntersecting || e.boundingClientRect.top < 0;
+        else topoForaPix = !e.isIntersecting && e.boundingClientRect.top < 0;
+      });
+      $('pix-barra').hidden = !topoForaPix || fechoDentroPix;
+    }, { threshold: 0 });
+    olhoPix.observe($('pix-gerar'));
+    olhoPix.observe(document.querySelector('[data-gerar=fecho]'));
+  }
+
+  // A tela do Estoque e a régua de espera são as mesmas do cartão: uma cópia só no arquivo.
+  $('pix-ferr').appendChild(document.querySelector('#duas .tela').cloneNode(true));
+  if (window.matchMedia('(min-width:900px)').matches) todos('#v-pix details').forEach(function (d) { d.open = true; });
+  $('pix-fila').innerHTML = $('estado-fila').innerHTML;
+  $('pix-form').addEventListener('submit', function (e) { e.preventDefault(); gerarPix('topo'); });
+  todos('[data-gerar]').forEach(function (b) {
+    if (b.type !== 'submit') b.addEventListener('click', function () { gerarPix(b.getAttribute('data-gerar')); });
+  });
+  todos('[data-recusar-pix]').forEach(function (b) { b.addEventListener('click', function () { recusarPix(b.getAttribute('data-recusar-pix')); }); });
+  $('pix-doc').addEventListener('input', function () { erroDocumento(''); });
+  $('pix-copiar').addEventListener('click', copiarPix);
+  $('pix-consultar').addEventListener('click', function () { ocuparConsulta(true); consultar(); });
+  // Sai sem marcar recusa: quem voltar com o código ainda valendo cai direto nele.
+  $('pix-seguir').addEventListener('click', function () {
+    evento('recusado', { meio: 'pix', lugar: 'aguardando', segundos_na_tela: Math.round((Date.now() - pintouEm) / 1000) });
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return clearTimeout(relogio);
+    if (!$('v-pix').hidden && /^(aguardando|liberando|sem_consulta)$/.test(passoPix)) consultar();
+  });
+
   /* ── ligação ── */
   todos('[data-prec]').forEach(function (el) {
     if ((el.getAttribute('data-prec') === 'com') !== MOSTRAR_PRECIFICACAO) el.remove();
@@ -781,13 +1312,16 @@ details p{padding:0 32px 16px 0;color:var(--sec);text-wrap:pretty}
   $('estado-tentar').addEventListener('click', function () { voltarOferta(); });
 
   window.addEventListener('pagehide', function () {
+    if (!escolheu && pintouEm && !$('v-pix').hidden && passoPix !== 'confirmado') {
+      return evento('saiu', { meio: 'pix', tela: passoPix, segundos_na_tela: Math.round((Date.now() - pintouEm) / 1000) });
+    }
     if (escolheu || !pintouEm || $('v-oferta').hidden) return;
     var alto = document.documentElement.scrollHeight - window.innerHeight;
     evento('saiu', { rolagem: alto > 0 ? Math.round(window.scrollY / alto * 100) : 100, segundos_na_tela: Math.round((Date.now() - pintouEm) / 1000) });
   });
   // Voltar do navegador: a tela guardada pode mostrar a oferta a quem já trocou. Consulta de novo.
   window.addEventListener('pageshow', function (e) {
-    if (e.persisted && !cobrando) { escolheu = false; abrir(); }
+    if (e.persisted && !cobrando) { pararPix(); escolheu = false; abrir(); }
   });
 
   abrir();

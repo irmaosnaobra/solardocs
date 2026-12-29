@@ -13,7 +13,7 @@ const PAGINA = 1000;
 /** Defesa: nenhuma leitura paginada passa de tantas páginas (o PostgREST corta em 1000 linhas por chamada). */
 const MAX_PAGINAS = 100;
 
-const COLUNAS = 'id, email, nome, plano, billing_status, plano_expira_em, created_at, is_admin, last_canceled_at, documentos_usados, origem_aquisicao, email_opt_out';
+const COLUNAS = 'id, email, nome, plano, limite_documentos, billing_status, plano_expira_em, created_at, is_admin, last_canceled_at, documentos_usados, origem_aquisicao, email_opt_out';
 
 async function lerTudo<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];

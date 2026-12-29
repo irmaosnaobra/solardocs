@@ -7,6 +7,7 @@ import { gerarPixCopiaECola } from '../../../utils/pixBrCode';
 import { fraseProximoMesSemComprovante } from '../../../utils/pixInfo';
 import { concederCursoPorAssinatura } from '../../kitIntegradorService';
 import { novoAnthropic } from "../../../utils/anthropicClient";
+import { ANUAL_CENTAVOS } from '../../precoAnual';
 import { hmacDe, idChaveHmac } from '../../agentes5040/hmac';
 import { tentarBonusPosPagamento } from '../../agentes5040/planilhaBonus';
 import {
@@ -558,6 +559,8 @@ export interface ResultadoPagamento {
   venc: Date | null;
   total: number;
   restante: number;
+  /** Comprovante do plano anual (R$ 564): o cliente já teve a resposta dele, ninguém responde por cima. */
+  anual?: true;
 }
 
 interface CreditoPix {
@@ -731,6 +734,12 @@ export async function aplicarPagamentoPix(a: {
       await sendWhatsApp(THIAGO_PHONE, `*Pix de ${user.email}* (${cleanPhone}): ${texto}`, 'solardoc').catch(() => {});
     }
   };
+
+  // Exatamente o preço do plano anual por Pix: quem confirma é o Asaas, nunca a imagem, e o valor não vira mensalidade.
+  if (Math.round(pag.valor * 100) === ANUAL_CENTAVOS) {
+    const { interceptarComprovanteAnual } = await import('../../anualPixEntrada');
+    if (await interceptarComprovanteAnual({ user, valor: pag.valor, e2eKey: pag.e2eKey, dedupKey: pag.dedupKey, cleanPhone, originInstance })) return { ...duplicado, anual: true };
+  }
 
   // 0) Código da transação reservado ANTES do dedup e de creditar (vale pra TODOS os
   // ramos que liberam, porque todos passam por aqui). Outro número já reservou → não
@@ -1135,7 +1144,7 @@ async function modoDoPendenteAntigo(
 
 export async function aplicarComprovantePendente(
   cleanPhone: string, email: string, nome: string | null, originInstance: ZapiInstance = 'solardoc',
-): Promise<{ tratado: boolean; venc: Date | null }> {
+): Promise<{ tratado: boolean; venc: Date | null; anual?: true }> {
   const nada = { tratado: false, venc: null };
   const reg = await lerPixSolicitado(cleanPhone);
   const pend = reg?.comprovante;
@@ -1228,6 +1237,7 @@ export async function aplicarComprovantePendente(
         `⚠️ *Pix pendente*: criei a conta de ${email} (${cleanPhone}), mas o pagamento já estava processado e NÃO mandei o link de senha. Manda o link de definir senha pelo /admin.`,
         'solardoc').catch(() => {});
     }
+    if (r.anual) return { tratado: true, venc: null, anual: true };
     return nada;
   }
   return { tratado: true, venc: r.resultado === 'liberou' ? r.venc : null };

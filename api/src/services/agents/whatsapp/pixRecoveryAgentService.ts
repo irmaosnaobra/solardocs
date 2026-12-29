@@ -349,8 +349,13 @@ export async function handleRecoveryReply(
   // termina, pra Giovanna não mandar uma segunda mensagem por cima da boa notícia.
   if (emailInformado) {
     try {
-      const { liberarComprovantePendente } = await import('./pixComprovanteService');
-      const venc = await liberarComprovantePendente(cleanPhone, emailInformado, nome);
+      const { aplicarComprovantePendente } = await import('./pixComprovanteService');
+      const { venc, anual } = await aplicarComprovantePendente(cleanPhone, emailInformado, nome);
+      // Plano anual por Pix: a resposta já saiu de lá.
+      if (anual) {
+        await saveRecoverySession(phoneKey, [...historico, { role: 'assistant', content: '[comprovante do plano anual por Pix recebido e já respondido]' }], nome);
+        return true;
+      }
       if (venc) {
         await saveRecoverySession(phoneKey, [...historico, {
           role: 'assistant', content: `[acesso liberado por Pix até ${venc.toLocaleDateString('pt-BR')}]`,

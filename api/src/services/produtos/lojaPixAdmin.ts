@@ -13,6 +13,7 @@ import { inicioDoDiaSP } from '../../utils/inicioDoDiaSP';
 import { produtoPorId } from './catalogo';
 import { ORDEM_PRODUTOS_PIX } from './produtoPix';
 import { PACOTE_ID, PACOTE_NOME } from './pacoteRegras';
+import { PRODUTO_ANUAL_PIX } from '../anualPixRegras';
 
 export type PeriodoLoja = 'hoje' | '7d' | '30d' | '90d';
 
@@ -66,7 +67,8 @@ export async function resumoLojaPix(period: PeriodoLoja, agora: number = Date.no
       .range(de, de + PAGINA - 1);
     if (error) throw error;
     const lote = (data ?? []) as Linha[];
-    linhas.push(...lote);
+    // O plano anual por Pix usa a mesma tabela, mas é plano, não produto da loja.
+    linhas.push(...lote.filter((l) => l.produto !== PRODUTO_ANUAL_PIX));
     if (lote.length < PAGINA) break;
   }
 

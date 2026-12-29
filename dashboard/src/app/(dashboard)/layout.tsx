@@ -147,8 +147,37 @@ function BillingSuspendedPage({ email }: { email: string }) {
   );
 }
 
-function UpgradePage({ email }: { email: string }) {
+function UpgradePage({ email, semGratis, parceiroNexus }: { email: string; semGratis: boolean; parceiroNexus: boolean }) {
   const [loading, setLoading] = useState<string | null>(null);
+  const { setUser } = useDashboard();
+
+  // Quem acabou de pagar não precisa recarregar: com a parede de limite 0 na tela, relê o /auth/me a cada 10 s
+  // (por até 3 min) e quando a aba volta ao foco. Quando o plano muda, a parede sai sozinha.
+  useEffect(() => {
+    if (!semGratis) return;
+    let lendo = false;
+    let montado = true;
+    const reler = () => {
+      if (lendo) return;
+      lendo = true;
+      api.get('/auth/me', { timeout: 12000 })
+        .then(({ data }) => { if (montado) setUser(data.user); })
+        .catch(() => {})
+        .finally(() => { lendo = false; });
+    };
+    const aoVoltar = () => { if (document.visibilityState === 'visible') reler(); };
+    const intervalo = setInterval(reler, 10_000);
+    const fim = setTimeout(() => clearInterval(intervalo), 180_000);
+    window.addEventListener('focus', reler);
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => {
+      montado = false;
+      clearInterval(intervalo);
+      clearTimeout(fim);
+      window.removeEventListener('focus', reler);
+      document.removeEventListener('visibilitychange', aoVoltar);
+    };
+  }, [semGratis, setUser]);
 
   async function assinar(planKey: string) {
     setLoading(planKey);
@@ -175,17 +204,22 @@ function UpgradePage({ email }: { email: string }) {
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: '40px 20px',
+      padding: '16px',
     }}>
-      <div style={{ textAlign: 'center', marginBottom: 40 }}>
+      <div style={{ textAlign: 'center', marginBottom: 16 }}>
 
-        <h1 style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--color-text)', margin: '0 0 8px' }}>
-          Seus 10 documentos gratuitos acabaram
+        <h1 style={{ fontSize: 'clamp(1.5rem, 5.9vw, 1.9rem)', lineHeight: 1.2, fontWeight: 800, color: 'var(--color-text)', margin: '0 0 8px' }}>
+          {semGratis ? 'Conta criada, falta a assinatura' : 'Seus 10 documentos gratuitos acabaram'}
         </h1>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '1rem', margin: 0 }}>
-          Uma assinatura só, tudo incluso — continue gerando documentos profissionais agora
+        <p style={{ color: 'var(--color-text-muted)', fontSize: '1rem', lineHeight: 1.4, margin: 0 }}>
+          {semGratis
+            ? 'O SolarDoc é liberado com a assinatura. Assine pra gerar suas propostas e documentos.'
+            : 'Uma assinatura só, tudo incluso — continue gerando documentos profissionais agora'}
         </p>
-        <p style={{ color: '#64748b', fontSize: '0.8rem', marginTop: 6 }}>{email}</p>
+        {semGratis && (
+          <p style={{ color: '#475569', fontSize: '0.88rem', lineHeight: 1.45, marginTop: 6 }}>Acabou de pagar? A confirmação pode levar alguns instantes. Atualize a página.</p>
+        )}
+        <p style={{ color: '#475569', fontSize: '0.88rem', lineHeight: 1.45, marginTop: 4 }}>{email}</p>
       </div>
 
       {/* Um card só: a largura acompanha a oferta única (nos 860px do
@@ -195,31 +229,31 @@ function UpgradePage({ email }: { email: string }) {
           background: 'linear-gradient(145deg, #1a1200 0%, #2d1f00 45%, #1a1200 100%)',
           border: '1.5px solid rgba(251,191,36,0.45)',
           borderRadius: 22,
-          padding: '32px 28px 28px',
+          padding: '16px 20px 14px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 10,
+          gap: 8,
           position: 'relative',
           boxShadow: '0 4px 28px rgba(251,191,36,0.15)',
         }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 3 }}>
             <span style={{ fontSize: '1.3rem', fontWeight: 600, color: '#e2e8f0' }}>R$</span>
-            <span style={{ fontSize: '3.4rem', fontWeight: 900, letterSpacing: -2, color: '#fff', lineHeight: 1 }}>{OFERTA.amount}</span>
+            <span style={{ fontSize: '2.8rem', fontWeight: 900, letterSpacing: -2, color: '#fff', lineHeight: 1 }}>{OFERTA.amount}</span>
             <span style={{ fontSize: '0.9rem', color: '#94a3b8' }}>/mês</span>
           </div>
 
           <div style={{
-            fontSize: '0.83rem', fontWeight: 700, textAlign: 'center', padding: '8px 12px',
-            borderRadius: 8, marginBottom: 4,
+            fontSize: '0.88rem', fontWeight: 700, textAlign: 'center', padding: '6px 12px',
+            borderRadius: 8,
             color: '#fbbf24',
             background: 'rgba(251,191,36,0.1)',
             border: '1px solid rgba(251,191,36,0.3)',
           }}>{OFERTA.chamada}</div>
 
-          <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 8px', display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
             {OFERTA.features.map((f) => (
-              <li key={f} style={{ fontSize: '0.88rem', color: '#cbd5e1', paddingLeft: 18, position: 'relative', lineHeight: 1.4 }}>
-                <span style={{ position: 'absolute', left: 0, color: 'var(--color-text-muted)', fontWeight: 700 }}>✓</span>
+              <li key={f} style={{ fontSize: '0.88rem', color: '#cbd5e1', paddingLeft: 18, position: 'relative', lineHeight: 1.35 }}>
+                <span style={{ position: 'absolute', left: 0, color: '#fbbf24', fontWeight: 700 }}>✓</span>
                 {f}
               </li>
             ))}
@@ -229,7 +263,7 @@ function UpgradePage({ email }: { email: string }) {
             onClick={() => assinar(OFERTA.key)}
             disabled={loading === OFERTA.key}
             style={{
-              marginTop: 8,
+              marginTop: 4,
               padding: '14px',
               borderRadius: 12,
               fontWeight: 900,
@@ -248,7 +282,7 @@ function UpgradePage({ email }: { email: string }) {
             {loading === OFERTA.key ? 'Aguarde...' : 'Assinar agora →'}
           </button>
 
-          <p style={{ textAlign: 'center', fontSize: '0.8rem', color: '#94a3b8', margin: '10px 0 0' }}>
+          <p style={{ textAlign: 'center', fontSize: '0.88rem', lineHeight: 1.45, color: '#94a3b8', margin: '4px 0 0' }}>
             Cancele quando quiser · sem fidelidade
           </p>
         </div>
@@ -259,17 +293,24 @@ function UpgradePage({ email }: { email: string }) {
           "fale conosco". */}
       <LinkPagarPix
         style={{
-          color: '#cbd5e1', fontSize: '0.92rem', fontWeight: 600, marginTop: 26,
+          color: 'var(--color-text-muted)', fontSize: '0.92rem', fontWeight: 600, marginTop: 8,
+          display: 'flex', alignItems: 'center', minHeight: 44, textAlign: 'center',
           textDecoration: 'underline', textUnderlineOffset: 3,
         }}
       />
 
-      <p style={{ color: '#475569', fontSize: '0.78rem', marginTop: 16 }}>
+      {/* Os dois links de saída têm 13 px de folga em cima e embaixo: área de toque de 44 px. */}
+      <p style={{ color: '#475569', fontSize: '0.88rem', textAlign: 'center' }}>
         Já assinou?{' '}
-        <a href="/auth?mode=login" style={{ color: '#63b3ed', textDecoration: 'underline' }}>
+        <a href="/auth?mode=login" onClick={() => removeToken()} style={{ display: 'inline-block', padding: '13px 0', color: 'var(--ink-blue)', textDecoration: 'underline' }}>
           Entre novamente com o e-mail da compra
         </a>
       </p>
+      {parceiroNexus && (
+        <p style={{ color: '#475569', fontSize: '0.88rem', textAlign: 'center' }}>
+          <a href="/parceiro-nexus" style={{ display: 'inline-block', padding: '13px 0', color: 'var(--ink-blue)', textDecoration: 'underline' }}>Voltar ao Parceiro NEXUS</a>
+        </p>
+      )}
     </div>
   );
 }
@@ -497,7 +538,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   // portões abaixo. Ele pagou por uma coisa específica; esbarrar no paywall de
   // OUTRO produto minutos depois de pagar é o caminho mais curto pro reembolso.
   // O campo vem do /auth/me (uma fonte só, sem segunda chamada async aqui).
-  const compradorKit = !!user.tem_kit || !!user.tem_produto_avulso;
+  // `tem_curso` (compra de curso paga) só vale para a parede de limite 0; nas outras contas nada muda.
+  const cursoNoLimiteZero = user.limite_documentos === 0 && !!user.tem_curso;
+  const compradorKit = !!user.tem_kit || !!user.tem_produto_avulso || cursoNoLimiteZero;
   // A tela de pagamento por Pix fica FORA de todos os portões abaixo (CNPJ,
   // suspensão, free esgotado). Bloquear quem está tentando pagar é o único erro
   // caro aqui — as três telas que seguem levam pra cá.
@@ -537,13 +580,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   // isca de R$27 continua vendo essa tela quando esgota os documentos — ele é
   // exatamente quem o funil quer converter em assinante, e tirá-lo daí apagaria
   // uma alavanca que já está funcionando hoje.
-  const limitReached = isFree && docsRestantes === 0 && !user.tem_produto_avulso;
+  //
+  // Na conta que nasceu sem documento (limite 0), a compra de curso também passa: ela pagou e nunca teve documento.
+  // O parceiro NEXUS sem documento passa só nas duas telas para onde a trilha dele leva.
+  const parceiroNaTrilha = user.limite_documentos === 0 && user.origem_aquisicao === 'nexus'
+    && (pathname === '/empresa' || pathname === '/clientes');
+  const limitReached = isFree && docsRestantes === 0 && !user.tem_produto_avulso && !cursoNoLimiteZero && !parceiroNaTrilha;
 
   // Créditos esgotados → tela cheia de upgrade (sem sidebar, sem distrações)
   if (limitReached) {
     // Mesma exceção da suspensão: a tela de pagar por Pix abre sozinha.
     if (deixaPassar) return <div style={{ minHeight: '100vh', background: 'var(--color-bg)', padding: '32px 20px' }}>{children}</div>;
-    return <UpgradePage email={user.email} />;
+    return <UpgradePage email={user.email} semGratis={user.limite_documentos === 0} parceiroNexus={user.origem_aquisicao === 'nexus'} />;
   }
 
   return (
@@ -613,7 +661,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </main>
-      {showUpgrade && <UpgradeModal onClose={() => setShowUpgrade(false)} plano={user.plano} />}
+      {showUpgrade && <UpgradeModal onClose={() => setShowUpgrade(false)} plano={user.plano} limiteDocumentos={user.limite_documentos} />}
       <WhatsAppFab />
       {/* Convite pra instalar o app: aparece no primeiro acesso (?welcome=1) ou na
           3a visita. É dentro do (dashboard) porque só faz sentido pra quem entrou. */}

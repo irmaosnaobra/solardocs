@@ -378,7 +378,7 @@ export default function EmpresaPage() {
       // Empresa nova (free ou pagante) → direto pro primeiro orçamento. Edição de
       // empresa existente continua na tela.
       if (isNew) {
-        setTimeout(() => router.push('/documentos?tipo=proposta'), 800);
+        setTimeout(() => router.push(user?.limite_documentos === 0 && user.origem_aquisicao === 'nexus' ? '/parceiro-nexus' : '/documentos?tipo=proposta'), 800);
       }
     } catch (err: unknown) {
       const error = err as { response?: { data?: { error?: string } } };
@@ -551,9 +551,11 @@ export default function EmpresaPage() {
           }}>✓</div>
           <div style={{ fontSize: 14, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
             <strong style={{ color: 'var(--color-text)', fontSize: 15.5, display: 'block', marginBottom: 2 }}>
-              Conta criada! Você tem 10 propostas grátis pra usar.
+              {user?.limite_documentos === 0 ? 'Conta criada!' : 'Conta criada! Você tem 10 propostas grátis pra usar.'}
             </strong>
-            Cadastre sua empresa abaixo (2 min) e já libera o Gerador de Proposta — sai com sua logo e contato.
+            {user?.limite_documentos === 0
+              ? 'Cadastre sua empresa abaixo (2 min). Sua logo e seu contato saem nos documentos.'
+              : 'Cadastre sua empresa abaixo (2 min) e já libera o Gerador de Proposta — sai com sua logo e contato.'}
           </div>
         </div>
       )}

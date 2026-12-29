@@ -10,6 +10,7 @@ import styles from './UpgradeModal.module.css';
 interface UpgradeModalProps {
   onClose: () => void;
   plano: string;
+  limiteDocumentos: number;
 }
 
 // PREÇO ÚNICO. Antes eram dois cards lado a lado (PRO R$27 × VIP R$67) e o
@@ -38,7 +39,7 @@ const OFERTA = {
   label: 'Assinar agora →',
 };
 
-export default function UpgradeModal({ onClose, plano }: UpgradeModalProps) {
+export default function UpgradeModal({ onClose, plano, limiteDocumentos }: UpgradeModalProps) {
   const [loading, setLoading] = useState<string | null>(null);
 
   async function assinar(planKey: string, value: number, name: string) {
@@ -68,8 +69,12 @@ export default function UpgradeModal({ onClose, plano }: UpgradeModalProps) {
         <button className={styles.closeBtn} onClick={onClose}>✕</button>
 
         <div className={styles.header}>
-          <h2 className={styles.title}>{plano === 'free' ? 'Seus 10 docs gratuitos acabaram' : 'Libere a SolarDoc completa'}</h2>
-          <p className={styles.subtitle}>Uma assinatura só, tudo incluso — continue gerando documentos agora</p>
+          <h2 className={styles.title}>{limiteDocumentos === 0 ? 'Falta a assinatura' : plano === 'free' ? 'Seus 10 docs gratuitos acabaram' : 'Libere a SolarDoc completa'}</h2>
+          <p className={styles.subtitle}>
+            {limiteDocumentos === 0
+              ? 'O SolarDoc é liberado com a assinatura. Assine pra gerar suas propostas e documentos.'
+              : 'Uma assinatura só, tudo incluso — continue gerando documentos agora'}
+          </p>
         </div>
 
         <div className={styles.plans}>

@@ -6,6 +6,7 @@ import { cedeAAgente, lerPosse } from './agentes5040/posse';
 import { contasPagasSemSenha, IDADE_MAX_EMAIL_MS, ESPERA_SENHA_MS, ESPERA_EMAIL_CARTAO_MS } from './solardoc/ativacaoPosVenda';
 import { chaveRecepEmail, TOQUES as TOQUES_RECEPCAO } from './solardoc/recepcaoNovoUsuarioTextos';
 import { novaRodadaPortao, tomarToqueRecuperacao, soltarToqueRecuperacao, marcarToqueEnviado, marcarToqueFalhou, lerFalhasWhats, contarFalhaWhats, FALHAS_PARA_SO_EMAIL } from './recuperacaoCheckoutPortao';
+import { contaSemPlano } from '../utils/contaSemPlano';
 
 const stripe = new Stripe((process.env.STRIPE_SECRET_KEY || '').trim());
 
@@ -132,7 +133,7 @@ export async function runFollowupCnpj(): Promise<{ sent: number; skipped: number
 
   const { data: users } = await supabase
     .from('users')
-    .select('id, email, created_at, followup_started_at, followup_email_last_sent_at, followup_abandoned, email_opt_out, checkout_recovery_sent_at')
+    .select('id, email, plano, limite_documentos, created_at, followup_started_at, followup_email_last_sent_at, followup_abandoned, email_opt_out, checkout_recovery_sent_at')
     // SÓ free. A cadência é "ative sua conta grátis cadastrando o CNPJ" — desde que
     // o cadastro pós-pago deixou de exigir CNPJ, há pagantes (pro/ilimitado) SEM
     // company. Sem este filtro eles cairiam aqui e receberiam "ative gratuitamente /
@@ -148,6 +149,7 @@ export async function runFollowupCnpj(): Promise<{ sent: number; skipped: number
   let skipped = 0;
 
   for (const user of users) {
+    if (contaSemPlano(user)) { skipped++; continue; }
     if (user.email_opt_out) { skipped++; continue; }
     if (user.followup_abandoned) { skipped++; continue; }
     // Recebeu o email específico de abandono de checkout → não duplica com email genérico de CNPJ.
@@ -215,7 +217,7 @@ export async function blastFollowupDay1(): Promise<{ sent: number }> {
 
   const { data: users } = await supabase
     .from('users')
-    .select('id, email, email_opt_out')
+    .select('id, email, email_opt_out, plano, limite_documentos')
     .eq('plano', 'free') // só free — cadência de CNPJ não vai pra pagante (ver runFollowupCnpj)
     .not('id', 'in', excludedIds.length > 0 ? `(${excludedIds.join(',')})` : '(00000000-0000-0000-0000-000000000000)');
 
@@ -224,6 +226,7 @@ export async function blastFollowupDay1(): Promise<{ sent: number }> {
   const now = new Date().toISOString();
   let sent = 0;
   for (const user of users) {
+    if (contaSemPlano(user)) continue;
     if (user.email_opt_out) continue;
     try {
       await sendFollowupEmail(user.email, user.id, 1);
@@ -260,7 +263,7 @@ export async function runNoContractsEmailReminder(): Promise<{ sent: number; ski
 
   const { data: candidates } = await supabase
     .from('users')
-    .select('id, email, nome, created_at, contract_reminder_last_sent_at, contract_reminder_count, email_opt_out, followup_email_last_sent_at, upgrade_nudge_last_sent_at')
+    .select('id, email, nome, plano, limite_documentos, created_at, contract_reminder_last_sent_at, contract_reminder_count, email_opt_out, followup_email_last_sent_at, upgrade_nudge_last_sent_at')
     .in('id', companyUserIds);
 
   if (!candidates || candidates.length === 0) return { sent: 0, skipped: 0 };
@@ -286,6 +289,7 @@ export async function runNoContractsEmailReminder(): Promise<{ sent: number; ski
   for (const u of candidates) {
     if (sent >= EMAIL_TETO_POR_RODADA) { skipped++; continue; } // resto vai na próxima rodada (de hora em hora)
     if (!u.email) { skipped++; continue; }
+    if (contaSemPlano(u)) { skipped++; continue; }
     if (u.email_opt_out) { skipped++; continue; }
     if (recebeuEmailRecente(u) || pulaPorEmailDaRecepcao(u, daRecepcao)) { skipped++; continue; }        // já levou outro e-mail nosso hoje
     // Conta com menos de 15 dias que a recepção de usuários novos já atendeu (qualquer `recep_email`, de qualquer data) espera. Quem ficou fora da
@@ -335,7 +339,7 @@ export async function runCheckoutAbandonRecovery(): Promise<{ sent: number; skip
 
   const { data: candidates } = await supabase
     .from('users')
-    .select('id, email, email_opt_out, plano, created_at')
+    .select('id, email, email_opt_out, plano, created_at, origem_aquisicao')
     .eq('plano', 'free')
     .eq('email_opt_out', false)
     .is('checkout_recovery_sent_at', null)
@@ -375,7 +379,8 @@ export async function runCheckoutAbandonRecovery(): Promise<{ sent: number; skip
   let skipped = 0;
 
   for (const user of candidates) {
-    if (stripeEmails.has(user.email.toLowerCase())) { skipped++; continue; }
+    // Parceiro NEXUS não veio para assinar: "Faltou só o cartão" não é para ele.
+    if (user.origem_aquisicao === 'nexus' || stripeEmails.has(user.email.toLowerCase())) { skipped++; continue; }
 
     try {
       await sendCheckoutRecoveryEmail(user.email, user.id);

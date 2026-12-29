@@ -7,8 +7,8 @@ import api from '@/services/api';
 import { setToken, setUser } from '@/services/auth';
 import { marcarSaidaProCheckout } from '@/lib/saidaCheckout';
 import { getCheckoutAttribution } from '@/hooks/useLpTracking';
+import { caminhoInterno } from '@/lib/ofertaAnual';
 import styles from './login.module.css';
-import SocialProofPopup from './SocialProofPopup';
 
 // Preço único: nenhum degrau nomeado no cadastro. O `?plano=` da URL segue
 // existindo (o success_url da Stripe emite `plano=vip`), mas é só roteamento —
@@ -81,7 +81,9 @@ function RegisterContent() {
   const urlPlano = params.get('plano'); // 'pro' | 'vip' — vindo do landing/VSL pra checkout direto
   const urlEmail = params.get('email');  // pré-preenche (ex: vindo do Pack Solar /obrigado). NÃO trava — não é verificado.
   const refOrigem = params.get('ref');   // 'pack-solar' etc — origem pra atribuição
-  // Default agora é FREE. Stripe só se vier plano explícito.
+  // A conta só ganha documento com pagamento. Este form atende quem já pagou (session ou ref=kit),
+  // quem vai pagar (plano na URL) e quem pagou por Pix (email ou pix=1 na URL). Sem nada disso, vai para os planos.
+  // Stripe só se vier plano explícito.
   // IMPORTANTE: com sessionId a pessoa JÁ pagou (veio do success_url). Nesse caso
   // o plano da URL é só fallback de exibição — NÃO pode disparar novo checkout
   // (senão um pagante seria mandado pra um 2º cartão). targetPlan só vale SEM session.
@@ -102,6 +104,9 @@ function RegisterContent() {
   // de verdade é o backend, que confirma o pedido pago pelo e-mail antes de
   // dispensar o CNPJ (o parâmetro da URL sozinho não libera nada).
   const isPaidCheckout = !!sessionId || refOrigem === 'kit';
+  // pix=1: pagou por Pix e a página perdeu o e-mail (recarregou antes de clicar). O campo vem vazio e editável.
+  const veioDoPix = !isPaidCheckout && !targetPlan && (!!urlEmail || params.get('pix') === '1');
+  const semContexto = !isPaidCheckout && !targetPlan && !veioDoPix;
 
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
@@ -143,12 +148,16 @@ function RegisterContent() {
       .catch(() => {
         // checkout-info falhou (rede/sessão). NÃO engolir o erro: a pessoa veio
         // do success_url (já pagou). Usa o plano da URL como fallback pra não cair
-        // na tela enganosa de "criar conta grátis". NÃO travamos o email aqui
+        // na tela de quem ainda não pagou. NÃO travamos o email aqui
         // (ficaria vazio e bloqueado) — o backend valida o email contra a session.
         if (urlPlanFromCheckout) setPlanFromStripe(urlPlanFromCheckout);
         setCheckoutInfoFailed(true);
       });
   }, [sessionId, urlPlanFromCheckout]);
+
+  useEffect(() => {
+    if (semContexto) window.location.replace('/#planos');
+  }, [semContexto]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -168,7 +177,7 @@ function RegisterContent() {
         return;
       }
     } else {
-      // Fluxo free orgânico: nome + WhatsApp + CNPJ obrigatórios.
+      // Sem pagamento confirmado na tela: nome + WhatsApp + CNPJ obrigatórios.
       if (!nome.trim() || !email.trim() || !password) {
         setError('Preencha nome, e-mail e senha.');
         return;
@@ -201,6 +210,7 @@ function RegisterContent() {
     }
 
     setLoading(true);
+    let saindo = false;
     try {
       const eventId = crypto.randomUUID();
       const cnpjDigits = cnpj.replace(/\D/g, '');
@@ -273,7 +283,17 @@ function RegisterContent() {
         return;
       }
 
-      // Cadastro free com CNPJ já preenchido — backend criou a company,
+      // Quem pagou por Pix no funil chega com `next` (a oferta do anual). Página fora do Next: navegação completa.
+      const proximo = caminhoInterno(new URLSearchParams(window.location.search).get('next'), window.location.origin);
+      if (proximo?.startsWith('/oferta-anual?')) {
+        // A navegação completa logo depois do fbq cortaria o envio dos eventos do cadastro. Com `await`, o botão segue travado na espera.
+        await new Promise((ok) => setTimeout(ok, 300));
+        saindo = true;
+        window.location.assign(proximo);
+        return;
+      }
+
+      // Veio do Pix, CNPJ já preenchido — backend criou a company,
       // pode ir direto pro gerador.
       router.push('/documentos?tipo=proposta&welcome=1');
     } catch (err: unknown) {
@@ -316,18 +336,29 @@ function RegisterContent() {
       }
       setError(code || 'Erro ao criar conta. Tenta de novo.');
     } finally {
-      setLoading(false);
+      // A página nova ainda está carregando: botão solto deixaria um segundo toque cair em "Esse email já tem conta".
+      if (!saindo) setLoading(false);
     }
   }
+
+  if (semContexto) return null;
+
+  // Trocar de aba não perde o contexto de quem pagou (sem ele, /auth?mode=register vai para os planos).
+  const contexto = new URLSearchParams();
+  for (const k of ['pix', 'email', 'plano', 'session', 'ref']) {
+    const v = params.get(k);
+    if (v) contexto.set(k, v);
+  }
+  const sufixo = contexto.toString() ? `&${contexto}` : '';
 
   return (
     <div className={styles.card}>
       {!isPaidCheckout && (
         <div className={styles.tabs} role="tablist">
-          <Link href="/auth?mode=login" className={styles.tab} role="tab" aria-selected="false">
+          <Link href={`/auth?mode=login${sufixo}`} className={styles.tab} role="tab" aria-selected="false">
             Entrar
           </Link>
-          <Link href="/auth?mode=register" className={`${styles.tab} ${styles.tabActive}`} role="tab" aria-selected="true">
+          <Link href={`/auth?mode=register${sufixo}`} className={`${styles.tab} ${styles.tabActive}`} role="tab" aria-selected="true">
             Cadastrar
           </Link>
         </div>
@@ -338,20 +369,20 @@ function RegisterContent() {
           ? 'Pagamento aprovado — defina sua senha'
           : targetPlan
             ? 'Criar conta · Assinatura SolarDoc'
-            : 'Criar conta grátis'}
+            : 'Crie seu acesso ao SolarDoc'}
       </h1>
       <p className={styles.subtitle}>
         {isPaidCheckout ? (
           // Plano a exibir: do checkout-info, com fallback no plano da URL (caso a
-          // chamada tenha falhado) — nunca cai no framing "grátis" pra quem pagou.
+          // chamada tenha falhado) — quem pagou nunca vê o texto de quem ainda não pagou.
           // Preço único (06/08/2026): a compra é cobrada na hora, não existe
-          // mais trial — falar em "7 dias grátis" aqui contradizia a fatura que
+          // mais trial — falar em período de teste aqui contradizia a fatura que
           // o cliente acabou de receber. E não se nomeia degrau: é a assinatura.
           <>Sua <strong style={{ color: '#0f172a' }}>assinatura</strong> já está <strong style={{ color: '#0f172a' }}>liberada</strong>. Defina sua senha pra entrar na plataforma.</>
         ) : targetPlan ? (
           <>Próximo passo: passar o cartão pra liberar sua <strong style={{ color: '#0f172a' }}>assinatura</strong>. <strong style={{ color: '#0f172a' }}>Acesso na hora</strong> · cancele quando quiser.</>
         ) : (
-          <><strong style={{ color: '#0f172a' }}>10 propostas grátis</strong> pra começar — sem cartão, sem cobrança.</>
+          <>Use o mesmo e-mail do pagamento. O acesso libera quando o pagamento é confirmado.</>
         )}
       </p>
 
@@ -541,23 +572,21 @@ function RegisterContent() {
 
         <button type="submit" className={styles.submit} disabled={loading}>
           {loading
-            ? <><span className={styles.spinner} /> {isPaidCheckout ? 'Entrando...' : 'Criando sua conta...'}</>
+            ? <><span className={styles.spinner} /> {isPaidCheckout ? 'Entrando...' : veioDoPix ? 'Criando seu acesso...' : 'Criando sua conta...'}</>
             : (isPaidCheckout
                 ? 'Ativar e entrar →'
                 : targetPlan
                   ? `Liberar plano ${targetPlan.toUpperCase()} →`
-                  : 'Criar conta grátis →')}
+                  : 'Criar meu acesso →')}
         </button>
       </form>
 
       <p className={styles.footer}>
         Já tem conta?{' '}
-        <Link href="/auth?mode=login" className={styles.link}>
+        <Link href={`/auth?mode=login${sufixo}`} className={styles.link}>
           Entrar
         </Link>
       </p>
-
-      {!isPaidCheckout && !targetPlan && <SocialProofPopup />}
     </div>
   );
 }
