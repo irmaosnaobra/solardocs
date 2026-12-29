@@ -10,9 +10,8 @@ import { cpfSalvo } from '@/lib/loja/adicionais';
 import { produtoDaLoja } from '@/lib/loja/catalogo';
 import { MSG, srcDoQr } from '@/lib/loja/pix';
 import { produtoPorId } from '@/lib/produtos';
-import { fimComAssinatura, type OfertaPacote } from '@/lib/loja/pacote';
+import type { OfertaPacote } from '@/lib/loja/pacote';
 import { TEXTO_PACOTE, textoDoFim } from '@/lib/loja/pacoteTextos';
-import { usePacote } from '@/lib/loja/usePacote';
 import { LinhaPreco } from './PacotePecas';
 import { usePixDoPacote } from './usePixDoPacote';
 import s from './Pacote.module.css';
@@ -34,8 +33,7 @@ export default function PacoteCheckout({ oferta, vivaRef, caixaRef, onFechar, re
   const [salvo, setSalvo] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const campoRef = useRef<HTMLInputElement>(null);
-  const { fase } = pix;
-  const fim = fimComAssinatura(pix.fim, usePacote().assinaturaAtiva);
+  const { fase, fim } = pix;
 
   useEffect(() => { void cpfSalvo().then(setSalvo); }, []);
   // Trocou a etapa: o botão em foco sumiu, então o foco volta para a janela.
@@ -55,6 +53,7 @@ export default function PacoteCheckout({ oferta, vivaRef, caixaRef, onFechar, re
   const abrindo = (
     <div className={c.gerando} role="status"><span className={c.giro} aria-hidden="true" />Aguardando a liberação do acesso.</div>
   );
+  const pagoParou = <p className={s.recado} role="alert">{TEXTO_PACOTE.pix.pagoParou}</p>;
   const resumo = (
     <div className={s.resumo}>
       <h3>{TEXTO_PACOTE.selo}</h3>
@@ -64,7 +63,7 @@ export default function PacoteCheckout({ oferta, vivaRef, caixaRef, onFechar, re
 
   /* ── Pago ── */
   if (fase === 'pago') {
-    if (fim === 'abrindo') return <><Topo titulo="Pagamento confirmado" onFechar={onFechar} />{abrindo}</>;
+    if (fim === 'abrindo') return <><Topo titulo="Pagamento confirmado" onFechar={onFechar} />{pix.acessoParou ? pagoParou : abrindo}</>;
     const { titulo, apoio } = textoDoFim(oferta, fim);
     return (
       <>
@@ -100,7 +99,7 @@ export default function PacoteCheckout({ oferta, vivaRef, caixaRef, onFechar, re
         <Topo titulo={TEXTO_PACOTE.selo} onFechar={onFechar} />
         {pix.aviso && !pix.parou && <div className={c.aviso} role="status">{pix.aviso}</div>}
         {/* A consulta parou: sem giro, só o aviso de atualizar a tela. */}
-        {pix.parou ? <p className={`${c.dica} ${c.dicaErro}`} role="alert">{TEXTO_PACOTE.pix.pagoParou}</p> : abrindo}
+        {pix.parou ? pagoParou : abrindo}
       </>
     );
   }
@@ -142,11 +141,11 @@ export default function PacoteCheckout({ oferta, vivaRef, caixaRef, onFechar, re
             <span>{TEXTO_PACOTE.pix.aguardando}</span>
           </div>
         )}
-        {pix.recado && <p className={`${c.dica} ${c.dicaErro}`} role="alert">{pix.recado}</p>}
+        {pix.recado && <p className={s.recado} role="alert">{pix.recado}</p>}
         <button type="button" className={`${s.btn} ${s.btnSec}`} onClick={pix.jaPaguei} disabled={pix.conferindo}>
           {pix.conferindo ? 'Conferindo' : pix.parou ? TEXTO_PACOTE.pix.conferirDeNovo : 'Já paguei'}
         </button>
-        {pix.parou && <p className={c.dica}>{TEXTO_PACOTE.pix.naoPagueDeNovo}</p>}
+        {pix.parou && <p className={`${c.dica} ${s.naoPague}`}>{TEXTO_PACOTE.pix.naoPagueDeNovo}</p>}
         <p className={c.confianca}><Lock size={13} aria-hidden="true" />Cobrança emitida pelo Asaas.</p>
       </>
     );

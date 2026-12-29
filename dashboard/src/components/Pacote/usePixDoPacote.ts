@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { recarregarAcessos, useAcessos } from '@/hooks/useAcessos';
 import { recarregarAdicionais } from '@/lib/loja/adicionais';
 import { consultarPix, MSG, statusHttp, type CobrancaPix, type ConsultaPix } from '@/lib/loja/pix';
-import { falhaDoPix, fimDoPagamento, lerErro, type OfertaPacote } from '@/lib/loja/pacote';
+import { falhaDoPix, fimComAssinatura, fimDoPagamento, lerErro, type OfertaPacote } from '@/lib/loja/pacote';
 import { avisarPacoteLiberado, criarPixDoPacote, recarregarPacote, usePacote } from '@/lib/loja/usePacote';
 import { TEXTO_PACOTE } from '@/lib/loja/pacoteTextos';
 
@@ -38,6 +38,8 @@ export function usePixDoPacote(oferta: OfertaPacote, vivaRef: RefObject<boolean>
   const [naoVimos, setNaoVimos] = useState(false);
   const [naoAchou, setNaoAchou] = useState(false);
   const [parou, setParou] = useState(false);
+  /** Liberado pela api, e os acessos não abriram até o teto. Separado de `parou`, que pode vir ligado do código. */
+  const [acessoParou, setAcessoParou] = useState(false);
   const [conferindo, setConferindo] = useState(false);
   const inicioRef = useRef(0);
   const posseRef = useRef(0);
@@ -45,10 +47,10 @@ export function usePixDoPacote(oferta: OfertaPacote, vivaRef: RefObject<boolean>
 
   // A posse pode aparecer antes da consulta (webhook, outra aba): vale como pago.
   const faseEf: Fase = pacote.jaTem && (fase === 'pix' || fase === 'aguardando') ? 'pago' : fase;
-  const fim = fimDoPagamento({
+  const fim = fimComAssinatura(fimDoPagamento({
     falta: oferta.falta, tem: acessos.tem, assinante: acessos.assinante,
     respondeu: !acessos.carregando && acessos.email !== null,
-  });
+  }), pacote.assinaturaAtiva);
 
   const gerar = useCallback(async (digitos: string | null) => {
     setAviso('');
@@ -154,10 +156,10 @@ export function usePixDoPacote(oferta: OfertaPacote, vivaRef: RefObject<boolean>
     if (!abrindo) return;
     const inicio = Date.now();
     const t = window.setInterval(() => {
-      if (Date.now() - inicio > TETO_LIBERACAO_MS) { window.clearInterval(t); return; }
+      if (Date.now() - inicio > TETO_LIBERACAO_MS) { window.clearInterval(t); setAcessoParou(true); return; }
       recarregarAcessos(true);
     }, INTERVALO_MS);
-    return () => window.clearInterval(t);
+    return () => { window.clearInterval(t); setAcessoParou(false); };
   }, [abrindo]);
 
   const completa = pago && fim === 'completa';
@@ -184,6 +186,8 @@ export function usePixDoPacote(oferta: OfertaPacote, vivaRef: RefObject<boolean>
     recado: !naoVimos ? '' : parou ? TEXTO_PACOTE.pix.parou : MSG.naoVimos,
     /** A consulta automática chegou ao teto: a tela já não confere sozinha. */
     parou,
+    /** Pago e liberado, mas as ferramentas não abriram a tempo. Se abrirem depois, `fim` muda e a tela segue. */
+    acessoParou,
     /** O que encerra a cobrança na tela: venceu, ou a consulta não a acha. O QR sai e fica o caminho de volta. */
     fimDaLinha: naoAchou ? TEXTO_PACOTE.pix.naoAchou : vencido ? TEXTO_PACOTE.pix.venceu : '',
     gerar, jaPaguei,

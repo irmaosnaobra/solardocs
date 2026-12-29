@@ -110,6 +110,7 @@
   .codigo .btnComprar { font-size: 19px; padding: 11px 8px; }
 }
 .recado.recado { margin: 0 0 16px; font-size: 15px; line-height: 1.5; color: var(--color-text); }
+.naoPague.naoPague { margin: 10px 0 0; color: var(--color-text-muted); }
 .giro {
   flex: none; width: 18px; height: 18px; border-radius: 50%;
   border: 2.5px solid color-mix(in srgb, var(--color-surface) 45%, transparent); border-top-color: var(--color-surface);
