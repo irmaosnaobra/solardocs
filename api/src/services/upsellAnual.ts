@@ -135,7 +135,7 @@ async function assinaturasDaConta(stripe: any, email: string): Promise<any[]> {
   return [...subs.values()];
 }
 
-async function situacao(stripe: any, userId: string): Promise<{ conta: ContaDoUpsell | null; precoAnual: string; el: Elegibilidade }> {
+export async function situacao(stripe: any, userId: string): Promise<{ conta: ContaDoUpsell | null; precoAnual: string; el: Elegibilidade }> {
   const conta = await lerConta(userId);
   // Antes de qualquer chamada à Stripe.
   if (foraDoLancamento(conta?.email)) return { conta, precoAnual: '', el: { ok: false, motivo: 'desligado' } };

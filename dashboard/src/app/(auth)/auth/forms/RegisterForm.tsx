@@ -7,6 +7,7 @@ import api from '@/services/api';
 import { setToken, setUser } from '@/services/auth';
 import { marcarSaidaProCheckout } from '@/lib/saidaCheckout';
 import { getCheckoutAttribution } from '@/hooks/useLpTracking';
+import { caminhoInterno } from '@/lib/ofertaAnual';
 import styles from './login.module.css';
 
 // Preço único: nenhum degrau nomeado no cadastro. O `?plano=` da URL segue
@@ -209,6 +210,7 @@ function RegisterContent() {
     }
 
     setLoading(true);
+    let saindo = false;
     try {
       const eventId = crypto.randomUUID();
       const cnpjDigits = cnpj.replace(/\D/g, '');
@@ -281,6 +283,16 @@ function RegisterContent() {
         return;
       }
 
+      // Quem pagou por Pix no funil chega com `next` (a oferta do anual). Página fora do Next: navegação completa.
+      const proximo = caminhoInterno(new URLSearchParams(window.location.search).get('next'), window.location.origin);
+      if (proximo?.startsWith('/oferta-anual?')) {
+        // A navegação completa logo depois do fbq cortaria o envio dos eventos do cadastro. Com `await`, o botão segue travado na espera.
+        await new Promise((ok) => setTimeout(ok, 300));
+        saindo = true;
+        window.location.assign(proximo);
+        return;
+      }
+
       // Veio do Pix, CNPJ já preenchido — backend criou a company,
       // pode ir direto pro gerador.
       router.push('/documentos?tipo=proposta&welcome=1');
@@ -324,7 +336,8 @@ function RegisterContent() {
       }
       setError(code || 'Erro ao criar conta. Tenta de novo.');
     } finally {
-      setLoading(false);
+      // A página nova ainda está carregando: botão solto deixaria um segundo toque cair em "Esse email já tem conta".
+      if (!saindo) setLoading(false);
     }
   }
 
