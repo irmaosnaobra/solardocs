@@ -12,6 +12,7 @@ import { lerObsDoAdicional } from './adicionais';
 import { cancelarAdicionalCartao } from './adicionaisCartaoApp';
 import { cancelarAdicionalPix, itensPixComContratoVivo } from './adicionaisPix';
 import { bumpsDeContratoVivo } from './adicionaisPlanoPix';
+import { reservarCodigoDoPagamento } from './pacoteCodigo';
 import { inserir, lerChaves, lerEstado, registrarEvento } from './pacoteEscada';
 import { PACOTE_ID, grauDoValor } from './pacoteRegras';
 import type { CobrancaProduto } from './produtoPix';
@@ -98,6 +99,7 @@ async function aposPagarPacote(c: CobrancaProduto): Promise<void> {
   if (!userId) return;
   let falhas: string[];
   try { falhas = await encerrarMensais(userId); } catch (err) { falhas = [mensagem(err)]; }
+  await reservarCodigoDoPagamento(c);
   if (falhas.length) {
     logger.error('pacote', `cobranca ${c.id}: renovacao mensal nao encerrada: ${falhas.join('; ')}`);
     await alertar(

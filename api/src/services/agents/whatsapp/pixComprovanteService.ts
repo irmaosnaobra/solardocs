@@ -1591,6 +1591,12 @@ async function processarComprovanteDesconhecido(
     });
   };
 
+  // Código guardado pelo pacote de ferramentas desta mesma conta: é reenvio, não "comprovante já usado".
+  if (conta && v.jaUsado === 'e2e' && !v.txidDeOutro) {
+    const { reenvioDoPacote } = await import('../../produtos/pacoteEntrada');
+    if (await reenvioDoPacote({ user: conta, valor: v.valor, e2eKey: v.e2eKey, dedupKey: v.dedupKey, cleanPhone, originInstance })) return true;
+  }
+
   if (!v.passou || !AUTO_LIBERAR) {
     // Passou nas travas, mas o AUTO está desligado: quem decide é o Thiago.
     if (v.passou) {

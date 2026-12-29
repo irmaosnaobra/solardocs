@@ -20,9 +20,10 @@ const ia = vi.hoisted(() => ({ criar: vi.fn() }));
 vi.mock('../utils/anthropicClient', () => ({ novoAnthropic: () => ({ messages: { create: ia.criar } }) }));
 
 import { banco } from './_bancoFalso';
-import { AGORA, AsaasErrorFalso, C1, C2, DIA, PRAZO, U1, asaas, cenario, cobranca, estado, eu, iso, linha, pagar, relogio, semAmbiente, usuario } from './_anualPixFake';
-import { aplicarPagamentoPix, chaveE2e, tryProcessPixComprovante } from '../services/agents/whatsapp/pixComprovanteService';
+import { AGORA, AsaasErrorFalso, C1, C2, DIA, EMAIL, PRAZO, U1, U2, asaas, cenario, cobranca, estado, eu, iso, linha, pagar, relogio, semAmbiente, usuario } from './_anualPixFake';
+import { aplicarPagamentoPix, chaveE2e, tryProcessAbandonedPixComprovante, tryProcessPixComprovante } from '../services/agents/whatsapp/pixComprovanteService';
 import '../services/produtos/pacoteEntrada'; // o código a carrega sob demanda: aqui ela entra antes, fora do tempo do primeiro teste
+import { refDaCobranca, tratarWebhookProduto } from '../services/produtos/produtoPix';
 import { sendHuman } from '../services/agents/zapiClient';
 import { sendOpsAlert } from '../utils/mailer';
 
@@ -33,8 +34,8 @@ const TEL = '5534999990000';
 
 const confirmarAoCliente = vi.fn(async () => {});
 const mandar = (valor: number, o: Record<string, any> = {}) => aplicarPagamentoPix({
-  user: usuario() as never, cleanPhone: TEL, originInstance: 'solardoc', via: 'teste', confirmar: confirmarAoCliente, statusThiago: () => 'ok',
-  pag: { valor, data: '2026-12-28', e2eKey: chaveE2e('e2e' in o ? o.e2e : asaas.e2e, valor), dedupKey: `pix_dedup:${valor}:1`, txid: null, modo: 'cheio' } as never,
+  user: (o.user ?? usuario()) as never, cleanPhone: o.tel ?? TEL, originInstance: 'solardoc', via: 'teste', confirmar: confirmarAoCliente, statusThiago: () => 'ok',
+  pag: { valor, data: '2026-12-28', e2eKey: chaveE2e('e2e' in o ? o.e2e : asaas.e2e, valor), dedupKey: `pix_dedup:${valor}:${o.dedup ?? 1}`, txid: null, modo: 'cheio' } as never,
 });
 const aoCliente = () => vi.mocked(sendHuman).mock.calls.map((c) => c[1].join(' '));
 const alertas = () => vi.mocked(sendOpsAlert).mock.calls.map((c) => c[0]);
@@ -225,6 +226,115 @@ describe('sem cobrança do pacote que case: igual a hoje', () => {
     pacote(97, liberado());
     banco.falhas['produto_cobrancas.select'] = { erro: { message: 'fora' } };
     await comoHoje();
+  });
+});
+
+describe('o código do Pix fica guardado', () => {
+  const codigo = (valor: number, e2e = asaas.e2e) => estado(chaveE2e(e2e, valor)!);
+  const contaB = () => banco.linhas('users').find((u) => u.id === U2)!;
+  const foto = (valor: number) => ia.criar.mockResolvedValue({ content: [{ type: 'text', text: JSON.stringify({
+    is_comprovante: true, valor, recebedor_nome: 'Aioros Group Ltda', recebedor_documento: '63636043000188', data: '2026-12-28', id_transacao: asaas.e2e,
+  }) }] });
+  const deOutroNumero = (email: string) => tryProcessAbandonedPixComprovante('5534988887777', { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' }, 'solardoc', email);
+
+  /** O Asaas avisa o pagamento; ninguém mandou comprovante. */
+  const pagouSemComprovante = async (valor: number) => {
+    pacote(valor);
+    pagar('pay_p1', valor);
+    await tratarWebhookProduto('PAYMENT_RECEIVED', { id: 'pay_p1', value: valor, externalReference: refDaCobranca('pacote-ferramentas', C1, U1) });
+    expect(linha().liberado_em).toBeTruthy();
+  };
+
+  it.each([97, 67])('R$ %i pago pelo webhook, sem comprovante: B não credita com ele, e depois A recebe a confirmação', async (valor) => {
+    await pagouSemComprovante(valor);
+    expect(codigo(valor)).toMatchObject({ user_id: U1, pacote: C1 });
+    const b = usuario({ id: U2, email: 'b@teste.com', whatsapp: '34988887777' });
+    banco.poe('users', b);
+    expect(await mandar(valor, { user: b, tel: '5534988887777', dedup: 2 })).toEqual({ resultado: 'duplicado', venc: null, total: 0, restante: 0 });
+    expect(contaB().plano_expira_em).toBe(PRAZO);
+    expect(estado(`pix_credito:${U2}`)).toBeUndefined();
+    asaas.falhas = [{ inicio: 'GET /payments', erro: new AsaasErrorFalso(503, 'fora') }]; // o código guardado basta
+    expect(await mandar(valor)).toMatchObject({ resultado: 'duplicado', anual: true });
+    expect(aoCliente()).toEqual([LIBERADO]);
+    expect(alertas()).toEqual([]);
+    expect(eu().plano_expira_em).toBe(PRAZO);
+  });
+  it('pago pelo webhook, e o primeiro comprovante de A vem de um número que não é o dela: confirma, não vira "já usado"', async () => {
+    await pagouSemComprovante(97);
+    foto(97);
+    for (let i = 0; i < 2; i++) expect(await deOutroNumero(EMAIL)).toBe(true);
+    expect(aoCliente()).toEqual([LIBERADO]);
+    expect(alertas()).toEqual([]);
+    nadaCreditado();
+  });
+  it('R$ 97 pendente e não confirmado: o código fica livre para o débito automático', async () => {
+    pacote(97);
+    await mandar(97);
+    expect(codigo(97)).toBeUndefined();
+    expect(aoCliente()).toEqual([CONFERINDO]);
+    expect(alertas()).toEqual([SEM_PAGAMENTO]);
+  });
+  it('já liberado e chega outro Pix igual: o código do outro também fica livre', async () => {
+    pacote(97, liberado());
+    await mandar(97, { e2e: OUTRO_E2E });
+    expect(codigo(97, OUTRO_E2E)).toBeUndefined();
+    expect(alertas()).toEqual([SEGUNDO_PIX]);
+  });
+  it('o comprovante do pacote da conta A, mandado pela conta B, não credita mês em B', async () => {
+    pacote(97, liberado());
+    const b = usuario({ id: U2, email: 'b@teste.com', whatsapp: '34988887777' });
+    banco.poe('users', b);
+    await mandar(97);
+    expect(codigo(97)).toMatchObject({ user_id: U1 });
+    expect(await mandar(97, { user: b, tel: '5534988887777', dedup: 2 })).toEqual({ resultado: 'duplicado', venc: null, total: 0, restante: 0 });
+    expect(contaB().plano_expira_em).toBe(PRAZO);
+    expect(estado(`pix_credito:${U2}`)).toBeUndefined();
+    expect(confirmarAoCliente).not.toHaveBeenCalled();
+    expect(aoCliente()).toEqual([LIBERADO]);
+  });
+  it('reenvio pela própria conta: a mesma resposta, sem alerta', async () => {
+    pacote(97, liberado());
+    for (let i = 0; i < 3; i++) expect(await mandar(97)).toMatchObject({ resultado: 'duplicado', anual: true });
+    expect(aoCliente()).toEqual([LIBERADO]);
+    expect(alertas()).toEqual([]);
+    nadaCreditado();
+  });
+  it('reenvio pela própria conta, de um número que não é o dela: não vira "comprovante já usado"', async () => {
+    pacote(77);
+    foto(77);
+    for (let i = 0; i < 2; i++) expect(await deOutroNumero(EMAIL)).toBe(true);
+    expect(aoCliente()).toEqual([CONFERINDO]);
+    pagar('pay_p1', 77);
+    expect(await deOutroNumero(EMAIL)).toBe(true);
+    expect(aoCliente()).toEqual([CONFERINDO, LIBERADO]);
+    expect(alertas()).toEqual([SEM_PAGAMENTO]);
+    nadaCreditado();
+  });
+  it('de número desconhecido e com o e-mail da conta B: segue barrado como código já usado', async () => {
+    pacote(97, liberado());
+    banco.poe('users', usuario({ id: U2, email: 'b@teste.com', whatsapp: null }));
+    await mandar(97);
+    foto(97);
+    await deOutroNumero('b@teste.com');
+    expect(contaB().plano_expira_em).toBe(PRAZO);
+    expect(aoCliente().filter((t) => t === LIBERADO)).toHaveLength(1);
+  });
+  it('R$ 67 que não é do pacote: nada fica guardado por ele e a mensalidade credita', async () => {
+    pacote(67);
+    expect(await mandar(67, { e2e: null })).toMatchObject({ resultado: 'liberou' });
+    expect(banco.linhas('system_state').some((r) => /^(pix_e2e|pacote_)/.test(String(r.key)))).toBe(false);
+    cenario(); vi.clearAllMocks();
+    pacote(67);
+    expect(await mandar(67, { e2e: OUTRO_E2E })).toMatchObject({ resultado: 'liberou' }); // guardado pelo pacote, aqui daria "duplicado"
+    expect(alertas()).toEqual([]);
+  });
+  it('a liberação não conseguiu guardar o código: libera e termina os outros efeitos', async () => {
+    banco.falhas['system_state.insert'] = { erro: { message: 'fora' }, uma: true, pular: 1 }; // a 1ª gravação é a da vez
+    await pagouSemComprovante(77);
+    expect(codigo(77)).toBeUndefined();
+    expect(estado(`pacote_efeitos:${C1}`)).toBeTruthy();
+    await mandar(77);
+    expect(aoCliente()).toEqual([LIBERADO]);
   });
 });
 

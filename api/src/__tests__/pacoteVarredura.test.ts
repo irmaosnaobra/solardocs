@@ -28,7 +28,9 @@ vi.mock('../services/agents/zapiClient', () => ({ sendWhatsApp: vi.fn(async () =
 vi.mock('../services/asaas/asaasClient', () => ({
   asaasHabilitado: () => true,
   AsaasError: class extends Error { constructor(public status: number, m: string) { super(m); } },
-  asaasFetch: async (path: string, init?: any) => (await import('./_pacoteBase')).asaasFalso(H.asaas)(path, init),
+  asaasFetch: async (path: string, init?: any) => (path.startsWith('/pix/transactions/')
+    ? { endToEndIdentifier: 'E12345678202612281500abcdefghijk' }
+    : { ...(await (await import('./_pacoteBase')).asaasFalso(H.asaas)(path, init)), pixTransaction: 'tx_1' }),
 }));
 vi.mock('../services/produtos/adicionaisCartaoApp', async (original) => ({
   ...(await original<object>()), cancelarAdicionalCartao: (...a: unknown[]) => H.cancelarCartao(...a),
@@ -89,6 +91,7 @@ describe('a função morreu no meio dos efeitos', () => {
     expect(H.cancelarCartao).toHaveBeenCalledTimes(2);
     expect(H.cancelarCartao.mock.calls[1][1]).toEqual({ userId: c.user_id, item: 'offgrid' });
     expect(marcador(c)).toBeTruthy();
+    expect(estadoGravado('pix_e2e:E12345678202612281500:97')).toMatchObject({ user_id: c.user_id, pacote: c.id });
     expect(eventos('pago')).toHaveLength(1);
 
     andar(60 * MIN);

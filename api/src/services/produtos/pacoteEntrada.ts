@@ -12,6 +12,7 @@ import { logger } from '../../utils/logger';
 import { sendOpsAlert } from '../../utils/mailer';
 import { sendHuman, type ZapiInstance } from '../agents/zapiClient';
 import { asaasFetch } from '../asaas/asaasClient';
+import { cobrancaDoCodigo, mesmoPix, reservarCodigo } from './pacoteCodigo';
 import { inserir, lerChaves } from './pacoteEscada';
 import { PACOTE_ID } from './pacoteRegras';
 import { COLUNAS, STATUS_ASAAS_PAGO, refDaCobranca, tratarWebhookProduto, type CobrancaProduto } from './produtoPix';
@@ -47,20 +48,6 @@ export async function temCobrancaRecenteDoPacote(userId: string): Promise<boolea
   }
 }
 
-/** O código do Pix que pagou esta cobrança. null = não deu para saber. */
-async function codigoDoPagamento(c: CobrancaProduto): Promise<string | null> {
-  try {
-    const p = await asaasFetch<{ pixTransaction?: string | null }>(`/payments/${c.asaas_payment_id}`);
-    if (!p?.pixTransaction) return null;
-    const t = await asaasFetch<{ endToEndIdentifier?: string }>(`/pix/transactions/${encodeURIComponent(p.pixTransaction)}`);
-    const { chaveE2e } = await import('../agents/whatsapp/pixComprovanteService');
-    return chaveE2e(t?.endToEndIdentifier, Number(c.valor));
-  } catch (err) {
-    logger.warn('pacote', `comprovante: codigo do Pix da cobranca ${c.id}`, err);
-    return null;
-  }
-}
-
 /** As cobranças que este comprovante pode ser. No preço da mensalidade, só a que foi paga por este mesmo Pix. */
 async function asDesteComprovante(cobrancas: CobrancaProduto[], valor: number, e2eKey: string | null): Promise<CobrancaProduto[]> {
   const casam = cobrancas.filter((c) => centavos(c.valor) === centavos(valor));
@@ -68,8 +55,8 @@ async function asDesteComprovante(cobrancas: CobrancaProduto[], valor: number, e
   const { VALOR_RENOVACAO_PIX } = await import('../agents/whatsapp/pixComprovanteService');
   if (centavos(valor) !== centavos(VALOR_RENOVACAO_PIX)) return casam;
   if (!e2eKey) return [];
-  const codigos = await Promise.all(casam.map(codigoDoPagamento));
-  return casam.filter((_, i) => codigos[i] === e2eKey);
+  const iguais = await Promise.all(casam.map((c) => mesmoPix(c, e2eKey)));
+  return casam.filter((_, i) => iguais[i]);
 }
 
 /** Pergunta ao Asaas e, se pagou, libera pelo mesmo caminho do webhook (que confere o valor e é idempotente). */
@@ -136,11 +123,13 @@ export async function interceptarComprovantePacote(a: {
   let outroPix: CobrancaProduto | null = null;
   for (const c of casam) {
     if (c.status === 'reembolsado') continue;
-    if (!c.liberado_em) { if (await liberarSePaga(c)) pago = true; continue; }
-    const codigo = a.e2eKey ? await codigoDoPagamento(c) : null;
-    // Sem o código do pagamento não dá para dizer que é outro Pix: vale como o que liberou.
-    if (codigo && codigo !== a.e2eKey) outroPix = c;
-    else pago = true;
+    if (!c.liberado_em && !(await liberarSePaga(c))) continue;
+    const mesmo = await mesmoPix(c, a.e2eKey);
+    if (c.liberado_em && mesmo === false) { outroPix = c; continue; }
+    pago = true;
+    // Sem o código do pagamento não dá para dizer que é outro Pix: vale como o que liberou. O código de outro Pix, ou de cobrança
+    // sem pagamento confirmado, fica livre: pode ser o débito automático do plano, que credita o mês pelo webhook.
+    if (mesmo !== false) await reservarCodigo(c, a.e2eKey);
   }
 
   // Em resumo, porque a chave do comprovante leva o telefone.
@@ -156,4 +145,12 @@ export async function interceptarComprovantePacote(a: {
   await umaVez(chave(pago ? 'confirmado' : 'conferindo'), () =>
     sendHuman(a.cleanPhone, [pago ? TEXTO_CONFIRMADO : TEXTO_CONFERINDO], a.originInstance, { maxBolhas: 1 }));
   return { tratado: true };
+}
+
+/**
+ * Número que não é o da conta: lá o código já guardado reprova o comprovante antes de chegar aqui. Se quem guardou foi o pacote
+ * DESTA conta (na liberação ou num comprovante anterior), vale a resposta de sempre. null = o código é de outra conta ou compra.
+ */
+export async function reenvioDoPacote(a: Parameters<typeof interceptarComprovantePacote>[0]): Promise<{ tratado: true } | null> {
+  return await cobrancaDoCodigo(a.e2eKey, a.user.id) ? interceptarComprovantePacote(a) : null;
 }
