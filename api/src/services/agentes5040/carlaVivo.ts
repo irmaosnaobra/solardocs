@@ -236,7 +236,7 @@ export function planejarCarla(p: PedidoPlano): PlanoCarla | RecusaCarla {
   if (id.startsWith('avulso:') && peca.tipo === 'link') {
     // Com ADICIONAIS_MENSAIS ligada, a página de fora das 3 ferramentas ainda tem o preço único antigo: não vai junto com o preço mensal.
     if (!linkDoAvulsoVale(id.slice('avulso:'.length))) {
-      if (pacoteNoLugarDaMensal()) return recusa('avulso_so_no_app', `${TEXTO_PACOTE_CARLA} A página de fora tem o preço antigo. Não mande link dela; explique em uma frase.`);
+      if (pacoteNoLugarDaMensal()) return recusa('avulso_so_no_app', `${TEXTO_PACOTE_CARLA} Não mande link da página de fora: a compra é dentro do app. Explique em uma frase.`);
       return recusa('avulso_so_no_app', 'esta ferramenta agora é adicional mensal: a compra é no app ou no checkout do plano, e a página de fora tem o preço antigo. Não mande link dela; explique em uma frase.');
     }
     const url = LINKS_CARLA[id];

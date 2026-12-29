@@ -71,7 +71,7 @@ export const CONSULTA_ASAAS_INTERVALO_MS = 5_000;
 /** Quanto tempo, apos o pagamento, o webhook ainda devolve 500 por conferencia incerta (reenvio do Asaas). */
 export const JANELA_REENVIO_CONFERENCIA_MS = 8 * 60_000;
 /** Asaas mudou o status para estes: o dinheiro entrou. */
-const STATUS_ASAAS_PAGO = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
+export const STATUS_ASAAS_PAGO = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
 
 export interface CobrancaProduto {
   id: string;
@@ -732,10 +732,8 @@ export async function tratarWebhookProduto(
   switch (evento) {
     case 'PAYMENT_RECEIVED':
     case 'PAYMENT_CONFIRMED': {
-      if (c.liberado_em) {
-        if (c.produto === PACOTE_ID) await (await import('./pacoteEfeitos')).retomarEfeitos(c);
-        return { tratado: true, motivo: 'produto ja liberado' };
-      }
+      // Efeitos do pacote em andamento ou pela metade nao viram 500 (o Asaas pausaria a fila): quem termina e a varredura.
+      if (c.liberado_em) return { tratado: true, motivo: 'produto ja liberado' };
       // O valor tem que vir do pagamento; se o evento nao trouxe, pergunta ao Asaas. Sem valor, nao libera.
       let valor: unknown = pagamento?.value;
       if (typeof valor !== 'number') {

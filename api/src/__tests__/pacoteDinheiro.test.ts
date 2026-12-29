@@ -32,6 +32,8 @@ import { sendOpsAlert } from '../utils/mailer';
 import { acessos } from '../services/produtos/acessos';
 import { chaveAdicionaisDoPlano } from '../services/produtos/adicionaisPlanoPix';
 import { refDaCobranca, tratarWebhookProduto } from '../services/produtos/produtoPix';
+import { PRODUTO_ANUAL_PIX } from '../services/anualPixRegras';
+import { contaSemPlano } from '../utils/contaSemPlano';
 
 let a: Express;
 const cobrancas = () => db.produto_cobrancas;
@@ -139,11 +141,11 @@ describe('a função caiu depois de liberar e antes de encerrar o mensal', () =>
     return { u, c };
   }
 
-  it('a reentrega do webhook encerra, uma vez só', async () => {
+  it('outro evento do webhook responde certo e não refaz: quem termina é a varredura (pacoteVarredura.test)', async () => {
     const { c } = await caiu();
     for (let i = 0; i < 3; i++) expect((await avisar(c)).motivo).toBe('produto ja liberado');
-    expect(H.cancelarCartao).toHaveBeenCalledTimes(1);
-    expect(marcador(c)).toBeTruthy();
+    expect(H.cancelarCartao).not.toHaveBeenCalled();
+    expect(marcador(c)).toBeUndefined();
   });
 
   it('a consulta da tela também encerra, uma vez só', async () => {
@@ -152,14 +154,14 @@ describe('a função caiu depois de liberar e antes de encerrar o mensal', () =>
     expect(H.cancelarCartao).toHaveBeenCalledTimes(1);
   });
 
-  it('outra chamada fazendo: o webhook pede reenvio e a tela responde normal; se ela morreu, a próxima refaz', async () => {
+  it('outra chamada fazendo: o webhook e a tela respondem normal; se ela morreu, a próxima consulta da tela refaz', async () => {
     const { u, c } = await caiu();
     semear('system_state', { key: `pacote_efeitos_vez:${c.id}:0`, value: { em: iso(Date.now()) } });
-    await expect(avisar(c)).rejects.toThrow('em andamento');
+    expect(await avisar(c)).toEqual({ tratado: true, motivo: 'produto ja liberado' });
     expect((await cliente(a, u.id).get(`/pix/${c.id}`)).status).toBe(200);
     expect(H.cancelarCartao).not.toHaveBeenCalled();
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 7 * 60_000 });
-    await avisar(c);
+    await cliente(a, u.id).get(`/pix/${c.id}`);
     expect(H.cancelarCartao).toHaveBeenCalledTimes(1);
   });
 
@@ -253,5 +255,45 @@ describe('assinaturaAtiva: quem pagou está com a assinatura em dia?', () => {
 
   it('quem não comprou não recebe o campo no estado', async () => {
     expect(await estado(nova().id)).not.toHaveProperty('assinaturaAtiva');
+  });
+});
+
+describe('encontro com o anual por Pix e com a entrada só pagando', () => {
+  const anual = (userId: string, over: Record<string, any> = {}) => pacotePago(userId, { produto: PRODUTO_ANUAL_PIX, valor: 564, ...over });
+
+  it('cobrança do anual na mesma tabela não é posse de ferramenta, não é "já comprou" e não segura o Pix do pacote', async () => {
+    const u = nova();
+    anual(u.id);
+    anual(u.id, { liberado_em: null });
+    expect((await acessos(u.id)).produtos.size).toBe(0);
+    expect(await estado(u.id)).toMatchObject({ jaTem: false, motivo: null, oferta: { preco: 97 } });
+    expect((await pix(u.id, 'up')).status).toBe(200);
+  });
+
+  it('pagou o anual e depois o pacote: nenhum alerta de pacote em dobro, e o QR do anual pendente segue intacto', async () => {
+    const u = nova();
+    anual(u.id);
+    const pendente = anual(u.id, { status: 'pendente', liberado_em: null, pago_em: null });
+    await visto(u.id);
+    await pix(u.id, 'up');
+    await avisar(vivas().find((c) => c.produto === 'pacote-ferramentas')!);
+    expect(alertas()).toEqual([]);
+    expect([pendente.status, H.asaas.apagados]).toEqual(['pendente', []]);
+    expect((await acessos(u.id)).produtos.size).toBe(5);
+  });
+
+  it('as duas ferramentas que o anual por Pix concede (com prazo de 12 meses) saem da falta', async () => {
+    const u = nova({ plano_expira_em: iso(Date.now() + 365 * DIA) });
+    for (const p of ['precificacao', 'inventario']) posse(u.id, p, { expira_em: iso(Date.now() + 365 * DIA), obs: 'incluso no plano anual', order_id: 'c1' });
+    expect((await estado(u.id)).oferta).toMatchObject({ soma: 171, faixa: 'especial' });
+  });
+
+  it('conta que nasceu sem documento (free, limite 0): sem oferta, nada congelado, nenhuma cobrança', async () => {
+    const u = nova({ plano: 'free', limite_documentos: 0, billing_status: null });
+    expect(contaSemPlano(u as any)).toBe(true);
+    expect(await estado(u.id)).toEqual({ ligado: true, jaTem: false, oferta: null, motivo: 'nao_assinante', card: { mostrar: false } });
+    for (const r of [await visto(u.id), await pix(u.id, 'up')]) expect([r.status, r.body]).toEqual([409, { error: 'sem_oferta', motivo: 'nao_assinante' }]);
+    expect((await recusar(u.id, 'up')).body).toEqual({ error: 'degrau_nao_mostrado' });
+    expect([db.system_state, cobrancas(), H.asaas.criados]).toEqual([[], [], []]);
   });
 });

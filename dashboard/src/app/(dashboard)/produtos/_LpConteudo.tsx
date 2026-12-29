@@ -216,8 +216,7 @@ export function LpConteudo({
                   não no plano que ele já paga. */}
               {!p.naAssinatura && p.noPlanoAnual && (
                 <p className={styles.lpAssinatura}>
-                  Vem inclusa no <Link href="/minha-conta">plano anual do SolarDoc</Link> — e nesse
-                  caso fica sua pra sempre, mesmo se um dia você parar de assinar.
+                  Vem inclusa no <Link href="/minha-conta">plano anual do SolarDoc</Link>.
                 </p>
               )}
               {/* Três públicos, três verdades diferentes:

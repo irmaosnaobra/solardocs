@@ -19,8 +19,12 @@ import type { CobrancaProduto } from './produtoPix';
 const esc = (t: unknown): string => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const mensagem = (err: unknown): string => (err as Error)?.message ?? 'erro';
 
-async function alertar(assunto: string, corpo: string): Promise<void> {
-  try { await sendOpsAlert(assunto, corpo); } catch (err) { logger.error('pacote', `alerta nao saiu: ${assunto}`, err); }
+/** Nunca lança. Devolve se saiu. */
+async function alertar(assunto: string, corpo: string): Promise<boolean> {
+  try { await sendOpsAlert(assunto, corpo); return true; } catch (err) {
+    logger.error('pacote', `alerta nao saiu: ${assunto}`, err);
+    return false;
+  }
 }
 
 async function avisarPagamentoEmDobro(c: CobrancaProduto, userId: string): Promise<void> {
@@ -115,12 +119,12 @@ async function aposPagarPacote(c: CobrancaProduto): Promise<void> {
 const TENTATIVAS = 5;
 /** Mais que o tempo máximo de uma função (300 s): depois disso, quem pegou a vez morreu. */
 const VEZ_MS = 6 * 60_000;
-const kFeito = (id: string): string => `pacote_efeitos:${id}`;
+export const chaveDosEfeitos = (id: string): string => `pacote_efeitos:${id}`;
 const kVez = (id: string, n: number): string => `pacote_efeitos_vez:${id}:${n}`;
 
 async function pegarVez(id: string): Promise<'minha' | 'feito' | 'de_outra' | 'esgotou'> {
-  const m = await lerChaves([kFeito(id), ...Array.from({ length: TENTATIVAS }, (_, n) => kVez(id, n))]);
-  if (m.has(kFeito(id))) return 'feito';
+  const m = await lerChaves([chaveDosEfeitos(id), ...Array.from({ length: TENTATIVAS }, (_, n) => kVez(id, n))]);
+  if (m.has(chaveDosEfeitos(id))) return 'feito';
   let n = 0;
   while (n < TENTATIVAS && m.has(kVez(id, n))) n++;
   const ultima = n ? Date.parse((m.get(kVez(id, n - 1)) as { em: string }).em) : 0;
@@ -131,7 +135,7 @@ async function pegarVez(id: string): Promise<'minha' | 'feito' | 'de_outra' | 'e
 
 async function fazer(c: CobrancaProduto): Promise<void> {
   await aposPagarPacote(c);
-  await inserir(kFeito(c.id), { em: new Date().toISOString() });
+  await inserir(chaveDosEfeitos(c.id), { em: new Date().toISOString() });
 }
 
 /** Na liberação. Nunca lança: o que não terminar aqui é refeito por `retomarEfeitos`. */
@@ -144,18 +148,20 @@ export async function efeitosDoPacote(c: CobrancaProduto): Promise<void> {
 }
 
 /**
- * Reentrega do webhook e consulta da tela, com a cobrança já liberada: refaz se não terminou. LANÇA se outra chamada ainda
- * está fazendo ou se o banco falhou, para o Asaas reenviar depois (é a única garantia se a outra morrer).
+ * Consulta da tela e varredura, com a cobrança já liberada: refaz se não terminou. O webhook não passa por aqui, para nunca
+ * devolver erro ao Asaas. Depois da última tentativa, um alerta só e a cobrança sai da fila. LANÇA se o banco falhou.
  */
-export async function retomarEfeitos(c: CobrancaProduto): Promise<void> {
+export async function retomarEfeitos(c: CobrancaProduto): Promise<'feito' | 'refeito' | 'de_outra' | 'esgotou'> {
   const vez = await pegarVez(c.id);
-  if (vez === 'feito') return;
-  if (vez === 'de_outra') throw new Error(`cobranca ${c.id}: efeitos do pacote em andamento`);
-  if (vez === 'minha') return fazer(c);
+  if (vez === 'minha') { await fazer(c); return 'refeito'; }
+  if (vez !== 'esgotou') return vez;
+  // A marca vem antes: duas chamadas juntas dão um alerta só. Se o alerta não sair, ela sai e a próxima rodada tenta de novo.
+  if (!(await inserir(chaveDosEfeitos(c.id), { em: new Date().toISOString(), esgotou: true }))) return 'feito';
   logger.error('pacote', `cobranca ${c.id}: efeitos do pagamento nao terminaram em ${TENTATIVAS} tentativas`);
-  await alertar(
+  const saiu = await alertar(
     'Pacote pago: confira a renovação do adicional mensal',
     `<p>A cobrança <strong>${esc(c.id)}</strong> foi paga e liberada, mas não consegui terminar de conferir as mensalidades. Confira se a conta ${esc(c.user_id)} ainda paga adicional.</p>`,
   );
-  await inserir(kFeito(c.id), { em: new Date().toISOString() });
+  if (!saiu) await supabase.from('system_state').delete().eq('key', chaveDosEfeitos(c.id));
+  return 'esgotou';
 }

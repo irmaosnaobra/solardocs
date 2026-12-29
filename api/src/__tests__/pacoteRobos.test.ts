@@ -148,7 +148,7 @@ describe('pacote aberto a todos', () => {
 
   it('a recusa do link de fora explica o pacote, sem adicional mensal', () => {
     expect(recusaDoLink()).toContain(TRAVADO);
-    expect(recusaDoLink()).toContain('Não mande link dela');
+    expect(recusaDoLink()).toContain(`${TRAVADO} Não mande link da página de fora: a compra é dentro do app. Explique em uma frase.`);
     expect(recusaDoLink()).not.toMatch(VENDA_MENSAL);
   });
 

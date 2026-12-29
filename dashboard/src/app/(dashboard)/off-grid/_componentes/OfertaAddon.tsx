@@ -125,7 +125,7 @@ export default function OfertaAddon({
           </div>
           <ul className="og-trancado-lista">
             <li>{noPacote ? 'Acesso liberado quando o pagamento é confirmado' : 'Acesso liberado na hora'}, enquanto sua conta existir.</li>
-            <li><strong>Os {brl(preco)} voltam</strong> como desconto no primeiro kit da casa.</li>
+            <li>{noPacote ? <>Comprando só o Off-Grid, <strong>os {brl(preco)} voltam</strong></> : <strong>Os {brl(preco)} voltam</strong>} como desconto no primeiro kit da casa.</li>
             <li>7 dias de garantia.</li>
           </ul>
           <button type="button" className={`og-btn ${noPacote ? 'og-btn-ghost' : 'og-btn-primary'}`} onClick={() => comprar('offgrid', 'produto')}>

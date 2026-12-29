@@ -350,7 +350,7 @@ export const PRODUTOS_LOJA: ProdutoLoja[] = [
       { p: 'Serve pra qualquer tamanho de obra?',
         r: 'Serve. A conta é a mesma pra residencial pequeno e pra usina — o que muda são os números que você lança.' },
       { p: 'Preciso assinar o SolarDoc?',
-        r: 'Não. A compra é à parte e o acesso é seu enquanto a conta existir. Ela também vem inclusa na assinatura, se um dia fizer sentido.' },
+        r: 'Não. A compra é à parte e o acesso é seu enquanto a conta existir. Ela também vem inclusa no plano anual, se um dia fizer sentido.' },
       { p: 'Já usava de graça. Vou perder?',
         r: 'Não. Quem já usava continua usando, de graça, pra sempre. A cobrança vale pra quem chega agora.' },
     ],

@@ -98,9 +98,9 @@ export default function PacoteCheckout({ oferta, vivaRef, caixaRef, onFechar, re
     return (
       <>
         <Topo titulo={TEXTO_PACOTE.selo} onFechar={onFechar} />
-        {pix.aviso && <div className={c.aviso} role="status">{pix.aviso}</div>}
+        {pix.aviso && !pix.parou && <div className={c.aviso} role="status">{pix.aviso}</div>}
         {/* A consulta parou: sem giro, só o aviso de atualizar a tela. */}
-        {pix.parou ? <p className={`${c.dica} ${c.dicaErro}`} role="alert">{pix.recado}</p> : abrindo}
+        {pix.parou ? <p className={`${c.dica} ${c.dicaErro}`} role="alert">{TEXTO_PACOTE.pix.pagoParou}</p> : abrindo}
       </>
     );
   }
@@ -144,8 +144,9 @@ export default function PacoteCheckout({ oferta, vivaRef, caixaRef, onFechar, re
         )}
         {pix.recado && <p className={`${c.dica} ${c.dicaErro}`} role="alert">{pix.recado}</p>}
         <button type="button" className={`${s.btn} ${s.btnSec}`} onClick={pix.jaPaguei} disabled={pix.conferindo}>
-          {pix.conferindo ? 'Conferindo' : 'Já paguei'}
+          {pix.conferindo ? 'Conferindo' : pix.parou ? TEXTO_PACOTE.pix.conferirDeNovo : 'Já paguei'}
         </button>
+        {pix.parou && <p className={c.dica}>{TEXTO_PACOTE.pix.naoPagueDeNovo}</p>}
         <p className={c.confianca}><Lock size={13} aria-hidden="true" />Cobrança emitida pelo Asaas.</p>
       </>
     );

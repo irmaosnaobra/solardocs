@@ -46,6 +46,12 @@ export const TEXTO_PACOTE = {
     semOferta: 'O pacote não está disponível nesta conta agora.',
     // A consulta não achou a cobrança (404).
     naoAchou: 'Não encontramos esta cobrança.',
+    // A consulta automática parou (teto de 10 min) e o pagamento ainda não foi confirmado.
+    parou: 'A tela parou de conferir sozinha. Use o botão para ver se o pagamento já foi confirmado.',
+    conferirDeNovo: 'Conferir de novo',
+    naoPagueDeNovo: 'Se você já pagou, não pague de novo. A confirmação do banco pode não ter chegado.',
+    // A consulta automática parou com o dinheiro já confirmado e o acesso ainda fechado.
+    pagoParou: 'Pagamento confirmado. O acesso ainda não abriu. Atualize esta tela para conferir de novo.',
   },
   pago: {
     titulo: 'Pronto, sua plataforma está completa',

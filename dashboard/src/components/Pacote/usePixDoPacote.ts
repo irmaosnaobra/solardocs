@@ -132,7 +132,7 @@ export function usePixDoPacote(oferta: OfertaPacote, vivaRef: RefObject<boolean>
     if (!esperandoPosse) return;
     const inicio = Date.now();
     const t = window.setInterval(() => {
-      if (Date.now() - inicio > TETO_LIBERACAO_MS) { window.clearInterval(t); return; }
+      if (Date.now() - inicio > TETO_LIBERACAO_MS) { window.clearInterval(t); setParou(true); return; }
       void recarregarPacote();
     }, INTERVALO_MS);
     return () => window.clearInterval(t);
@@ -180,7 +180,8 @@ export function usePixDoPacote(oferta: OfertaPacote, vivaRef: RefObject<boolean>
 
   return {
     fase: faseEf, fim, gerando, aviso, cpfErro, cobranca, conferindo,
-    recado: naoVimos ? MSG.naoVimos : '',
+    /** Só para o código na tela, com o pagamento ainda não confirmado. */
+    recado: !naoVimos ? '' : parou ? TEXTO_PACOTE.pix.parou : MSG.naoVimos,
     /** A consulta automática chegou ao teto: a tela já não confere sozinha. */
     parou,
     /** O que encerra a cobrança na tela: venceu, ou a consulta não a acha. O QR sai e fica o caminho de volta. */
