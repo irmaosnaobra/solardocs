@@ -5,6 +5,7 @@
  * R$ 564 nunca pode seguir para o trilho da mensalidade: lá ele viraria 1 mês (o Asaas acha o contrato pelo mesmo cliente).
  */
 
+import { createHash } from 'crypto';
 import { supabase } from '../utils/supabase';
 import { sendHuman, type ZapiInstance } from './agents/zapiClient';
 import { lerConta } from './upsellAnualRegistro';
@@ -73,11 +74,13 @@ export async function tratarWebhookAnualPix(evento: string, payment: PagamentoDo
 const TEXTO_CONFIRMADO = 'Recebi seu comprovante do plano anual. O banco já confirmou o pagamento e o seu acesso está liberado por 12 meses.';
 const TEXTO_CONFERINDO = 'Recebi seu comprovante do plano anual, mas ainda não tenho a confirmação do banco sobre esse pagamento. Já avisei a equipe para conferir.';
 
-async function comprovantePago(cobrancas: CobrancaAnual[], e2eKey: string | null): Promise<{ pago: boolean; tem: boolean }> {
+/** `semCodigo`: o anual já estava liberado e este comprovante não traz código para dizer se é o mesmo Pix ou outro. */
+async function comprovantePago(cobrancas: CobrancaAnual[], e2eKey: string | null): Promise<{ pago: boolean; tem: boolean; semCodigo: boolean }> {
   const desde = Date.now() - 30 * DIA_MS;
   const recentes = cobrancas.filter((c) => Date.parse(String(c.criado_em ?? '')) >= desde);
   const { confirmarSePaga } = await import('./anualPixCobranca');
   let pago = false;
+  let semCodigo = false;
   for (const c of recentes) {
     if (c.status === 'reembolsado') continue;
     if (c.liberado_em) {
@@ -86,6 +89,7 @@ async function comprovantePago(cobrancas: CobrancaAnual[], e2eKey: string | null
       // dizer que é outro: vale como o que liberou.
       const { e2eChave } = await lerPassos(c.id);
       if (e2eKey && e2eChave && e2eChave !== e2eKey) continue;
+      if (e2eChave && !e2eKey) semCodigo = true;
       pago = true;
       continue;
     }
@@ -96,7 +100,7 @@ async function comprovantePago(cobrancas: CobrancaAnual[], e2eKey: string | null
       logDoAnualPix(`conferir o comprovante na cobranca ${c.id}`, err);
     }
   }
-  return { pago, tem: recentes.length > 0 };
+  return { pago, tem: recentes.length > 0, semCodigo };
 }
 
 /** Uma resposta por comprovante e por estado: a foto reenviada não gera outra bolha, mas quem ouviu "conferindo" ainda pode ouvir "confirmado". */
@@ -124,7 +128,7 @@ export async function interceptarComprovanteAnual(a: {
   user: { id: string; email: string }; valor: number; e2eKey: string | null; dedupKey: string; cleanPhone: string; originInstance: ZapiInstance;
 }): Promise<{ tratado: true } | null> {
   if (!valorEhDoAnual(a.valor)) return null;
-  let r = { pago: false, tem: false };
+  let r = { pago: false, tem: false, semCodigo: false };
   let cobrancas: CobrancaAnual[] = [];
   try {
     cobrancas = await cobrancasDaConta(a.user.id);
@@ -137,14 +141,21 @@ export async function interceptarComprovanteAnual(a: {
   } catch (err) {
     logDoAnualPix('conferir o comprovante', err);
   }
-  // Sem código legível, a identidade é a do próprio comprovante (telefone, valor e data impressa).
-  const comprovante = `${r.pago ? 'confirmado' : 'conferindo'}:${a.e2eKey ?? a.dedupKey}`;
+  // Sem código legível, a identidade é a do próprio comprovante (telefone, valor e data impressa). Em resumo: a chave aparece em log.
+  const id = a.e2eKey ?? createHash('sha256').update(a.dedupKey).digest('hex').slice(0, 24);
+  const comprovante = `${r.pago ? 'confirmado' : 'conferindo'}:${id}`;
   if (!r.pago) {
     const situacaoDaConta = r.tem
       ? 'A conta tem cobrança do anual, mas o Asaas não confirma este pagamento (ou não respondeu, ou é outro Pix).'
       : 'A conta não tem cobrança do anual: pode ser outro e-mail ou um Pix feito à mão.';
     await avisarDonoUmaVez(a.user.id, `comprovante:${comprovante}`,
       `⚠️ *Comprovante de R$ 564*\n${a.user.email} (${a.cleanPhone})\n${situacaoDaConta} NÃO creditei nada. Confira se o dinheiro entrou.`);
+    // Este comprovante já ouviu "confirmado": uma falha de agora não desdiz isso. Sem conseguir ler a marca, responde.
+    const jaConfirmado = await lerEstado(chaveResposta(a.user.id, `confirmado:${id}`)).catch((err) => { logDoAnualPix('ler a resposta anterior', err); return null; });
+    if (jaConfirmado) return { tratado: true };
+  } else if (r.semCodigo) {
+    await avisarDonoUmaVez(a.user.id, `comprovante:sem_codigo:${id}`,
+      `⚠️ *Comprovante de R$ 564 sem código legível*\n${a.user.email} (${a.cleanPhone})\nA conta já tem o anual pago e liberado. Pode ser a mesma foto de novo ou um SEGUNDO Pix. Confira no Asaas e no extrato se entraram dois. NÃO somei nada.`);
   }
   await responderUmaVez(chaveResposta(a.user.id, comprovante), a, r.pago ? TEXTO_CONFIRMADO : TEXTO_CONFERINDO);
   return { tratado: true };

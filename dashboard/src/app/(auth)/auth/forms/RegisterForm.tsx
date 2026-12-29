@@ -202,6 +202,7 @@ function RegisterContent() {
     }
 
     setLoading(true);
+    let saindo = false;
     try {
       const eventId = crypto.randomUUID();
       const cnpjDigits = cnpj.replace(/\D/g, '');
@@ -279,6 +280,7 @@ function RegisterContent() {
       if (proximo?.startsWith('/oferta-anual?')) {
         // A navegação completa logo depois do fbq cortaria o envio dos eventos do cadastro. Com `await`, o botão segue travado na espera.
         await new Promise((ok) => setTimeout(ok, 300));
+        saindo = true;
         window.location.assign(proximo);
         return;
       }
@@ -326,7 +328,8 @@ function RegisterContent() {
       }
       setError(code || 'Erro ao criar conta. Tenta de novo.');
     } finally {
-      setLoading(false);
+      // A página nova ainda está carregando: botão solto deixaria um segundo toque cair em "Esse email já tem conta".
+      if (!saindo) setLoading(false);
     }
   }
 

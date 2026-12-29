@@ -104,12 +104,27 @@ describe('refazerPassosDoAnual', () => {
     vi.setSystemTime(AGORA + 41 * DIA);
     await refazerPassosDoAnual();
     expect(textos(sendWhatsApp).filter((t) => t.includes('Parei de tentar'))).toEqual([]);
-    estado(`anual_pix_passos:${C1}`).cartaoPendente = ['inventario'];
+    Object.assign(estado(`anual_pix_passos:${C1}`), { adicional: false, cartaoPendente: ['inventario'] });
     await refazerPassosDoAnual(); await refazerPassosDoAnual();
     const avisos = textos(sendWhatsApp).filter((t) => t.includes('Parei de tentar'));
     expect(avisos).toHaveLength(1);
-    expect(avisos[0]).toContain('Estoque');
+    expect(avisos[0]).toContain('No cartão (Stripe): Estoque');
     expect(contratoAgora()).toBe('ativo');
+  });
+  it('o adicional no Pix nunca foi cancelado: também avisa no fim dos 40 dias, uma vez', async () => {
+    banco.poe('system_state',
+      { key: `adicional_pix_u:${U1}:inventario`, value: { contract_id: 'SDAD-1' } },
+      { key: 'adicional_pix:SDAD-1', value: { user_id: U1, authorization_id: 'auth_estoque', status: 'ativo', item: 'inventario' } });
+    asaas.falhas = [{ inicio: 'DELETE /pix/automatic/authorizations/auth_estoque', erro: fora }];
+    await confirmar();
+    vi.setSystemTime(AGORA + 39 * DIA);
+    await refazerPassosDoAnual();
+    const avisos = () => textos(sendWhatsApp).filter((t) => t.includes('Parei de tentar'));
+    expect(avisos()).toEqual([]);
+    vi.setSystemTime(AGORA + 41 * DIA);
+    await refazerPassosDoAnual(); await refazerPassosDoAnual();
+    expect(avisos()).toHaveLength(1);
+    expect(avisos()[0]).toContain('Confira o Pix (Asaas)');
   });
 });
 

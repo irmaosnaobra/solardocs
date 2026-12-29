@@ -343,6 +343,17 @@ describe('adicional mensal no cartão, que o anual já inclui', () => {
     expect(estado(`anual_pix_passos:${C1}`)).not.toHaveProperty('cartaoPendente');
     conferirTudo();
   });
+  it('a execução morre no primeiro passo: a nova tentativa, sem a data do Asaas, ainda usa o dia em que foi pago', async () => {
+    banco.poe('asaas_pix_assinaturas', contrato({ id: 'ct2', contract_id: 'SD-2', authorization_id: 'auth_2', created_at: iso(AGORA - DIA) }));
+    noCartao('inventario', [item('si_estoque', LOOKUP_ESTOQUE)]);
+    cartao.ler.mockReset().mockReturnValueOnce(new Promise(() => {})); // nunca responde: a função foi morta aqui
+    void confirmar({ dataPaga: '2026-12-26' });
+    while (!cartao.ler.mock.calls.length) await new Promise((ok) => setTimeout(ok, 5));
+    cartao.ler.mockResolvedValue({ id: 'sub_1', status: 'active', items: { data: [item('si_estoque', LOOKUP_ESTOQUE)] } });
+    vi.setSystemTime(AGORA + 181_000);
+    await confirmar();
+    expect(contratos()).toEqual(['cancelado', 'ativo']);
+  });
   it('off-grid no cartão, que o anual não inclui: não é tocado', async () => {
     noCartao('offgrid', [item('si_off', 'x')]);
     await confirmar();

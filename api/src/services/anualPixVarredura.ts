@@ -69,9 +69,10 @@ async function refazerPendentes(r: RodadaDoAnual, inicio: number, vistas: Set<st
   const doPagamento = (id: string): PassosDoAnual => passos.get(chavePassos(id)) ?? {};
   const naJanela = (c: { liberado_em: string }) => Date.parse(c.liberado_em) >= inicio - JANELA_MS;
 
-  for (const c of pagas.filter((x) => !naJanela(x) && doPagamento(x.id).cartaoPendente?.length)) {
-    await avisarDonoUmaVez(c.id, 'adicional_cartao_fim',
-      `🚨 *Anual por Pix: adicional ainda cobrado no cartão* (cobrança ${c.asaas_payment_id})\nTentei por 40 dias e não consegui cancelar na Stripe: ${doPagamento(c.id).cartaoPendente!.map(nomeDoItem).join(', ')}. O anual já inclui. Parei de tentar: cancele à mão.`);
+  for (const c of pagas.filter((x) => !naJanela(x) && !doPagamento(x.id).adicional)) {
+    const noCartao = doPagamento(c.id).cartaoPendente ?? [];
+    await avisarDonoUmaVez(c.id, 'adicional_fim',
+      `🚨 *Anual por Pix: adicional mensal que pode seguir cobrando* (cobrança ${c.asaas_payment_id})\nTentei por 40 dias e não terminei de cancelar o adicional que o anual já inclui. ${noCartao.length ? `No cartão (Stripe): ${noCartao.map(nomeDoItem).join(', ')}. Confira também o Pix (Asaas).` : 'Confira o Pix (Asaas).'} Parei de tentar: cancele à mão.`);
   }
 
   const tentadoEm = (id: string) => doPagamento(id).tentadoEm ?? '';

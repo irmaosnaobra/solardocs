@@ -168,6 +168,16 @@ describe('o aviso do Asaas chega dias depois do pagamento', () => {
     await chega('PAYMENT_RECEIVED');
     expect(novo().status).toBe('cancelado');
   });
+  it('pago hoje, evento às 10h, mensalidade assinada às 11h do mesmo dia: é de depois, segue ativa', async () => {
+    vi.setSystemTime(Date.parse('2026-12-28T13:00:00Z'));
+    await chega('PAYMENT_RECEIVED', pagamento({ paymentDate: '2026-12-28' }));
+    expect(estado(`anual_pix_passos:${C1}`).pagoAte).toBe('2026-12-28T13:00:00.000Z');
+    banco.poe('asaas_pix_assinaturas', contrato({ id: 'ct3', contract_id: 'SD-VIP-3', authorization_id: 'auth_3', created_at: '2026-12-28T14:00:00.000Z', ultimo_pagamento_id: '' }));
+    vi.setSystemTime(Date.parse('2026-12-28T14:05:00Z'));
+    await chega('PAYMENT_CONFIRMED', mensal({ externalReference: 'SD-VIP-3' }));
+    expect(banco.linhas('asaas_pix_assinaturas').find((c) => c.id === 'ct3')!.status).toBe('ativo');
+    expect(asaas.vezes('DELETE /pix/automatic/authorizations/auth_3')).toBe(0);
+  });
   it('mensalidade assinada no MESMO dia do pagamento é de antes: cancela', async () => {
     novo().created_at = '2026-12-26T14:00:00.000Z';
     await chega('PAYMENT_RECEIVED', pagamento({ paymentDate: '2026-12-26' }));

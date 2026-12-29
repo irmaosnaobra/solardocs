@@ -131,7 +131,11 @@ async function registrarVenda(c: CobrancaAnual, conta: ContaDoUpsell, alertas: s
 async function rodarPassos(c: CobrancaAnual, conta: ContaDoUpsell, ate: Date, o: DadosDoPagamento): Promise<void> {
   const passos = await lerPassos(c.id);
   if (passosTerminados(passos)) return;
-  if (!passos.pagoAte && c.pago_em && o.dataPaga) passos.pagoAte = corteDoPagamento(o.dataPaga, c.pago_em);
+  if (!passos.pagoAte && c.pago_em && o.dataPaga) {
+    // Antes de qualquer passo: se esta execução morrer, a nova tentativa não tem mais a data do Asaas.
+    passos.pagoAte = corteDoPagamento(o.dataPaga, c.pago_em);
+    await gravarPorCima(chavePassos(c.id), passos).catch((err) => logDoAnualPix('gravar a data do pagamento', err));
+  }
   const quem = `${conta.email}, cobrança ${c.asaas_payment_id}`;
 
   const passo = async (nome: 'e2e' | 'ferramentas' | 'venda', fn: () => Promise<void | 'falta'>, alerta: string): Promise<void> => {

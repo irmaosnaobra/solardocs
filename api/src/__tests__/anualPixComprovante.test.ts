@@ -30,6 +30,7 @@ import { guardarComprovantePendente } from '../services/agents/whatsapp/pixSolic
 import '../services/anualPixCobranca'; // o código a carrega sob demanda: aqui ela entra antes, fora do tempo do primeiro teste
 import { interceptarComprovanteAnual, tratarWebhookAnualPix } from '../services/anualPixEntrada';
 import { sendHuman, sendWhatsApp } from '../services/agents/zapiClient';
+import { sendOpsAlert } from '../utils/mailer';
 import { sendMetaEvent } from '../utils/metaPixel';
 
 const confirmarAoCliente = vi.fn(async () => {});
@@ -125,12 +126,38 @@ describe('R$ 564', () => {
     await mandar(564, { e2e: null });
     expect(aoCliente()).toHaveLength(2);
   });
-  it('dois comprovantes diferentes no mesmo dia, sem código: cada um tem a sua resposta e o seu aviso', async () => {
-    await mandar(564, { e2e: null, dedup: 'a' }); await mandar(564, { e2e: null, dedup: 'b' });
-    expect(aoCliente()).toHaveLength(2);
-    expect(doDono()).toHaveLength(2);
+  it('dois Pix do mesmo telefone e dia, sem código: a chave do comprovante é a mesma, então sai uma resposta e um alerta (aceito)', async () => {
+    await mandar(564, { e2e: null }); await mandar(564, { e2e: null });
+    expect(aoCliente()).toHaveLength(1);
+    expect(doDono()).toHaveLength(1);
   });
-  it.each([['com código', {}], ['sem código', { e2e: null }]])('foto antes da confirmação e de novo depois, %s: "conferindo" e depois "confirmado", uma vez cada', async (_n, o) => {
+  it('já liberado e chega comprovante SEM código: "confirmado" ao cliente e um alerta de possível segundo Pix, uma vez', async () => {
+    pagar();
+    await tratarWebhookAnualPix('PAYMENT_RECEIVED', pagamento());
+    await mandar(564, { e2e: null }); await mandar(564, { e2e: null });
+    expect(aoCliente()).toEqual([expect.stringContaining('já confirmou o pagamento')]);
+    expect(doDono()).toEqual([expect.stringContaining('SEGUNDO Pix')]);
+    expect(eu().plano_expira_em).toBe(ATE);
+  });
+  it('quem já ouviu "confirmado" não ouve "conferindo" numa falha depois; outro comprovante ouve', async () => {
+    pagar();
+    await mandar(564);
+    banco.falhas['produto_cobrancas.select'] = { erro: { message: 'fora' } };
+    expect(await mandar(564)).toMatchObject({ resultado: 'duplicado', anual: true });
+    expect(aoCliente()).toEqual([expect.stringContaining('já confirmou o pagamento')]);
+    await mandar(564, { e2e: 'E99999999202612281500abcdefghijk' });
+    expect(aoCliente()[1]).toContain('ainda não tenho a confirmação do banco');
+  });
+  it('o telefone do comprovante não aparece em log nem em chave quando o banco e o aviso falham', async () => {
+    vi.mocked(sendWhatsApp).mockRejectedValueOnce(new Error('fora'));
+    vi.mocked(sendOpsAlert).mockRejectedValueOnce(new Error('fora'));
+    await mandar(564, { e2e: null, dedup: '5534999990000' });
+    const log = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(log).toContain('AVISO NAO SAIU');
+    expect(log).not.toContain('34999990000');
+    expect(banco.linhas('system_state').some((r) => String(r.key).includes('34999990000'))).toBe(false);
+  });
+  it.each([['com código', {}, 1], ['sem código', { e2e: null }, 2]])('foto antes da confirmação e de novo depois, %s: "conferindo" e depois "confirmado", uma vez cada', async (_n, o, avisos) => {
     await mandar(564, o); await mandar(564, o);
     pagar();
     await tratarWebhookAnualPix('PAYMENT_RECEIVED', pagamento());
@@ -138,7 +165,7 @@ describe('R$ 564', () => {
     await tratarWebhookAnualPix('PAYMENT_CONFIRMED', pagamento());
     await mandar(564, o);
     expect(aoCliente()).toEqual([expect.stringContaining('ainda não tenho a confirmação do banco'), expect.stringContaining('já confirmou o pagamento')]);
-    expect(doDono()).toHaveLength(1);
+    expect(doDono()).toHaveLength(avisos); // sem código, a foto depois de liberado também pode ser um segundo Pix
   });
   it('banco fora ao marcar a resposta: responde do mesmo jeito', async () => {
     pagar();
