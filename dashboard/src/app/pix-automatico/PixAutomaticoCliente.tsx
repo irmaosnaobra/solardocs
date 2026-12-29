@@ -231,7 +231,7 @@ export default function PixAutomaticoCliente() {
       temConta={espera.temConta}
       hrefConta={espera.temConta
         ? '/auth?mode=login'
-        : `/auth?mode=register${emailConta ? `&email=${encodeURIComponent(emailConta)}` : ''}`}
+        : `/auth?mode=register${emailConta ? `&email=${encodeURIComponent(emailConta)}` : '&pix=1'}`}
       onGerar={gerarOutro}
       cartao={{ href: hrefCartao }}
       css={{ card: `${styles.card} ${styles.cardPix}`, titulo: styles.cardTitleGrande, texto: `${styles.cardText} ${styles.instrucao}`, btn: styles.btnPrimary, btn2: styles.btnSecondary }}

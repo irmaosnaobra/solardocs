@@ -2127,4 +2127,17 @@ describe('o perfil do texto chega ao envio (documentos_usados e id da conta)', (
       expect(pub?.usuarios[0]?.documentos_usados).toBe(2);
     } finally { banco.projeta = false; }
   });
+
+  it("conta free com limite 0 (sem plano) não entra na fila; free com limite 10 entra", async () => {
+    banco.projeta = true;
+    try {
+      const travada = usuario({ id: "travada" });
+      const antiga = usuario({ id: "antiga" });
+      banco.poe("users", { ...travada, limite_documentos: 0 }, { ...antiga, limite_documentos: 10 });
+      const pub = await depsReais().lerPublico(AGORA, LARGADA);
+      const { fila, porMotivo } = montarFila(pub!, AGORA.getTime(), LARGADA);
+      expect(fila.map((a) => a.u.id)).toEqual(["antiga"]);
+      expect(porMotivo).toEqual({ sem_plano: 1 });
+    } finally { banco.projeta = false; }
+  });
 });

@@ -17,6 +17,11 @@ interface User {
   tem_kit?: boolean;
   /** Comprou qualquer ferramenta/curso avulso (fora da assinatura). */
   tem_produto_avulso?: boolean;
+  /** Compra de curso paga (pedido do Kit ou Fecha Vendas com valor, ou LimpaPro); o curso dado junto de assinatura
+   *  (valor 0) não conta. Só é calculado para conta free com limite 0: nas outras vem falso. */
+  tem_curso?: boolean;
+  /** De onde a conta veio ('nexus' = parceiro NEXUS). */
+  origem_aquisicao?: string | null;
   /** Já instalou o app em algum aparelho. Diferente de "está em standalone
    *  agora": quem instalou e abriu pelo navegador não precisa do convite. */
   app_instalado?: boolean;

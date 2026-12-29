@@ -3,6 +3,7 @@ import { supabase } from '../utils/supabase';
 import { logger } from '../utils/logger';
 import { sendDunningDay0 } from './dunningService';
 import { FREE_LIMIT } from './planService';
+import { contaSemPlano } from '../utils/contaSemPlano';
 import { resolverPrecoAnual, precoAnualConhecido, FERRAMENTAS_DO_ANUAL } from './precoAnual';
 import { concederAcesso } from './produtos/acessos';
 import { sendOpsAlert } from '../utils/mailer';
@@ -317,7 +318,8 @@ export async function syncStripePlans(): Promise<{
     }
 
     const realPlano  = stripeTruth?.plano  ?? 'free';
-    const realLimite = stripeTruth?.limite ?? FREE_LIMIT;
+    // Conta que nasceu sem pagamento (free/0) e segue sem assinatura continua em 0: o sync não dá documento grátis.
+    const realLimite = stripeTruth?.limite ?? (contaSemPlano(u) ? 0 : FREE_LIMIT);
     const realStatus = stripeTruth?.status ?? null;
 
     // Reconcilia o LEDGER de vendas (sales) com a Stripe — status SEMPRE; e

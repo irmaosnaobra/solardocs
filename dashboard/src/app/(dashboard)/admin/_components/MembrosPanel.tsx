@@ -12,6 +12,7 @@ interface MemberRow {
   plano: string;                 // free | pro | ilimitado
   documentos_usados: number;
   limite_documentos: number;
+  origem_aquisicao?: string | null;
   created_at: string;
   is_admin?: boolean;
   whatsapp?: string | null;
@@ -544,7 +545,9 @@ export default function MembrosPanel() {
                           color: PLANO_COLOR[u.plano] || '#64748b',
                           borderColor: (PLANO_COLOR[u.plano] || '#64748b') + '55',
                         }}>
-                          {PLANO_LABEL[u.plano] ?? u.plano}
+                          {u.plano === 'free' && u.origem_aquisicao === 'nexus' ? 'NEXUS'
+                            : u.plano === 'free' && u.limite_documentos === 0 ? 'SEM PLANO'
+                            : PLANO_LABEL[u.plano] ?? u.plano}
                         </span>
                       </td>
                       <td className={styles.mutedCell}>

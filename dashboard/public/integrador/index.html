@@ -1299,7 +1299,7 @@ function pixPausar() { if (PIX.tm) { clearTimeout(PIX.tm); PIX.tm = 0; } }
 const PIX_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function pixChegou(id) { const st = $(id); if (!st) return; try { st.scrollIntoView({ block: 'center', behavior: REDUZ ? 'auto' : 'smooth' }); } catch (e) { /* navegador antigo */ } st.focus({ preventScroll: true }); }
 function pixPago(liberado, aoReabrir, demorou) {
-  const href = liberado && !PIX.temConta ? '/auth?mode=register' + (PIX.em ? '&email=' + encodeURIComponent(PIX.em) : '') : '/auth?mode=login';
+  const href = liberado && !PIX.temConta ? '/auth?mode=register' + (PIX.em ? '&email=' + encodeURIComponent(PIX.em) : '&pix=1') : '/auth?mode=login';
   const final = liberado || !!demorou;
   pixMostrar('<section class="pix-ok" aria-labelledby="pix-ok-t"><div class="pix-selo" aria-hidden="true"><span>' + PIX_CHECK + '</span></div>'
     + '<div class="pix-ok-st" id="pix-ok-st" role="status" tabindex="-1"><h2 id="pix-ok-t">' + esc(PIX_T.pagoT) + '</h2>'

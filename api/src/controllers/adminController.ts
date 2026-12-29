@@ -119,7 +119,7 @@ export async function getUsers(req: Request, res: Response): Promise<void> {
   try {
     const { data: users, error } = await supabase
       .from('users')
-      .select('id, email, plano, documentos_usados, limite_documentos, created_at, is_admin, whatsapp, plano_expira_em, followup_started_at, followup_email_last_sent_at, carla_inativo_count, carla_sem_cnpj_count, contract_reminder_count')
+      .select('id, email, plano, documentos_usados, limite_documentos, created_at, is_admin, whatsapp, plano_expira_em, followup_started_at, followup_email_last_sent_at, carla_inativo_count, carla_sem_cnpj_count, contract_reminder_count, origem_aquisicao')
       .order('created_at', { ascending: false });
 
     if (error) throw error;

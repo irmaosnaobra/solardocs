@@ -6,21 +6,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import api from '@/services/api';
 import { setToken, setUser } from '@/services/auth';
 import styles from './login.module.css';
+import { caminhoInterno } from '@/utils/caminhoInterno';
 
 type Platform = 'ios-chrome' | 'ios-safari' | 'android' | 'other' | null;
-
-/** `next` do login só serve se for caminho deste site. Devolve o caminho já normalizado, ou null. */
-function caminhoInterno(next: string | null, origem: string): string | null {
-  if (!next || !next.startsWith('/') || next.includes('\\')) return null;
-  try {
-    // O navegador apaga tab e quebra de linha: "/<tab>/site.com" vira "//site.com". Por isso se confere o resultado.
-    const url = new URL(next, origem);
-    if (url.origin !== origem || !url.pathname.startsWith('/') || url.pathname.startsWith('//')) return null;
-    return url.pathname + url.search + url.hash;
-  } catch {
-    return null;
-  }
-}
 
 export default function LoginForm() {
   const router = useRouter();

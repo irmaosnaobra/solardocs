@@ -19,6 +19,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { logger } from '../../utils/logger';
+import { contaSemPlano } from '../../utils/contaSemPlano';
 import { horaBRT } from '../agentes5040/relogio';
 import { primeiroNome } from '../nexus/email';
 import {
@@ -45,13 +46,13 @@ export const dentroDaJanelaDoEmail = (agora: Date): boolean => {
 
 // ── a classificação (pura) ───────────────────────────────────────────────────
 
-/** A linha de `users` desta campanha: a da retomada, com a coluna do descadastro por e-mail. */
-export type UsuarioEmail = UsuarioRet & { email_opt_out?: boolean | null };
+/** A linha de `users` desta campanha: a da retomada, com a coluna do descadastro por e-mail e o limite de documentos. */
+export type UsuarioEmail = UsuarioRet & { email_opt_out?: boolean | null; limite_documentos?: number | null };
 
 export interface ExtrasEmail { vendas: readonly VendaRet[]; temDocumento: boolean }
 
 export type MotivoForaEmail =
-  | 'email_invalido' | 'admin_ou_teste' | 'paga_hoje' | 'email_opt_out' | 'kit_integrador' | 'plugcash' | 'saiu_ha_pouco'
+  | 'email_invalido' | 'admin_ou_teste' | 'paga_hoje' | 'sem_plano' | 'email_opt_out' | 'kit_integrador' | 'plugcash' | 'saiu_ha_pouco'
   | 'data_ilegivel' | 'conta_recente' | 'estorno_ou_contestacao' | 'ja_recebeu';
 
 export type ClassificacaoEmail = { ok: true; segmento: SegmentoEmailRetomada } | { ok: false; motivo: MotivoForaEmail };
@@ -64,6 +65,7 @@ export function exclusaoBarata(u: UsuarioEmail, agoraMs: number, jaRecebeu: bool
   if (!EMAIL_OK.test(String(u.email ?? '').trim())) return 'email_invalido';
   if (ehContaDeTeste(u)) return 'admin_ou_teste';
   if (pagaHoje(u, agoraMs)) return 'paga_hoje';
+  if (contaSemPlano(u)) return 'sem_plano';
   if (u.email_opt_out === true) return 'email_opt_out';
   const origem = String(u.origem_aquisicao ?? '').trim().toLowerCase();
   if (origem === 'kit-integrador') return 'kit_integrador';
