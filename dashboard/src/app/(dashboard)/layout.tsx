@@ -216,9 +216,9 @@ function UpgradePage({ email, semGratis, parceiroNexus }: { email: string; semGr
             : 'Uma assinatura só, tudo incluso — continue gerando documentos profissionais agora'}
         </p>
         {semGratis && (
-          <p style={{ color: '#64748b', fontSize: '0.8rem', marginTop: 6 }}>Acabou de pagar? A confirmação pode levar alguns instantes. Atualize a página.</p>
+          <p style={{ color: '#475569', fontSize: '0.8rem', marginTop: 6 }}>Acabou de pagar? A confirmação pode levar alguns instantes. Atualize a página.</p>
         )}
-        <p style={{ color: '#64748b', fontSize: '0.8rem', marginTop: 6 }}>{email}</p>
+        <p style={{ color: '#475569', fontSize: '0.8rem', marginTop: 6 }}>{email}</p>
       </div>
 
       {/* Um card só: a largura acompanha a oferta única (nos 860px do
@@ -252,7 +252,7 @@ function UpgradePage({ email, semGratis, parceiroNexus }: { email: string; semGr
           <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 8px', display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
             {OFERTA.features.map((f) => (
               <li key={f} style={{ fontSize: '0.88rem', color: '#cbd5e1', paddingLeft: 18, position: 'relative', lineHeight: 1.4 }}>
-                <span style={{ position: 'absolute', left: 0, color: 'var(--color-text-muted)', fontWeight: 700 }}>✓</span>
+                <span style={{ position: 'absolute', left: 0, color: '#fbbf24', fontWeight: 700 }}>✓</span>
                 {f}
               </li>
             ))}
@@ -292,20 +292,20 @@ function UpgradePage({ email, semGratis, parceiroNexus }: { email: string; semGr
           "fale conosco". */}
       <LinkPagarPix
         style={{
-          color: '#cbd5e1', fontSize: '0.92rem', fontWeight: 600, marginTop: 26,
+          color: 'var(--color-text-muted)', fontSize: '0.92rem', fontWeight: 600, marginTop: 26,
           textDecoration: 'underline', textUnderlineOffset: 3,
         }}
       />
 
       <p style={{ color: '#475569', fontSize: '0.78rem', marginTop: 16 }}>
         Já assinou?{' '}
-        <a href="/auth?mode=login" onClick={() => removeToken()} style={{ color: '#63b3ed', textDecoration: 'underline' }}>
+        <a href="/auth?mode=login" onClick={() => removeToken()} style={{ color: 'var(--ink-blue)', textDecoration: 'underline' }}>
           Entre novamente com o e-mail da compra
         </a>
       </p>
       {parceiroNexus && (
         <p style={{ color: '#475569', fontSize: '0.78rem', marginTop: 8 }}>
-          <a href="/parceiro-nexus" style={{ color: '#63b3ed', textDecoration: 'underline' }}>Voltar ao Parceiro NEXUS</a>
+          <a href="/parceiro-nexus" style={{ color: 'var(--ink-blue)', textDecoration: 'underline' }}>Voltar ao Parceiro NEXUS</a>
         </p>
       )}
     </div>
