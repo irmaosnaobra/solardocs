@@ -13,7 +13,8 @@
 import { supabase } from '../../utils/supabase';
 import { variantesDoTelefone } from '../produtos/chaveTelefone';
 import { temCompraLimpapro } from '../produtos/limpapro';
-import { posseValidaEmEntitlements } from '../produtos/acessos';
+import { assinaturaAbreCurso, posseValidaEmEntitlements } from '../produtos/acessos';
+import { pacoteDesde } from '../produtos/pacotePosse';
 
 export const CHAVE_PADRAO = (slug: string): string => `${slug}#0`;
 export const CHAVE_CHECK = (slug: string, i: number): string => `chk:${slug}:${i}`;
@@ -62,7 +63,7 @@ export interface ContextoCurso {
   /** Linha do aluno em limpapro_membros. Nula para quem só entrou como administrador. */
   membro: MembroCurso | null;
   /**
-   * Acesso só pelo adicional mensal (entitlements com data): `membro` é uma âncora sem linha em limpapro_membros (que valeria para sempre). O
+   * Acesso só pelo adicional mensal (entitlements com data) ou pelo pacote de ferramentas: `membro` é uma âncora sem linha em limpapro_membros (que valeria para sempre). O
    * progresso dessa conta mora em system_state (`limpapro_prog:<userId>`), no mesmo formato { "m01#0": true }.
    */
   somentePorAdicional?: boolean;
@@ -147,7 +148,7 @@ export async function contextoDoCurso(userId: string | undefined): Promise<Conte
   // Adicional mensal: o acesso vem de entitlements VÁLIDO (vence). Não grava limpapro_membros (valeria para sempre): a âncora dos 7 dias da
   // liberação atrasada é a data em que a posse nasceu, e o progresso mora em system_state (`limpapro_prog:<userId>`), lido aqui e gravado por gravarChave.
   if (!compra) {
-    const posse = await posseValidaEmEntitlements(userId, 'curso-limpapro');
+    const posse = (await posseValidaEmEntitlements(userId, 'curso-limpapro')) ?? (await posseDoPacote(userId));
     if (posse) {
       const ancora: MembroCurso = { email, nome: nome || null, progresso: await lerProgressoDoAdicional(userId), criado_em: posse.desde };
       return { userId, email, nome, isAdmin, acesso: true, premium: false, itens, membro: ancora, somentePorAdicional: true };
@@ -155,6 +156,24 @@ export async function contextoDoCurso(userId: string | undefined): Promise<Conte
   }
 
   return { userId, email, nome, isAdmin, acesso: compra, premium: itens.has('premium'), itens, membro };
+}
+
+/**
+ * Pacote de ferramentas: abre só com a assinatura paga. Mesmo formato da posse do adicional. Erro de leitura = não tem.
+ * Quem já usava pelo mensal (mesmo vencido) conta os 7 dias desde o mensal: aula que já abria não volta a trancar.
+ */
+async function posseDoPacote(userId: string): Promise<{ desde: string } | null> {
+  try {
+    const { data } = await supabase.from('users').select('plano, plano_expira_em, billing_status').eq('id', userId).maybeSingle();
+    if (!data || !assinaturaAbreCurso(data)) return null;
+    const desde = await pacoteDesde(userId);
+    if (!desde) return null;
+    const { data: mensal } = await supabase.from('entitlements').select('desde').eq('user_id', userId).eq('produto', 'curso-limpapro').maybeSingle();
+    const antes = (mensal as { desde?: string | null } | null)?.desde;
+    return { desde: antes && Date.parse(antes) < Date.parse(desde) ? antes : desde };
+  } catch {
+    return null;
+  }
 }
 
 async function itensDoEmail(email: string): Promise<Set<string>> {

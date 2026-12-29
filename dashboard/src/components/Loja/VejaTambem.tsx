@@ -2,6 +2,8 @@
 
 import { useAcessos } from '@/hooks/useAcessos';
 import { quemFalta } from '@/lib/loja/catalogo';
+import { pacoteParado } from '@/lib/loja/pacote';
+import { useVendaDaLoja } from '@/lib/loja/usePacote';
 import CartaoProduto from './CartaoProduto';
 import s from './Loja.module.css';
 
@@ -12,7 +14,10 @@ import s from './Loja.module.css';
  */
 export default function VejaTambem({ atual, onLiberar }: { atual: string; onLiberar: (id: string) => void }) {
   const { carregando, tem, bastidor } = useAcessos();
-  if (carregando || !bastidor) return null;
+  const venda = useVendaDaLoja();
+  if (carregando || !bastidor || venda.carregando) return null;
+  // Já comprou o pacote e falta só a assinatura: não há o que vender aqui.
+  if (pacoteParado(venda.pacote, false)) return null;
   const faltam = quemFalta(tem, atual);
   if (faltam.length === 0) return null;
   return (

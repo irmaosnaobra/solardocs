@@ -8,7 +8,11 @@ import { logComprar, logProdutoVisto, type ItemCompra } from '@/utils/logProduto
 import { brl } from './util';
 import VejaTambem from '@/components/Loja/VejaTambem';
 import { CartaoPacote } from '@/components/Loja/Adicional';
-import { avulsasAtivas, useAdicionais, useOfertaAdicionais } from '@/lib/loja/adicionais';
+import { avulsasAtivas, useAdicionais } from '@/lib/loja/adicionais';
+import { pacoteParado } from '@/lib/loja/pacote';
+import { useVendaDaLoja } from '@/lib/loja/usePacote';
+import { AvisoPacoteParado } from '@/components/Pacote/PacotePecas';
+import PacotePrateleira from '@/components/Pacote/PacotePrateleira';
 
 /**
  * Página de venda curta do Off-grid. Aparece no passo 3 para quem ainda não tem o acesso (no lugar do antigo cartão
@@ -22,7 +26,9 @@ const FOLHAS = [
   { src: '/off-grid/folha-proprio-3.webp', alt: 'Folha 3 da proposta com o equipamento do integrador: investimento e formas de pagamento', legenda: 'Com o seu equipamento' },
 ];
 
-const SLUG = produtoDaLoja('offgrid')?.slug ?? 'dimensionamento-off-grid';
+const LOJA = produtoDaLoja('offgrid');
+const SLUG = LOJA?.slug ?? 'dimensionamento-off-grid';
+const NOME = LOJA?.nome ?? 'Venda Off-Grid';
 
 export default function OfertaAddon({
   preco, motivo, abrir,
@@ -33,12 +39,14 @@ export default function OfertaAddon({
   /** Abre o checkout Pix (CPF, QR e liberação sozinha). O modal mora na página, que não desmonta quando o acesso libera. */
   abrir: (produto: string) => void;
 }) {
-  // Com a oferta mensal ligada, o Off-grid se vende por mês e sem o "os R$ 97 voltam" (decisão de 13/11/2026).
-  const oferta = useOfertaAdicionais();
-  const mensal = oferta.ligado;
+  // Com a venda por mês aberta, o Off-grid se vende por mês e sem o "os R$ 97 voltam" (decisão de 13/11/2026).
+  const { pacote, precos, mensal } = useVendaDaLoja();
   const ad = useAdicionais(mensal);
   const pacoteAtivo = ad.ativos.some((x) => x.id === 'pacote' && !x.cancelado);
-  const avulso = oferta.precos.avulso;
+  const avulso = precos.avulso;
+  // O pacote de ferramentas (Pix único) vem na frente; a compra avulsa continua embaixo, com o botão discreto.
+  const noPacote = !!pacote.oferta?.falta.some((i) => i.id === 'offgrid');
+  const parado = pacoteParado(pacote, false);
   // Uma vez por montagem da oferta.
   const vistoRef = useRef(false);
   useEffect(() => {
@@ -81,7 +89,11 @@ export default function OfertaAddon({
       </div>
       <p className="og-hint">Exemplo com dados fictícios.</p>
 
-      {mensal ? (
+      {noPacote && <div className="og2-pacote og2-pacoteAntes"><PacotePrateleira origem="offgrid" ferramenta={NOME} /></div>}
+
+      {parado ? (
+        <AvisoPacoteParado ferramenta={NOME} />
+      ) : mensal ? (
         <>
           <div className="og-trancado-preco">
             <strong>{brl(avulso)}</strong>
@@ -97,7 +109,7 @@ export default function OfertaAddon({
           {!ad.carregando && !pacoteAtivo && (ad.podeComprar.length === 0 || ad.podeComprar.includes('pacote')) && (
             <div className="og2-pacote">
               <CartaoPacote
-                preco={oferta.precos.pacoteApp}
+                preco={precos.pacoteApp}
                 avulso={avulso}
                 jaPagaAvulsas={avulsasAtivas(ad.ativos).length > 0}
                 onComprar={() => comprar('pacote', 'pacote')}
@@ -112,11 +124,11 @@ export default function OfertaAddon({
             <span>um pagamento, sem mensalidade</span>
           </div>
           <ul className="og-trancado-lista">
-            <li>Acesso liberado na hora, enquanto sua conta existir.</li>
+            <li>{noPacote ? 'Acesso liberado quando o pagamento é confirmado' : 'Acesso liberado na hora'}, enquanto sua conta existir.</li>
             <li><strong>Os {brl(preco)} voltam</strong> como desconto no primeiro kit da casa.</li>
             <li>7 dias de garantia.</li>
           </ul>
-          <button type="button" className="og-btn og-btn-primary" onClick={() => comprar('offgrid', 'produto')}>
+          <button type="button" className={`og-btn ${noPacote ? 'og-btn-ghost' : 'og-btn-primary'}`} onClick={() => comprar('offgrid', 'produto')}>
             <Check size={16} /> Liberar o Off-grid por {brl(preco)}
           </button>
           <p className="og-hint og2-centro">Pague por Pix sem sair desta tela: o acesso libera sozinho.</p>

@@ -12,6 +12,7 @@
  */
 
 import { produtoPorId } from './catalogo';
+import { pacoteAbertoATodos } from './pacoteRegras';
 
 /** Ids das 4 ferramentas que viram adicional (os mesmos ids do catálogo de produtos). */
 export const ITENS_AVULSOS = ['offgrid', 'inventario', 'curso-fechamento', 'curso-limpapro'] as const;
@@ -37,6 +38,14 @@ const LIGADOS = new Set(['1', 'true', 'sim', 'on', 'yes']);
 export function adicionaisLigado(): boolean {
   return LIGADOS.has((process.env.ADICIONAIS_MENSAIS || '').trim().toLowerCase());
 }
+
+/**
+ * Ainda se VENDE adicional mensal? Acaba quando o pacote de ferramentas abre para todos. As regras do adicional (quem já paga vê e
+ * cancela, o corte do Fecha Vendas) continuam em `adicionaisLigado()`.
+ */
+export const vendaMensalLigada = (): boolean => adicionaisLigado() && !pacoteAbertoATodos();
+/** O pacote tomou o lugar da venda mensal (o terceiro estado: a oferta pública e os robôs mudam de texto). */
+export const pacoteNoLugarDaMensal = (): boolean => adicionaisLigado() && pacoteAbertoATodos();
 
 /** Momento (ms) em que a flag ligou. Quem assinou depois dele não leva mais o Fecha Vendas de brinde. null = não definido ou inválido. */
 export function corteDosAdicionais(): number | null {
@@ -139,11 +148,14 @@ export function nomeDoItem(item: string): string {
 /** O que o front lê em GET /produtos/adicionais/oferta. */
 export function ofertaPublica(): {
   ligado: boolean;
+  /** A venda mensal acabou, mas a regra dela segue: o Fecha Vendas não vem de brinde e quem paga vê e cancela. */
+  regraMensal?: true;
   precos: { avulso: number; pacoteCheckout: number; pacoteApp: number };
   itens: Array<{ id: string; nome: string }>;
 } {
   return {
-    ligado: adicionaisLigado(),
+    ligado: vendaMensalLigada(),
+    ...(pacoteNoLugarDaMensal() ? { regraMensal: true as const } : {}),
     precos: { avulso: PRECOS.avulso, pacoteCheckout: PRECOS.pacoteCheckout, pacoteApp: PRECOS.pacoteApp },
     itens: ITENS_AVULSOS.map((id) => ({ id, nome: nomeDoItem(id) })),
   };

@@ -265,6 +265,13 @@ body.sd-drawer-open .sd-chat-fab {
   display: none !important;
 }
 
+/* Com a janela do pacote de ferramentas aberta, nada flutua por cima dela (Pacote/PacoteOferta.tsx). */
+body.sd-pacote-aberto .sd-whats-fab,
+body.sd-pacote-aberto .sd-chat-fab,
+body.sd-pacote-aberto .sd-install-banner {
+  display: none !important;
+}
+
 /* ── Acessibilidade: indicador de foco por teclado ──────────────────────────
    Vários componentes usam outline:none (remove o anel de foco). Isso quebra a
    navegação por teclado (sem indicação visual de onde está o foco). Esta regra

@@ -11,7 +11,8 @@ import { Request, Response } from 'express';
 import Stripe from 'stripe';
 import { logger } from '../utils/logger';
 import { ApiError } from '../utils/apiError';
-import { adicionaisLigado, ehItemValido, ofertaPublica } from '../services/produtos/adicionais';
+import { adicionaisLigado, ehItemValido, ofertaPublica, vendaMensalLigada } from '../services/produtos/adicionais';
+import { pacoteLigado, pacoteLigadoPara } from '../services/produtos/pacoteRegras';
 import { estadoDosAdicionais, posseDoAdicional } from '../services/produtos/adicionaisApp';
 import { cancelarAdicionalCartao, comprarAdicionalCartao, emailDaConta } from '../services/produtos/adicionaisCartaoApp';
 import { cancelarAdicionalPix, criarPixAdicional } from '../services/produtos/adicionaisPix';
@@ -51,6 +52,10 @@ export async function estadoHandler(req: Request, res: Response): Promise<void> 
 export async function comprarHandler(req: Request, res: Response): Promise<void> {
   try {
     if (desligado(res)) return;
+    // Pacote de ferramentas no lugar do adicional: acabou para todos, ou já vale para esta conta (lista de lançamento).
+    if (!vendaMensalLigada() || (pacoteLigado() && pacoteLigadoPara(await emailDaConta(req.userId)))) {
+      throw new ApiError(409, 'venda_mensal_encerrada');
+    }
     const b = (req.body ?? {}) as Record<string, unknown>;
     if (!ehItemValido(b.item)) throw new ApiError(400, 'Item inválido');
     const item = b.item as string;

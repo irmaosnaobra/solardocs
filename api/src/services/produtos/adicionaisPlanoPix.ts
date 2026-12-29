@@ -11,14 +11,14 @@
  */
 
 import { supabase } from '../../utils/supabase';
-import { PRECOS, adicionaisLigado, comFolga, normalizarAdicionais, obsDoAdicional, produtosDoItem, somaMensal } from './adicionais';
+import { PRECOS, comFolga, normalizarAdicionais, obsDoAdicional, produtosDoItem, somaMensal, vendaMensalLigada } from './adicionais';
 import { concederOuEstender } from './acessos';
 
 export const chaveAdicionaisDoPlano = (contractId: string) => `pix_auto_adic:${contractId}`;
 
-/** O que do corpo da requisição vale: só com a flag ligada, e só ids conhecidos. Desligada devolve []. */
+/** O que do corpo da requisição vale: só enquanto se vende adicional mensal, e só ids conhecidos. Senão devolve []. */
 export function adicionaisDoPedido(entrada: unknown): string[] {
-  return adicionaisLigado() ? normalizarAdicionais(entrada) : [];
+  return vendaMensalLigada() ? normalizarAdicionais(entrada) : [];
 }
 
 export interface AdicionaisDoContrato { itens: string[]; valor: number }
@@ -39,6 +39,24 @@ export async function lerAdicionaisDoPlano(contractId: string): Promise<Adiciona
   } catch {
     return null;
   }
+}
+
+/**
+ * Os itens do bump em contrato do plano que AINDA DEBITA (ativo, ou com o débito do mês atrasado). Olha o contrato, não a posse: com
+ * o débito atrasado a posse vence antes do plano, e o contrato segue cobrando plano + bump. Erro de leitura lança.
+ */
+export async function bumpsDeContratoVivo(userId: string, email?: string | null): Promise<string[]> {
+  const contratos = (coluna: string, valor: string) => supabase.from('asaas_pix_assinaturas').select('contract_id')
+    .eq(coluna, valor).in('status', ['ativo', 'inadimplente']);
+  const mail = String(email ?? '').toLowerCase().trim();
+  const respostas = await Promise.all([contratos('user_id', userId), ...(mail ? [contratos('email', mail)] : [])]);
+  const falha = respostas.find((r) => r.error);
+  if (falha) throw new Error(`asaas_pix_assinaturas: ${falha.error?.message ?? 'erro'}`);
+  const chaves = [...new Set(respostas.flatMap((r) => (r.data ?? []) as Array<{ contract_id: string }>).map((c) => chaveAdicionaisDoPlano(c.contract_id)))];
+  if (!chaves.length) return [];
+  const { data, error } = await supabase.from('system_state').select('value').in('key', chaves);
+  if (error) throw new Error(`system_state: ${error.message ?? 'erro'}`);
+  return [...new Set(((data ?? []) as Array<{ value?: { itens?: unknown } }>).flatMap((l) => normalizarAdicionais(l.value?.itens)))];
 }
 
 /**

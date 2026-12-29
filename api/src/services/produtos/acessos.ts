@@ -6,12 +6,13 @@
  * `kit_pedidos`), o número de estados crescia junto com o catálogo — e o
  * desfecho previsível é o cliente que pagou e não consegue usar o que comprou.
  *
- * Três origens compõem o acesso:
+ * Quatro origens compõem o acesso:
  *   1. entitlements — compra avulsa, cortesia, liberação manual. Persistido.
  *   2. assinatura   — DERIVADO de users.plano na hora da leitura. Some sozinho
  *                     quando o cara cancela, sem depender de ninguém lembrar
  *                     de apagar linha.
  *   3. admin        — vê tudo.
+ *   4. pacote       — o Pix único das ferramentas (./pacotePosse). DERIVADO: vale enquanto a assinatura está paga.
  *
  * Duas fontes que já existiam são LIDAS aqui, não duplicadas em entitlements: o Kit Fecha Vendas (kit_pedidos,
  * regra em ./kitPedidos) e o LimpaPro (limpapro_entitlements e limpapro_membros, em
@@ -23,6 +24,7 @@ import { PRODUTOS, produtosDaAssinatura } from './catalogo';
 import { pedidosPagosDaConta } from './kitPedidos';
 import { temCompraLimpapro } from './limpapro';
 import { brindeFechaVendasVale } from './adicionaisCorte';
+import { temPacote } from './pacotePosse';
 
 /**
  * Ferramentas que JÁ FORAM GRÁTIS. Se a tabela de entitlements ainda não existe
@@ -40,7 +42,7 @@ export interface Acessos {
   assinante: boolean;
   isAdmin: boolean;
   /** De onde veio cada acesso — a tela usa pra dizer "incluso no seu plano". */
-  origem: Record<string, 'compra' | 'cortesia' | 'admin' | 'assinatura'>;
+  origem: Record<string, 'compra' | 'cortesia' | 'admin' | 'assinatura' | 'pacote'>;
 }
 
 /**
@@ -164,6 +166,14 @@ export async function acessos(userId: string | undefined): Promise<Acessos> {
   }
 
   if (comprouLimpapro) { produtos.add('curso-limpapro'); origem['curso-limpapro'] = 'compra'; }
+
+  // Pacote de ferramentas: soma o que ainda falta, só com a assinatura paga. Erro ao ler a posse é "não tem".
+  if (abreCurso) {
+    const faltam = PRODUTOS.filter((p) => !produtos.has(p.id));
+    if (faltam.length && await temPacote(userId).catch(() => false)) {
+      for (const p of faltam) { produtos.add(p.id); origem[p.id] = 'pacote'; }
+    }
+  }
 
   return { produtos, plano, assinante, isAdmin, origem };
 }

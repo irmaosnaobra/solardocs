@@ -5,6 +5,11 @@ import { usePathname, useRouter } from 'next/navigation';
 import { primeirosPassosApi, type PassoId, type PrimeirosPassosEstado } from '@/services/api';
 import { novaPropostaItem } from '@/components/Sidebar/itensMenu';
 import { WA_SUPORTE } from '@/utils/suporte';
+import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { guiaVale, passosFixos, type PassoFixo } from '@/lib/loja/pacote';
+import { usePacote } from '@/lib/loja/usePacote';
+import Marca from './Marca';
+import PassoApp from './PassoApp';
 import styles from './PrimeirosPassos.module.css';
 
 // Quadro "Primeiros passos": a recepção do usuário novo. Mostra os 4 passos, qual falta, por quê e como faz, e
@@ -13,6 +18,9 @@ import styles from './PrimeirosPassos.module.css';
 //
 // `mostrar` é a decisão de quem hospeda (só usuário comum: não admin, não comprador avulso). O componente não
 // lê o contexto do dashboard de propósito, porque o /inicio fica fora do DashboardProvider.
+//
+// Para quem assina e tem o pacote de ferramentas valendo, entra o passo "Instale o app" depois da empresa, e os dois
+// (empresa e app) continuam na tela mesmo com o quadro fechado, até serem feitos. Para os outros, nada muda.
 
 /** Evento que a tela Empresa dispara depois de salvar: o quadro recarrega o estado. */
 export const EVENTO_ATUALIZAR = 'primeiros-passos:atualizar';
@@ -74,6 +82,7 @@ const TEXTOS: Record<PassoId, Texto> = {
 };
 
 const ORDEM: PassoPrincipal[] = ['empresa', 'logo', 'fotos', 'proposta'];
+const ORDEM_COM_APP: (PassoPrincipal | PassoFixo)[] = ['empresa', 'app', 'logo', 'fotos', 'proposta'];
 
 // Máscara (XX) XXXXX-XXXX, a mesma do cadastro.
 function maskWhatsapp(v: string): string {
@@ -95,23 +104,6 @@ function jaFechou(userId: string | null | undefined): boolean {
   }
 }
 
-function Marca({ feito, atual }: { feito: boolean; atual: boolean }) {
-  if (feito) {
-    return (
-      <svg className={styles.marca} width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" focusable="false">
-        <circle cx="13" cy="13" r="13" fill="var(--ink-green)" />
-        <path d="M7.5 13.5l3.7 3.7 7.3-7.6" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg className={styles.marca} width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" focusable="false">
-      <circle cx="13" cy="13" r="11.5" fill="none" stroke={atual ? 'var(--color-primary)' : 'var(--color-border-strong)'} strokeWidth="2.5" />
-      {atual && <circle cx="13" cy="13" r="4.5" fill="var(--color-primary)" />}
-    </svg>
-  );
-}
-
 interface Props {
   /** Decisão de quem hospeda: só usuário comum. Falso = não busca nada e não mostra nada. */
   mostrar: boolean;
@@ -121,9 +113,11 @@ interface Props {
   onFalhou?: () => void;
   /** Só aparece enquanto a primeira proposta não saiu (tela de documentos: cliente antigo não vê o quadro em cima de todo formulário). */
   soSemProposta?: boolean;
+  /** O servidor já sabe que esta conta instalou o app. */
+  appInstalado?: boolean;
 }
 
-export default function PrimeirosPassos({ mostrar, userId, onFalhou, soSemProposta }: Props) {
+export default function PrimeirosPassos({ mostrar, userId, onFalhou, soSemProposta, appInstalado }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [estado, setEstado] = useState<PrimeirosPassosEstado | null>(null);
@@ -134,14 +128,18 @@ export default function PrimeirosPassos({ mostrar, userId, onFalhou, soSemPropos
   const [erroWhatsapp, setErroWhatsapp] = useState('');
   const carregouUmaVez = useRef(false);
   const falhouAvisado = useRef(false);
+  const guia = guiaVale(usePacote(mostrar));
+  const pwa = usePwaInstall();
+  const appFeito = !!appInstalado || pwa.instalado;
 
-  // Só mexe em estado dentro do retorno da chamada. Quem fechou não gera chamada nenhuma.
+  // Só mexe em estado dentro do retorno da chamada. Quem fechou não gera chamada nenhuma (fora do guia).
   const carregar = useCallback(() => {
-    if (!mostrar || jaFechou(userId)) return;
+    if (!mostrar || (jaFechou(userId) && !guia)) return;
     primeirosPassosApi.get()
       .then(({ data }) => {
         if (!data || !Array.isArray(data.passos)) throw new Error('resposta inesperada');
         carregouUmaVez.current = true;
+        if (jaFechou(userId)) setFechado(true);
         setEstado(data);
       })
       .catch(() => {
@@ -151,7 +149,7 @@ export default function PrimeirosPassos({ mostrar, userId, onFalhou, soSemPropos
           onFalhou?.();
         }
       });
-  }, [mostrar, userId, onFalhou]);
+  }, [mostrar, userId, onFalhou, guia]);
 
   useEffect(() => {
     carregar();
@@ -198,10 +196,18 @@ export default function PrimeirosPassos({ mostrar, userId, onFalhou, soSemPropos
     }
   }
 
-  if (!mostrar || fechado || !estado) return null;
+  if (!mostrar || (fechado && !guia) || !estado) return null;
   if (soSemProposta && estado.passos.some((p) => p.id === 'proposta' && p.feito)) return null;
 
-  if (estado.tudoPronto) {
+  const porId = new Map(estado.passos.map((p) => [p.id, p]));
+  const empresaFeita = !!porId.get('empresa')?.feito;
+  const fixos = guia ? passosFixos({ empresa: empresaFeita, app: appFeito }) : [];
+  if (fechado && fixos.length === 0) return null;
+  const faltaApp = fixos.includes('app');
+  // O app vem logo depois da empresa: cadastrada ela, é a vez dele.
+  const daVez = faltaApp && empresaFeita ? 'app' : estado.proximo;
+
+  if (estado.tudoPronto && !faltaApp) {
     return (
       <section className={`${styles.quadro} ${styles.pronto}`} aria-labelledby="pp-pronto-titulo">
         <div className={styles.prontoTopo}>
@@ -218,9 +224,10 @@ export default function PrimeirosPassos({ mostrar, userId, onFalhou, soSemPropos
     );
   }
 
-  const porId = new Map(estado.passos.map((p) => [p.id, p]));
-  const faltaWhatsapp = porId.get('whatsapp')?.feito === false;
-  const pct = estado.total > 0 ? Math.min(100, Math.round((estado.feitos / estado.total) * 100)) : 0;
+  const faltaWhatsapp = !fechado && porId.get('whatsapp')?.feito === false;
+  const total = estado.total + (guia ? 1 : 0);
+  const feitos = estado.feitos + (guia && appFeito ? 1 : 0);
+  const pct = total > 0 ? Math.min(100, Math.round((feitos / total) * 100)) : 0;
 
   return (
     <section className={styles.quadro} aria-labelledby="pp-titulo">
@@ -229,27 +236,28 @@ export default function PrimeirosPassos({ mostrar, userId, onFalhou, soSemPropos
           <h2 id="pp-titulo" className={styles.titulo}>Primeiros passos</h2>
           <p className={styles.texto}>É simples: você cadastra uma vez e o resto fica automático.</p>
         </div>
-        <div className={styles.progresso}>
-          <span className={styles.progressoNum}>{estado.feitos} de {estado.total}</span>
+        {!fechado && <div className={styles.progresso}>
+          <span className={styles.progressoNum}>{feitos} de {total}</span>
           <div
             className={styles.barra}
             role="progressbar"
             aria-valuemin={0}
-            aria-valuemax={estado.total}
-            aria-valuenow={estado.feitos}
+            aria-valuemax={total}
+            aria-valuenow={feitos}
             aria-label="Primeiros passos concluídos"
           >
             <div className={styles.barraCheia} style={{ width: `${pct}%` }} />
           </div>
-        </div>
+        </div>}
       </header>
 
       <ol className={styles.lista}>
-        {ORDEM.map((id) => {
+        {(fechado ? fixos : guia ? ORDEM_COM_APP : ORDEM).map((id) => {
+          if (id === 'app') return <PassoApp key={id} pwa={pwa} feito={appFeito} atual={daVez === id} />;
           const passo = porId.get(id);
           const t = TEXTOS[id];
           const feito = !!passo?.feito;
-          const atual = estado.proximo === id;
+          const atual = daVez === id;
           const aberto = !feito && (abertos[id] ?? atual);
           const qtd = passo?.qtd ?? 0;
           const minimo = passo?.minimo ?? 6;
@@ -320,6 +328,7 @@ export default function PrimeirosPassos({ mostrar, userId, onFalhou, soSemPropos
         )}
       </ol>
 
+      {!fechado && <>
       <div className={styles.automatico}>
         <h3 className={styles.autoTitulo}>Daqui pra frente é automático</h3>
         <p className={styles.autoTexto}>
@@ -335,6 +344,7 @@ export default function PrimeirosPassos({ mostrar, userId, onFalhou, soSemPropos
       <div className={styles.rodape}>
         <button type="button" className={styles.btnLink} onClick={fechar}>Fechar primeiros passos</button>
       </div>
+      </>}
     </section>
   );
 }

@@ -10,7 +10,11 @@ import CartaoProduto from '@/components/Loja/CartaoProduto';
 import lojaStyles from '@/components/Loja/Loja.module.css';
 import { useComprar } from '@/components/CheckoutAdicional/useComprar';
 import { CartaoPacote } from '@/components/Loja/Adicional';
-import { avulsasAtivas, useAdicionais, useOfertaAdicionais } from '@/lib/loja/adicionais';
+import { avulsasAtivas, useAdicionais } from '@/lib/loja/adicionais';
+import { pacoteParado } from '@/lib/loja/pacote';
+import { TEXTO_PACOTE } from '@/lib/loja/pacoteTextos';
+import { useVendaDaLoja } from '@/lib/loja/usePacote';
+import PacotePrateleira from '@/components/Pacote/PacotePrateleira';
 import { logComprar } from '@/utils/logProduto';
 import styles from './produtos.module.css';
 
@@ -30,7 +34,7 @@ const ASSINATURA_EXTRAS = [
   'Clientes e terceiros ilimitados, com histórico permanente',
   'As ferramentas marcadas como inclusas, sem comprar uma a uma',
 ];
-/** Com a oferta mensal ligada, nenhuma ferramenta da loja vem na assinatura nova: a última linha sai. */
+/** Com a regra mensal valendo, nenhuma ferramenta da loja vem na assinatura nova: a última linha sai. */
 const ASSINATURA_EXTRAS_MENSAL = ASSINATURA_EXTRAS.slice(0, -1);
 
 export default function LojaPage() {
@@ -38,11 +42,11 @@ export default function LojaPage() {
   const { tem, origem, plano, assinante, bastidor } = acessosDaConta;
   const router = useRouter();
   const { abrir, modal } = useComprar();
-  const oferta = useOfertaAdicionais();
-  const mensal = oferta.ligado;
-  const ad = useAdicionais(mensal);
-  // Espera a oferta para não piscar o preço de compra única antes do mensal.
-  const carregando = acessosDaConta.carregando || oferta.carregando;
+  // `mensal`: a venda por mês está aberta. `regra`: vale mesmo depois de ela acabar (quem paga vê e cancela).
+  const { pacote, precos, mensal, regra, carregando: vendaCarregando } = useVendaDaLoja();
+  const ad = useAdicionais(regra);
+  // Espera a oferta para não piscar o preço de compra única antes do mensal ou do pacote.
+  const carregando = acessosDaConta.carregando || vendaCarregando;
 
   // Lançamento restrito: quem não está na lista não abre a loja nem por URL.
   useEffect(() => {
@@ -52,6 +56,8 @@ export default function LojaPage() {
   const acessos = { tem, origem, plano, assinante };
   const liberados = carregando ? [] : PRODUTOS_DA_LOJA.filter((p) => tem(p.id));
   const faltam = carregando ? [] : PRODUTOS_DA_LOJA.filter((p) => !tem(p.id));
+  // Pagou o pacote e está sem a assinatura: a seção é do que já é dela e espera, não do que falta comprar.
+  const parado = pacoteParado(pacote, false);
   // O pacote só faz sentido para quem ainda tem pelo menos duas por levar e não paga o pacote.
   const mostraPacote = mensal && !ad.carregando && faltam.length >= 2
     && !ad.ativos.some((x) => x.id === 'pacote' && !x.cancelado)
@@ -70,24 +76,31 @@ export default function LojaPage() {
         </div>
       )}
 
+      {/* O pacote de ferramentas. Aparece mesmo para quem já paga tudo por mês e não tem nada "faltando". */}
+      {!carregando && bastidor && pacote.oferta && (
+        <div className={styles.lojaSecao}><PacotePrateleira origem="loja" /></div>
+      )}
+
       {faltam.length > 0 && (
         <section className={styles.lojaSecao} aria-labelledby="loja-faltam">
           <div className={styles.lojaSecaoTopo}>
             <ShoppingBag size={16} aria-hidden="true" />
             <div>
-              <h2 id="loja-faltam">O que você ainda não tem</h2>
-              <span>
+              <h2 id="loja-faltam">{parado ? TEXTO_PACOTE.selo : 'O que você ainda não tem'}</h2>
+              {!parado && <span>
                 {mensal
-                  ? `Venda Off-Grid, Estoque em Dia, Fecha Vendas e LimpaPro: R$ ${oferta.precos.avulso} por mês cada, ou as 4 por R$ ${oferta.precos.pacoteApp} por mês. Cartão ou Pix. A Precificação segue avulsa, no cartão dela.`
-                  : 'Um pagamento por Pix, sem mensalidade. O acesso libera na hora.'}
-              </span>
+                  ? `Venda Off-Grid, Estoque em Dia, Fecha Vendas e LimpaPro: R$ ${precos.avulso} por mês cada, ou as 4 por R$ ${precos.pacoteApp} por mês. Cartão ou Pix. A Precificação segue avulsa, no cartão dela.`
+                  : pacote.oferta
+                    ? 'Um pagamento por Pix, sem mensalidade. O acesso libera quando o pagamento é confirmado.'
+                    : 'Um pagamento por Pix, sem mensalidade. O acesso libera na hora.'}
+              </span>}
             </div>
           </div>
           {mostraPacote && (
             <div className={styles.lojaPacote}>
               <CartaoPacote
-                preco={oferta.precos.pacoteApp}
-                avulso={oferta.precos.avulso}
+                preco={precos.pacoteApp}
+                avulso={precos.avulso}
                 jaPagaAvulsas={avulsasAtivas(ad.ativos).length > 0}
                 onComprar={() => { logComprar('pacote', 'pacote', 'loja'); abrir('pacote'); }}
               />
@@ -122,7 +135,7 @@ export default function LojaPage() {
               <Repeat size={12} aria-hidden="true" /> Mensalidade, não é compra única
             </div>
             <h2>A plataforma SolarDoc inteira</h2>
-            {mensal ? (
+            {regra ? (
               <p>
                 O que você comprou antes continua seu. As ferramentas mensais valem enquanto você paga. A assinatura do
                 SolarDoc é o outro caminho: paga por mês e usa os documentos sem limite, com a sua marca.
@@ -135,7 +148,7 @@ export default function LojaPage() {
               </p>
             )}
             <ul>
-              {(mensal ? ASSINATURA_EXTRAS_MENSAL : ASSINATURA_EXTRAS).map((f) => (
+              {(regra ? ASSINATURA_EXTRAS_MENSAL : ASSINATURA_EXTRAS).map((f) => (
                 <li key={f}><Check size={14} aria-hidden="true" /> <span>{f}</span></li>
               ))}
             </ul>

@@ -18,6 +18,7 @@
 import { useEffect, useState } from 'react';
 import api from '@/services/api';
 import type { IdProdutoLoja } from './catalogo';
+import { ehCodigo } from './pacote';
 
 export type IdAdicional = IdProdutoLoja;
 export type ItemAdicional = IdAdicional | 'pacote';
@@ -30,13 +31,20 @@ export function ehAdicional(id: string | null | undefined): id is IdAdicional {
 }
 
 export interface OfertaAdicionais {
+  /** A venda por mês está aberta: dá para comprar um adicional mensal novo. */
   ligado: boolean;
+  /**
+   * As regras do mundo mensal valem (o Fecha Vendas não vem de brinde; quem paga por mês vê e cancela), mesmo com a
+   * venda mensal encerrada pelo pacote de ferramentas. A api antiga não manda o campo: aí vale o `ligado`.
+   */
+  regraMensal: boolean;
   precos: { avulso: number; pacoteCheckout: number; pacoteApp: number };
   itens: { id: string; nome: string }[];
 }
 
 const DESLIGADA: OfertaAdicionais = {
   ligado: false,
+  regraMensal: false,
   precos: { avulso: 17, pacoteCheckout: 30, pacoteApp: 40 },
   itens: [],
 };
@@ -46,9 +54,10 @@ const num = (v: unknown, padrao: number) => (typeof v === 'number' && Number.isF
 /** Lê a resposta com desconfiança: qualquer coisa fora do formato vira desligada. */
 function normalizarOferta(data: unknown): OfertaAdicionais {
   const d = data as Partial<OfertaAdicionais> | null;
-  if (!d || d.ligado !== true) return DESLIGADA;
+  if (!d || d.ligado !== true) return { ...DESLIGADA, regraMensal: d?.regraMensal === true };
   return {
     ligado: true,
+    regraMensal: true,
     precos: {
       avulso: num(d.precos?.avulso, DESLIGADA.precos.avulso),
       pacoteCheckout: num(d.precos?.pacoteCheckout, DESLIGADA.precos.pacoteCheckout),
@@ -200,8 +209,8 @@ export async function cpfSalvo(): Promise<string | null> {
   } catch { return null; }
 }
 
-/** A frase da api num erro do axios, quando ela mandou uma. */
+/** A frase da api num erro do axios, quando ela mandou uma. Código (`venda_mensal_encerrada`) não é frase: vira null. */
 export function fraseDoErro(err: unknown): string | null {
   const f = (err as { response?: { data?: { error?: unknown } } })?.response?.data?.error;
-  return typeof f === 'string' && f.trim() ? f.trim() : null;
+  return typeof f === 'string' && f.trim() && !ehCodigo(f.trim()) ? f.trim() : null;
 }

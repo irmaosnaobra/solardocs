@@ -10,6 +10,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { removeToken } from '@/services/auth';
+import { pacoteParado } from '@/lib/loja/pacote';
+import { usePacote } from '@/lib/loja/usePacote';
 import { useAcessos } from '@/hooks/useAcessos';
 import { useNexusPortal } from '@/hooks/useNexusPortal';
 import { trilhaPendente, useNexusTrilhaResumo } from '@/hooks/useNexusTrilhaResumo';
@@ -150,6 +152,8 @@ export default function Sidebar({ user, hasCompany, companyNome, onUpgradeClick 
   const acessosCarregando = previa ? false : carregandoServidor;
   const bastidor = previa ? previa.bastidor : bastidorServidor;
   const tem = (produto: string) => (previa ? previa.produtos.has(produto) : temServidor(produto));
+  // Já pagou o pacote de ferramentas e está sem a assinatura: nada de "COMPRAR". Só lê o que a entrada já buscou.
+  const jaPagou = pacoteParado(usePacote(false), false);
   const nexusLigado = useNexusPortal();
   // Trilha do Parceiro NEXUS: enquanto o Raio-X não foi enviado, o item ganha a etiqueta chamativa; enviado, fica
   // sem etiqueta nenhuma. Resumo indisponível (rota fora, rede): o item de antes, com "Novo". Enquanto o resumo não
@@ -278,7 +282,7 @@ export default function Sidebar({ user, hasCompany, companyNome, onUpgradeClick 
               title={`${prod.nome}: ver o que tem dentro`}>
           <item.icon className={styles.navIcon} size={18} strokeWidth={1.75} aria-hidden="true" />
           <span className={styles.navLabel}>{item.label}</span>
-          <span className={styles.badgeComprar}>COMPRAR</span>
+          {!jaPagou && <span className={styles.badgeComprar}>COMPRAR</span>}
         </Link>
       );
     }

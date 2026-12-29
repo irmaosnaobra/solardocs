@@ -134,12 +134,12 @@ export interface ProdutoLoja {
 }
 
 /**
- * O produto que vale agora. `semBrinde` entra sempre que a oferta mensal está ligada; `mensal`, só dentro do app.
- * Desligada, o produto de sempre.
+ * O produto que vale agora. `semBrinde` entra com a regra mensal (que segue valendo depois do fim da venda por mês);
+ * `mensal`, só dentro do app e com a venda por mês aberta. Sem nenhuma das duas, o produto de sempre.
  */
-export function produtoDaOferta(p: ProdutoLoja, ligado: boolean, dentroDoApp: boolean): ProdutoLoja {
-  if (!ligado) return p;
-  return { ...p, ...(p.semBrinde ?? {}), ...(dentroDoApp ? (p.mensal ?? {}) : {}) };
+export function produtoDaOferta(p: ProdutoLoja, regra: boolean, mensal: boolean): ProdutoLoja {
+  if (!regra && !mensal) return p;
+  return { ...p, ...(p.semBrinde ?? {}), ...(mensal ? (p.mensal ?? {}) : {}) };
 }
 
 /**

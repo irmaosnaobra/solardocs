@@ -25,20 +25,26 @@ export type PedidoKit = {
   criado_em: string;
   trial_vip_ate: string | null;
   email: string;
+  /** 'assinatura' = concessão do plano (valor 0), não é compra. */
+  segmento?: string | null;
 };
 
 /**
  * Pedidos PAGOS desta conta, do mais antigo ao mais novo, sem repetir a linha que as duas buscas trazem.
  * Duas consultas em vez de `.or()`: endereço com '+' (gmail+tag) quebra dentro do filtro do PostgREST (o
  * '+' vira espaço) e o comprador some da própria compra. Erro de leitura vira lista vazia: na dúvida, o
- * curso não abre (errar para o lado de trancar é recuperável).
+ * curso não abre (errar para o lado de trancar é recuperável). `lancarErro`: quem calcula preço precisa saber que não leu.
  */
-export async function pedidosPagosDaConta(userId: string, email: string | null | undefined): Promise<PedidoKit[]> {
-  const colunas = 'order_id, itens, status, criado_em, trial_vip_ate, user_id, email';
+export async function pedidosPagosDaConta(
+  userId: string, email: string | null | undefined, opts: { lancarErro?: boolean } = {},
+): Promise<PedidoKit[]> {
+  const colunas = 'order_id, itens, status, criado_em, trial_vip_ate, user_id, email, segmento';
   const emailLc = String(email ?? '').toLowerCase().trim();
   const buscas = [supabase.from('kit_pedidos').select(colunas).eq('user_id', userId).eq('status', 'paid')];
   if (emailLc) buscas.push(supabase.from('kit_pedidos').select(colunas).eq('email', emailLc).eq('status', 'paid'));
   const respostas = await Promise.all(buscas);
+  const falha = respostas.find((r) => r.error);
+  if (falha && opts.lancarErro) throw new Error(`kit_pedidos: ${falha.error?.message ?? 'erro'}`);
 
   const vistos = new Set<string>();
   return respostas

@@ -8,7 +8,11 @@ import { ArrowLeft, Check, ChevronDown } from 'lucide-react';
 import { useAcessos } from '@/hooks/useAcessos';
 import { brl, estadoLiberado, type ProdutoDaLoja } from '@/lib/loja/catalogo';
 import { paginaDaOferta, type PaginaDeVenda } from '@/lib/loja/paginasVenda';
-import { ativoQueCobre, avulsasAtivas, ehAdicional, useAdicionais, useOfertaAdicionais } from '@/lib/loja/adicionais';
+import { ativoQueCobre, avulsasAtivas, ehAdicional, useAdicionais } from '@/lib/loja/adicionais';
+import { adicionalNaTela, pacoteParado } from '@/lib/loja/pacote';
+import { TEXTO_PACOTE, preencher, textoComprar } from '@/lib/loja/pacoteTextos';
+import { abrirPacote, useVendaDaLoja } from '@/lib/loja/usePacote';
+import PacotePrateleira from '@/components/Pacote/PacotePrateleira';
 import VejaTambem from '@/components/Loja/VejaTambem';
 import { CartaoPacote, EstadoAdicional, SeloAtivo } from '@/components/Loja/Adicional';
 import { useComprar } from '@/components/CheckoutAdicional/useComprar';
@@ -19,19 +23,20 @@ import s from './venda.module.css';
  * A página de venda interna de um produto da loja: o que é, para quem, como funciona, o que resolve, o quadro de preço
  * e as perguntas, com o botão de compra por Pix em três pontos. No fim, "Veja também" com os outros produtos que a
  * pessoa ainda não tem. Quem já tem o produto vê o estado ("Você já tem") e o botão "Abrir", nunca o de compra.
+ *
+ * Com o pacote de ferramentas valendo para a conta, ele é o botão principal e a compra avulsa continua logo embaixo.
  */
 export default function PaginaVenda({ produto: p, pagina: base }: { produto: ProdutoDaLoja; pagina: PaginaDeVenda }) {
   const acessos = useAcessos();
   const { tem, origem, plano, assinante, bastidor } = acessos;
   const router = useRouter();
   const { abrir, modal } = useComprar();
-  // Com a oferta mensal ligada, a ferramenta se vende por mês (cartão ou Pix). Desligada, a página de sempre.
-  const oferta = useOfertaAdicionais();
-  const mensal = oferta.ligado;
-  const ad = useAdicionais(mensal);
-  const carregando = acessos.carregando || oferta.carregando || ad.carregando;
-  const c = paginaDaOferta(base, mensal);
-  const ativo = mensal ? ativoQueCobre(p.id, ad.ativos) : null;
+  // Com a venda por mês aberta, a ferramenta se vende por mês (cartão ou Pix). Fechada, a página de sempre.
+  const { pacote, precos, mensal, regra, carregando: vendaCarregando } = useVendaDaLoja();
+  const ad = useAdicionais(regra);
+  const carregando = acessos.carregando || vendaCarregando || ad.carregando;
+  const c = paginaDaOferta(base, regra, mensal);
+  const ativo = regra ? adicionalNaTela(ativoQueCobre(p.id, ad.ativos), pacote.jaTem) : null;
   const pacoteAtivo = ad.ativos.some((x) => x.id === 'pacote' && !x.cancelado);
   const mostraPacote = mensal && !carregando && !pacoteAtivo
     && (ad.podeComprar.length === 0 || ad.podeComprar.includes('pacote'));
@@ -50,8 +55,12 @@ export default function PaginaVenda({ produto: p, pagina: base }: { produto: Pro
   // Quem paga o adicional vê "Ativo, renova em" no lugar do "Você já tem". O cancelado continua com acesso até a data.
   const pagaAdicional = !carregando && !!ativo;
 
+  // Comprou o pacote e está sem a assinatura: o caminho é reativar, nunca uma compra nova.
+  const parado = !carregando && !pagaAdicional && pacoteParado(pacote, !!liberado);
+  const noPacote = !carregando && !liberado && pacote.oferta?.falta.some((i) => i.id === p.id) ? pacote.oferta : null;
+
   // Só quem está trancado, uma vez por produto aberto: o `carregando` volta a oscilar e o "Veja também" troca de slug.
-  const trancado = !carregando && bastidor && !liberado && !pagaAdicional;
+  const trancado = !carregando && bastidor && !liberado && !pagaAdicional && !parado;
   const vistoRef = useRef('');
   useEffect(() => {
     if (!trancado || vistoRef.current === p.slug) return;
@@ -68,7 +77,7 @@ export default function PaginaVenda({ produto: p, pagina: base }: { produto: Pro
    * O botão de compra. Para quem já tem, o estado e o botão "Abrir". Enquanto o servidor não responde, nada de compra.
    * `comCancelar`: só o herói traz o Cancelar do adicional; os outros pontos mostram o selo e o "Abrir".
    */
-  const acao = (grande = true, comCancelar = false) => {
+  const acao = (grande = true, comCancelar = false, comPacote = true) => {
     if (carregando) return <span className={s.btnEspera} aria-hidden="true" />;
     if (pagaAdicional && ativo) {
       if (comCancelar) return <EstadoAdicional ativo={ativo} nome={p.nome} abrir={btnAbrir(grande)} />;
@@ -87,10 +96,23 @@ export default function PaginaVenda({ produto: p, pagina: base }: { produto: Pro
         </div>
       );
     }
-    return (
-      <button type="button" className={`${s.btn} ${grande ? s.btnGrande : ''} ${s.btnPrim}`} onClick={() => comprar(p.id)}>
+    if (parado) {
+      return <Link href="/minha-conta" className={`${s.btn} ${grande ? s.btnGrande : ''} ${s.btnPrim}`}>Ver a assinatura</Link>;
+    }
+    const avulso = (
+      <button type="button" className={`${s.btn} ${grande ? s.btnGrande : ''} ${noPacote ? s.btnSec : s.btnPrim}`} onClick={() => comprar(p.id)}>
         {c.botao}
       </button>
+    );
+    // No quadro de preço o pacote já está logo acima, na prateleira: ali fica só o avulso.
+    if (!noPacote || !comPacote) return avulso;
+    return (
+      <div className={s.duas}>
+        <button type="button" className={`${s.btn} ${grande ? s.btnGrande : ''} ${s.btnPrim}`} onClick={() => abrirPacote('pagina', 'oferta')}>
+          {textoComprar(noPacote)}
+        </button>
+        {avulso}
+      </div>
     );
   };
 
@@ -105,7 +127,9 @@ export default function PaginaVenda({ produto: p, pagina: base }: { produto: Pro
           <h1>{c.titulo}</h1>
           <p className={s.sub}>{c.subtitulo}</p>
           <div className={s.cta}>{acao(true, true)}</div>
-          {!liberado && !pagaAdicional && !carregando && <p className={s.linhaPg}>{c.linhaPagamento}</p>}
+          {parado && <p className={s.linhaPg}>{preencher(TEXTO_PACOTE.jaComprou, { ferramenta: p.nome })}</p>}
+          {/* Com o pacote, a linha do pagamento avulso fica no quadro de preço, ao lado do valor de que ela fala. */}
+          {!liberado && !pagaAdicional && !carregando && !parado && !noPacote && <p className={s.linhaPg}>{c.linhaPagamento}</p>}
           {liberado && !pagaAdicional && <p className={s.linhaPg}>{liberado.texto}</p>}
         </div>
         <div className={`${s.heroiImg} ${c.hero.length > 1 ? s.heroiDupla : ''}`}>
@@ -166,17 +190,19 @@ export default function PaginaVenda({ produto: p, pagina: base }: { produto: Pro
       {/* ── Quadro de preço ── */}
       <section className={s.secao} aria-labelledby="v-preco">
         <h2 id="v-preco" className={s.somenteLeitor}>Preço e o que está incluso</h2>
-        <div className={s.destaque}>
+        {noPacote && <div className={s.pacoteAntes}><PacotePrateleira origem="pagina" ferramenta={p.nome} /></div>}
+        <div className={`${s.destaque} ${noPacote ? s.destaqueCalmo : ''}`}>
           <div className={s.destaqueEsq}>
-            {mensal ? (
+            {parado ? null : mensal ? (
               <p className={s.valor}>
                 <small>Cancele quando quiser e use até o fim do mês pago.</small>
-                {brl(oferta.precos.avulso)}<span className={s.valorPeriodo}> por mês</span>
+                {brl(precos.avulso)}<span className={s.valorPeriodo}> por mês</span>
               </p>
             ) : (
               <p className={s.valor}><small>Um pagamento, sem mensalidade.</small>{brl(p.preco)}</p>
             )}
-            <div className={s.cta}>{acao()}</div>
+            <div className={s.cta}>{acao(true, false, false)}</div>
+            {noPacote && <p className={s.linhaPg}>{c.linhaPagamento}</p>}
           </div>
           <div>
             <ul className={s.incl}>
@@ -189,8 +215,8 @@ export default function PaginaVenda({ produto: p, pagina: base }: { produto: Pro
         {mostraPacote && !liberado && !pagaAdicional && (
           <div className={s.pacoteVem}>
             <CartaoPacote
-              preco={oferta.precos.pacoteApp}
-              avulso={oferta.precos.avulso}
+              preco={precos.pacoteApp}
+              avulso={precos.avulso}
               jaPagaAvulsas={avulsasAtivas(ad.ativos).length > 0}
               onComprar={() => comprar('pacote')}
             />

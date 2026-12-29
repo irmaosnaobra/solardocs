@@ -26,6 +26,8 @@ import { registrarPromessa } from './planilhaBonus';
 import { registrarFeedbackSaidaPelaCarla } from '../pesquisa/respostas';
 import { CARDS_CARLA, LINKS_CARLA, PEDIDO_DEPOIMENTO_AVISO, linkDoAvulsoVale } from './personas/carla';
 import { MAX_DEPOIMENTOS_POR_CONVERSA } from './conhecimento/depoimentos';
+import { TEXTO_PACOTE_CARLA } from './conhecimento/solardoc';
+import { pacoteNoLugarDaMensal } from '../produtos/adicionais';
 import { estadoDaConversa, semAcento } from './trava';
 import { ehPosseDaRetomada, ehPosseDoPedidoDeDepoimento, type DadosPosse } from './posse';
 import type { MsgConversa, SaidaAgente } from './tipos';
@@ -234,6 +236,7 @@ export function planejarCarla(p: PedidoPlano): PlanoCarla | RecusaCarla {
   if (id.startsWith('avulso:') && peca.tipo === 'link') {
     // Com ADICIONAIS_MENSAIS ligada, a página de fora das 3 ferramentas ainda tem o preço único antigo: não vai junto com o preço mensal.
     if (!linkDoAvulsoVale(id.slice('avulso:'.length))) {
+      if (pacoteNoLugarDaMensal()) return recusa('avulso_so_no_app', `${TEXTO_PACOTE_CARLA} A página de fora tem o preço antigo. Não mande link dela; explique em uma frase.`);
       return recusa('avulso_so_no_app', 'esta ferramenta agora é adicional mensal: a compra é no app ou no checkout do plano, e a página de fora tem o preço antigo. Não mande link dela; explique em uma frase.');
     }
     const url = LINKS_CARLA[id];

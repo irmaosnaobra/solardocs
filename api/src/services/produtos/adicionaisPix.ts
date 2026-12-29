@@ -145,6 +145,21 @@ export async function criarPixAdicional(o: {
   };
 }
 
+/** Os itens com contrato próprio que ainda cobra ou ainda pode ser pago. Erro de leitura lança (quem chama avisa a operação). */
+export async function itensPixComContratoVivo(userId: string): Promise<string[]> {
+  const lerVarias = async (chaves: string[]): Promise<Array<{ key: string; value: any }>> => {
+    if (!chaves.length) return [];
+    const { data, error } = await supabase.from('system_state').select('key, value').in('key', chaves);
+    if (error) throw new Error(`system_state: ${error.message ?? 'erro'}`);
+    return (data ?? []) as Array<{ key: string; value: any }>;
+  };
+  const refs = await lerVarias([...ITENS_AVULSOS, PACOTE].map((i) => kUsuarioItem(userId, i)));
+  const contratos = await lerVarias(refs.map((r) => kContrato(r.value?.contract_id)));
+  return (contratos.map((c) => c.value) as Contrato[])
+    .filter((c) => c.status === 'ativo' || (c.status === 'pendente' && !!c.expira_em && new Date(c.expira_em).getTime() > Date.now()))
+    .map((c) => c.item);
+}
+
 /** Cancela a autorização do adicional no Asaas. O acesso segue até o fim do período pago. false = não há o que cancelar. */
 export async function cancelarAdicionalPix(userId: string, item: string): Promise<boolean> {
   const ref = await ler<{ contract_id?: string }>(kUsuarioItem(userId, item));

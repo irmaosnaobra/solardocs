@@ -17,7 +17,8 @@ import { lerRegulamento } from '../../chefe/regulamento';
 import { HandoffComprovante, blocoComprovanteGiovanna, lerHandoffComprovante, pixDoHandoffPodeSair, HANDOFF_FRESCO_MIN } from './comprovanteHandoff';
 import { ehGatilhoSolarDoc } from './gatilhoSolarDoc';
 import { semNegarIA } from './giovannaIA';
-import { PRECOS, adicionaisLigado } from '../../produtos/adicionais';
+import { PRECOS, adicionaisLigado, pacoteNoLugarDaMensal } from '../../produtos/adicionais';
+import { MENSAGEM_PACOTE_CLIENTE, TEXTO_PACOTE_CARLA } from '../../agentes5040/conhecimento/solardoc';
 import { avancarAteWaIdDaRetomada, cedeAoPedidoDeDepoimento, cedeARetomadaDaCarla, chaveDaPosse } from '../../agentes5040/posse';
 import { pedeParaPararDeReceber } from '../../agentes5040/baseRegras';
 
@@ -170,7 +171,9 @@ não claro — os dois são resultado. NÃO fique de suporte gratuito eterno; co
   acolhe com classe, deixa a porta aberta e ENCERRA — não insista nem vire chato.
 
 ━━ A ASSINATURA (preço REAL — nunca invente outro valor) ━━
-${adicionaisLigado()
+${pacoteNoLugarDaMensal()
+  ? `- PREÇO ÚNICO, R$ 67/mês: documentos ILIMITADOS com a marca dele. O que fica na loja do app (Venda Off-Grid, Estoque em Dia, Precificação, Fecha Vendas e LimpaPro) é vendido à parte e não vem na assinatura. ${TEXTO_PACOTE_CARLA} Quem já tem uma delas continua com ela.`
+  : adicionaisLigado()
   ? `- PREÇO ÚNICO, R$ 67/mês: documentos ILIMITADOS com a marca dele. Da loja do app, Venda Off-Grid, Estoque em Dia, Fecha Vendas e LimpaPro são adicionais por mês: R$ ${PRECOS.avulso} cada, ou as 4 por R$ ${PRECOS.pacoteApp} por mês dentro do app (no checkout do plano, as 4 saem por R$ ${PRECOS.pacoteCheckout} por mês). Valem enquanto ele paga e cancela quando quiser. A Precificação é vendida à parte. Nada disso vem no plano de R$ 67. Quem já tem uma delas continua com ela.`
   : '- PREÇO ÚNICO, R$ 67/mês: documentos ILIMITADOS com a marca dele. O que fica em *Para crescer* no menu (Venda Off-Grid, Estoque em Dia, Precificação, Fecha Vendas e LimpaPro) é vendido à parte e não vem na assinatura.'}
 - NÃO existe escolha de plano. Não há "básico e avançado", não há degrau, não há comparação. É uma assinatura só — e você NUNCA usa os nomes "PRO" ou "VIP" com o cliente.
@@ -371,6 +374,14 @@ export function parseTagsResposta(raw: string): {
 // users.whatsapp em 100% dos casos reais, então casar por phone perde o contexto
 // do follow-up que a Giovanna abriu). Cai pro phone quando não há user_id (visitante
 // sem conta) ou quando ainda não há linha por user_id.
+/** A legenda da imagem do curso, que vai pronta ao cliente. */
+export function legendaDoCurso(): string {
+  if (pacoteNoLugarDaMensal()) return MENSAGEM_PACOTE_CLIENTE;
+  return adicionaisLigado()
+    ? `Fecha Vendas: 6 módulos em texto, com respostas de objeção e mensagens prontas. Adicional de R$ ${PRECOS.avulso} por mês.`
+    : 'Kit de Fechamento — 6 módulos + bônus, liberado junto com a assinatura.';
+}
+
 async function getSession(phone: string, userId?: string | null): Promise<{ messages: { role: 'user' | 'assistant'; content: string }[]; nome?: string }> {
   if (userId) {
     const { data } = await supabase
@@ -1374,9 +1385,7 @@ export async function handleIncomingWhatsApp(
       await sendImage(
         cleanPhone,
         url,
-        adicionaisLigado()
-          ? `Fecha Vendas: 6 módulos em texto, com respostas de objeção e mensagens prontas. Adicional de R$ ${PRECOS.avulso} por mês.`
-          : 'Kit de Fechamento — 6 módulos + bônus, liberado junto com a assinatura.',
+        legendaDoCurso(),
         originInstance,
       ).catch(() => {});
     } catch (err) {

@@ -4,6 +4,7 @@ import { supabase } from '../utils/supabase';
 import { acessoDoUsuario } from '../services/kitIntegradorService';
 import { assinaturaAbreCurso, posseValidaEmEntitlements } from '../services/produtos/acessos';
 import { brindeFechaVendasVale } from '../services/produtos/adicionaisCorte';
+import { temPacote } from '../services/produtos/pacotePosse';
 
 // Fecha Vendas (antes Kit de Fechamento do Integrador) — leitura do acesso e progresso do comprador.
 // A aba /materiais do dashboard consome estes dois endpoints.
@@ -54,15 +55,19 @@ async function acessoDoCurso(userId: string): Promise<AcessoDoCurso | null> {
   const comprou = acesso.itens.length > 0;
   const vitalicio = (user as { curso_vitalicio?: boolean }).curso_vitalicio === true;
   // Com ADICIONAIS_MENSAIS ligada, quem assinou depois do corte não abre o curso pela assinatura (só por compra).
-  const assinando = assinaturaAbreCurso(user as {
+  const assinaturaPaga = assinaturaAbreCurso(user as {
     plano?: string | null; plano_expira_em?: string | null; billing_status?: string | null;
-  }) && await brindeFechaVendasVale(user.email);
+  });
+  const assinando = assinaturaPaga && await brindeFechaVendasVale(user.email);
   // Adicional mensal (13/11/2026): a posse vive só em entitlements e VENCE. Vale enquanto a data não passou; nunca vira linha em kit_pedidos.
   const adicional = comprou || assinando || vitalicio ? null : await posseValidaEmEntitlements(userId, 'curso-fechamento');
+  // Pacote de ferramentas: abre só enquanto a assinatura está paga, por isso o motivo é 'assinatura'.
+  const peloPacote = !(comprou || assinando || vitalicio || adicional) && assinaturaPaga
+    && await temPacote(userId).catch(() => false);
   return {
     user, acesso,
-    liberado: comprou || assinando || vitalicio || !!adicional,
-    motivoAcesso: comprou || adicional ? 'compra' : assinando ? 'assinatura' : vitalicio ? 'vitalicio' : null,
+    liberado: comprou || assinando || vitalicio || !!adicional || peloPacote,
+    motivoAcesso: comprou || adicional ? 'compra' : assinando || peloPacote ? 'assinatura' : vitalicio ? 'vitalicio' : null,
   };
 }
 

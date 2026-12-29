@@ -6,6 +6,7 @@ import Sidebar from '@/components/Sidebar/Sidebar';
 import TopBar from '@/components/TopBar/TopBar';
 import UpgradeModal from '@/components/UpgradeModal/UpgradeModal';
 import InstallBanner from '@/components/InstallBanner/InstallBanner';
+import PacoteEntrada from '@/components/Pacote/PacoteEntrada';
 import NexusConvite from '@/components/NexusTrilhaCartao/NexusTrilhaCartao';
 import { atualizarResumoNexus } from '@/hooks/useNexusTrilhaResumo';
 import WhatsAppFab from '@/components/WhatsAppFab/WhatsAppFab';
@@ -617,6 +618,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {/* Convite pra instalar o app: aparece no primeiro acesso (?welcome=1) ou na
           3a visita. É dentro do (dashboard) porque só faz sentido pra quem entrou. */}
       <InstallBanner />
+      <PacoteEntrada temEmpresa={hasCompany} upgradeAberto={showUpgrade} />
     </div>
   );
 }

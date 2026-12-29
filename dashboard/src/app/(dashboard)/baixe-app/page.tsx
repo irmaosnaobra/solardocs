@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRegistrarInstalacao } from '@/hooks/useRegistrarInstalacao';
 import './baixe-app.css';
 
 type InstallPrompt = {
@@ -12,6 +13,7 @@ export default function BaixeAppPage() {
   const [host, setHost] = useState('solardoc.app');
   const [installed, setInstalled] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null);
+  useRegistrarInstalacao(installed);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Sincroniza com dado do navegador que só existe depois de montar.

@@ -4,7 +4,12 @@ import Link from 'next/link';
 import { Lock } from 'lucide-react';
 import { useAcessos } from '@/hooks/useAcessos';
 import { produtoPorId } from '@/lib/produtos';
-import { ehAdicional, useOfertaAdicionais } from '@/lib/loja/adicionais';
+import { ehAdicional } from '@/lib/loja/adicionais';
+import { produtoDaLoja } from '@/lib/loja/catalogo';
+import { pacoteParado } from '@/lib/loja/pacote';
+import { useVendaDaLoja } from '@/lib/loja/usePacote';
+import { AvisoPacoteParado } from '@/components/Pacote/PacotePecas';
+import PacotePrateleira from '@/components/Pacote/PacotePrateleira';
 import { logCadeado } from '@/utils/logProduto';
 import styles from './Cadeado.module.css';
 
@@ -15,7 +20,8 @@ import styles from './Cadeado.module.css';
  *   1. carregando — não mostra nada. Piscar "compre" na cara de quem já pagou
  *      é o jeito mais rápido de gerar chamado no suporte.
  *   2. tem acesso — a tela, sem nenhuma casca em volta.
- *   3. não tem — o convite, com o caminho pra mini LP. Nunca um beco sem saída.
+ *   3. não tem — o convite, com o caminho pra mini LP. Nunca um beco sem saída. Com o pacote de ferramentas valendo
+ *      para a conta, o convite é ele; quem já o comprou e está sem a assinatura vê o caminho para reativar.
  *
  * A tela do produto NÃO decide nada: quem responde é o servidor
  * (GET /produtos/acessos). Isto aqui é a cara do "não", não a tranca.
@@ -31,21 +37,41 @@ export default function Cadeado({
   const { tem, bastidor } = acessos;
   const p = produtoPorId(produto);
   // Com a oferta mensal ligada, as 4 ferramentas da loja viram adicional por mês. A Precificação segue avulsa.
-  const oferta = useOfertaAdicionais();
-  const carregando = acessos.carregando || oferta.carregando;
-  const mensal = oferta.ligado && ehAdicional(produto);
+  const venda = useVendaDaLoja();
+  const { pacote, precos } = venda;
+  const mensal = venda.mensal && ehAdicional(produto);
 
-  if (carregando) {
-    return (
-      <div className={styles.esperando}>
-        <div className={styles.spinner} />
-      </div>
-    );
-  }
+  const esperando = (
+    <div className={styles.esperando}>
+      <div className={styles.spinner} />
+    </div>
+  );
+  if (acessos.carregando) return esperando;
 
   // Lançamento restrito: pra quem está fora, a ferramenta continua exatamente
   // como era ontem — sem cadeado, sem oferta, sem novidade nenhuma.
   if (!bastidor || tem(produto) || !p) return <>{children}</>;
+
+  // Só quem está trancado espera a oferta: quem já tem a ferramenta entra direto.
+  if (venda.carregando) return esperando;
+
+  const nome = produtoDaLoja(p.id)?.nome ?? p.nome;
+  if (pacoteParado(pacote, tem(produto))) {
+    return <div className={styles.wrap}><AvisoPacoteParado ferramenta={nome} titulo /></div>;
+  }
+  if (pacote.oferta?.falta.some((i) => i.id === produto)) {
+    return (
+      <div className={styles.wrap}>
+        <div className={styles.pacote}>
+          <PacotePrateleira origem="cadeado" ferramenta={nome} principal>
+            <Link href={`/produtos/${p.slug}`} className={styles.btnGhost} onClick={() => logCadeado(p.slug, 'tela')}>
+              Ver o que tem dentro
+            </Link>
+          </PacotePrateleira>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.wrap}>
@@ -72,11 +98,11 @@ export default function Cadeado({
         <p className={styles.nota}>
           {mensal
             ? p.naAssinatura
-              ? `Adicional de R$ ${oferta.precos.avulso} por mês, ou as 4 ferramentas por R$ ${oferta.precos.pacoteApp} por mês. O acesso vale enquanto você paga.`
+              ? `Adicional de R$ ${precos.avulso} por mês, ou as 4 ferramentas por R$ ${precos.pacoteApp} por mês. O acesso vale enquanto você paga.`
               : p.noPlanoAnual
-                ? `Vem inclusa no plano ANUAL do SolarDoc, e nesse caso fica sua pra sempre. Ou assine só esta ferramenta por R$ ${oferta.precos.avulso} por mês.`
-                : `Adicional de R$ ${oferta.precos.avulso} por mês. O acesso vale enquanto você paga.`
-          : p.naAssinatura
+                ? `Vem inclusa no plano ANUAL do SolarDoc, e nesse caso fica sua pra sempre. Ou assine só esta ferramenta por R$ ${precos.avulso} por mês.`
+                : `Adicional de R$ ${precos.avulso} por mês. O acesso vale enquanto você paga.`
+          : p.naAssinatura && !(venda.regra && ehAdicional(produto))
             ? 'Já vem incluso pra quem assina o SolarDoc — ou compre só esta ferramenta, uma vez, e use pra sempre.'
             : p.noPlanoAnual
               // O mensal não libera: dizer "vem na assinatura" aqui seria mandar

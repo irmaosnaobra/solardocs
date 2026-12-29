@@ -274,7 +274,7 @@ function DocumentosContent() {
 
   // O quadro "Primeiros passos" fica no topo das duas telas (grade de modelos e formulário): quase todo mundo
   // entra por ?tipo=proposta, não pela grade.
-  const quadro = <PrimeirosPassos mostrar={usuarioComum(user)} userId={user?.id} soSemProposta />;
+  const quadro = <PrimeirosPassos mostrar={usuarioComum(user)} userId={user?.id} soSemProposta appInstalado={!!user?.app_instalado} />;
 
   if (!formByType) {
     return (
