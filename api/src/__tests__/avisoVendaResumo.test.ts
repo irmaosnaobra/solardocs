@@ -299,6 +299,16 @@ describe('calcularResumoFinanceiro: cartão + Pix', () => {
     expect(r.previstoMes).toBe(5600 + 67 + 27);
   });
 
+  it('o código guardado pelo pacote de ferramentas (compra da loja) não entra como mensalidade', async () => {
+    db.system_state = [
+      { key: 'pix_e2e:ABC:27', value: { user_id: 'u5', valor: 27, at: AGORA.toISOString() } },
+      { key: 'pix_e2e:DEF:97', value: { user_id: 'u6', valor: 97, at: AGORA.toISOString(), pacote: 'cob-1' } },
+    ];
+    const r = await calcularResumoFinanceiro(AGORA);
+    expect(r.hojeValor).toBe(201 + 27);
+    expect(r.acumulado).toBe(48300 + 27);
+  });
+
   it('o resumo pede o cálculo do cartão com `forcar` (a venda que acabou de entrar tem que aparecer)', async () => {
     const { obterBilling } = await import('../controllers/adminController');
     vi.mocked(obterBilling).mockClear();
