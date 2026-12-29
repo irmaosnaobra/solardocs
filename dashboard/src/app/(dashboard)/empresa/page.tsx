@@ -530,7 +530,7 @@ export default function EmpresaPage() {
         )}
       </div>
 
-      <PrimeirosPassos mostrar={usuarioComum(user)} userId={user?.id} />
+      <PrimeirosPassos mostrar={usuarioComum(user)} userId={user?.id} appInstalado={!!user?.app_instalado} />
 
       {isWelcome && welcomePlan === 'free' && (
         <div style={{

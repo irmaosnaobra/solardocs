@@ -42,7 +42,12 @@ export interface PaginaDeVenda {
    * O que muda com a ferramenta vendida como adicional mensal (`oferta.ligado`). Só os campos que mudam; o resto
    * vem da versão de sempre. Desligada, nada daqui aparece.
    */
-  mensal?: Partial<Omit<PaginaDeVenda, 'mensal'>>;
+  mensal?: Partial<Omit<PaginaDeVenda, 'mensal' | 'semBrinde'>>;
+  /**
+   * O que deixa de prometer a ferramenta na assinatura com a venda mensal ENCERRADA e a regra dela ainda valendo: a
+   * compra volta a ser única, mas o Fecha Vendas não volta a vir no plano de quem assina agora.
+   */
+  semBrinde?: Partial<Omit<PaginaDeVenda, 'mensal' | 'semBrinde'>>;
 }
 
 /** As duas perguntas novas das três páginas, na venda mensal (redator, 13/11/2026). */
@@ -51,9 +56,10 @@ const PERGUNTAS_MENSAL: Pergunta[] = [
   { p: 'Já tinha comprado. Preciso pagar de novo?', r: 'Não. Quem já tem a ferramenta continua com ela, sem cobrança nova.' },
 ];
 
-/** A página que vale agora: com a oferta mensal ligada, a versão de sempre com os campos de `mensal` por cima. */
-export function paginaDaOferta(c: PaginaDeVenda, mensalLigado: boolean): PaginaDeVenda {
-  return mensalLigado && c.mensal ? { ...c, ...c.mensal } : c;
+/** A página que vale agora: com a venda por mês, os campos de `mensal` por cima; só com a regra, os de `semBrinde`. */
+export function paginaDaOferta(c: PaginaDeVenda, regra: boolean, mensal: boolean): PaginaDeVenda {
+  if (mensal) return c.mensal ? { ...c, ...c.mensal } : c;
+  return regra && c.semBrinde ? { ...c, ...c.semBrinde } : c;
 }
 
 const LINHA_MENSAL = 'R$ 17 por mês, no cartão ou no Pix. Acesso liberado assim que o pagamento é confirmado, enquanto você pagar. Cancele quando quiser e use até o fim do mês pago.';
@@ -163,6 +169,16 @@ export const PAGINAS_DE_VENDA: Partial<Record<IdProdutoLoja, PaginaDeVenda>> = {
       { src: '/produtos/fv-licao.webp', alt: 'Lição do Fecha Vendas: a objeção do cliente, o que ele quer dizer, o erro comum, a fala pronta e a versão de WhatsApp', largura: 1200, altura: 907 },
     ],
     comoImagem: { src: '/produtos/fv-mensagens.webp', alt: 'Lição de mensagens do Fecha Vendas: primeiro contato, o momento certo de usar e a mensagem pronta', largura: 1200, altura: 907 },
+    // As frases de sempre, sem a promessa da assinatura e sem a pergunta que depende dela.
+    semBrinde: {
+      linhaPagamento: 'Um pagamento de R$ 27, sem mensalidade. Acesso liberado quando o pagamento é confirmado, enquanto sua conta existir. 7 dias de garantia.',
+      rodapeQuadro: '7 dias de garantia.',
+      perguntas: [
+        { p: 'É vídeo?', r: 'Não. É um curso em texto, dentro da plataforma, com o seu progresso salvo.' },
+        { p: 'Serve para quem está começando?', r: 'Serve. O módulo 2 vai da primeira ligação até a assinatura. Quem já vende pode ir direto no grupo de objeção que apareceu na última visita.' },
+        { p: 'Como abre o bônus?', r: 'Ao concluir as lições, cadastrar a sua empresa e um cliente e gerar um documento na plataforma.' },
+      ],
+    },
     // Com a oferta ligada, o Fecha Vendas sai do mensal para quem assina daqui para frente: some a promessa de
     // "já vem em qualquer assinatura paga".
     mensal: {

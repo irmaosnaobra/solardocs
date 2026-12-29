@@ -594,6 +594,26 @@ describe('runDisputeWatch (stripe e supabase falsos)', () => {
     expect(log).not.toContain('Houve uso registrado depois de a contestação ser aberta');
   });
 
+  // Ver, recusar ou pagar a oferta do pacote de ferramentas (feature "pacote") também não é uso do produto.
+  it('evento do pacote não é uso: sozinho cai em avisar_sem_uso, e não entra na conta nem na data do último', async () => {
+    const doPacote = { user_id: 'u1', feature: 'pacote', event_type: 'visto', created_at: '2026-10-26T15:00:00Z' };
+    preparar(disputa({ created: seg(AGORA - 3 * D) }));
+    banco.tabelas['documents'] = [];
+    banco.tabelas['feature_events'] = [{ ...doPacote }];
+    await runDisputeWatch();
+    expect(S.disputes.update).not.toHaveBeenCalled();
+    expect(banco.linhas('system_state').find((x) => x.key === 'stripe_dispute_watch')!.value.auto.du_1.acao).toBe('avisar_sem_uso');
+
+    banco.tabelas['system_state'] = [];
+    banco.tabelas['feature_events'] = [
+      { user_id: 'u1', feature: 'offgrid', event_type: 'open', created_at: '2026-10-20T15:00:00Z' },
+      { ...doPacote },
+    ];
+    expect((await runDisputeWatch()).defendidas).toBe(1);
+    expect(S.disputes.update.mock.calls[0]![1].evidence.access_activity_log)
+      .toContain('Usos de ferramenta registrados: 1, o último em 20/10/2026');
+  });
+
   it('prévia: razão social de MEI com CPF, cidade e CPF solto não aparecem; a evidência enviada continua inteira', async () => {
     const d = disputa({ created: seg(AGORA - 3 * D) });
     preparar(d);

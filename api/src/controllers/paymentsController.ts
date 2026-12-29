@@ -18,7 +18,7 @@ import { pixCheckoutUrl, PIX_MES_VALOR, pixPublicoAtivo } from '../utils/pixInfo
 import { asaasHabilitado } from '../services/asaas/asaasClient';
 import { resolverPrecoAnual, precoAnualConhecido, ANUAL_VALOR, ANUAL_EQUIV_MES, FERRAMENTAS_DO_ANUAL } from '../services/precoAnual';
 import { concederAcesso } from '../services/produtos/acessos';
-import { adicionaisLigado, normalizarAdicionais } from '../services/produtos/adicionais';
+import { normalizarAdicionais, vendaMensalLigada } from '../services/produtos/adicionais';
 import {
   ErroLeituraDaAssinatura, assinaturaSoDeAdicional, faturaEhSoDeAdicional, itemDoPlano, linhasDoBump, liberarAdicionaisDaSessao, processarFaturaDeAdicionais,
 } from '../services/produtos/adicionaisStripe';
@@ -544,7 +544,7 @@ export async function createCheckout(req: Request, res: Response): Promise<void>
   });
 
   // Bump do checkout (ferramentas adicionais mensais): só com a flag ligada e plano mensal. O plano vai SEMPRE primeiro.
-  const bump = !ehAnual && adicionaisLigado()
+  const bump = !ehAnual && vendaMensalLigada()
     ? await linhasDoBump(stripe, normalizarAdicionais(adicionais))
     : { linhas: [], aplicados: [] as string[] };
   const metaBump: Record<string, string> = bump.aplicados.length ? { adicionais: bump.aplicados.join(',') } : {};
@@ -754,7 +754,7 @@ export async function createPublicCheckout(req: Request, res: Response): Promise
     // `oferta: vip_anual` é o que separa o anual do mensal pra quem só lê
     // metadata: a recuperação de abandono (que senão manda copy de R$ 67 pra
     // quem abandonou R$ 564) e o webhook, que libera as ferramentas por ele.
-    const bumpPublico = !ehAnual && adicionaisLigado()
+    const bumpPublico = !ehAnual && vendaMensalLigada()
       ? await linhasDoBump(stripe, normalizarAdicionais(adicionais))
       : { linhas: [], aplicados: [] as string[] };
     const baseMeta = {

@@ -14,7 +14,8 @@
 // nem a sequência de interpolação do JS, o texto tem que ser inerte.
 // ─────────────────────────────────────────────────────────────────────────────
 import { supabase } from '../../../utils/supabase';
-import { PRECOS, adicionaisLigado } from '../../produtos/adicionais';
+import { PRECOS, adicionaisLigado, pacoteNoLugarDaMensal } from '../../produtos/adicionais';
+import { TEXTO_PACOTE_CARLA } from '../../agentes5040/conhecimento/solardoc';
 
 export const ATENDENTE_PROMPT_KEY = 'atendente_prompt:solardoc';
 
@@ -48,11 +49,24 @@ incluída na assinatura: são adicionais pagos por mês. Prometer teste grátis,
   ],
 ];
 
-/** O prompt com as ferramentas como adicionais mensais, quando a flag está ligada. Desligada devolve o texto sem tocar. */
+/** Os mesmos 3 trechos quando o pacote de ferramentas abre para todos: sem preço mensal. */
+const TEXTOS_PACOTE: readonly string[] = [
+  `Não inclui as ferramentas da loja do app: Venda Off-Grid, Estoque em Dia,
+Precificação, Fecha Vendas e LimpaPro. Assinar o plano não libera nenhuma delas.
+${TEXTO_PACOTE_CARLA}`,
+  `argumento de venda, e NUNCA prometa essas duas como incluídas no mensal.
+${TEXTO_PACOTE_CARLA}`,
+  `Oferecer o anual sem ele pedir. Prometer Precificação ou Estoque em Dia como
+incluídos no mensal. Prometer qualquer ferramenta da loja do app como
+incluída na assinatura: são extras, vendidas à parte dentro do app. Prometer teste grátis, plano`,
+];
+
+/** O prompt com as ferramentas como adicionais mensais (ou no pacote), quando a flag está ligada. Desligada devolve o texto sem tocar. */
 export function promptComAdicionais(texto: string): string {
   if (!adicionaisLigado()) return texto;
   let out = texto;
-  for (const [de, para] of TROCAS_ADICIONAIS) out = out.replace(de, () => para);
+  const pacote = pacoteNoLugarDaMensal();
+  TROCAS_ADICIONAIS.forEach(([de, mensal], i) => { out = out.replace(de, () => (pacote ? TEXTOS_PACOTE[i]! : mensal)); });
   return out;
 }
 

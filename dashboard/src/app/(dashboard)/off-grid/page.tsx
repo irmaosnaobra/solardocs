@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   FileText, Send, Download, Copy, Check, Lock, ArrowRight, ArrowLeft, Sun,
@@ -29,6 +29,7 @@ import FormasPagamento from './_componentes/FormasPagamento';
 import MaisOpcoes, { type OpcoesProposta } from './_componentes/MaisOpcoes';
 import OfertaAddon from './_componentes/OfertaAddon';
 import { useComprar } from '@/components/CheckoutAdicional/useComprar';
+import { useAoLiberarPacote } from '@/lib/loja/usePacote';
 import { brl, nb, tempoHumano, TODOS_BANCOS, type Orcamento, type DocGerado } from './_componentes/util';
 import './offgrid.css';
 import './offgrid-passos.css';
@@ -73,7 +74,10 @@ export default function OffGridPage() {
   const [releitura, setReleitura] = useState(0);
   // O checkout mora AQUI, fora do `(trancado || oferta)`: quando o Pix cai o acesso libera e a oferta desmonta, e o modal
   // tem que sobreviver para mostrar "Pagamento confirmado" e o upsell. Ao confirmar, relê o acesso e solta o cadeado.
-  const { abrir: abrirCheckout, modal: modalCheckout } = useComprar(() => setReleitura((n) => n + 1));
+  const relerAcesso = useCallback(() => setReleitura((n) => n + 1), []);
+  const { abrir: abrirCheckout, modal: modalCheckout } = useComprar(relerAcesso);
+  // O pacote de ferramentas se paga na janela do layout: quando o acesso abre, relê aqui também.
+  useAoLiberarPacote(relerAcesso);
   const [txtKit, setTxtKit] = useState({ inst: '', extras: '', margem: String(entradaPadrao().margemPct) });
 
   // ── Meu equipamento ──

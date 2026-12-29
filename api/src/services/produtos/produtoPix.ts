@@ -26,6 +26,7 @@ import { garantirClienteAsaas, soDigitos } from '../asaas/pixRecorrenteService';
 import { produtoPorId } from './catalogo';
 import { acessos, concederAcesso } from './acessos';
 import { liberarOffGrid, OFFGRID_ADDON_PRECO } from '../offgrid/acesso';
+import { PACOTE_ID, pacoteLigado } from './pacoteRegras';
 
 /** Ordem em que o upsell oferece o proximo produto (pula o que a pessoa ja tem). */
 export const ORDEM_PRODUTOS_PIX = ['offgrid', 'inventario', 'curso-fechamento', 'curso-limpapro'] as const;
@@ -64,13 +65,13 @@ export class ConferenciaIncertaError extends Error {
 export type StatusPublico = 'pendente' | 'pago' | 'expirado' | 'cancelado';
 
 /** So reaproveita o QR que ainda tem mais que isto de validade (da tempo de abrir o app do banco e pagar). */
-const REUSO_MIN_VALIDADE_MS = 15 * 60_000;
+export const REUSO_MIN_VALIDADE_MS = 15 * 60_000;
 /** A tela pergunta a cada poucos segundos; o Asaas so e consultado uma vez a cada 5 s por cobranca. */
 export const CONSULTA_ASAAS_INTERVALO_MS = 5_000;
 /** Quanto tempo, apos o pagamento, o webhook ainda devolve 500 por conferencia incerta (reenvio do Asaas). */
 export const JANELA_REENVIO_CONFERENCIA_MS = 8 * 60_000;
 /** Asaas mudou o status para estes: o dinheiro entrou. */
-const STATUS_ASAAS_PAGO = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
+export const STATUS_ASAAS_PAGO = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
 
 export interface CobrancaProduto {
   id: string;
@@ -92,7 +93,7 @@ export interface CobrancaProduto {
   alertado_em: string | null;
 }
 
-const COLUNAS = 'id, user_id, produto, valor, cpf, asaas_payment_id, asaas_customer_id, status, qr_payload, qr_imagem, expira_em, criado_em, pago_em, liberado_em, consultado_em, alertado_em';
+export const COLUNAS = 'id, user_id, produto, valor, cpf, asaas_payment_id, asaas_customer_id, status, qr_payload, qr_imagem, expira_em, criado_em, pago_em, liberado_em, consultado_em, alertado_em';
 
 export interface PixProdutoCriado {
   cobrancaId: string;
@@ -113,6 +114,8 @@ export interface StatusProduto {
   liberado: boolean;
   expiraEm: string | null;
   proximo?: ProximoProduto;
+  /** Só no pacote: as ferramentas dele abrem agora? (conta suspensa = false; ausente = não deu para ler) */
+  assinaturaAtiva?: boolean;
 }
 
 // ── pequenas utilidades ──────────────────────────────────────────────────────
@@ -258,6 +261,8 @@ export async function cpfMascaradoDaPessoa(userId: string): Promise<string | nul
 
 /** O proximo produto da ordem (Off-grid, Estoque, Fecha Vendas, LimpaPro) que a pessoa ainda nao tem. */
 export async function proximoProduto(userId: string): Promise<ProximoProduto | undefined> {
+  // Assinante com a oferta do pacote valendo nao recebe a sugestao do proximo avulso.
+  if (pacoteLigado() && await (await import('./pacoteOferta')).pacoteValeParaAssinante(userId)) return undefined;
   const a = await acessos(userId);
   for (const id of ORDEM_PRODUTOS_PIX) {
     if (a.produtos.has(id)) continue;
@@ -269,7 +274,7 @@ export async function proximoProduto(userId: string): Promise<ProximoProduto | u
 
 // ── criar ────────────────────────────────────────────────────────────────────
 
-function respostaDaCobranca(c: CobrancaProduto): PixProdutoCriado {
+export function respostaDaCobranca(c: CobrancaProduto): PixProdutoCriado {
   return {
     cobrancaId: c.id,
     produto: c.produto,
@@ -287,8 +292,9 @@ function respostaDaCobranca(c: CobrancaProduto): PixProdutoCriado {
  * desfaz a marca e CONSULTA a antiga: o DELETE falha justamente quando ela foi paga agora. Se estiver paga, a nova e
  * apagada e a antiga e liberada (a pessoa pagou por ela): lanca 409 (`jaTem` se liberou, `pagoAguardando` se a
  * liberacao falhou). Qualquer outra falha so e registrada: o POST nunca quebra por causa da antiga.
+ * `nova` nula: nada a substitui (a pessoa recusou o degrau).
  */
-async function cancelarSubstituida(antiga: CobrancaProduto, nova: { id: string; paymentId: string }): Promise<void> {
+export async function cancelarSubstituida(antiga: CobrancaProduto, nova: { id: string; paymentId: string } | null): Promise<void> {
   let marcou = false;
   try {
     const { data } = await supabase.from('produto_cobrancas').update({ status: 'cancelado' })
@@ -308,10 +314,12 @@ async function cancelarSubstituida(antiga: CobrancaProduto, nova: { id: string; 
     if (!valorConfere(antiga, r?.value)) { await recusarValor(antiga, r?.value, 'cobranca substituida'); return; }
 
     // Ja paga: a nova sai do ar e a antiga e quem libera.
-    await supabase.from('produto_cobrancas').update({ status: 'cancelado' }).eq('id', nova.id).eq('status', 'pendente');
-    await asaasFetch(`/payments/${nova.paymentId}`, { method: 'DELETE' }).catch((e) => {
-      logger.warn('produto-pix', `nao apaguei a cobranca nova ${nova.id} depois de achar a antiga paga: ${(e as Error)?.message ?? 'erro'}`);
-    });
+    if (nova) {
+      await supabase.from('produto_cobrancas').update({ status: 'cancelado' }).eq('id', nova.id).eq('status', 'pendente');
+      await asaasFetch(`/payments/${nova.paymentId}`, { method: 'DELETE' }).catch((e) => {
+        logger.warn('produto-pix', `nao apaguei a cobranca nova ${nova.id} depois de achar a antiga paga: ${(e as Error)?.message ?? 'erro'}`);
+      });
+    }
     try {
       await liberarCobranca(antiga);
     } catch {
@@ -322,6 +330,17 @@ async function cancelarSubstituida(antiga: CobrancaProduto, nova: { id: string; 
     if (err instanceof JaTemProdutoError || err instanceof PagoAguardandoLiberacaoError) throw err;
     logger.warn('produto-pix', `cobranca substituida ${antiga.id}: nao consegui conferir`, err);
   }
+}
+
+/** O CPF do corpo ou, com `usarCpfSalvo`, o da ultima cobranca da pessoa. 400 se faltar ou nao for valido. */
+export async function cpfDoPedido(args: { userId: string; cpf?: unknown; usarCpfSalvo?: unknown }): Promise<string> {
+  let cpf = soDigitos(typeof args.cpf === 'string' ? args.cpf : '');
+  if (args.usarCpfSalvo === true && !cpf) {
+    cpf = (await ultimoCpf(args.userId)) ?? '';
+    if (!cpf) throw new ApiError(400, 'Informe o seu CPF.');
+  }
+  if (!cpfValido(cpf)) throw new ApiError(400, 'Informe um CPF válido.');
+  return cpf;
 }
 
 export async function criarCobrancaProduto(args: {
@@ -336,12 +355,7 @@ export async function criarCobrancaProduto(args: {
   const item = produtoPorId(produto);
   if (!item) throw new ApiError(400, 'Produto desconhecido.');
 
-  let cpf = soDigitos(typeof args.cpf === 'string' ? args.cpf : '');
-  if (args.usarCpfSalvo === true && !cpf) {
-    cpf = (await ultimoCpf(args.userId)) ?? '';
-    if (!cpf) throw new ApiError(400, 'Informe o seu CPF.');
-  }
-  if (!cpfValido(cpf)) throw new ApiError(400, 'Informe um CPF válido.');
+  const cpf = await cpfDoPedido(args);
 
   if (!asaasHabilitado()) throw new ApiError(503, 'Pix indisponível agora.');
 
@@ -370,6 +384,17 @@ export async function criarCobrancaProduto(args: {
     }
   }
 
+  return emitirCobranca({ userId: args.userId, produto, nome: item.nome, valor: item.preco, cpf, antiga });
+}
+
+/**
+ * Cria a cobranca no Asaas, grava a linha e tira do ar a pendente que ela substitui. Quem chama ja decidiu o valor e
+ * conferiu CPF, posse e reaproveitamento.
+ */
+export async function emitirCobranca(args: {
+  userId: string; produto: string; nome: string; valor: number; cpf: string; antiga: CobrancaProduto | null;
+}): Promise<PixProdutoCriado> {
+  const { produto, nome, valor, cpf, antiga } = args;
   const { data: u } = await supabase.from('users').select('id, email, nome, whatsapp').eq('id', args.userId).maybeSingle();
   const usuario = u as { id: string; email: string | null; nome: string | null; whatsapp: string | null } | null;
   if (!usuario) throw new ApiError(404, 'Usuário não encontrado.');
@@ -393,9 +418,9 @@ export async function criarCobrancaProduto(args: {
       body: {
         customer: customerId,
         billingType: 'PIX',
-        value: item.preco,
+        value: valor,
         dueDate: vencimento,
-        description: `SolarDoc ${item.nome}`,
+        description: `SolarDoc ${nome}`,
         externalReference: refDaCobranca(produto, id, usuario.id),
       },
     });
@@ -419,7 +444,7 @@ export async function criarCobrancaProduto(args: {
 
   const expira = instanteDoAsaas(qr.expirationDate, new Date(Date.parse(`${vencimento}T23:59:59-03:00`)));
   const linha = {
-    id, user_id: usuario.id, produto, valor: item.preco, cpf, asaas_payment_id: paymentId, asaas_customer_id: customerId,
+    id, user_id: usuario.id, produto, valor, cpf, asaas_payment_id: paymentId, asaas_customer_id: customerId,
     status: 'pendente', qr_payload: qr.payload, qr_imagem: qr.encodedImage, expira_em: expira.toISOString(),
   };
   const { error } = await supabase.from('produto_cobrancas').insert(linha);
@@ -433,7 +458,7 @@ export async function criarCobrancaProduto(args: {
   // A nova ja esta gravada: so agora a antiga pendente sai do ar (nunca ficar sem nenhuma).
   if (antiga) await cancelarSubstituida(antiga, { id, paymentId });
 
-  logger.info('produto-pix', `cobranca ${id} criada (${produto}, R$ ${item.preco})`);
+  logger.info('produto-pix', `cobranca ${id} criada (${produto}, R$ ${valor})`);
   return respostaDaCobranca({ ...linha, criado_em: new Date().toISOString(), pago_em: null, liberado_em: null, consultado_em: null, alertado_em: null } as unknown as CobrancaProduto);
 }
 
@@ -445,6 +470,13 @@ export async function criarCobrancaProduto(args: {
  */
 async function concederProduto(c: CobrancaProduto): Promise<void> {
   if (!c.user_id) throw new LiberacaoPermanenteError(`cobranca ${c.id} sem usuario (conta apagada)`);
+  // Pacote de ferramentas: a posse e a propria cobranca com `liberado_em`. Nao passa pela conferencia do acessos(): quem
+  // pagou com a assinatura vencida nao enxerga as ferramentas ainda, e isso viraria erro sem fim para o Asaas.
+  if (c.produto === PACOTE_ID) {
+    const { efeitosDoPacote } = await import('./pacoteEfeitos');
+    await efeitosDoPacote(c);
+    return;
+  }
   const { data: u, error: erroConta } = await supabase.from('users').select('email, nome, whatsapp').eq('id', c.user_id).maybeSingle();
   if (erroConta) throw falhaDeBanco('users', erroConta);
   const conta = u as { email?: string | null; nome?: string | null; whatsapp?: string | null } | null;
@@ -631,13 +663,20 @@ export async function statusCobrancaProduto(userId: string, id: string): Promise
     }
   }
 
+  if (c.liberado_em && c.produto === PACOTE_ID) {
+    try { await (await import('./pacoteEfeitos')).retomarEfeitos(c); } catch (err) {
+      logger.warn('produto-pix', `cobranca ${c.id}: efeitos do pacote ainda por terminar`, err);
+    }
+  }
+
   const resp: StatusProduto = {
     status: statusPublico(c),
     produto: c.produto,
     liberado: !!c.liberado_em,
     expiraEm: c.expira_em ? new Date(Date.parse(c.expira_em)).toISOString() : null,
   };
-  if (resp.liberado) {
+  if (c.produto === PACOTE_ID) resp.assinaturaAtiva = await (await import('./pacoteOferta')).assinaturaAtivaDaConta(userId);
+  else if (resp.liberado) {
     const prox = await proximoProduto(userId);
     if (prox) resp.proximo = prox;
   }
@@ -693,6 +732,7 @@ export async function tratarWebhookProduto(
   switch (evento) {
     case 'PAYMENT_RECEIVED':
     case 'PAYMENT_CONFIRMED': {
+      // Efeitos do pacote em andamento ou pela metade nao viram 500 (o Asaas pausaria a fila): quem termina e a varredura.
       if (c.liberado_em) return { tratado: true, motivo: 'produto ja liberado' };
       // O valor tem que vir do pagamento; se o evento nao trouxe, pergunta ao Asaas. Sem valor, nao libera.
       let valor: unknown = pagamento?.value;

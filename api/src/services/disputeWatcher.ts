@@ -88,13 +88,13 @@ async function buscarDadosConta(email: string): Promise<DadosConta> {
 
   const [rDocs, rEventos, rEmpresa, rRows, rPrimeiro, rUltimoEvento] = await Promise.all([
     supabase.from('documents').select('id', { count: 'exact', head: true }).eq('user_id', u.id),
-    supabase.from('feature_events').select('id', { count: 'exact', head: true }).eq('user_id', u.id).neq('feature', 'loja'),
+    supabase.from('feature_events').select('id', { count: 'exact', head: true }).eq('user_id', u.id).neq('feature', 'loja').neq('feature', 'pacote'),
     supabase.from('company').select('nome, cnpj, cidade').eq('user_id', u.id).limit(1).maybeSingle(),
     supabase.from('documents').select('created_at, tipo').eq('user_id', u.id)
       .order('created_at', { ascending: false }).limit(1000),
     supabase.from('documents').select('created_at').eq('user_id', u.id)
       .order('created_at', { ascending: true }).limit(1).maybeSingle(),
-    supabase.from('feature_events').select('created_at').eq('user_id', u.id).neq('feature', 'loja')
+    supabase.from('feature_events').select('created_at').eq('user_id', u.id).neq('feature', 'loja').neq('feature', 'pacote')
       .order('created_at', { ascending: false }).limit(1).maybeSingle(),
   ]);
 

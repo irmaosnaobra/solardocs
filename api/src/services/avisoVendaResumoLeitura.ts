@@ -110,6 +110,8 @@ export async function lerEstadoDoPix(): Promise<{ eventos: EventoPagamentoAsaas[
     });
   }
   for (const r of e2e) {
+    // Código guardado pelo pacote de ferramentas: é compra da loja (prod:), que este resumo não conta como mensalidade.
+    if (r.value?.pacote) continue;
     estado.manuais.push({
       userId: r.value?.user_id ? String(r.value.user_id) : null,
       valor: num(r.value?.valor), at: String(r.value?.at ?? ''),

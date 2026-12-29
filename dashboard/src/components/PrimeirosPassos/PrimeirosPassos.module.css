@@ -62,6 +62,9 @@
 }
 .como li { padding-left: 2px; overflow-wrap: anywhere; }
 
+.btnApp { margin-top: 10px; }
+.comoApp { margin: 10px 0 0; font-size: 13.5px; line-height: 1.5; font-weight: 600; color: var(--color-text); }
+
 .zap { display: flex; flex-direction: column; gap: 10px; max-width: 340px; }
 .zapRotulo {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;

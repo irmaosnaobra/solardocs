@@ -13,6 +13,11 @@ import { produtoPorId } from '@/lib/produtos';
 import Logo from '@/components/Logo/Logo';
 import NexusConvite from '@/components/NexusTrilhaCartao/NexusTrilhaCartao';
 import PrimeirosPassos from '@/components/PrimeirosPassos/PrimeirosPassos';
+import PacoteEntrada from '@/components/Pacote/PacoteEntrada';
+import { pacoteParado } from '@/lib/loja/pacote';
+import { usePacote } from '@/lib/loja/usePacote';
+import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { useRegistrarInstalacao } from '@/hooks/useRegistrarInstalacao';
 import { usuarioComum } from '@/utils/usuarioComum';
 import { logCadeado } from '@/utils/logProduto';
 import {
@@ -61,9 +66,11 @@ interface Pessoa {
   admin: boolean;
   /** Usuário comum (não admin, não comprador avulso): o único que vê o quadro "Primeiros passos". */
   comum: boolean;
+  /** O servidor já sabe que esta conta instalou o app. */
+  appInstalado: boolean;
 }
 
-const SEM_PESSOA: Pessoa = { id: null, nome: null, admin: false, comum: false };
+const SEM_PESSOA: Pessoa = { id: null, nome: null, admin: false, comum: false, appInstalado: false };
 
 // Só imagem de verdade vira <img>: data URI de imagem ou endereço http(s).
 const LOGO_VALIDA = /^(data:image\/|https?:\/\/)/i;
@@ -168,6 +175,9 @@ export default function InicioPage() {
   } = useAcessos();
   const nexusLigado = useNexusPortal();
   const resumoNexus = useNexusTrilhaResumo(pessoa?.id ?? null);
+  // O app instalado abre AQUI, e não no layout do app: é esta tela que conta ao servidor.
+  const { instalado } = usePwaInstall();
+  useRegistrarInstalacao(instalado, pessoa === null || pessoa.appInstalado);
 
   // Só vale pra quem tem empresa cadastrada; sem CNPJ a tela mostra o convite pra cadastrar.
   // Falha de servidor ou de rede NÃO é "sem CNPJ": antes qualquer erro mandava pra
@@ -195,6 +205,7 @@ export default function InicioPage() {
           nome: primeiroNome(u?.nome),
           admin: !!u?.is_admin,
           comum: usuarioComum(u),
+          appInstalado: !!u?.app_instalado,
         });
       })
       .catch(() => { setPessoa(SEM_PESSOA); });
@@ -287,7 +298,7 @@ export default function InicioPage() {
   const faltaMarca = temEmpresa && (semLogo || !paleta.personalizada);
   // Usuário comum tem o quadro no lugar dos cartões de cadastro e de marca; fechado ou com tudo pronto, eles não voltam.
   const cartoesAntigos = !pessoa?.comum || quadroFalhou;
-  const quadro = <PrimeirosPassos mostrar={!!pessoa?.comum} userId={pessoa?.id} onFalhou={aoFalharQuadro} />;
+  const quadro = <PrimeirosPassos mostrar={!!pessoa?.comum} userId={pessoa?.id} onFalhou={aoFalharQuadro} appInstalado={!!pessoa?.appInstalado} />;
 
   // As Ferramentas: a lista principal do menu, mais o Parceiro NEXUS quando o portal está no ar.
   // A etiqueta do Parceiro NEXUS segue a mesma regra do menu: Refazer agora, Cadastre-se ou nada depois do Nível 1.
@@ -411,6 +422,7 @@ export default function InicioPage() {
 
         <footer className="ini-rodape">Feito com SolarDoc</footer>
       </div>
+      <PacoteEntrada temEmpresa={temEmpresa} />
     </div>
   );
 }
@@ -514,11 +526,13 @@ function GradeDeFerramentas({ ferramentas, produtos, travado, mostrarLoja, carre
 function Ferramenta({ item, comprar = false }: { item: ItemMenu; comprar?: boolean }) {
   // Sem a ficha do produto no catálogo não há para onde levar a etiqueta: fica o link normal.
   const prod = comprar && item.produto ? produtoPorId(item.produto) : null;
+  // Já pagou o pacote de ferramentas e está sem a assinatura: o cartão fica sem "COMPRAR".
+  const jaPagou = pacoteParado(usePacote(false), false);
   const conteudo = (
     <>
       <span className="ini-ferramentaIcone"><item.icon size={22} strokeWidth={2} aria-hidden="true" /></span>
       <span className="ini-ferramentaNome">{rotulo(item.label)}</span>
-      {prod ? <span className="ini-etiqueta ini-comprar">COMPRAR</span>
+      {prod ? !jaPagou && <span className="ini-etiqueta ini-comprar">COMPRAR</span>
         : item.badge && <span className="ini-etiqueta ini-selo">{item.badge}</span>}
     </>
   );

@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { produtoPorId } from '../../produtos/catalogo';
-import { PRECOS, adicionaisLigado } from '../../produtos/adicionais';
+import { PRECOS, adicionaisLigado, pacoteNoLugarDaMensal } from '../../produtos/adicionais';
 
 /**
  * Os 8 documentos que a landing do SolarDoc promete, na ordem da esteira.
@@ -54,9 +54,11 @@ export const VALORES_PERMITIDOS_CARLA: readonly number[] = [
  * A lista que vale AGORA. Com ADICIONAIS_MENSAIS ligada, Venda Off-Grid, Estoque em Dia e Fecha Vendas passam a ser adicionais por mês:
  * entram R$ 17 (cada), R$ 30 (as 4 no checkout do plano) e R$ 40 (as 4 no app) e saem R$ 27 e R$ 97, que eram os preços de compra única.
  * O R$ 67 fica (plano e Precificação avulsa). A trava lê esta função, não a constante.
+ * Com o pacote de ferramentas aberto a todos, só o R$ 67: o preço do pacote varia por conta e a Carla nunca o diz.
  */
 export function valoresPermitidosCarla(): readonly number[] {
   if (!adicionaisLigado()) return VALORES_PERMITIDOS_CARLA;
+  if (pacoteNoLugarDaMensal()) return [PLANO_MENSAL.valor];
   return [PLANO_MENSAL.valor, PRECOS.avulso, PRECOS.pacoteCheckout, PRECOS.pacoteApp]
     .filter((v, i, a) => a.indexOf(v) === i);
 }
@@ -67,6 +69,16 @@ export const TEXTO_ADICIONAIS_CARLA =
   `ou as 4 ferramentas da loja do app por R$ ${PRECOS.pacoteApp} por mês. Valem enquanto ele paga e cancela quando quiser. ` +
   `Quem vai assinar vê as ferramentas no checkout do plano: R$ ${PRECOS.avulso} por mês cada, ou as 4 por R$ ${PRECOS.pacoteCheckout} por mês. ` +
   'Quem já tem uma delas continua com ela, sem cobrança nova. A Precificação Profissional segue avulsa, R$ 67.';
+
+/** Texto TRAVADO: vale no lugar do de cima quando o pacote de ferramentas abre para todos. Não nomeia o LimpaPro nem diz preço. */
+export const TEXTO_PACOTE_CARLA =
+  'Para assinantes, as ferramentas extras são vendidas dentro do app num pacote de pagamento único por Pix. Ele reúne as que a conta ainda não tem, e o valor aparece no app, porque varia por conta. ' +
+  'Não informe o preço do pacote: oriente a pessoa a ver no app. ' +
+  'As ferramentas do pacote ficam liberadas enquanto a assinatura estiver ativa. Se ela parar, travam; ao reassinar, abrem de novo sem novo pagamento.';
+
+/** O mesmo estado, na mensagem pronta que vai ao cliente. */
+export const MENSAGEM_PACOTE_CLIENTE =
+  'As ferramentas extras são vendidas dentro do app, num pacote de pagamento único por Pix. O valor aparece no app.';
 
 /** Promessa permitida, só para quem fecha no mesmo dia e sem dar data de lançamento. */
 export const PROMESSA_PLANILHA_ELETROPOSTO =
@@ -105,6 +117,10 @@ export function textoRetomadaSolarDoc(): string[] {
     l.push('NOVIDADES DA PLATAFORMA (só estas, uma por vez, sem inventar outra):');
     for (const n of NOVIDADES_SOLARDOC) l.push(`- ${n}`);
   }
+  if (pacoteNoLugarDaMensal()) {
+    l.push(`Não vêm no plano de R$ ${PLANO_MENSAL.valor} e ficam na loja do app: ${PARA_LIBERAR.join(', ')}. ${TEXTO_PACOTE_CARLA} Assinar o plano não libera nenhum deles.`);
+    return l;
+  }
   if (adicionaisLigado()) {
     l.push(`Não vêm no plano de R$ ${PLANO_MENSAL.valor} e ficam na loja do app: ${PARA_LIBERAR.join(', ')}. Venda Off-Grid, Estoque em Dia, Fecha Vendas e LimpaPro saem por R$ ${PRECOS.avulso} por mês cada, ou as 4 por R$ ${PRECOS.pacoteApp} por mês, e valem enquanto ele paga. A Precificação é avulsa. Assinar o plano não libera nenhum deles.`);
     return l;
@@ -122,7 +138,7 @@ export function textoConhecimentoSolarDoc(): string {
     '- O carro-chefe é o orçamento de 1 página: investimento, economia por mês em reais e tempo de retorno numa folha só. Marca própria: a logo, a cor e o CNPJ do integrador em tudo, não a nossa.',
     '- Não existe cupom, nem desconto, nem Pix de R$ 19, nem plano anual.',
     adicionaisLigado()
-      ? `- ${TEXTO_ADICIONAIS_CARLA}`
+      ? `- ${pacoteNoLugarDaMensal() ? TEXTO_PACOTE_CARLA : TEXTO_ADICIONAIS_CARLA}`
       : `- Produtos avulsos (Kiwify, o acesso chega sozinho), só quando a conversa pede e depois que pagou: ${avulsos}.`,
     `- Promessa permitida só para quem fecha no mesmo dia, sem data: "${PROMESSA_PLANILHA_ELETROPOSTO}"`,
     '- Pix: só o Pix automático (peça pix_automatico), que cobra na conta da pessoa todo mês. O sistema manda o código dessa pessoa (ou pede o CPF e o e-mail que faltam; quando o banco confirmar, o acesso abre sozinho e o link para criar a senha chega no WhatsApp e no e-mail). Sem chave escrita por você, sem código escrito por você e sem comprovante.',

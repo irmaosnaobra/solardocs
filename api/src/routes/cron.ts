@@ -1764,6 +1764,7 @@ router.get('/master', async (req: Request, res: Response) => {
     ['dispute-watch',                () => runDisputeWatch()],       // contestação aberta / aviso antecipado de fraude → email pro Thiago com o dossiê. Nada escutava disputa antes disso.
     ['sync-stripe-plans',           () => syncStripePlans()],       // reconcilia users.plano com Stripe real (horário)
     ['anual-pix-passos',            async () => (await import('../services/anualPixVarredura')).refazerPassosDoAnual()], // anual por Pix já liberado: refaz o passo que falhou (mensalidade, adicional, ferramentas, venda), até 10 por rodada; nunca lança
+    ['pacote-efeitos',              async () => (await import('../services/produtos/pacoteVarredura')).refazerEfeitosDoPacote()], // pacote de ferramentas pago: termina os efeitos que ficaram pela metade (encerrar o adicional mensal), até 10 por rodada; nunca lança
     ['meta-purchase-redrive',       () => reDrivePendingPurchases()], // reenvia Purchase que não confirmou entrega (garante Meta = card-pass)
     ['winback',                     () => runWinback()],            // emails D+7 e D+30 pra cancelados
     ['email-retomada',              () => rodarEmailRetomada()],    // [18/11/2026] e-mail único para a base que não paga (grátis e ex-assinante): liga com EMAIL_RETOMADA_LIGADA=true (LIGADO na Vercel em 18/11/2026 a pedido do dono), 8h às 20h BRT, até 25 por rodada

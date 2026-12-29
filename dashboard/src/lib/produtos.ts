@@ -134,12 +134,12 @@ export interface ProdutoLoja {
 }
 
 /**
- * O produto que vale agora. `semBrinde` entra sempre que a oferta mensal está ligada; `mensal`, só dentro do app.
- * Desligada, o produto de sempre.
+ * O produto que vale agora. `semBrinde` entra com a regra mensal (que segue valendo depois do fim da venda por mês);
+ * `mensal`, só dentro do app e com a venda por mês aberta. Sem nenhuma das duas, o produto de sempre.
  */
-export function produtoDaOferta(p: ProdutoLoja, ligado: boolean, dentroDoApp: boolean): ProdutoLoja {
-  if (!ligado) return p;
-  return { ...p, ...(p.semBrinde ?? {}), ...(dentroDoApp ? (p.mensal ?? {}) : {}) };
+export function produtoDaOferta(p: ProdutoLoja, regra: boolean, mensal: boolean): ProdutoLoja {
+  if (!regra && !mensal) return p;
+  return { ...p, ...(p.semBrinde ?? {}), ...(mensal ? (p.mensal ?? {}) : {}) };
 }
 
 /**
@@ -350,7 +350,7 @@ export const PRODUTOS_LOJA: ProdutoLoja[] = [
       { p: 'Serve pra qualquer tamanho de obra?',
         r: 'Serve. A conta é a mesma pra residencial pequeno e pra usina — o que muda são os números que você lança.' },
       { p: 'Preciso assinar o SolarDoc?',
-        r: 'Não. A compra é à parte e o acesso é seu enquanto a conta existir. Ela também vem inclusa na assinatura, se um dia fizer sentido.' },
+        r: 'Não. A compra é à parte e o acesso é seu enquanto a conta existir. Ela também vem inclusa no plano anual, se um dia fizer sentido.' },
       { p: 'Já usava de graça. Vou perder?',
         r: 'Não. Quem já usava continua usando, de graça, pra sempre. A cobrança vale pra quem chega agora.' },
     ],

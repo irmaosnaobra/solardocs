@@ -6,6 +6,7 @@ import { supabase } from '../utils/supabase';
 import { noBastidor } from '../services/produtos/bastidor';
 import { criarPixProdutoHandler, statusPixProdutoHandler, cpfPixProdutoHandler } from '../controllers/produtoPixController';
 import { ofertaHandler, estadoHandler, comprarHandler, cancelarHandler } from '../controllers/adicionaisController';
+import { estadoPacoteHandler, vistoPacoteHandler, recusarPacoteHandler, pixPacoteHandler } from '../controllers/pacoteController';
 
 const router = Router();
 
@@ -55,6 +56,12 @@ router.get('/acessos', async (req: Request, res: Response): Promise<void> => {
     });
   }
 });
+
+// Pacote de ferramentas: Pix único, só para assinante pago. Atrás de PACOTE_FERRAMENTAS_LIGADO.
+router.get('/pacote', estadoPacoteHandler);
+router.post('/pacote/visto', vistoPacoteHandler);
+router.post('/pacote/recusar', recusarPacoteHandler);
+router.post('/pacote/pix', pixPacoteHandler);
 
 // Compra por Pix dentro do app (cobranca do Asaas no CPF da pessoa). O webhook do Asaas libera; a tela tambem consulta.
 router.post('/pix', criarPixProdutoHandler);

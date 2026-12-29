@@ -26,18 +26,26 @@ const ms = (v: unknown): number | null => {
   return Number.isFinite(t) ? t : null;
 };
 
-/** Quando a assinatura deste e-mail começou (ms), ou null se nenhuma fonte soube dizer. */
-export async function inicioDaAssinatura(email: string): Promise<number | null> {
+/**
+ * Quando a assinatura deste e-mail começou (ms), ou null se nenhuma fonte soube dizer. Com `lancarErro`, leitura que
+ * falhou vira exceção em vez de "essa fonte não sabe": é o que o pacote de ferramentas usa para não errar a soma.
+ */
+export async function inicioDaAssinatura(email: string, opts: { lancarErro?: boolean } = {}): Promise<number | null> {
+  const conferir = (tabela: string, error: { message?: string } | null): void => {
+    if (error && opts.lancarErro) throw new Error(`${tabela}: ${error.message ?? 'erro'}`);
+  };
   const emailLc = email.toLowerCase().trim();
   const datas: number[] = [];
 
-  const { data: vendas } = await supabase.from('sales').select('card_passed_at, created_at').eq('email', emailLc);
+  const { data: vendas, error: erroVendas } = await supabase.from('sales').select('card_passed_at, created_at').eq('email', emailLc);
+  conferir('sales', erroVendas);
   for (const v of (vendas ?? []) as Array<{ card_passed_at?: string | null; created_at?: string | null }>) {
     const t = ms(v.card_passed_at) ?? ms(v.created_at);
     if (t !== null) datas.push(t);
   }
 
-  const { data: contratos } = await supabase.from('asaas_pix_assinaturas').select('created_at, status').eq('email', emailLc);
+  const { data: contratos, error: erroContratos } = await supabase.from('asaas_pix_assinaturas').select('created_at, status').eq('email', emailLc);
+  conferir('asaas_pix_assinaturas', erroContratos);
   for (const c of (contratos ?? []) as Array<{ created_at?: string | null; status?: string | null }>) {
     // QR que venceu sem pagamento não é assinatura: não pode "envelhecer" quem assinou depois.
     if (c.status === 'expirado' || c.status === 'recusado') continue;
@@ -47,7 +55,8 @@ export async function inicioDaAssinatura(email: string): Promise<number | null> 
 
   if (datas.length) return Math.min(...datas);
 
-  const { data: conta } = await supabase.from('users').select('created_at').eq('email', emailLc).maybeSingle();
+  const { data: conta, error: erroConta } = await supabase.from('users').select('created_at').eq('email', emailLc).maybeSingle();
+  conferir('users', erroConta);
   return ms((conta as { created_at?: string | null } | null)?.created_at);
 }
 
@@ -55,7 +64,7 @@ export async function inicioDaAssinatura(email: string): Promise<number | null> 
  * O assinante deste e-mail leva o Fecha Vendas de brinde? true = leva (como sempre foi). false = assinou depois
  * do corte e o curso só vem pela compra.
  */
-export async function brindeFechaVendasVale(email: string | null | undefined): Promise<boolean> {
+export async function brindeFechaVendasVale(email: string | null | undefined, opts: { lancarErro?: boolean } = {}): Promise<boolean> {
   if (!adicionaisLigado()) return true;
   const corte = corteDosAdicionais();
   if (corte === null) {
@@ -68,10 +77,11 @@ export async function brindeFechaVendasVale(email: string | null | undefined): P
   const mail = String(email ?? '').trim();
   if (!mail) return true;
   try {
-    const inicio = await inicioDaAssinatura(mail);
+    const inicio = await inicioDaAssinatura(mail, opts);
     if (inicio === null) return true;
     return inicio < corte;
   } catch (err) {
+    if (opts.lancarErro) throw err;
     console.error('[adicionais] nao consegui ler o inicio da assinatura (o brinde vale):', err);
     return true;
   }

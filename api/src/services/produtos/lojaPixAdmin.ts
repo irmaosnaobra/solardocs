@@ -12,6 +12,7 @@ import { supabase } from '../../utils/supabase';
 import { inicioDoDiaSP } from '../../utils/inicioDoDiaSP';
 import { produtoPorId } from './catalogo';
 import { ORDEM_PRODUTOS_PIX } from './produtoPix';
+import { PACOTE_ID, PACOTE_NOME } from './pacoteRegras';
 import { PRODUTO_ANUAL_PIX } from '../anualPixRegras';
 
 export type PeriodoLoja = 'hoje' | '7d' | '30d' | '90d';
@@ -71,7 +72,7 @@ export async function resumoLojaPix(period: PeriodoLoja, agora: number = Date.no
     if (lote.length < PAGINA) break;
   }
 
-  const nomeDe = (slug: string): string => produtoPorId(slug)?.nome ?? slug;
+  const nomeDe = (slug: string): string => (slug === PACOTE_ID ? PACOTE_NOME : produtoPorId(slug)?.nome ?? slug);
   const mapa = new Map<string, LojaPixProduto>();
   const garantir = (slug: string): LojaPixProduto => {
     let p = mapa.get(slug);

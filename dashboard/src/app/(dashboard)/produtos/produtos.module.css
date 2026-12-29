@@ -17,7 +17,7 @@
   color: var(--color-primary);
 }
 .lojaSecaoTopo h2 { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text); margin: 0; }
-.lojaSecaoTopo span { font-size: 12.5px; color: var(--color-text-dim); line-height: 1.5; }
+.lojaSecaoTopo span { font-size: 12.5px; color: var(--color-text-muted); line-height: 1.5; }
 
 /* ── MINI LP ── */
 .lp { max-width: 100%; padding: 8px 0 60px; }

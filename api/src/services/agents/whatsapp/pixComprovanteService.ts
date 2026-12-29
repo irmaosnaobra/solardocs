@@ -559,7 +559,7 @@ export interface ResultadoPagamento {
   venc: Date | null;
   total: number;
   restante: number;
-  /** Comprovante do plano anual (R$ 564): o cliente já teve a resposta dele, ninguém responde por cima. */
+  /** Comprovante do plano anual (R$ 564) ou do pacote de ferramentas: o cliente já teve a resposta dele, ninguém responde por cima. */
   anual?: true;
 }
 
@@ -740,6 +740,9 @@ export async function aplicarPagamentoPix(a: {
     const { interceptarComprovanteAnual } = await import('../../anualPixEntrada');
     if (await interceptarComprovanteAnual({ user, valor: pag.valor, e2eKey: pag.e2eKey, dedupKey: pag.dedupKey, cleanPhone, originInstance })) return { ...duplicado, anual: true };
   }
+  // Pacote de ferramentas: só quando a conta tem cobrança dele com este valor. Sem ela, null e segue como sempre.
+  const { interceptarComprovantePacote } = await import('../../produtos/pacoteEntrada');
+  if (await interceptarComprovantePacote({ user, valor: pag.valor, e2eKey: pag.e2eKey, dedupKey: pag.dedupKey, cleanPhone, originInstance })) return { ...duplicado, anual: true };
 
   // 0) Código da transação reservado ANTES do dedup e de creditar (vale pra TODOS os
   // ramos que liberam, porque todos passam por aqui). Outro número já reservou → não
@@ -922,12 +925,19 @@ export async function tryProcessPixComprovante(
     .select('plano, billing_status, past_due_since, plano_expira_em, password_hash, reset_token')
     .eq('id', user.id)
     .single();
-  if (ehCartaoAtivo(uRow)) return false;
+  // Cartão em dia só segue se tem cobrança recente do pacote de ferramentas (Pix), e só para responder por ela.
+  const cartaoAtivo = ehCartaoAtivo(uRow);
+  if (cartaoAtivo && !(await (await import('../../produtos/pacoteEntrada')).temCobrancaRecenteDoPacote(user.id))) return false;
 
   const c = await lerComprovante(img);
   if (!c || !c.is_comprovante) return false; // não é comprovante → fluxo normal
 
   const v0 = await validarComprovante(c, cleanPhone);
+  if (cartaoAtivo) {
+    if (!v0.passou) return false;
+    const { interceptarComprovantePacote } = await import('../../produtos/pacoteEntrada');
+    return !!(await interceptarComprovantePacote({ user, valor: v0.valor, e2eKey: v0.e2eKey, dedupKey: v0.dedupKey, cleanPhone, originInstance }));
+  }
   const { passou, motivo, valor, dedupKey, e2eKey } = v0;
   const dashboardUrl = (process.env.DASHBOARD_URL || 'https://solardoc.app').trim();
 
@@ -1580,6 +1590,12 @@ async function processarComprovanteDesconhecido(
       cleanPhone, c, v: vR, img, originInstance, texto, emailConta: conta?.email ?? null, thiagoJaAvisado,
     });
   };
+
+  // Código guardado pelo pacote de ferramentas desta mesma conta: é reenvio, não "comprovante já usado".
+  if (conta && v.jaUsado === 'e2e' && !v.txidDeOutro) {
+    const { reenvioDoPacote } = await import('../../produtos/pacoteEntrada');
+    if (await reenvioDoPacote({ user: conta, valor: v.valor, e2eKey: v.e2eKey, dedupKey: v.dedupKey, cleanPhone, originInstance })) return true;
+  }
 
   if (!v.passou || !AUTO_LIBERAR) {
     // Passou nas travas, mas o AUTO está desligado: quem decide é o Thiago.

@@ -9,10 +9,10 @@ import type { ContaRetomada, ContextoLead, PersonaDef } from '../tipos';
 import { diaBRT } from '../relogio';
 import { pesadaLigada } from '../../solardoc/recuperacaoCarlaEstado';
 import {
-  AVULSOS, DOCUMENTOS_SOLARDOC, NOVIDADES_SOLARDOC, PLANO_MENSAL, PROMESSA_PLANILHA_ELETROPOSTO, textoConhecimentoSolarDoc,
+  AVULSOS, DOCUMENTOS_SOLARDOC, NOVIDADES_SOLARDOC, PLANO_MENSAL, PROMESSA_PLANILHA_ELETROPOSTO, TEXTO_PACOTE_CARLA, textoConhecimentoSolarDoc,
   textoRetomadaSolarDoc, valoresPermitidosCarla,
 } from '../conhecimento/solardoc';
-import { PRECOS, adicionaisLigado } from '../../produtos/adicionais';
+import { PRECOS, adicionaisLigado, pacoteNoLugarDaMensal } from '../../produtos/adicionais';
 import { DEPOIMENTOS, MAX_DEPOIMENTOS_POR_CONVERSA, cardsParaLead } from '../conhecimento/depoimentos';
 import { estadoDaConversa } from '../trava';
 import {
@@ -187,14 +187,18 @@ const avulsosPorNome = AVULSOS.map(a => `${a.nome} (R$ ${a.preco}, peça avulso:
  */
 export function sistemaFixoCarla(): string {
   const novo = adicionaisLigado();
+  const pacote = pacoteNoLugarDaMensal();
   const listaLinks = Object.entries(LINKS_CARLA)
     .filter(([id]) => !id.startsWith('avulso:') || linkDoAvulsoVale(id.slice('avulso:'.length)))
     .map(([id, url]) => `- ${id}: ${url}${id === 'entrar_no_app' ? ' (só para quem já tem conta; os fatos dizem)' : ''}`).join('\n');
   const valoresPermitidos = valoresPermitidosCarla().map(v => `R$ ${v}`).join(', ');
-  const nuncaLiberou = novo
+  const nuncaLiberou = pacote ? 'as ferramentas da loja do app são extras, vendidas à parte dentro do app.' : novo
     ? 'as ferramentas da loja do app são adicionais, cobrados à parte por mês.'
     : 'o que fica em Para crescer é vendido à parte.';
-  const secaoAvulsos = novo
+  const secaoAvulsos = pacote
+    ? `- Só fale das ferramentas extras quando a conversa pedir, e de preferência depois que a pessoa pagou o plano.
+- ${TEXTO_PACOTE_CARLA}`
+    : novo
     ? `- Ferramentas adicionais: Venda Off-Grid, Estoque em Dia e Fecha Vendas, R$ ${PRECOS.avulso} por mês cada, ou as 4 ferramentas da loja do app por R$ ${PRECOS.pacoteApp} por mês. Valem enquanto ele paga e cancela quando quiser. Quem já tem conta compra no app. Quem ainda vai assinar vê as ferramentas no checkout do plano, por R$ ${PRECOS.avulso} por mês cada ou as 4 por R$ ${PRECOS.pacoteCheckout} por mês. A Precificação Profissional é avulsa, R$ ${PRECIFICACAO.preco} (peça avulso:precificacao).
 - Só quando a conversa pede (ele mesmo pergunta de preço das propostas, de sistema off-grid, de controle de estoque, de como fechar venda) e de preferência depois que ele pagou o plano.
 - Nunca empilhe ferramenta junto com o plano numa primeira conversa. Uma ferramenta por vez, com uma frase do que ela resolve. Sem link: a compra é no app ou no checkout do plano.`

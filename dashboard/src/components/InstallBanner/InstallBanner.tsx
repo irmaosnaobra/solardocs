@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePwaInstall, comoInstalarManual } from '@/hooks/usePwaInstall';
-import api from '@/services/api';
+import { registrarInstalacao, useRegistrarInstalacao } from '@/hooks/useRegistrarInstalacao';
 import { useDashboard } from '@/contexts/DashboardContext';
 
 /**
@@ -37,19 +37,12 @@ export default function InstallBanner() {
   const [aberto, setAberto] = useState(false);
   const [mostrarPasso, setMostrarPasso] = useState(false);
 
+  // Rodando instalado: registra uma vez por conta, sem depender do evento
+  // 'appinstalled' (que o iPhone não manda).
+  useRegistrarInstalacao(instalado, jaInstalouAntes);
+
   useEffect(() => {
-    if (jaInstalouAntes) return;
-    if (instalado) {
-      // Rodando instalado: registra uma vez só, pra dar pra medir se o empurrão
-      // funcionou sem depender do evento 'appinstalled' (que o iPhone não manda).
-      try {
-        if (!localStorage.getItem('sd_install_reportado')) {
-          localStorage.setItem('sd_install_reportado', '1');
-          api.post('/kit/app-instalado').catch(() => {});
-        }
-      } catch { /* localStorage bloqueado: só não mede */ }
-      return;
-    }
+    if (jaInstalouAntes || instalado) return;
 
     let dispensou = false;
     let visitas = 0;
@@ -81,7 +74,7 @@ export default function InstallBanner() {
     if (podeInstalarDireto) {
       const aceitou = await instalar();
       if (aceitou) {
-        api.post('/kit/app-instalado').catch(() => {});
+        void registrarInstalacao();
         setAberto(false);
       }
       return;
@@ -93,6 +86,7 @@ export default function InstallBanner() {
 
   return (
     <div
+      className="sd-install-banner"
       role="dialog"
       aria-label="Instalar o app do SolarDoc"
       style={{

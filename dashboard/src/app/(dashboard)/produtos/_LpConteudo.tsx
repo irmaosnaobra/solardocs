@@ -34,7 +34,9 @@ export function LpConteudo({
   // Oferta mensal ligada: some a promessa do produto na assinatura (em qualquer página) e, dentro do app, as 4
   // ferramentas se vendem por mês. A página pública segue com o preço único da Kiwify.
   const oferta = useOfertaAdicionais();
-  const p = produtoDaOferta(original, oferta.ligado, dentroDoApp);
+  // A regra continua com a venda por mês encerrada: o Fecha Vendas não volta a "vir na assinatura".
+  const regra = oferta.ligado || oferta.regraMensal;
+  const p = produtoDaOferta(original, regra, oferta.ligado && dentroDoApp);
   const mensal = oferta.ligado && dentroDoApp && ehAdicional(p.id);
 
   // O endereço que aparece na barra da janela do herói. Produto que mora fora
@@ -137,7 +139,7 @@ export function LpConteudo({
               <div className={styles.lpSelo}>
                 {p.tipo === 'curso' ? 'Curso' : 'Ferramenta'}
                 {p.naAssinatura
-                  ? (oferta.ligado ? '' : ' · incluso na assinatura')
+                  ? (regra ? '' : ' · incluso na assinatura')
                   : p.noPlanoAnual ? ' · incluso no plano anual' : ''}
               </div>
               <h1 className={styles.lpTitulo}>{p.nome}</h1>
@@ -203,7 +205,7 @@ export function LpConteudo({
                   {p.experimentar.texto}
                 </Link>
               )}
-              {p.naAssinatura && !assinante && !oferta.ligado && (
+              {p.naAssinatura && !assinante && !regra && (
                 <p className={styles.lpAssinatura}>
                   Também vem junto com a <Link href="/minha-conta">assinatura do SolarDoc</Link>, com
                   todas as outras ferramentas inclusas.
@@ -214,8 +216,7 @@ export function LpConteudo({
                   não no plano que ele já paga. */}
               {!p.naAssinatura && p.noPlanoAnual && (
                 <p className={styles.lpAssinatura}>
-                  Vem inclusa no <Link href="/minha-conta">plano anual do SolarDoc</Link> — e nesse
-                  caso fica sua pra sempre, mesmo se um dia você parar de assinar.
+                  Vem inclusa no <Link href="/minha-conta">plano anual do SolarDoc</Link>.
                 </p>
               )}
               {/* Três públicos, três verdades diferentes:
