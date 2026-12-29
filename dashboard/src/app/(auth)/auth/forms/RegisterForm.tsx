@@ -7,6 +7,7 @@ import api from '@/services/api';
 import { setToken, setUser } from '@/services/auth';
 import { marcarSaidaProCheckout } from '@/lib/saidaCheckout';
 import { getCheckoutAttribution } from '@/hooks/useLpTracking';
+import { caminhoInterno } from '@/lib/ofertaAnual';
 import styles from './login.module.css';
 import SocialProofPopup from './SocialProofPopup';
 
@@ -270,6 +271,15 @@ function RegisterContent() {
           console.error('[Register→Checkout] falha:', ckErr);
         }
         router.push('/empresa?checkout_falhou=1');
+        return;
+      }
+
+      // Quem pagou por Pix no funil chega com `next` (a oferta do anual). Página fora do Next: navegação completa.
+      const proximo = caminhoInterno(new URLSearchParams(window.location.search).get('next'), window.location.origin);
+      if (proximo?.startsWith('/oferta-anual?')) {
+        // A navegação completa logo depois do fbq cortaria o envio dos eventos do cadastro. Com `await`, o botão segue travado na espera.
+        await new Promise((ok) => setTimeout(ok, 300));
+        window.location.assign(proximo);
         return;
       }
 

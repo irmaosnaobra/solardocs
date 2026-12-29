@@ -2,11 +2,20 @@ import { Request, Response } from 'express';
 import Stripe from 'stripe';
 import { ofertaAnual, aceitarAnual } from '../services/upsellAnual';
 import { resumoDoErro } from '../services/upsellAnualRegras';
+import { anualPixLigado } from '../services/anualPixRegras';
 
 const stripe = new Stripe((process.env.STRIPE_SECRET_KEY || '').trim());
 
 export async function ofertaAnualHandler(req: Request, res: Response): Promise<void> {
-  res.json(await ofertaAnual(stripe, req.userId));
+  const cartao = await ofertaAnual(stripe, req.userId);
+  // Quem não assina no cartão pode ser do Pix. Em qualquer outro caso, e com a chave do Pix desligada, a resposta é a do cartão.
+  if (!cartao.elegivel && (cartao.motivo === 'sem_assinatura_cartao' || cartao.motivo === 'desligado') && anualPixLigado()) {
+    const { ofertaPix } = await import('../services/anualPixOferta');
+    const pix = await ofertaPix(stripe, req.userId);
+    // 'desligado' = o Pix não está aberto para esta conta: para ela nada muda.
+    if (pix.elegivel || pix.motivo !== 'desligado') { res.json(pix); return; }
+  }
+  res.json(cartao);
 }
 
 export async function aceitarAnualHandler(req: Request, res: Response): Promise<void> {

@@ -5,6 +5,7 @@ import {
   criarPixPublicoHandler, statusPixPublicoHandler, criarPixAvulsoPublicoHandler, statusPixAvulsoPublicoHandler, leadLpPublicoHandler,
 } from '../controllers/asaasPixController';
 import { ofertaAnualHandler, aceitarAnualHandler } from '../controllers/upsellAnualController';
+import { criarAnualPixHandler, statusAnualPixHandler } from '../controllers/anualPixController';
 import { authMiddleware } from '../middleware/auth';
 import { pixStatusPublicoLimiter } from '../middleware/rateLimiter';
 import { pixPublicoRateLimit, pixAvulsoRateLimit, pixLeadLpRateLimit } from '../middleware/pixPublicoRateLimit';
@@ -17,6 +18,9 @@ router.post('/billing-portal', authMiddleware, createBillingPortal);
 // Upsell do anual para quem já assina o mensal no cartão: troca na mesma assinatura, pagando a diferença.
 router.get('/anual/oferta', authMiddleware, ofertaAnualHandler);
 router.post('/anual/aceitar', authMiddleware, aceitarAnualHandler);
+// O mesmo anual para quem paga por Pix: cobrança avulsa do Asaas, 12 meses.
+router.post('/anual/pix', authMiddleware, criarAnualPixHandler);
+router.get('/anual/pix/:cobrancaId', authMiddleware, statusAnualPixHandler);
 router.post('/webhook', stripeWebhook); // sem auth — assinado pelo Stripe
 router.get('/checkout-info/:sessionId', getCheckoutInfo); // sem auth — retorna só email+plano
 router.get('/cupom/:codigo', getCupomInfo); // sem auth — a tela /assinar mostra o preço do 1º mês
