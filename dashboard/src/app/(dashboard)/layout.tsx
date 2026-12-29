@@ -203,22 +203,22 @@ function UpgradePage({ email, semGratis, parceiroNexus }: { email: string; semGr
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: '40px 20px',
+      padding: '16px',
     }}>
-      <div style={{ textAlign: 'center', marginBottom: 40 }}>
+      <div style={{ textAlign: 'center', marginBottom: 16 }}>
 
-        <h1 style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--color-text)', margin: '0 0 8px' }}>
+        <h1 style={{ fontSize: 'clamp(1.5rem, 5.9vw, 1.9rem)', lineHeight: 1.2, fontWeight: 800, color: 'var(--color-text)', margin: '0 0 8px' }}>
           {semGratis ? 'Conta criada, falta a assinatura' : 'Seus 10 documentos gratuitos acabaram'}
         </h1>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '1rem', margin: 0 }}>
+        <p style={{ color: 'var(--color-text-muted)', fontSize: '1rem', lineHeight: 1.4, margin: 0 }}>
           {semGratis
             ? 'O SolarDoc é liberado com a assinatura. Assine pra gerar suas propostas e documentos.'
             : 'Uma assinatura só, tudo incluso — continue gerando documentos profissionais agora'}
         </p>
         {semGratis && (
-          <p style={{ color: '#475569', fontSize: '0.8rem', marginTop: 6 }}>Acabou de pagar? A confirmação pode levar alguns instantes. Atualize a página.</p>
+          <p style={{ color: '#475569', fontSize: '0.88rem', lineHeight: 1.45, marginTop: 6 }}>Acabou de pagar? A confirmação pode levar alguns instantes. Atualize a página.</p>
         )}
-        <p style={{ color: '#475569', fontSize: '0.8rem', marginTop: 6 }}>{email}</p>
+        <p style={{ color: '#475569', fontSize: '0.88rem', lineHeight: 1.45, marginTop: 4 }}>{email}</p>
       </div>
 
       {/* Um card só: a largura acompanha a oferta única (nos 860px do
@@ -228,30 +228,30 @@ function UpgradePage({ email, semGratis, parceiroNexus }: { email: string; semGr
           background: 'linear-gradient(145deg, #1a1200 0%, #2d1f00 45%, #1a1200 100%)',
           border: '1.5px solid rgba(251,191,36,0.45)',
           borderRadius: 22,
-          padding: '32px 28px 28px',
+          padding: '16px 20px 14px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 10,
+          gap: 8,
           position: 'relative',
           boxShadow: '0 4px 28px rgba(251,191,36,0.15)',
         }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 3 }}>
             <span style={{ fontSize: '1.3rem', fontWeight: 600, color: '#e2e8f0' }}>R$</span>
-            <span style={{ fontSize: '3.4rem', fontWeight: 900, letterSpacing: -2, color: '#fff', lineHeight: 1 }}>{OFERTA.amount}</span>
+            <span style={{ fontSize: '2.8rem', fontWeight: 900, letterSpacing: -2, color: '#fff', lineHeight: 1 }}>{OFERTA.amount}</span>
             <span style={{ fontSize: '0.9rem', color: '#94a3b8' }}>/mês</span>
           </div>
 
           <div style={{
-            fontSize: '0.83rem', fontWeight: 700, textAlign: 'center', padding: '8px 12px',
-            borderRadius: 8, marginBottom: 4,
+            fontSize: '0.88rem', fontWeight: 700, textAlign: 'center', padding: '6px 12px',
+            borderRadius: 8,
             color: '#fbbf24',
             background: 'rgba(251,191,36,0.1)',
             border: '1px solid rgba(251,191,36,0.3)',
           }}>{OFERTA.chamada}</div>
 
-          <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 8px', display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
             {OFERTA.features.map((f) => (
-              <li key={f} style={{ fontSize: '0.88rem', color: '#cbd5e1', paddingLeft: 18, position: 'relative', lineHeight: 1.4 }}>
+              <li key={f} style={{ fontSize: '0.88rem', color: '#cbd5e1', paddingLeft: 18, position: 'relative', lineHeight: 1.35 }}>
                 <span style={{ position: 'absolute', left: 0, color: '#fbbf24', fontWeight: 700 }}>✓</span>
                 {f}
               </li>
@@ -262,7 +262,7 @@ function UpgradePage({ email, semGratis, parceiroNexus }: { email: string; semGr
             onClick={() => assinar(OFERTA.key)}
             disabled={loading === OFERTA.key}
             style={{
-              marginTop: 8,
+              marginTop: 4,
               padding: '14px',
               borderRadius: 12,
               fontWeight: 900,
@@ -281,7 +281,7 @@ function UpgradePage({ email, semGratis, parceiroNexus }: { email: string; semGr
             {loading === OFERTA.key ? 'Aguarde...' : 'Assinar agora →'}
           </button>
 
-          <p style={{ textAlign: 'center', fontSize: '0.8rem', color: '#94a3b8', margin: '10px 0 0' }}>
+          <p style={{ textAlign: 'center', fontSize: '0.88rem', lineHeight: 1.45, color: '#94a3b8', margin: '4px 0 0' }}>
             Cancele quando quiser · sem fidelidade
           </p>
         </div>
@@ -292,20 +292,22 @@ function UpgradePage({ email, semGratis, parceiroNexus }: { email: string; semGr
           "fale conosco". */}
       <LinkPagarPix
         style={{
-          color: 'var(--color-text-muted)', fontSize: '0.92rem', fontWeight: 600, marginTop: 26,
+          color: 'var(--color-text-muted)', fontSize: '0.92rem', fontWeight: 600, marginTop: 8,
+          display: 'flex', alignItems: 'center', minHeight: 44, textAlign: 'center',
           textDecoration: 'underline', textUnderlineOffset: 3,
         }}
       />
 
-      <p style={{ color: '#475569', fontSize: '0.78rem', marginTop: 16 }}>
+      {/* Os dois links de saída têm 13 px de folga em cima e embaixo: área de toque de 44 px. */}
+      <p style={{ color: '#475569', fontSize: '0.88rem', textAlign: 'center' }}>
         Já assinou?{' '}
-        <a href="/auth?mode=login" onClick={() => removeToken()} style={{ color: 'var(--ink-blue)', textDecoration: 'underline' }}>
+        <a href="/auth?mode=login" onClick={() => removeToken()} style={{ display: 'inline-block', padding: '13px 0', color: 'var(--ink-blue)', textDecoration: 'underline' }}>
           Entre novamente com o e-mail da compra
         </a>
       </p>
       {parceiroNexus && (
-        <p style={{ color: '#475569', fontSize: '0.78rem', marginTop: 8 }}>
-          <a href="/parceiro-nexus" style={{ color: 'var(--ink-blue)', textDecoration: 'underline' }}>Voltar ao Parceiro NEXUS</a>
+        <p style={{ color: '#475569', fontSize: '0.88rem', textAlign: 'center' }}>
+          <a href="/parceiro-nexus" style={{ display: 'inline-block', padding: '13px 0', color: 'var(--ink-blue)', textDecoration: 'underline' }}>Voltar ao Parceiro NEXUS</a>
         </p>
       )}
     </div>
