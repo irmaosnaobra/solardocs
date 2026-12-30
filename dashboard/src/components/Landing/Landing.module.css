@@ -1,4381 +1,515 @@
-/* ====== Landing SolarDoc — premium B2B ====== */
+/* Home do SolarDoc, v3 (30/12/2026): 11 blocos. Cores e fonte são do pedido do
+   dono. Verde só em preço e garantia; vermelho só no preço riscado e na borda do
+   card "Na plataforma atual". Fonte do sistema: nada é baixado para o texto. */
 
-/* ---------- ANIMATIONS ---------- */
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(24px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes float {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-12px) rotate(0.5deg); }
-}
-@keyframes auroraShift {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(30px, -30px) scale(1.05); }
-  66% { transform: translate(-20px, 20px) scale(0.95); }
-}
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.5); }
-  50% { box-shadow: 0 0 0 12px rgba(34, 197, 94, 0); }
-}
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-@keyframes scrollHint {
-  0%, 100% { transform: translateY(0); opacity: 0.4; }
-  50% { transform: translateY(6px); opacity: 1; }
-}
-
-/* ---------- BASE ---------- */
-/* Landing sempre em DARK — independente do tema do dashboard.
-   Override local dos tokens pra evitar fundo claro com texto claro
-   quando o user está com tema light no app. */
 .page {
-  --color-bg: #0F172A;
-  --color-surface: #1E293B;
-  --color-surface-2: #253347;
-  --color-border: #334155;
-  --color-text: #F1F5F9;
-  --color-text-muted: #cbd5e1;
-  /* Alinhado ao laranja do app (#F26513) pra a cor da marca não MUDAR quando o
-     cliente sai da LP e entra no dashboard. (O fundo dark da LP é proposital.) */
-  --color-primary: #F26513;
-  --color-primary-hover: #E0560A;
-  /* A tarja verde do topo saiu em 06/08/2026 (pedido do Thiago). A variável
-     fica em 0 porque o nav ainda a usa no `top` — assim ele gruda no topo. */
-  --promobar-h: 0px;
+  --fundo: #0a1226;
+  --card: #101c3d;
+  --laranja: #ff7a00;
+  --branco: #ffffff;
+  --cinza: #b9c4d8;
+  --verde: #22c55e;
+  --vermelho: #ef4444;
+  --linha: rgba(185, 196, 216, 0.16);
+  --topo-h: 64px;
 
-  min-height: 100vh;
-  background: #0F172A;
-  color: #F1F5F9;
-  font-family: var(--font-sans);
-  /* clip (não hidden): clipa o overflow horizontal SEM virar scroll-container —
-     senão a barra de urgência position:sticky quebra em alguns navegadores (iOS). */
-  overflow-x: clip;
   color-scheme: dark;
-}
-
-.page :global([data-reveal]) {
-  opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
-              transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.page :global([data-reveal][data-visible="true"]) {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* ---------- NAV ---------- */
-.nav {
-  position: sticky;
-  top: var(--promobar-h); /* gruda logo ABAIXO da barra de urgência fixa */
-  z-index: 100;
-  background: rgba(15, 23, 42, 0.96);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-.navInner {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 14px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 800;
+  min-height: 100vh;
+  overflow-x: clip;
+  background: var(--fundo);
+  color: var(--branco);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 17px;
-  letter-spacing: -0.015em;
-  color: #F1F5F9;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
 }
-.brandLogo {
-  width: 36px;
-  height: 36px;
-  display: block;
-  border-radius: 9px;
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.25);
+
+.largura {
+  width: 100%;
+  max-width: 1112px;
+  margin: 0 auto;
+  padding: 0 16px;
 }
-.brandAccent { color: var(--color-primary); }
-.navRight {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+
+.page a:focus-visible,
+.page button:focus-visible,
+.page summary:focus-visible,
+.page video:focus-visible {
+  outline: 3px solid var(--branco);
+  outline-offset: 3px;
 }
-.navLink {
-  font-size: 13px;
-  color: var(--color-text-muted);
-  font-weight: 500;
-  transition: color 0.15s;
-  white-space: nowrap;
-  padding: 8px 12px;
-}
-.navLink:hover { color: var(--color-text); }
-.navCta {
-  background: var(--color-primary);
-  color: #0f172a;
+
+/* ---------- Peças que se repetem ---------- */
+.bloco { padding: 44px 0; }
+
+.h2 {
+  max-width: 760px;
+  margin: 0 auto 28px;
+  font-size: clamp(26px, 7vw, 38px);
   font-weight: 800;
-  font-size: 14.5px;
-  padding: 13px 24px;
-  border-radius: 11px;
-  white-space: nowrap;
-  transition: background 0.15s, box-shadow 0.15s, transform 0.15s;
-  border: none;
-  cursor: pointer;
-  box-shadow: 0 2px 12px rgba(245, 158, 11, 0.3);
-  letter-spacing: 0.01em;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  text-align: center;
+  text-wrap: balance;
+}
+.h3 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.card {
+  padding: 24px;
+  border: 1px solid var(--linha);
+  border-radius: 16px;
+  background: var(--card);
+}
+.texto {
+  max-width: 680px;
+  margin: 0 auto;
+  color: var(--cinza);
+  text-align: center;
+  text-wrap: pretty;
+}
+.texto b { color: var(--branco); font-weight: 700; }
+.nota,
+.micro {
+  max-width: 620px;
+  margin: 18px auto 0;
+  color: var(--cinza);
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+.micro { margin-top: 14px; font-size: 14px; }
+
+/* O botão, um só na página inteira. */
+.cta {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px; /* tap target confortável no mobile */
+  min-height: 56px;
+  padding: 14px 30px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--laranja);
+  color: var(--branco);
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s, transform 0.1s;
 }
-.navCta:hover {
-  background: var(--color-primary-hover);
-  box-shadow: 0 4px 18px rgba(245, 158, 11, 0.5);
-  transform: translateY(-1px);
-}
-
-@media (max-width: 540px) {
-  .navInner { padding: 12px 14px; gap: 6px; }
-  .brand { font-size: 15px; }
-  .navLink { font-size: 12.5px; padding: 7px 8px; }
-  .navCta { font-size: 13px; padding: 11px 16px; }
-}
-@media (max-width: 380px) {
-  .brand { font-size: 14px; gap: 6px; }
-  .brandLogo { width: 28px; height: 28px; }
-  .navLink { padding: 6px 6px; font-size: 12px; }
-  .navCta { font-size: 10px; padding: 7px 10px; }
-}
-
-/* ---------- HERO ---------- */
-.hero {
-  position: relative;
-  padding: 56px 20px 64px;
-  overflow: hidden;
-}
-.aurora {
+.cta:hover { background: #ff8c1f; }
+.cta:active { transform: translateY(1px); }
+.cta:disabled { opacity: 0.65; cursor: progress; }
+/* Giro enquanto o checkout abre. Mora na folga lateral: o botão não muda de tamanho. */
+.giro {
   position: absolute;
-  inset: -20% -10% 0;
-  pointer-events: none;
-  z-index: 0;
-}
-.auroraBlob {
-  position: absolute;
+  top: calc(50% - 8px);
+  left: 8px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: var(--branco);
   border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.6;
-  animation: auroraShift 18s ease-in-out infinite;
+  animation: girar 0.8s linear infinite;
 }
-.auroraBlob1 {
-  width: 600px; height: 600px;
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.4), transparent 70%);
-  top: -100px; left: -10%;
+@keyframes girar { to { transform: rotate(360deg); } }
+
+.riscado {
+  color: var(--cinza);
+  text-decoration: line-through;
+  text-decoration-color: var(--vermelho);
+  text-decoration-thickness: 2px;
+  white-space: nowrap;
 }
-.auroraBlob2 {
-  width: 500px; height: 500px;
-  background: radial-gradient(circle, rgba(251, 191, 36, 0.25), transparent 70%);
-  top: 200px; right: -10%;
-  animation-delay: -6s;
-}
-.auroraBlob3 {
-  width: 700px; height: 400px;
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.15), transparent 70%);
-  bottom: -50px; left: 30%;
-  animation-delay: -12s;
-}
-.gridPattern {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 60px 60px;
-  mask-image: radial-gradient(ellipse at center, black 30%, transparent 70%);
-  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 70%);
-  pointer-events: none;
-  z-index: 0;
-}
-.heroInner {
-  position: relative;
-  z-index: 1;
-  max-width: 1200px;
-  margin: 0 auto;
+
+/* Três cards: um por linha no celular, lado a lado no desktop. */
+.trio {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 32px;
-  align-items: start;
+  gap: 16px;
+  list-style: none;
 }
 
-/* ---- HERO TOP / BOTTOM ---- */
-.heroTop, .heroBottom {
-  animation: fadeUp 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+/* ---------- 1. Topo ---------- */
+.topo {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  border-bottom: 1px solid var(--linha);
+  background: var(--fundo);
 }
-.heroBottom { animation-delay: 0.15s; }
-
-/* ---- HERO LEFT (legacy, mantido se algo referencia) ---- */
-.heroLeft {
-  animation: fadeUp 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+.topoLinha {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 1112px;
+  height: var(--topo-h);
+  margin: 0 auto;
+  padding: 0 16px;
 }
-.eyebrow {
+.nome {
+  margin-right: auto;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.nome span { color: var(--laranja); }
+.entrar {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-primary);
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), rgba(245, 158, 11, 0.06));
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  padding: 7px 14px;
-  border-radius: 999px;
-  margin-bottom: 22px;
-  box-shadow: 0 0 30px rgba(245, 158, 11, 0.15);
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--cinza);
+  font-size: 14px;
 }
-.eyebrowDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  box-shadow: 0 0 10px rgba(245, 158, 11, 1);
-  animation: pulse 2s ease-in-out infinite;
+.entrar:hover { color: var(--branco); }
+.ctaTopo {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+/* ---------- 2. Primeira tela ---------- */
+.hero {
+  padding: 32px 0 44px;
+  background: radial-gradient(ellipse 760px 460px at 50% 0, var(--card), transparent);
+  text-align: center;
+}
+.selo {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid rgba(185, 196, 216, 0.4);
+  border-radius: 999px;
+  color: var(--cinza);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 .h1 {
-  font-size: clamp(36px, 7vw, 68px);
-  line-height: 0.98;
-  letter-spacing: -0.035em;
-  font-weight: 900;
-  margin-bottom: 22px;
-}
-.h1 strong {
-  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 60%, #d97706 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  font-weight: 900;
-  display: inline-block;
-}
-.lead {
-  font-size: clamp(15px, 1.6vw, 18px);
-  line-height: 1.55;
-  color: var(--color-text-muted);
-  max-width: 560px;
-  margin-bottom: 24px;
-}
-.lead b { color: var(--color-text); font-weight: 600; }
-
-.trustRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 22px;
-  margin-bottom: 30px;
-}
-.trustItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--color-text-muted);
-  font-weight: 600;
-}
-.trustItem b { color: var(--color-text); }
-.trustCheck {
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: rgba(52, 211, 153, 0.18);
-  color: #34d399;
-  font-weight: 900;
-  font-size: 12px;
-}
-
-/* ---- HERO FORM ---- */
-.formCard {
-  position: relative;
-  background: linear-gradient(180deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 18px;
-  padding: 24px;
-  box-shadow:
-    0 30px 80px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(245, 158, 11, 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  max-width: 480px;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-}
-.formCard::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.4), transparent 50%, rgba(245, 158, 11, 0.2));
-  z-index: -1;
-  opacity: 0.4;
-}
-.formBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 800;
-  color: #064e3b;
-  background: linear-gradient(135deg, #34d399, #10b981);
-  padding: 5px 11px;
-  border-radius: 7px;
-  margin-bottom: 14px;
-  letter-spacing: 0.04em;
-  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
-}
-.formTitle {
-  font-size: 19px;
-  font-weight: 800;
-  margin-bottom: 4px;
-  letter-spacing: -0.015em;
-}
-.formSub {
-  font-size: 13px;
-  color: #cbd5e1;
-  margin-bottom: 18px;
-}
-.formGrid {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-.formGrid input {
-  background: rgba(15, 23, 42, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  padding: 13px 14px;
-  color: #f1f5f9;
-  font-size: 14px;
-  font-family: inherit;
-  outline: none;
-  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
-}
-.formGrid input::placeholder { color: #64748b; }
-.formGrid input:focus {
-  border-color: var(--color-primary);
-  background: rgba(15, 23, 42, 0.95);
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
-}
-.formSelect {
-  background: rgba(15, 23, 42, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  padding: 13px 14px;
-  color: #f1f5f9;
-  font-size: 14px;
-  font-family: inherit;
-  outline: none;
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'><polyline points='6 9 12 15 18 9'/></svg>");
-  background-repeat: no-repeat;
-  background-position: right 14px center;
-  background-size: 16px;
-  padding-right: 40px;
-  transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
-}
-.formSelect:focus {
-  border-color: var(--color-primary);
-  background-color: rgba(15, 23, 42, 0.95);
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
-}
-.formSelect option {
-  background: #0f172a;
-  color: #f1f5f9;
-}
-.formBack {
-  display: block;
-  margin: 12px auto 0;
-  background: transparent;
-  border: 0;
-  color: #94a3b8;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 6px 12px;
-  border-radius: 6px;
-  transition: color 0.2s, background 0.2s;
-}
-.formBack:hover {
-  color: #f1f5f9;
-  background: rgba(255, 255, 255, 0.04);
-}
-.row2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.cta {
-  width: 100%;
-  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
-  color: #0f172a;
-  font-weight: 800;
-  font-size: 15px;
-  padding: 15px 20px;
-  border: none;
-  border-radius: 11px;
-  cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  letter-spacing: 0.005em;
-  margin-top: 6px;
-  box-shadow:
-    0 8px 24px rgba(245, 158, 11, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  position: relative;
-  overflow: hidden;
-}
-.cta::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
-  background-size: 200% 100%;
-  animation: shimmer 3s infinite;
-}
-.cta:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 14px 36px rgba(245, 158, 11, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-.cta:active { transform: translateY(0); }
-.cta:disabled { opacity: 0.7; cursor: not-allowed; }
-.cta span { position: relative; z-index: 1; }
-
-.formFoot {
-  font-size: 12px;
-  color: #cbd5e1;
-  margin-top: 14px;
-  text-align: center;
-  line-height: 1.5;
-}
-.formFoot b { color: #ffffff; font-weight: 700; }
-.formError {
-  font-size: 13px;
-  color: #f87171;
-  margin-top: 10px;
-  padding: 10px 12px;
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.25);
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.formErrorLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  align-self: flex-start;
-  background: #f59e0b;
-  color: #0f172a;
-  font-weight: 800;
-  font-size: 13px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  text-decoration: none;
-  transition: background 0.15s, transform 0.1s;
-}
-.formErrorLink:hover {
-  background: #d97706;
-  transform: translateY(-1px);
-}
-
-/* ---- HERO MOCKUP ---- */
-.heroVisual {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 500px;
-  animation: fadeIn 1.2s ease both;
-  animation-delay: 0.3s;
-  opacity: 0;
-}
-.phoneStack {
-  position: relative;
-  width: 320px;
-  height: 580px;
-  animation: float 6s ease-in-out infinite;
-}
-.phone {
-  position: absolute;
-  background: #0a0a0a;
-  border-radius: 38px;
-  border: 10px solid #111;
-  padding: 12px 10px;
-  box-shadow:
-    0 30px 80px rgba(245, 158, 11, 0.18),
-    0 60px 140px rgba(0, 0, 0, 0.6),
-    inset 0 0 0 1px #1f2937;
-}
-.phone::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 110px;
-  height: 22px;
-  background: #0a0a0a;
-  border-radius: 0 0 14px 14px;
-  z-index: 2;
-}
-.phoneFront {
-  width: 280px;
-  height: 560px;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%) perspective(1100px) rotateY(-12deg) rotateX(4deg);
-  z-index: 2;
-}
-.phoneBack {
-  width: 220px;
-  height: 440px;
-  top: 0;
-  right: -40px;
-  transform: rotateZ(10deg) translateX(20px);
-  opacity: 0.5;
-  filter: blur(0.5px);
-  z-index: 1;
-}
-.phoneScreen {
-  width: 100%;
-  height: 100%;
-  background: var(--color-bg);
-  border-radius: 26px;
-  overflow: hidden;
-  position: relative;
-}
-.phoneHead {
-  background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
-  padding: 38px 16px 14px;
-  border-bottom: 1px solid #334155;
-}
-.phoneHeadTitle {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--color-primary);
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-.phoneHeadName {
-  font-size: 13px;
-  font-weight: 700;
-  color: #f1f5f9;
-}
-.phoneCard {
-  margin: 12px;
-  padding: 14px;
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-left: 4px solid var(--color-primary);
-  border-radius: 12px;
-}
-.phoneCard h4 {
-  font-size: 13px;
-  font-weight: 700;
-  margin-bottom: 6px;
-  letter-spacing: -0.01em;
-  color: #f1f5f9;
-}
-.phoneCard p {
-  font-size: 12px;
-  color: #94a3b8;
-  line-height: 1.4;
-  margin-bottom: 10px;
-}
-.phoneStatus {
-  display: inline-block;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-}
-.phoneStatusBlue {
-  background: rgba(59, 130, 246, 0.15);
-  color: #60a5fa;
-}
-
-/* ---- HERO STAMP (carimbo gigante) ---- */
-.stamp {
-  position: relative;
-  width: 460px;
-  max-width: 100%;
-  padding: 36px 30px 30px;
-  border: 7px solid #F59E0B;
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 30% 20%, rgba(245, 158, 11, 0.10), transparent 60%),
-    rgba(245, 158, 11, 0.04);
-  color: #FBBF24;
-  transform: rotate(-5deg);
-  box-shadow:
-    0 30px 80px rgba(245, 158, 11, 0.30),
-    0 60px 140px rgba(0, 0, 0, 0.55),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-  text-align: center;
-  font-family: var(--font-sans);
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
-  animation: float 6s ease-in-out infinite;
-}
-.stamp::before {
-  content: '';
-  position: absolute;
-  inset: 9px;
-  border: 2px dashed rgba(245, 158, 11, 0.45);
-  border-radius: 11px;
-  pointer-events: none;
-}
-.stampStars {
-  font-size: 18px;
-  letter-spacing: 0.6em;
-  color: rgba(245, 158, 11, 0.75);
-  margin-bottom: 10px;
-}
-.stampHeadline {
-  font-size: 34px;
-  font-weight: 900;
-  line-height: 1.02;
-  letter-spacing: -0.015em;
-  margin: 4px 0 6px;
-  color: #F59E0B;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
-}
-.stampHeadlineAccent {
-  display: block;
-  font-size: 46px;
-  font-weight: 900;
-  line-height: 1.0;
-  margin-top: 6px;
-  background: linear-gradient(180deg, #FCD34D 0%, #F59E0B 60%, #D97706 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.stampDivider {
-  height: 2px;
-  width: 60%;
-  margin: 18px auto 14px;
-  background: linear-gradient(90deg, transparent 0%, rgba(245, 158, 11, 0.6) 50%, transparent 100%);
-}
-.stampList {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #FBBF24;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.stampList li {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  line-height: 1.3;
-}
-.stampCheck {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: rgba(16, 185, 129, 0.2);
-  color: #34d399;
-  font-size: 13px;
-  font-weight: 900;
-  flex-shrink: 0;
-}
-
-@media (max-width: 980px) {
-  .heroVisual {
-    min-height: 0;
-    margin-top: 16px;
-    display: flex;
-  }
-  .phoneStack {
-    width: 280px;
-    height: 480px;
-  }
-  .phoneFront {
-    width: 240px;
-    height: 480px;
-    transform: translateX(-50%) perspective(900px) rotateY(-8deg);
-  }
-  .phoneBack { display: none; }
-  .stamp {
-    width: 360px;
-    padding: 28px 22px 24px;
-  }
-  .stampHeadline { font-size: 26px; }
-  .stampHeadlineAccent { font-size: 36px; }
-  .stampList { font-size: 13px; }
-}
-@media (max-width: 540px) {
-  .hero { padding: 40px 16px 48px; }
-  .heroVisual {
-    display: flex;
-    min-height: 0;
-    margin-top: 24px;
-    margin-bottom: 8px;
-  }
-  .stamp {
-    width: 100%;
-    max-width: 340px;
-    padding: 22px 16px 20px;
-    transform: rotate(-4deg);
-  }
-  .stampStars { font-size: 14px; margin-bottom: 6px; }
-  .stampHeadline { font-size: 20px; }
-  .stampHeadlineAccent { font-size: 28px; }
-  .stampDivider { margin: 12px auto 10px; }
-  .stampList { font-size: 12px; gap: 6px; }
-  .stampCheck { width: 18px; height: 18px; font-size: 12px; }
-  .formCard { padding: 22px 18px; }
-}
-@media (min-width: 980px) {
-  .hero { padding: 96px 24px 120px; }
-  .heroInner {
-    grid-template-columns: 1fr;
-    max-width: 880px;
-    justify-items: center;
-  }
-}
-@media (min-width: 1200px) {
-  .h1 { font-size: 72px; }
-}
-
-/* ---------- SECTION BASE ---------- */
-.sectionLabel {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--color-primary);
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.25);
-  padding: 5px 12px;
-  border-radius: 999px;
-  margin-bottom: 16px;
-}
-.sectionLabelWrap {
-  text-align: center;
-  margin-bottom: 12px;
-}
-.sectionTitle {
-  font-size: clamp(26px, 4vw, 44px);
-  font-weight: 900;
-  text-align: center;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  margin-bottom: 16px;
-  max-width: 760px;
-  margin-left: auto;
-  margin-right: auto;
-}
-.sectionTitle strong {
-  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  font-weight: 900;
-}
-.sectionSub {
-  text-align: center;
-  font-size: 16px;
-  color: var(--color-text-muted);
-  max-width: 640px;
-  margin: 0 auto 48px;
-  line-height: 1.55;
-}
-
-/* ---------- SKIP LINK (a11y) ---------- */
-.skipLink {
-  position: absolute;
-  left: -9999px;
-  top: 0;
-  background: var(--color-primary);
-  color: #0f172a;
-  padding: 10px 18px;
-  border-radius: 0 0 10px 0;
-  font-weight: 700;
-  z-index: 999;
-}
-.skipLink:focus { left: 0; }
-
-/* ---------- TRUST STRIP (concessionárias) ---------- */
-.trustStrip {
-  padding: 36px 20px 40px;
-  background: linear-gradient(180deg, var(--color-bg) 0%, rgba(15, 23, 42, 0.6) 100%);
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-.trustStripInner {
-  max-width: 1200px;
-  margin: 0 auto;
-  text-align: center;
-}
-.trustStripLabel {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  margin-bottom: 18px;
-}
-.trustStripLabel b {
-  color: var(--color-text);
-  font-weight: 800;
-}
-.trustStripList {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 14px 28px;
-}
-.trustChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
-  transition: border-color 0.2s, color 0.2s;
-}
-.trustChip:hover {
-  border-color: rgba(245, 158, 11, 0.4);
-  color: var(--color-text);
-}
-.trustChipDot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 6px rgba(52, 211, 153, 0.6);
-}
-@media (max-width: 540px) {
-  .trustStripList { gap: 10px 14px; }
-  .trustChip { font-size: 12px; padding: 8px 14px; }
-}
-
-/* ---------- HOW IT WORKS ---------- */
-.how {
-  padding: 80px 20px;
-  position: relative;
-  background: linear-gradient(180deg, var(--color-bg) 0%, rgba(30, 41, 59, 0.3) 100%);
-}
-.howInner { max-width: 1200px; margin: 0 auto; }
-.howGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 22px;
-  margin-top: 40px;
-}
-@media (min-width: 760px) {
-  .howGrid { grid-template-columns: repeat(3, 1fr); gap: 26px; }
-}
-.howStep {
-  position: relative;
-  background: linear-gradient(180deg, rgba(30, 41, 59, 0.6), rgba(15, 23, 42, 0.4));
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 20px;
-  padding: 32px 26px 28px;
-  overflow: hidden;
-  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), border-color 0.3s;
-}
-.howStep::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(500px circle at 0% 0%, rgba(245, 158, 11, 0.12), transparent 60%);
-  pointer-events: none;
-  opacity: 0.7;
-  transition: opacity 0.3s;
-}
-.howStep:hover {
-  transform: translateY(-4px);
-  border-color: rgba(245, 158, 11, 0.3);
-}
-.howStep:hover::before { opacity: 1; }
-.howNum {
-  font-size: 70px;
-  font-weight: 900;
-  line-height: 0.85;
-  background: linear-gradient(180deg, #fbbf24, #f59e0b 60%, transparent 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  letter-spacing: -0.04em;
-  margin-bottom: 14px;
-  position: relative;
-  font-feature-settings: "tnum";
-}
-.howH {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  margin-bottom: 8px;
-  position: relative;
-}
-.howP {
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--color-text-muted);
-  position: relative;
-}
-.howP b { color: var(--color-text); font-weight: 600; }
-
-/* ---------- DIFERENCIAIS ---------- */
-.diffs {
-  padding: 80px 20px;
-  background: var(--color-surface);
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  position: relative;
-  overflow: hidden;
-}
-.diffs::before {
-  content: '';
-  position: absolute;
-  top: -200px; left: 50%;
-  transform: translateX(-50%);
-  width: 800px; height: 400px;
-  background: radial-gradient(ellipse, rgba(245, 158, 11, 0.08), transparent 70%);
-  pointer-events: none;
-}
-.diffsInner { max-width: 1200px; margin: 0 auto; position: relative; }
-.diffsGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 18px;
-}
-@media (min-width: 760px) {
-  .diffsGrid { grid-template-columns: repeat(3, 1fr); gap: 22px; }
-}
-.diffCard {
-  background: var(--color-bg);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 18px;
-  padding: 32px 28px;
-  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
-              border-color 0.3s, box-shadow 0.3s;
-  position: relative;
-}
-.diffCard:hover {
-  border-color: rgba(245, 158, 11, 0.4);
-  transform: translateY(-4px);
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.3);
-}
-.diffIcon {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(245, 158, 11, 0.05));
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  display: grid;
-  place-items: center;
-  font-size: 24px;
-  margin-bottom: 18px;
-  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.15);
-}
-.diffIcon svg {
-  width: 26px;
-  height: 26px;
-  color: var(--color-primary);
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.diffH {
-  font-size: 19px;
-  font-weight: 800;
-  margin-bottom: 8px;
-  letter-spacing: -0.015em;
-}
-.diffP {
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--color-text-muted);
-}
-.diffP b { color: var(--color-text); font-weight: 600; }
-/* As duas ferramentas que a loja vende soltas (R$ 67 cada) não são "mais um
-   recurso" desta lista: são produto pago que o assinante recebe. Borda verde e
-   fita no topo pra ler diferente dos outros seis cards de um olhar. */
-.diffPago {
-  border-color: rgba(74, 222, 128, 0.4);
-  background:
-    radial-gradient(90% 70% at 50% 0%, rgba(34, 197, 94, 0.1), transparent 60%),
-    var(--color-bg);
-  padding-top: 40px;
-}
-.diffPago:hover { border-color: rgba(74, 222, 128, 0.65); }
-.diffFita {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  padding: 7px 14px;
-  border-radius: 18px 18px 0 0;
-  background: linear-gradient(135deg, #4ade80, #22c55e);
-  color: #052e16;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-align: center;
-}
-/* Etiqueta de valor nas duas ferramentas que a loja também vende soltas (R$ 67
-   cada). Verde, o mesmo do card anual: é o fio que liga "vale R$ 67" aqui a
-   "R$ 134 inclusos" lá embaixo. */
-.diffValor {
-  display: inline-block;
-  margin-top: 14px;
-  padding: 6px 11px;
-  border-radius: 999px;
-  border: 1px solid rgba(74, 222, 128, 0.3);
-  background: rgba(34, 197, 94, 0.1);
-  font-size: 12px;
-  line-height: 1.4;
-  color: #94a3b8;
-}
-.diffValor b { color: #4ade80; font-weight: 800; }
-
-/* Fecho da seção: a soma dos dois produtos pagos dentro da assinatura. */
-.diffResumo {
-  margin-top: 26px;
-  padding: 20px 22px;
-  border-radius: 16px;
-  border: 1px dashed rgba(74, 222, 128, 0.45);
-  background: rgba(34, 197, 94, 0.08);
-  text-align: center;
-}
-.diffResumoTopo {
-  font-size: 16px;
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-.diffResumoTopo b { color: #4ade80; font-weight: 900; }
-.diffResumoP {
-  margin: 8px auto 0;
-  max-width: 640px;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: #94a3b8;
-}
-.diffResumoP b { color: var(--color-text-muted); font-weight: 800; }
-
-/* ---------- COMPARATIVO (cards mode, mobile-first) ---------- */
-.compare { padding: 80px 20px; }
-.compareInner { max-width: 1080px; margin: 0 auto; }
-.compareGrid {
-  margin-top: 40px;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 18px;
-}
-@media (min-width: 880px) {
-  .compareGrid { grid-template-columns: 1fr 1fr 1.1fr; gap: 22px; }
-}
-.compareCol {
-  background: var(--color-surface);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 18px;
-  padding: 26px 24px;
-  display: flex;
-  flex-direction: column;
-}
-.compareColBest {
-  border: 2px solid var(--color-primary);
-  background: linear-gradient(180deg, rgba(245, 158, 11, 0.08), var(--color-surface) 50%);
-  position: relative;
-  box-shadow: 0 30px 60px rgba(245, 158, 11, 0.12);
-}
-.compareColBest::before {
-  content: 'RECOMENDADO';
-  position: absolute;
-  top: -12px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--color-primary);
-  color: #0f172a;
-  font-size: 10px;
-  font-weight: 900;
-  padding: 5px 12px;
-  border-radius: 999px;
-  letter-spacing: 0.1em;
-}
-.compareTitle {
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  margin-bottom: 18px;
-  text-align: center;
-}
-.compareColBest .compareTitle {
-  color: var(--color-primary);
-}
-.compareList {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.compareList li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 14px;
-  line-height: 1.5;
-  padding: 10px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-}
-.compareList li:last-child { border-bottom: none; }
-.compareIcon {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  display: grid;
-  place-items: center;
-  font-weight: 900;
-  font-size: 14px;
-  border-radius: 50%;
-  margin-top: 1px;
-}
-.compareYes { background: rgba(52, 211, 153, 0.15); color: #34d399; }
-.compareNo { background: rgba(239, 68, 68, 0.15); color: #f87171; }
-.compareMid { background: rgba(148, 163, 184, 0.15); color: #94a3b8; font-size: 12px; }
-
-/* ---------- DOCS ---------- */
-.docs {
-  padding: 80px 20px;
-  background: var(--color-surface);
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-.docsInner { max-width: 1080px; margin: 0 auto; }
-.docsGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
-  margin-top: 40px;
-}
-@media (min-width: 640px) { .docsGrid { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 980px) { .docsGrid { grid-template-columns: repeat(3, 1fr); } }
-.docCard {
-  background: var(--color-bg);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 14px;
-  padding: 22px 22px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  transition: border-color 0.2s, transform 0.2s;
-}
-.docCard:hover {
-  border-color: rgba(245, 158, 11, 0.4);
-  transform: translateY(-2px);
-}
-.docCheck {
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #34d399, #10b981);
-  color: #0f172a;
-  display: grid;
-  place-items: center;
-  font-weight: 900;
-  font-size: 14px;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-}
-.docName {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.005em;
-  line-height: 1.3;
-}
-
-/* ---------- PROVA SOCIAL ---------- */
-/* ----- FICHA TECNICA -----
-   O "Funciona em" + as tres garantias, depois da esteira. Herdam o estilo que ja'
-   tinham dentro do hero; aqui so' entra o respiro e a centralizacao. */
-/* O -30 come parte dos 80px de topo do .social: sem ele sobrava o mesmo vazio
-   que a esteira veio resolver, so' que 200px mais abaixo. */
-.fichaTecnica { padding: 30px 20px 0; margin-bottom: -30px; }
-.fichaTecnicaInner { max-width: 580px; margin: 0 auto; text-align: center; }
-.fichaTecnicaInner .trustRow { margin-bottom: 0; }
-
-/* ----- ESTEIRA DE DOCUMENTOS -----
-   Faixa que fecha o hero. Sobe 24px pra dentro do padding de 64 do hero e come
-   16px do social: a faixa ocupa o buraco em vez de empurrar a pagina pra baixo.
-   O mask apaga as duas pontas, senao o card aparece e some com corte reto. */
-.esteira {
-  position: relative;
-  overflow: hidden;
-  margin: -24px 0 -16px;
-  padding: 4px 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-}
-.esteiraTrilha {
-  display: flex;
-  width: max-content;
-  animation: esteiraRola 52s linear infinite;
-}
-.esteira:hover .esteiraTrilha { animation-play-state: paused; }
-@keyframes esteiraRola {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
-}
-.esteiraItem {
-  flex: 0 0 auto;
-  margin: 0 14px 0 0;   /* respiro no ITEM, nao gap na trilha — ver o porque no JSX */
-  width: 127px;
-  text-align: center;
-}
-.esteiraItem img {
-  display: block;
-  width: 127px;
-  height: 180px;
-  border-radius: 8px;
-  background: #fff;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.38);
-}
-.esteiraItem figcaption {
-  margin-top: 9px;
-  font-size: 12px;
-  line-height: 1.2;
-  color: var(--color-text-muted);
-  opacity: 0.72;
-  /* DUAS LINHAS em vez de reticencia: "Contrato de compra e venda" nao cabe em
-     127px e virava "Contrato de compra e v...". A altura minima segura as
-     legendas de uma linha na mesma altura das de duas, senao a fileira dança. */
-  min-height: 28px;
-}
-@media (min-width: 880px) {
-  .esteira { margin: -28px 0 -8px; }
-  .esteiraItem { width: 148px; margin-right: 18px; }
-  .esteiraItem img { width: 148px; height: 210px; }
-  .esteiraItem figcaption { font-size: 12px; }
-}
-/* Quem pediu menos movimento no sistema ve' a faixa parada e rola na mao. */
-@media (prefers-reduced-motion: reduce) {
-  .esteiraTrilha { animation: none; }
-  .esteira { overflow-x: auto; }
-}
-
-.social { padding: 80px 20px; }
-.socialInner { max-width: 1080px; margin: 0 auto; }
-.statsGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-  margin-bottom: 56px;
-  margin-top: 40px;
-}
-@media (min-width: 640px) { .statsGrid { grid-template-columns: repeat(3, 1fr); gap: 20px; } }
-.stat {
-  text-align: center;
-  padding: 36px 22px;
-  background: linear-gradient(180deg, var(--color-surface), var(--color-bg));
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 18px;
-  position: relative;
-  overflow: hidden;
-}
-.stat::before {
-  content: '';
-  position: absolute;
-  top: -50px; left: 50%;
-  transform: translateX(-50%);
-  width: 200px; height: 100px;
-  background: radial-gradient(ellipse, rgba(245, 158, 11, 0.2), transparent 70%);
-  pointer-events: none;
-}
-.statN {
-  font-size: clamp(38px, 5vw, 56px);
-  font-weight: 900;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  margin-bottom: 8px;
-  position: relative;
-}
-.statL {
-  font-size: 13px;
-  color: var(--color-text-muted);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  position: relative;
-}
-
-/* ----- HERO POR PUBLICO -----
-   As tres versoes moram no HTML e o CSS mostra uma. `display:none` (e nao
-   visibility ou opacidade) porque so' ele tira o texto da arvore de
-   acessibilidade: leitor de tela nao le' as escondidas, e buscador nao ve'
-   tres headlines na mesma pagina.
-
-   A regra do padrao cobre os DOIS casos — sem atributo nenhum (trafego normal,
-   direto, organico) e com data-pub="padrao" explicito. Se so' cobrisse o
-   segundo, uma visita sem parametro ficaria com hero VAZIO, que e' a falha mais
-   cara que este arquivo pode ter. */
-/* Home v2 (08/12/2026): a frase do "crm" virou o padrao, entao ?p=crm mostra o
-   mesmo que o padrao. A headline antiga mora em ?p=antigo, para comparar. */
-.varPadrao, .varAntigo, .varPlanilha, .varMarca { display: none; }
-:global(html:not([data-pub])) .varPadrao,
-:global(html[data-pub='padrao']) .varPadrao,
-:global(html[data-pub='crm']) .varPadrao { display: block; }
-:global(html[data-pub='antigo']) .varAntigo { display: block; }
-:global(html[data-pub='marca']) .varMarca { display: block; }
-:global(html[data-pub='planilha']) .varPlanilha { display: block; }
-
-/* Mockup abaixo do card de preco. Um pouco mais largo que o do hero (640 contra
-   560): aqui ele nao divide a atencao com headline nenhuma, e' o proprio
-   argumento. */
-.planoMockup {
-  max-width: 640px;
-  margin: 30px auto 6px;
-  padding: 0;
-}
-.planoMockup img {
-  width: 100%;
-  height: auto;
-  display: block;
-  border-radius: 14px;
-}
-.planoMockup figcaption {
-  margin-top: 14px;
-  text-align: center;
-  font-size: 14.5px;
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-@media (max-width: 640px) {
-  .planoMockup { margin: 24px auto 4px; }
-  .planoMockup figcaption { font-size: 13.5px; }
-}
-
-/* Rodape da faixa de preco do comparativo: letra pequena de propósito — e' nota
-   de rodape, nao argumento. */
-.compareNota {
-  margin: 22px auto 0;
-  max-width: 62ch;
-  text-align: center;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-
-/* ----- DEPOIMENTO DE CLIENTE -----
-   So' entra no DOM quando DEPOIMENTOS tem item (Landing.tsx). Card de citacao,
-   sem cromo falso de rede social: nada de selo de verificado nem contador de
-   curtida, que seriam numero inventado. */
-.depoGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-  max-width: 720px;
-  margin: 0 auto;
-}
-@media (min-width: 880px) {
-  /* FLEX, e nao grid de 3 colunas, por causa da ultima fileira. Com o card em
-     destaque ocupando uma fileira inteira sobram 5, que num grid viram 3 + 2 com
-     um buraco na direita. No flex com `justify-content: center` os dois ultimos
-     se centram sozinhos, e a conta continua valendo pra 4, 7, 8 depoimentos —
-     conforme os proximos clientes forem autorizando, nao precisa mexer aqui. */
-  .depoGrid {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: stretch;
-    gap: 18px;
-    max-width: none;
-  }
-  .depoGrid > * { flex: 1 1 300px; max-width: calc((100% - 36px) / 3); }
-  /* Com 1 ou 2 liberados nao ha' fileira pra centrar: o que faltava era largura
-     de leitura, senao o card fica um terco esquisito no meio do vazio. */
-  .depoGridPoucos > * { max-width: 380px; }
-}
-.depoCard {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 26px 24px;
-  border-radius: 18px;
-  background: linear-gradient(180deg, var(--color-surface), var(--color-bg));
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  position: relative;
-  overflow: hidden;
-}
-.depoCard::before {
-  content: '“';
-  position: absolute;
-  top: -18px;
-  right: 14px;
-  font-size: 96px;
-  line-height: 1;
-  font-weight: 900;
-  color: rgba(245, 158, 11, 0.14);
-  pointer-events: none;
-}
-/* A logo que o proprio cliente subiu pra marcar os documentos dele. Todas as 6
-   vem com fundo claro embutido (foram feitas pra papel branco), entao vao sobre
-   uma pastilha clara — soltas no card escuro, as de traco escuro sumiriam.
-   A pastilha encolhe ate' a largura da imagem: com `align-self: flex-start` ela
-   nao estica na coluna e cada marca fica do tamanho que e'. */
-.depoLogo {
-  align-self: flex-start;
-  background: #fff;
-  border-radius: 12px;
-  /* TAMANHO FIXO, nao "encolhe ate' a logo". Cada marca tem uma proporcao
-     diferente — a do Grilo e' um retangulo largo, a do Alves Cardoso e' quase
-     quadrada — entao pastilha que se ajusta ao conteudo saia de 85 a 157px de
-     largura e a fileira ficava torta. Com a caixa fixa, o que varia e' a logo
-     DENTRO dela, e as seis pastilhas se alinham. */
-  width: 168px;
-  height: 80px;
-  padding: 10px 14px;
-  display: grid;
-  place-items: center;
-}
-.depoLogo img {
-  display: block;
-  /* max, nao fixo: a logo se encaixa na caixa pelo lado que limitar primeiro —
-     as largas batem na largura, as quadradas na altura. */
-  max-width: 140px;
-  max-height: 60px;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-}
-.depoQuem { min-width: 0; line-height: 1.25; margin-top: auto; }
-
-/* ----- CARD EM DESTAQUE -----
-   Ocupa a grade inteira e vira duas colunas: marca de um lado, fala do outro.
-   No celular a grade ja' e' de uma coluna, entao ele so' herda o corpo maior —
-   nao adianta "destacar" onde todo card ja' ocupa a largura toda. */
-.depoDestaque { border-color: rgba(245, 158, 11, 0.28); }
-.depoDestaque .depoTexto { font-size: 17px; line-height: 1.5; }
-@media (min-width: 880px) {
-  .depoDestaque {
-    flex-basis: 100%;
-    max-width: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
-    align-items: center;
-    column-gap: 36px;
-    row-gap: 16px;
-    padding: 34px 36px;
-  }
-  /* A marca e a assinatura empilham na coluna da esquerda; a fala toma a direita
-     e atravessa as duas linhas. */
-  .depoDestaque .depoLogo { grid-column: 1; grid-row: 1; align-self: end; }
-  .depoDestaque .depoQuem { grid-column: 1; grid-row: 2; margin-top: 0; align-self: start; }
-  .depoDestaque .depoTexto {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    font-size: 20px;
-    line-height: 1.45;
-  }
-  .depoDestaque .depoLogo { width: 212px; height: 100px; }
-  .depoDestaque .depoLogo img { max-width: 180px; max-height: 76px; }
-  .depoDestaque::before { font-size: 128px; top: -24px; right: 22px; }
-}
-.depoNome {
-  font-weight: 800;
-  font-size: 15px;
-  letter-spacing: -0.005em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.depoEmpresa { font-size: 13px; color: var(--color-text-muted); }
-.depoTexto {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--color-text);
-  position: relative;
-}
-@media (max-width: 540px) {
-  .depoCard { padding: 22px 20px; }
-  .depoTexto { font-size: 14.5px; }
-}
-
-.testimonialsGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-  max-width: 720px;
-  margin: 0 auto;
-}
-@media (min-width: 880px) {
-  .testimonialsGrid { grid-template-columns: repeat(3, 1fr); gap: 18px; max-width: none; }
-}
-
-/* ----- IG-style post card ----- */
-.igPost {
-  background: #1e1e1e;
-  border: 1px solid #2a2a2a;
-  border-radius: 14px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
-}
-
-.igHeader {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-bottom: 1px solid #2a2a2a;
-}
-.igAvatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 14px;
-  color: #fff;
-  flex-shrink: 0;
-  position: relative;
-  padding: 2px;
-  background: linear-gradient(135deg, #fcb045, #fd1d1d 50%, #833ab4);
-}
-.igAvatar > span {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: #1e1e1e;
-  border: 2px solid #1e1e1e;
-}
-.igAvatar > span > span {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  font-weight: 700;
-  font-size: 13px;
-  color: #fff;
-}
-.igAvatarA > span > span { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
-.igAvatarB > span > span { background: linear-gradient(135deg, #ec4899, #be185d); color: #fff; }
-.igAvatarC > span > span { background: linear-gradient(135deg, #3b82f6, #1e40af); color: #fff; }
-
-.igMeta { flex: 1; min-width: 0; line-height: 1.2; }
-.igName {
-  color: #fafafa;
-  font-weight: 700;
-  font-size: 13.5px;
-  letter-spacing: -0.005em;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.igName::after {
-  content: '';
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%231d9bf0' d='m9 16.17l-3.88-3.88l-1.42 1.41L9 19L21 7l-1.41-1.41z'/%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='%231d9bf0' stroke-width='1.5'/%3E%3C/svg%3E");
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-}
-.igTime {
-  color: #a8a8a8;
-  font-size: 12px;
-  font-weight: 400;
-  margin-top: 1px;
-}
-.igDots {
-  color: #fafafa;
-  font-weight: 700;
-  font-size: 16px;
-  letter-spacing: 1px;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.igBody {
-  padding: 14px;
-  color: #fafafa;
-  font-size: 14px;
-  line-height: 1.5;
-  font-weight: 400;
-}
-.igBody b {
-  color: #fafafa;
-  font-weight: 700;
-}
-
-.igActions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 4px 14px 8px;
-}
-.igAction {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
-  display: inline-flex;
-  align-items: center;
-  color: #fafafa;
-  transition: opacity 0.15s, transform 0.1s;
-}
-.igAction:hover { opacity: 0.7; }
-.igAction:active { transform: scale(0.92); }
-.igHeart { color: #ed4956; }
-
-.igLikes {
-  padding: 0 14px 12px;
-  font-size: 13px;
-  color: #fafafa;
-  font-weight: 700;
-}
-
-@media (max-width: 540px) {
-  .igHeader { padding: 10px 12px; }
-  .igBody { padding: 12px; font-size: 13.5px; }
-  .igActions { padding: 4px 12px 6px; }
-  .igLikes { padding: 0 12px 10px; font-size: 12.5px; }
-}
-.authorAvatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
-  display: grid;
-  place-items: center;
-  font-weight: 900;
-  color: #0f172a;
-  font-size: 15px;
-  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.3);
-  flex-shrink: 0;
-}
-.authorName {
-  font-weight: 800;
-  font-size: 15px;
-  letter-spacing: -0.005em;
-}
-.authorRole {
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
-/* ---------- POSITIONING ---------- */
-.posBlock {
-  padding: 80px 20px;
-  text-align: center;
-  background: var(--color-surface);
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
-.posBlockInner {
-  max-width: 920px;
-  margin: 0 auto;
-  border: 1px solid rgba(245, 158, 11, 0.25);
-  border-radius: 24px;
-  padding: 60px 32px;
-  background:
-    radial-gradient(800px circle at 50% 0%, rgba(245, 158, 11, 0.14), transparent 60%),
-    var(--color-bg);
-  box-shadow: 0 30px 60px rgba(245, 158, 11, 0.08);
-}
-.posCross {
-  font-size: 14px;
-  color: var(--color-text-muted);
-  margin-bottom: 14px;
-  letter-spacing: 0.03em;
-}
-.posCross s {
-  color: #475569;
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
-  text-decoration-color: rgba(239, 68, 68, 0.6);
-}
-.posMain {
-  font-size: clamp(24px, 3.6vw, 38px);
-  font-weight: 900;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
-}
-.posMain strong {
-  background: linear-gradient(180deg, #fbbf24, #f59e0b);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-/* ---------- PLANS ---------- */
-.plans { padding: 80px 20px; }
-.plansInner { max-width: 1100px; margin: 0 auto; }
-.plansGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 22px;
-  margin-top: 40px;
-}
-@media (min-width: 880px) {
-  .plansGrid { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
-}
-.plan {
-  background: var(--color-surface);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 22px;
-  padding: 32px 28px;
-  display: flex;
-  flex-direction: column;
-  transition: transform 0.3s, box-shadow 0.3s;
-}
-.plan:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.3);
-}
-.planFeatured {
-  border: 2px solid var(--color-primary);
-  background: linear-gradient(180deg, rgba(245, 158, 11, 0.1), var(--color-surface) 60%);
-  position: relative;
-  box-shadow: 0 30px 60px rgba(245, 158, 11, 0.18);
-}
-@media (min-width: 880px) {
-  .planFeatured { transform: scale(1.04); }
-  .planFeatured:hover { transform: scale(1.04) translateY(-4px); }
-}
-.planTag {
-  position: absolute;
-  top: -14px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: linear-gradient(135deg, #fbbf24, #f59e0b);
-  color: #0f172a;
-  font-size: 12px;
-  font-weight: 900;
-  padding: 6px 14px;
-  border-radius: 999px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.4);
-}
-.planName {
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  margin-bottom: 12px;
-}
-.planFeatured .planName { color: var(--color-primary); }
-.planPrice {
-  font-size: 48px;
-  font-weight: 900;
-  letter-spacing: -0.035em;
-  line-height: 1;
-  margin-bottom: 6px;
-}
-.planPrice small {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--color-text-muted);
-  letter-spacing: 0;
-}
-.planSub {
-  font-size: 13px;
-  color: var(--color-text-muted);
-  margin-bottom: 22px;
-  font-weight: 500;
-}
-.planList {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  flex: 1;
-}
-.planList li {
-  font-size: 14px;
-  color: var(--color-text);
-  position: relative;
-  padding-left: 24px;
-  line-height: 1.45;
-  text-align: left;
-}
-.planList li::before {
-  content: '✓';
-  color: #34d399;
-  font-weight: 900;
-  position: absolute;
-  left: 0;
-  top: 0;
-}
-/* Item "não incluído" (só no card Pro) — X vermelho + texto riscado/apagado */
-.planList li.off {
-  color: var(--color-text-muted);
-  text-decoration: line-through;
-  text-decoration-color: rgba(148, 163, 184, 0.5);
-}
-.planList li.off::before {
-  content: '✕';
-  color: #f87171;
-  text-decoration: none;
-}
-.planBtn {
-  margin-top: auto;
-  width: 100%;
-  padding: 13px 20px;
-  border-radius: 11px;
-  font-weight: 800;
-  font-size: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--color-text);
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, transform 0.1s;
-  font-family: inherit;
-}
-.planBtn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.2);
-}
-.planBtn:active { transform: scale(0.98); }
-.planBtnPrimary {
-  background: linear-gradient(135deg, #fbbf24, #f59e0b);
-  color: #0f172a;
-  border-color: transparent;
-  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.3);
-}
-.planBtnPrimary:hover {
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-}
-
-/* ---------- FAQ ---------- */
-.faq {
-  padding: 80px 20px;
-  background: var(--color-surface);
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
-.faqInner { max-width: 760px; margin: 0 auto; }
-.faqList {
-  margin-top: 36px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.faqItem {
-  background: var(--color-bg);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 14px;
-  padding: 20px 24px;
-  transition: border-color 0.2s, background 0.2s;
-}
-.faqItem[open] {
-  border-color: rgba(245, 158, 11, 0.4);
-  background: linear-gradient(180deg, var(--color-bg), rgba(245, 158, 11, 0.04));
-}
-.faqItem summary {
-  font-size: 16px;
-  font-weight: 700;
-  cursor: pointer;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  letter-spacing: -0.01em;
-}
-.faqItem summary::-webkit-details-marker { display: none; }
-.faqItem summary::after {
-  content: '+';
-  font-size: 26px;
-  font-weight: 300;
-  color: var(--color-primary);
-  transition: transform 0.2s;
-  flex-shrink: 0;
-  line-height: 1;
-}
-.faqItem[open] summary::after {
-  content: '−';
-}
-.faqAnswer {
-  margin-top: 14px;
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--color-text-muted);
-}
-.faqAnswer b { color: var(--color-text); }
-
-/* ---------- CTA FINAL ---------- */
-.finalCta {
-  padding: 96px 20px 88px;
-  text-align: center;
-  position: relative;
-  background:
-    radial-gradient(800px circle at 50% 30%, rgba(245, 158, 11, 0.18), transparent 60%),
-    var(--color-bg);
-  overflow: hidden;
-}
-.finalCta::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 50px 50px;
-  mask-image: radial-gradient(ellipse at center, black 30%, transparent 70%);
-  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 70%);
-  pointer-events: none;
-}
-.finalCtaInner {
-  max-width: 760px;
-  margin: 0 auto;
-  position: relative;
-}
-.finalCtaTitle {
-  font-size: clamp(30px, 4.5vw, 48px);
-  font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  margin-bottom: 16px;
-}
-.finalCtaTitle strong {
-  background: linear-gradient(180deg, #fbbf24, #f59e0b);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-.finalCtaSub {
-  font-size: 16px;
-  color: var(--color-text-muted);
-  margin-bottom: 32px;
-}
-.finalCtaBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  background: linear-gradient(135deg, #fbbf24, #f59e0b);
-  color: #0f172a;
-  font-weight: 800;
-  font-size: 21px;
-  padding: 24px 46px;
-  border-radius: 16px;
-  border: none;
-  cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.2s;
-  box-shadow:
-    0 16px 44px rgba(245, 158, 11, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  font-family: inherit;
-  letter-spacing: 0.005em;
-}
-.finalCtaBtn:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 24px 56px rgba(245, 158, 11, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-.finalCtaFoot {
-  margin-top: 16px;
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-/* ---------- FOOTER ---------- */
-.footer {
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  padding: 36px 20px;
-  background: var(--color-surface);
-}
-.footerInner {
-  max-width: 1200px;
-  margin: 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-.footerLinks {
-  display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-}
-.footerLinks a:hover { color: var(--color-text); }
-
-/* ============================================================
-   MOBILE REFINEMENTS — bater 100% em 320–640px
-   ============================================================ */
-@media (max-width: 640px) {
-  /* NAV — compacto, mantém Entrar visível */
-  .navInner { padding: 11px 14px; gap: 6px; }
-  .brand { font-size: 15px; gap: 8px; }
-  .brandLogo { width: 28px; height: 28px; font-size: 13px; }
-  .navLink { font-size: 12.5px; padding: 7px 8px; }
-  .navCta { font-size: 12px; padding: 8px 12px; }
-
-  /* HERO */
-  .hero { padding: 32px 16px 40px; }
-  .heroInner { gap: 28px; }
-  .h1 {
-    font-size: clamp(28px, 8vw, 38px);
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-    margin-bottom: 14px;
-  }
-  .h1 br { display: none; }
-  .lead { font-size: 14px; line-height: 1.5; margin-bottom: 18px; }
-  .eyebrow { font-size: 12px; padding: 5px 10px; margin-bottom: 16px; }
-  .trustRow { gap: 8px 14px; margin-bottom: 22px; }
-  .trustItem { font-size: 12px; }
-
-  /* HERO FORM — tight */
-  .formCard { padding: 18px 16px; border-radius: 14px; }
-  .formBadge { font-size: 10px; padding: 4px 9px; margin-bottom: 11px; }
-  .formTitle { font-size: 16px; }
-  .formSub { font-size: 12px; margin-bottom: 14px; }
-  .formGrid input { padding: 11px 12px; font-size: 14px; border-radius: 9px; }
-  .row2 { grid-template-columns: 1fr; gap: 8px; }
-  .cta { padding: 13px 16px; font-size: 14px; }
-  .formFoot { font-size: 12px; }
-
-  /* AURORA — não estourar largura */
-  .aurora { inset: -10% 0 0 0; }
-  .auroraBlob { filter: blur(60px); opacity: 0.5; }
-  .auroraBlob1 { width: 350px; height: 350px; left: -100px; top: -50px; }
-  .auroraBlob2 { width: 320px; height: 320px; right: -80px; top: 100px; }
-  .auroraBlob3 { width: 400px; height: 250px; left: 5%; bottom: -30px; }
-
-  /* SECTION BASE — compactar */
-  .sectionTitle {
-    font-size: clamp(22px, 6vw, 30px);
-    line-height: 1.15;
-    letter-spacing: -0.02em;
-    margin-bottom: 12px;
-  }
-  .sectionTitle br { display: none; }
-  .sectionSub {
-    font-size: 14px;
-    margin-bottom: 32px;
-    line-height: 1.5;
-  }
-  .sectionLabel {
-    font-size: 12px;
-    letter-spacing: 0.14em;
-    padding: 4px 10px;
-  }
-
-  /* HOW IT WORKS */
-  .how { padding: 56px 16px; }
-  .howGrid { gap: 14px; margin-top: 30px; }
-  .howStep { padding: 24px 22px 22px; border-radius: 16px; }
-  .howNum { font-size: 52px; margin-bottom: 10px; }
-  .howH { font-size: 17px; }
-  .howP { font-size: 13.5px; line-height: 1.55; }
-
-  /* DIFERENCIAIS */
-  .diffs { padding: 56px 16px; }
-  .diffsGrid { gap: 14px; }
-  .diffCard { padding: 24px 22px; border-radius: 16px; }
-  .diffIcon { width: 44px; height: 44px; font-size: 20px; margin-bottom: 14px; }
-  .diffH { font-size: 16px; }
-  .diffP { font-size: 13.5px; line-height: 1.55; }
-
-  /* TRUST STRIP — chips menores, alinhamento limpo */
-  .trustStrip { padding: 28px 16px 32px; }
-  .trustStripLabel { font-size: 10px; margin-bottom: 14px; line-height: 1.5; }
-  .trustStripList { gap: 8px 10px; }
-  .trustChip {
-    font-size: 12px;
-    padding: 7px 11px;
-    gap: 6px;
-    letter-spacing: 0.02em;
-  }
-  .trustChipDot { width: 5px; height: 5px; }
-
-  /* COMPARE */
-  .compare { padding: 56px 16px; }
-  .compareGrid { gap: 14px; margin-top: 30px; }
-  .compareCol { padding: 24px 22px; border-radius: 16px; }
-  .compareTitle { font-size: 14px; margin-bottom: 14px; }
-  .compareList li { font-size: 13.5px; padding: 8px 0; gap: 9px; }
-  .compareIcon { width: 18px; height: 18px; font-size: 12px; }
-
-  /* DOCS */
-  .docs { padding: 56px 16px; }
-  .docsGrid { gap: 10px; margin-top: 30px; }
-  .docCard { padding: 16px 18px; gap: 12px; border-radius: 12px; }
-  .docCheck { width: 24px; height: 24px; font-size: 12px; }
-  .docName { font-size: 14px; line-height: 1.3; }
-
-  /* SOCIAL — stats + testimonial */
-  .social { padding: 56px 16px; }
-  .statsGrid { gap: 12px; margin-top: 30px; margin-bottom: 36px; }
-  .stat { padding: 20px 18px; border-radius: 16px; }
-  .statN { font-size: 36px; }
-  .statL { font-size: 12px; }
-  .testimonialsGrid { gap: 14px; }
-  .testimonial { padding: 24px 22px; border-radius: 16px; }
-  .testimonial::before { font-size: 50px; top: 14px; left: 18px; }
-  .testimonialText { font-size: 14px; margin: 14px 0 14px; }
-  .testimonialAuthor { gap: 10px; }
-  .authorAvatar { width: 38px; height: 38px; font-size: 14px; }
-  .authorName { font-size: 13.5px; }
-  .authorRole { font-size: 12px; }
-
-  /* POSITIONING */
-  .posBlock { padding: 56px 16px; }
-  .posBlockInner { padding: 36px 22px; border-radius: 18px; }
-  .posCross { font-size: 12px; margin-bottom: 10px; line-height: 1.6; }
-  .posMain { font-size: clamp(20px, 5vw, 26px); }
-  .posMain br { display: none; }
-
-  /* PLANS */
-  .plans { padding: 56px 16px; }
-  .plansGrid { gap: 14px; margin-top: 30px; }
-  .plan { padding: 26px 22px; border-radius: 18px; }
-  .planFeatured { transform: none; }
-  .planFeatured:hover { transform: translateY(-4px); }
-  .planTag { font-size: 10px; padding: 5px 11px; top: -12px; }
-  .planName { font-size: 12px; margin-bottom: 10px; }
-  .planPrice { font-size: 38px; }
-  .planPrice small { font-size: 16px; }
-  .planSub { font-size: 12px; margin-bottom: 18px; }
-  .planList { gap: 8px; margin-bottom: 22px; }
-  .planList li { font-size: 13.5px; }
-  .planBtn { padding: 12px 16px; font-size: 13.5px; }
-
-  /* FAQ */
-  .faq { padding: 56px 16px; }
-  .faqList { gap: 10px; margin-top: 28px; }
-  .faqItem { padding: 16px 18px; border-radius: 12px; }
-  .faqItem summary { font-size: 14.5px; gap: 10px; }
-  .faqItem summary::after { font-size: 22px; }
-  .faqAnswer { font-size: 13.5px; line-height: 1.6; margin-top: 10px; }
-
-  /* FINAL CTA */
-  .finalCta { padding: 64px 16px 60px; }
-  .finalCtaTitle { font-size: clamp(24px, 6vw, 32px); }
-  .finalCtaTitle br { display: none; }
-  .finalCtaSub { font-size: 14px; margin-bottom: 22px; }
-  .finalCtaBtn { font-size: 18px; padding: 20px 28px; border-radius: 14px; width: 100%; justify-content: center; }
-  .finalCtaFoot { font-size: 12px; }
-
-  /* FOOTER */
-  .footer { padding: 24px 16px; }
-  .footerInner { gap: 10px; font-size: 12px; flex-direction: column; text-align: center; }
-  .footerLinks { gap: 14px; justify-content: center; }
-}
-
-/* Telas muito pequenas (320–380px) */
-@media (max-width: 380px) {
-  .navCta { font-size: 10px; padding: 7px 10px; }
-  .h1 { font-size: 26px; }
-  .formCard { padding: 16px 14px; }
-  .sectionTitle { font-size: 22px; }
-  .planPrice { font-size: 32px; }
-  .statN { font-size: 32px; }
-  .howNum { font-size: 44px; }
-  .trustChip { font-size: 10px; padding: 6px 9px; }
-}
-
-/* TABLET (640–980px) — manter desktop layouts mas com margens */
-@media (min-width: 640px) and (max-width: 979px) {
-  .hero { padding: 64px 24px 72px; }
-  .heroInner { gap: 36px; }
-  .h1 { font-size: clamp(36px, 6vw, 50px); }
-  .how, .diffs, .compare, .docs, .social, .plans, .faq, .posBlock { padding: 72px 24px; }
-  .finalCta { padding: 80px 24px 72px; }
-  .planFeatured { transform: none; }
-  .planFeatured:hover { transform: translateY(-4px); }
-}
-
-/* ============ HERO VSL — Vimeo 9:16 ============ */
-.heroMedia {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 100%;
-  margin: 8px 0 24px;
-  animation: fadeUp 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  animation-delay: 0.2s;
-}
-.vslFrame {
-  position: relative;
-  width: 280px;
-  max-width: 100%;
-  aspect-ratio: 9 / 16;
-  border-radius: 38px;
-  overflow: hidden;
-  background: #000;
-  border: 10px solid #111;
-  box-shadow:
-    0 30px 80px rgba(245, 158, 11, 0.18),
-    0 60px 140px rgba(0, 0, 0, 0.6);
-  animation: float 6s ease-in-out infinite;
-}
-.vslIframe {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  display: block;
-}
-.vslOverlay {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  cursor: pointer;
-  background: transparent;
-}
-.vslUnmute {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 10;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  border-radius: 999px;
-  color: #0a0a0a;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
-  animation: vslPulse 2s ease infinite;
-}
-.vslUnmute:hover { transform: scale(1.04); }
-@keyframes vslPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.06); }
-}
-.vslControls {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 8;
-  padding: 32px 14px 14px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.65));
-  pointer-events: none;
-}
-.vslProgress {
-  width: 100%;
-  height: 3px;
-  background: rgba(255, 255, 255, 0.22);
-  border-radius: 2px;
-  cursor: pointer;
-  pointer-events: auto;
-  margin-bottom: 10px;
-}
-.vslProgressFill {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, #f59e0b, #fde68a);
-  border-radius: 2px;
-  transition: width 0.2s linear;
-  pointer-events: none;
-}
-.vslSpeed {
-  pointer-events: auto;
-  display: block;
-  margin-left: auto;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  color: #fff;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  padding: 4px 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  letter-spacing: 0.3px;
-}
-.vslSpeed:hover { background: rgba(255, 255, 255, 0.24); }
-
-@media (max-width: 768px) {
-  .vslFrame { width: 260px; border-width: 8px; border-radius: 32px; }
-  .heroMedia { margin: 4px 0 20px; }
-}
-@media (min-width: 980px) {
-  .vslFrame { width: 320px; }
-  .heroMedia { margin: 0; }
-}
-@media (min-width: 1200px) {
-  .vslFrame { width: 360px; }
-}
-
-/* ===== Barra de urgência no topo (desconto do dia) — verde, fonte branca, FIXA ===== */
-.promoBar {
-  position: sticky;
-  top: 0;
-  z-index: 101; /* acima do nav (100) — fica sempre visível ao rolar */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  width: 100%;
-  height: var(--promobar-h, 40px);
-  padding: 0 16px;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  text-align: center;
-  color: #fff; /* fonte branca */
-  background: linear-gradient(90deg, #34d399 0%, #22c55e 48%, #16a34a 100%);
-  box-shadow: 0 3px 18px rgba(34, 197, 94, 0.45);
-}
-.promoBar:hover { filter: brightness(1.04); }
-.promoBar u { text-underline-offset: 2px; text-decoration-thickness: 2px; }
-.promoDot {
-  flex: 0 0 auto;
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: #fff;
-  animation: promoPulse 1.6s ease-out infinite;
-}
-@keyframes promoPulse {
-  0%   { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); }
-  70%  { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
-}
-
-
-/* ===== Hero: mockup do produto (proposta no laptop + celular) ===== */
-.heroProduct {
-  max-width: 560px;
-  margin: 2px auto 22px;
-  padding: 0 2px;
-}
-.heroProduct img {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-@media (max-width: 640px) {
-  .heroProduct { margin: 2px auto 20px; }
-  .heroProduct img { border-radius: 12px; }
-}
-
-/* ============================================================
-   PLANO ÚNICO (06/08/2026) — hero com preço, bloco dos donos,
-   card da oferta e barra de compra fixa no mobile.
-   ============================================================ */
-
-/* ---------- HERO: selo de preço abaixo do CTA ---------- */
-.pricePill {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 16px;
-  padding: 9px 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  background: rgba(245, 158, 11, 0.09);
-  font-size: 13.5px;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-}
-.pricePill b {
-  font-size: 15px;
-  font-weight: 800;
-  color: #fbbf24;
-  letter-spacing: -0.01em;
-}
-.pricePillSep {
-  width: 4px;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.6);
-}
-
-/* ---------- HERO: quem fez, com as fotos ---------- */
-.heroFounders {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 26px;
-  padding: 8px 16px 8px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  background: rgba(30, 41, 59, 0.55);
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--color-text-muted);
-  text-align: left;
-  max-width: 100%;
-}
-.heroFounders b { color: var(--color-text); font-weight: 700; }
-.heroFoundersPics {
-  display: inline-flex;
-  flex: 0 0 auto;
-}
-.heroFoundersPics img {
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  object-fit: cover;
-  border: 2px solid #0F172A;
-  box-shadow: 0 2px 10px rgba(2, 6, 23, 0.5);
-}
-.heroFoundersPics img + img { margin-left: -14px; }
-
-/* ---------- SEÇÃO: QUEM FEZ ---------- */
-.founders {
-  padding: 80px 20px;
-  background: linear-gradient(180deg, transparent, rgba(30, 41, 59, 0.35));
-}
-.foundersInner { max-width: 1000px; margin: 0 auto; }
-.foundersCard {
-  margin-top: 40px;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 28px;
-  align-items: center;
-  padding: 34px 30px;
-  border-radius: 22px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  background:
-    radial-gradient(120% 90% at 0% 0%, rgba(245, 158, 11, 0.09), transparent 60%),
-    var(--color-surface);
-  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45);
-}
-@media (min-width: 820px) {
-  .foundersCard { grid-template-columns: 260px 1fr; gap: 38px; padding: 40px 38px; }
-}
-.foundersPeople {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-}
-.founder {
-  margin: 0;
-  text-align: center;
-}
-.founder img {
-  width: 112px;
-  height: 112px;
-  border-radius: 999px;
-  object-fit: cover;
-  display: block;
-  border: 2px solid rgba(245, 158, 11, 0.5);
-  box-shadow: 0 10px 30px rgba(2, 6, 23, 0.55);
-}
-.founder figcaption {
-  display: block;
-  margin-top: 12px;
-}
-.founderName {
-  display: block;
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--color-text);
-  letter-spacing: -0.01em;
-}
-.founderRole {
-  display: block;
-  font-size: 12px;
-  color: #94a3b8;
-  margin-top: 2px;
-}
-.foundersText p {
-  font-size: 15px;
-  line-height: 1.65;
-  color: var(--color-text-muted);
-  margin: 0 0 14px;
-}
-.foundersText b { color: var(--color-text); font-weight: 700; }
-.foundersKicker {
-  padding-left: 14px;
-  border-left: 3px solid var(--color-primary);
-}
-/* .foundersWa saiu em 07/08/2026: o botao de WhatsApp foi removido da
-   pagina a pedido do Thiago. */
-
-/* ---------- OFERTA — card único ---------- */
-/* DOIS CARDS, um por ciclo. Antes o anual era um bloco DENTRO do card mensal
-   liderando com "R$ 47/mês": a pessoa clicava, o checkout pedia R$ 564 e ela
-   desistia. Lado a lado os dois preços são comparáveis de um olhar, e no celular
-   empilham (mensal primeiro, que é o que a maioria leva). */
-.offerGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 22px;
-  max-width: 900px;
-  margin: 44px auto 0;
-  align-items: start;
-}
-@media (min-width: 900px) {
-  /* Só sobrou o plano mensal: uma coluna centralizada em vez de meia grade vazia. */
-  .offerGrid { grid-template-columns: minmax(0, 520px); justify-content: center; gap: 24px; max-width: 1000px; }
-}
-.offer {
-  position: relative;
-  padding: 40px 28px 30px;
-  border-radius: 24px;
-  border: 2px solid rgba(245, 158, 11, 0.55);
-  background:
-    radial-gradient(90% 80% at 50% 0%, rgba(245, 158, 11, 0.14), transparent 62%),
-    linear-gradient(180deg, #1b2437, #16203100);
-  background-color: var(--color-surface);
-  box-shadow: 0 30px 80px rgba(2, 6, 23, 0.55), 0 0 0 6px rgba(245, 158, 11, 0.05);
-}
-.offerTag {
-  position: absolute;
-  top: -14px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 16px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #fbbf24, #f59e0b);
-  color: #0f172a;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.4);
-}
-.offerName {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-primary);
-  margin-bottom: 10px;
-}
-.offerAnchor {
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: #94a3b8;
-  margin-bottom: 10px;
-}
-.offerAnchor b { color: var(--color-text-muted); font-weight: 700; }
-
-.offerPrice {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  font-size: 64px;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  color: #fff;
-}
-.offerPrice span { font-size: 26px; font-weight: 800; color: var(--color-text-muted); }
-.offerPrice small { font-size: 17px; font-weight: 700; color: var(--color-text-muted); }
-/* O que a Stripe vai cobrar, em texto, logo embaixo do número. Os dois cards têm
-   a linha equivalente: é ela que impede a pessoa de ler o preço de um e o ciclo
-   do outro. */
-.offerCobranca {
-  margin-top: 10px;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-.offerCobranca b { color: #fbbf24; font-weight: 800; }
-.offerPerDay {
-  margin-top: 6px;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: #94a3b8;
-}
-.offerPerDay b { color: #fbbf24; font-weight: 800; }
-.offerList {
-  list-style: none;
-  margin: 24px 0 0;
-  padding: 22px 0 0;
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
-  display: grid;
-  gap: 11px;
-}
-.offerList li {
-  position: relative;
-  padding-left: 28px;
-  font-size: 14.5px;
-  line-height: 1.45;
-  color: var(--color-text-muted);
-}
-.offerList li b { color: var(--color-text); font-weight: 700; }
-.offerList li::before {
-  content: '✓';
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 19px;
-  height: 19px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 900;
-  color: #0f172a;
-  background: linear-gradient(135deg, #fbbf24, #f59e0b);
-}
-.offerBtn {
-  display: block;
-  width: 100%;
-  margin-top: 24px;
-  padding: 22px 20px;
-  border: none;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #fbbf24, #f59e0b);
-  color: #0f172a;
-  font-family: inherit;
-  font-size: 19px;
-  font-weight: 900;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.2s, filter 0.15s;
-  box-shadow: 0 16px 44px rgba(245, 158, 11, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-.offerBtn:hover { transform: translateY(-2px); box-shadow: 0 24px 56px rgba(245, 158, 11, 0.55); }
-.offerBtn:disabled { opacity: 0.75; cursor: not-allowed; transform: none; }
-.offerFoot {
-  margin-top: 16px;
-  text-align: center;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: #94a3b8;
-}
-.offerFoot b { color: var(--color-text-muted); font-weight: 700; }
-
-/* ── CARD ANUAL ────────────────────────────────────────────────────────────
-   Card irmão do mensal, não um bloco dentro dele. Verde (e não o âmbar do card
-   principal) porque continua sendo a opção de economia: o mensal segue como o
-   caminho padrão, com o botão mais gritante. O que mudou de verdade é o preço em
-   destaque — R$ 564, o valor que a Stripe cobra. O /mês virou legenda. */
-.anualCard {
-  position: relative;
-  padding: 40px 28px 30px;
-  border-radius: 24px;
-  border: 2px solid rgba(34, 197, 94, 0.42);
-  background:
-    radial-gradient(90% 80% at 50% 0%, rgba(34, 197, 94, 0.12), transparent 62%),
-    linear-gradient(180deg, #16251f, #16203100);
-  background-color: var(--color-surface);
-  box-shadow: 0 30px 80px rgba(2, 6, 23, 0.5);
-}
-.anualCardTag {
-  position: absolute;
-  top: -14px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 16px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #4ade80, #22c55e);
-  color: #052e16;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  box-shadow: 0 8px 22px rgba(34, 197, 94, 0.35);
-}
-.anualName {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #4ade80;
-  margin-bottom: 10px;
-}
-.anualAnchor {
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: #94a3b8;
-  margin-bottom: 10px;
-}
-.anualPrecoCheio {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  font-size: 64px;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  color: #fff;
-}
-.anualPrecoCheio span { font-size: 26px; font-weight: 800; color: var(--color-text-muted); }
-/* A linha anti-confusão. Fica em destaque de propósito: é o que a pessoa tem que
-   ter lido ANTES de chegar num checkout de R$ 564. */
-.anualCobranca {
-  margin-top: 10px;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-.anualCobranca b { color: #4ade80; font-weight: 800; }
-.anualEquiv {
-  margin-top: 6px;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: #94a3b8;
-}
-.anualEquiv b { color: var(--color-text-muted); font-weight: 800; }
-.anualEquiv s { color: #64748b; }
-/* AS DUAS FERRAMENTAS DO ANUAL, com preço. Era um bullet no pé do card: o item
-   mais concreto da oferta (duas compras de R$ 67 que ficam da pessoa pra sempre)
-   lido como detalhe. Fundo mais claro que o card pra destacar sem virar um
-   terceiro card — não é outro produto, é o que vem dentro deste. */
-.bonus {
-  margin-top: 20px;
-  padding: 16px 16px 14px;
-  border-radius: 14px;
-  border: 1px dashed rgba(74, 222, 128, 0.45);
-  background: rgba(34, 197, 94, 0.1);
-}
-.bonusTopo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.bonusTitulo {
-  font-size: 13.5px;
-  line-height: 1.4;
-  color: var(--color-text-muted);
-}
-.bonusTitulo b { color: #fff; font-weight: 800; }
-.bonusValor {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #4ade80, #22c55e);
-  color: #052e16;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-.bonusItens {
-  display: grid;
-  gap: 10px;
-  margin-top: 12px;
-}
-.bonusItem {
-  padding: 11px 13px;
-  border-radius: 11px;
-  background: rgba(2, 6, 23, 0.35);
-  border: 1px solid rgba(74, 222, 128, 0.18);
-}
-.bonusNome {
-  font-size: 14px;
-  font-weight: 800;
-  color: #fff;
-  letter-spacing: -0.01em;
-}
-.bonusTexto {
-  margin-top: 4px;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: #94a3b8;
-}
-.bonusPreco {
-  margin-top: 7px;
-  font-size: 12px;
-  color: #94a3b8;
-}
-.bonusPreco b { color: #4ade80; font-weight: 800; }
-.bonusNota {
-  margin-top: 11px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #94a3b8;
-}
-.bonusNota b { color: #4ade80; font-weight: 800; }
-
-.anualList {
-  list-style: none;
-  margin: 24px 0 0;
-  padding: 22px 0 0;
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
-  display: grid;
-  gap: 9px;
-}
-.anualList li {
-  position: relative;
-  padding-left: 22px;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: var(--color-text-muted);
-}
-.anualList li::before {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: 7px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4ade80;
-}
-.anualList b { color: #fff; font-weight: 800; }
-.anualBtn {
-  display: block;
-  width: 100%;
-  margin-top: 24px;
-  padding: 22px 20px;
-  border-radius: 16px;
-  border: 1px solid rgba(34, 197, 94, 0.55);
-  background: rgba(34, 197, 94, 0.16);
-  color: #4ade80;
-  font-family: inherit;
-  font-size: 19px;
-  font-weight: 900;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  transition: transform 0.15s, background 0.2s, box-shadow 0.2s;
-}
-.anualBtn:hover {
-  transform: translateY(-2px);
-  background: rgba(34, 197, 94, 0.22);
-  box-shadow: 0 16px 34px rgba(34, 197, 94, 0.24);
-}
-.anualBtn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
-.anualFoot {
-  margin-top: 16px;
-  text-align: center;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: #94a3b8;
-}
-/* Fora dos cards: a garantia vale pros dois igual, e repetida duas vezes ela
-   deixa de ser tranquilizadora e vira ruído. */
-.guarantee {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  max-width: 1000px;
-  margin: 22px auto 0;
-  padding: 16px 18px;
-  border-radius: 14px;
-  border: 1px dashed rgba(34, 197, 94, 0.45);
-  background: rgba(34, 197, 94, 0.07);
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--color-text-muted);
-}
-.guarantee svg { color: #4ade80; flex: 0 0 auto; }
-.guarantee b { color: #4ade80; font-weight: 800; }
-
-.offerBadges {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px 14px;
-  margin-top: 26px;
-}
-.offerBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 15px;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  background: rgba(30, 41, 59, 0.5);
-  font-size: 12.5px;
-  color: var(--color-text-muted);
-}
-.offerBadge svg { color: var(--color-primary); flex: 0 0 auto; }
-
-/* ---------- LOGOS DAS CONCESSIONÁRIAS ---------- */
-.logos {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 26px 42px;
-}
-/* brightness(0) invert(1) achata QUALQUER logo (colorida, escura ou branca)
-   em branco puro, mantendo a transparência. Assim as seis convivem sem virar
-   carnaval e sem precisar editar arquivo por arquivo. */
-.logoConc {
-  height: var(--h, 28px);
-  width: auto;
-  max-width: 150px;
-  object-fit: contain;
-  filter: brightness(0) invert(1);
-  opacity: 0.62;
-  transition: opacity 0.2s;
-}
-.logoConc:hover { opacity: 0.95; }
-.logoMais {
-  font-size: 13px;
-  color: #64748b;
-  letter-spacing: 0.02em;
-}
-@media (max-width: 640px) {
-  .logos { gap: 20px 26px; }
-  .logoConc { height: calc(var(--h, 28px) * 0.78); max-width: 110px; }
-  .logoMais { font-size: 12px; }
-}
-
-/* ---------- CARROSSEL DAS TELAS ---------- */
-.telas {
-  padding: 80px 20px;
-  background: linear-gradient(180deg, rgba(30, 41, 59, 0.35), transparent);
-}
-.telasInner { max-width: 1080px; margin: 0 auto; }
-.carrossel { margin-top: 40px; }
-.janela {
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  background: #0b1220;
-  box-shadow: 0 40px 90px rgba(2, 6, 23, 0.6);
-}
-.janelaBarra {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 14px;
-  background: #111c2f;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-}
-.janelaBarra > span {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.35);
-}
-.janelaUrl {
-  margin-left: 12px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.1);
-  font-size: 12px;
-  color: #94a3b8;
-}
-/* pilha de imagens: todas ocupam o mesmo espaço, só a ativa aparece —
-   assim a altura não pula na troca */
-.slides {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1400 / 880;
-  background: #0b1220;
-}
-.slideImg {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  display: block;
-}
-.slideImg img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
-  display: block;
-}
-.slideOn { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .slideImg { transition: none; }
-}
-.slideLegenda {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin-top: 18px;
-  text-align: center;
-  min-height: 52px;
-}
-.slideLegenda b {
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--color-text);
-  letter-spacing: -0.01em;
-}
-.slideLegenda span {
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-.dots {
-  display: flex;
-  justify-content: center;
-  gap: 9px;
-  margin-top: 14px;
-}
-.dot {
-  width: 28px;
-  height: 5px;
-  border: none;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.28);
-  cursor: pointer;
-  padding: 0;
-  transition: background 0.2s, width 0.2s;
-}
-.dot:hover { background: rgba(148, 163, 184, 0.5); }
-.dotOn { background: var(--color-primary); width: 38px; }
-
-/* ---------- MÓDULOS — o acesso item por item ---------- */
-.mods {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-  margin-top: 40px;
-}
-@media (min-width: 760px) {
-  .mods { grid-template-columns: repeat(2, 1fr); gap: 20px; }
-}
-@media (min-width: 1100px) {
-  .mods { grid-template-columns: repeat(3, 1fr); }
-}
-.mod {
-  position: relative;
-  padding: 26px 24px 24px;
-  border-radius: 18px;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  background: var(--color-surface);
-  transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
-}
-.mod:hover {
-  transform: translateY(-4px);
-  border-color: rgba(245, 158, 11, 0.4);
-  box-shadow: 0 18px 44px rgba(2, 6, 23, 0.45);
-}
-.modTag {
-  display: inline-block;
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  color: #fbbf24;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  margin-bottom: 14px;
-}
-/* Módulo que é ferramenta do plano ANUAL. Verde, como todo lugar da página que
-   fala do anual, e com o selo no canto: sem ele a lista "o que você leva"
-   prometeria no mensal o que só o anual entrega. */
-.modAnual { border-color: rgba(74, 222, 128, 0.34); }
-.modAnual:hover { border-color: rgba(74, 222, 128, 0.6); }
-.modSeloAnual {
-  position: absolute;
-  top: 26px;
-  right: 20px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(34, 197, 94, 0.16);
-  border: 1px solid rgba(74, 222, 128, 0.42);
-  color: #4ade80;
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.modH {
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--color-text);
-  margin: 0 0 8px;
-}
-.modP {
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: #94a3b8;
-  margin: 0 0 16px;
-}
-.modList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 9px;
-  border-top: 1px solid rgba(148, 163, 184, 0.12);
-  padding-top: 16px;
-}
-.modList li {
-  position: relative;
-  padding-left: 24px;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--color-text-muted);
-}
-.modList li::before {
-  content: '✓';
-  position: absolute;
-  left: 0;
-  top: 1px;
-  font-size: 12px;
-  font-weight: 900;
-  color: var(--color-primary);
-}
-.modsCta {
-  max-width: 460px;
-  margin: 38px auto 0;
-  text-align: center;
-}
-/* Botão secundário do Pix automático: contorno, menor que o do cartão (que segue o principal). */
-.pixSecBtn {
-  display: block;
-  width: 100%;
-  max-width: 420px;
-  margin: 12px auto 0;
-  padding: 13px 16px;
-  border: 1.5px solid rgba(251, 191, 36, 0.7);
-  border-radius: 12px;
-  background: transparent;
-  color: #fbbf24;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-.pixSecBtn:hover { background: rgba(251, 191, 36, 0.1); border-color: #fbbf24; }
-.modsCtaFoot {
-  margin-top: 12px;
-  font-size: 12.5px;
-  color: #94a3b8;
-}
-
-/* ---------- DEPOIS QUE VOCÊ ASSINA (3 passos pós-pagamento) ---------- */
-.after {
   max-width: 860px;
-  margin: 34px auto 0;
-  padding: 26px 28px;
-  border-radius: 18px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(30, 41, 59, 0.5);
-}
-.afterTitle {
-  font-size: 12px;
+  margin: 18px auto 0;
+  font-size: clamp(34px, 10vw, 62px);
   font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-primary);
-  margin-bottom: 18px;
-  text-align: center;
-}
-.afterSteps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 16px;
-}
-@media (min-width: 820px) {
-  .afterSteps { grid-template-columns: repeat(3, 1fr); gap: 22px; }
-}
-.afterSteps li {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--color-text-muted);
-}
-.afterSteps li b { color: var(--color-text); font-weight: 700; }
-.afterNum {
-  flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  font-weight: 900;
-  color: #0f172a;
-  background: linear-gradient(135deg, #fbbf24, #f59e0b);
-}
-
-/* ---------- BARRA DE COMPRA FIXA (mobile) ---------- */
-.buyBar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 120;
-  display: none;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-  background: rgba(15, 23, 42, 0.96);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
-  box-shadow: 0 -8px 30px rgba(2, 6, 23, 0.6);
-  transform: translateY(110%);
-  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.buyBarOn { transform: translateY(0); }
-.buyBarInfo {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-  flex: 1 1 auto;
-}
-.buyBarInfo b { font-size: 17px; font-weight: 900; color: #fbbf24; letter-spacing: -0.02em; }
-.buyBarInfo span { font-size: 12px; color: #94a3b8; }
-.buyBarBtn {
-  flex: 0 0 auto;
-  padding: 13px 20px;
-  border: none;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #fbbf24, #f59e0b);
-  color: #0f172a;
-  font-family: inherit;
-  font-size: 14.5px;
-  font-weight: 900;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.4);
-}
-.buyBarBtn:disabled { opacity: 0.75; cursor: not-allowed; }
-@media (max-width: 860px) {
-  .buyBar { display: flex; }
-  /* a barra fixa não pode cobrir o fim da página */
-  .footer { padding-bottom: 92px; }
-}
-
-/* ---------- AJUSTES MOBILE DO BLOCO NOVO ---------- */
-@media (max-width: 640px) {
-  .pricePill { font-size: 12.5px; padding: 8px 14px; gap: 8px; }
-  .pricePill b { font-size: 14px; }
-  .heroFounders { font-size: 12px; margin-top: 22px; padding: 8px 14px 8px 8px; gap: 10px; }
-  .heroFoundersPics img { width: 34px; height: 34px; }
-  .heroFoundersPics img + img { margin-left: -12px; }
-
-  .founders { padding: 56px 16px; }
-  .foundersCard { padding: 26px 20px; gap: 22px; border-radius: 18px; margin-top: 30px; }
-  .foundersPeople { gap: 16px; }
-  .founder img { width: 92px; height: 92px; }
-  .foundersText p { font-size: 14px; line-height: 1.6; }
-
-  .offer { padding: 32px 20px 26px; border-radius: 18px; margin-top: 34px; }
-  .offerTag { font-size: 12px; padding: 5px 13px; top: -12px; }
-  .offerPrice { font-size: 52px; }
-  .offerPrice span { font-size: 22px; }
-  .offerList li { font-size: 13.5px; padding-left: 26px; }
-  .offerBtn { font-size: 18px; padding: 22px 18px; margin-top: 24px; }
-  .offerFoot { font-size: 12px; }
-  /* O card anual acompanha o mensal na mesma escala. Deixar o 564 em 64px com o
-     67 em 52px daria ao anual o maior número da tela — e o card grande é o
-     mensal, que é o que a maioria leva. */
-  .anualCard { padding: 32px 20px 26px; border-radius: 18px; }
-  .anualCardTag { font-size: 10.5px; padding: 5px 13px; top: -12px; }
-  .anualPrecoCheio { font-size: 52px; }
-  .anualPrecoCheio span { font-size: 22px; }
-  .anualAnchor { font-size: 12px; }
-  .anualList li { font-size: 13px; }
-  .anualBtn { font-size: 18px; padding: 22px 18px; }
-  .anualFoot { font-size: 12px; }
-  .offerCobranca, .anualCobranca, .anualEquiv { font-size: 12.5px; }
-  .guarantee { font-size: 12.5px; padding: 14px; gap: 11px; }
-  .offerBadge { font-size: 12px; padding: 8px 12px; }
-  .offerAnchor { font-size: 12px; }
-  .after { padding: 22px 18px; border-radius: 14px; margin-top: 26px; }
-  .afterSteps li { font-size: 13px; }
-
-  .telas { padding: 56px 16px; }
-  .carrossel { margin-top: 30px; }
-  .janela { border-radius: 12px; }
-  .janelaBarra { padding: 8px 10px; gap: 5px; }
-  .janelaBarra > span { width: 8px; height: 8px; }
-  .janelaUrl { font-size: 10px; margin-left: 8px; padding: 2px 9px; }
-  /* no celular o print é o da tela do celular (bem mais alto que largo) */
-  .slides { aspect-ratio: 390 / 620; }
-  .slideLegenda { margin-top: 14px; min-height: 66px; }
-  .slideLegenda b { font-size: 15px; }
-  .slideLegenda span { font-size: 13px; }
-
-  .mods { gap: 12px; margin-top: 30px; }
-  .mod { padding: 22px 18px; border-radius: 15px; }
-  .modH { font-size: 17px; }
-  .modP { font-size: 13px; }
-  .modList li { font-size: 13.5px; padding-left: 22px; }
-  .modsCta { margin-top: 28px; }
-}
-
-
-/* ── VSL NO HERÓI (o orçamento pelo computador) ───────────────────────────
-   Mora logo abaixo do primeiro CTA. O palco tem proporção fixa (a do vídeo,
-   vinda de vsl.ts): sem altura reservada, o player empurra a página inteira
-   pra baixo quando carrega — e no herói isso derrubaria o botão de compra. */
-/* Mais largo que o palco de propósito: com 420px os 4 selos do "Funciona em"
-   quebravam 3 + 1, e a linha órfã fazia a faixa parecer defeito. O vídeo
-   continua estreito — quem centraliza ele é o margin auto do .vslPalco. */
-.vslHero {
-  margin: 26px auto 0;
-  max-width: 580px;
-  text-align: center;
-}
-.vslHeroLinha {
-  font-size: 14px;
-  color: var(--color-text-muted);
-  margin: 0 0 12px;
-  line-height: 1.5;
-}
-.vslHeroLinha b { color: #e2e8f0; font-weight: 700; }
-
-.vslPalco {
-  position: relative;
-  aspect-ratio: 16 / 9;   /* padrão; VSL.proporcao sobrescreve inline */
-  margin: 0 auto;
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  background: #0b1220;
-  box-shadow: 0 30px 70px rgba(2, 6, 23, 0.55);
-}
-.vslVideo {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: contain;
-  background: #0b1220;
-}
-
-/* A capa é um <button> do tamanho do palco: o alvo de toque é o vídeo inteiro,
-   não só o círculo do play (414px de largura no celular). */
-.vslCapa {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: #0b1220;
-  cursor: pointer;
-  display: block;
-}
-/* `contain` igual ao do <video>: com `cover` a capa cortaria e o vídeo
-   letterboxaria, então o quadro pularia de tamanho no clique do play. */
-.vslCapa img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-  opacity: 0.82;
-  transition: opacity 0.25s ease, transform 0.4s ease;
-}
-.vslCapa:hover img { opacity: 1; transform: scale(1.02); }
-
-.vslPlay {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 76px;
-  height: 76px;
-  border-radius: 50%;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(226, 232, 240, 0.35);
-  backdrop-filter: blur(6px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.25s ease, background 0.25s ease;
-}
-.vslCapa:hover .vslPlay { transform: translate(-50%, -50%) scale(1.08); background: rgba(15, 23, 42, 0.9); }
-.vslPlay svg {
-  width: 34px;
-  height: 34px;
-  fill: #e2e8f0;
-  margin-left: 3px; /* o triângulo tem massa à esquerda: sem isso ele fica torto no círculo */
-}
-
-.vslDur {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: #e2e8f0;
-  background: rgba(2, 6, 23, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  border-radius: 999px;
-  padding: 4px 10px;
-}
-
-@media (max-width: 760px) {
-  .vslPlay { width: 62px; height: 62px; }
-  .vslPlay svg { width: 28px; height: 28px; }
-}
-
-/* ── FUNCIONA EM (mesma faixa das LPs de produto) ───────────────────────── */
-/* A faixa "Funciona em" quando ela aparece SOZINHA (sem o vídeo em cima):
-   herda a mesma caixa que o bloco da VSL dava — mesma largura e mesmo respiro,
-   pra faixa não nascer colada na pílula de preço nem esticar a página inteira. */
-.rodaEmSozinha { margin: 26px auto 0; max-width: 580px; }
-
-.rodaEm { margin-top: 18px; text-align: left; }
-.rodaEmTitulo {
-  display: block;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #94a3b8;
-  margin-bottom: 10px;
-  text-align: center;
-}
-.rodaEmLista {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  margin: 0 0 10px;
-  padding: 0;
-}
-.rodaEmLista li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 12px 7px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(148, 163, 184, 0.06);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #cfd9e6;
-}
-.rodaEmLista svg { flex: none; width: 15px; height: 15px; color: var(--color-text-muted); }
-.rodaEmNota {
-  font-size: 12.5px;
-  color: var(--color-text-muted);
-  margin: 0;
-  line-height: 1.5;
-  text-align: center;
-}
-.rodaEmNota b { color: #e2e8f0; font-weight: 700; }
-@media (max-width: 420px) {
-  .rodaEmLista { gap: 7px; }
-  .rodaEmLista li { padding: 6px 10px 6px 8px; font-size: 12px; }
-}
-
-/* ============================================================
-   FUNIL V2 (05/12/2026): depoimentos com "Ver mais", botao depois das
-   provas e botao do topo dentro da dobra no computador.
-   ============================================================ */
-.depoOculto { display: none !important; }
-.depoCard:focus-visible { outline: 2px solid #fbbf24; outline-offset: 3px; }
-.depoMaisWrap { display: flex; justify-content: center; margin-top: 22px; }
-.depoMais {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 11px 22px;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  background: rgba(30, 41, 59, 0.6);
-  color: #e2e8f0;
-  font-family: inherit;
-  font-size: 14.5px;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: border-color 0.15s, background 0.15s, color 0.15s;
-}
-.depoMais svg { flex: none; }
-.depoMais:hover { border-color: rgba(251, 191, 36, 0.7); color: #fff; background: rgba(245, 158, 11, 0.08); }
-.depoMais:focus-visible { outline: 2px solid #fbbf24; outline-offset: 3px; }
-
-.provaCta { display: flex; justify-content: center; margin-top: -16px; }
-.finalCtaBtn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-
-@media (max-width: 640px) {
-  .provaCta { margin-top: 0; }
-}
-
-/* Botao do topo dentro da dobra em 1280x800: menos respiro em cima, a sub em
-   3 linhas em vez de 4 e o mockup um pouco menor. A ordem (promessa, produto,
-   botao) nao muda. */
-@media (min-width: 980px) {
-  .hero { padding-top: 30px; }
-  .hero .lead { max-width: 700px; }
-  .heroProduct { max-width: 470px; margin-bottom: 18px; }
-  .hero .h1 { margin-bottom: 18px; }
-}
-
-/* ============================================================
-   FUNIL V2, rodada 2 (05/12/2026)
-   ============================================================ */
-
-/* Garantia colada nos dois botoes do card de planos. */
-.offerGarantia {
-  display: block;
-  margin: 12px 0 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: #cbd5e1;
-  text-align: center;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
-.offerGarantia svg { display: inline-block; vertical-align: -3px; margin-right: 6px; color: #4ade80; }
-
-/* Alvos de toque de 44 px. FAQ: o respiro sai do card e vai pro summary, que
-   e' o que se toca. */
-.faqItem { padding: 0; }
-.faqItem summary { padding: 20px 24px; min-height: 44px; }
-.faqItem summary:focus-visible { outline: 2px solid #fbbf24; outline-offset: -2px; border-radius: 14px; }
-.faqAnswer { margin-top: 0; padding: 0 24px 20px; }
-@media (max-width: 640px) {
-  .faqItem { padding: 0; }
-  .faqItem summary { padding: 16px 18px; }
-  .faqAnswer { margin-top: 0; padding: 0 18px 16px; }
+.h1 span { display: block; color: var(--laranja); }
+.sub {
+  max-width: 660px;
+  margin: 18px auto 0;
+  color: var(--cinza);
+  text-wrap: pretty;
 }
-
-/* Pontos do carrossel: o desenho continua o traco de 5 px; a area de toque
-   cresce por ::before. Na altura chega a 45 px; na largura vai ate' o meio do
-   vao vizinho (37 px), porque 9 pontos de 44 nao cabem em 390. */
-.dot { position: relative; }
-.dot::before { content: ''; position: absolute; inset: -20px -5px; }
-.dot:focus-visible { outline: 2px solid #fbbf24; outline-offset: 4px; }
-
-.navLink { display: inline-flex; align-items: center; min-height: 44px; }
-.footerLinks a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
-
-/* "Por que SolarDoc" no celular: os 6 cards viram uma lista com icone dentro
-   de um bloco so', com o mesmo texto. Encurta a secao sem tirar nada. */
-@media (max-width: 759px) {
-  .diffsGrid {
-    gap: 0;
-    margin-top: 28px !important;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 16px;
-    background: var(--color-bg);
-    overflow: hidden;
-  }
-  .diffCard {
-    display: grid;
-    grid-template-columns: 38px minmax(0, 1fr);
-    column-gap: 14px;
-    align-items: start;
-    padding: 16px 16px 16px 14px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    transform: none !important;
-  }
-  .diffCard + .diffCard { border-top: 1px solid rgba(255, 255, 255, 0.06); }
-  .diffCard:hover { transform: none; box-shadow: none; }
-  .diffIcon {
-    grid-row: span 2;
-    width: 38px;
-    height: 38px;
-    border-radius: 11px;
-    margin: 2px 0 0;
-    box-shadow: none;
-  }
-  .diffIcon svg { width: 20px; height: 20px; }
-  .diffH { font-size: 15.5px; margin: 0 0 4px; }
-  .diffP { font-size: 13.5px; line-height: 1.5; }
-}
-
-/* ============================================================
-   HOME V2 (08/12/2026): auditoria de pagina + copy da chefe-copy.
-   Ordem: hero com o numero da proposta, barra fixa, ficha, prova,
-   antes e depois em pares, o que vem na assinatura, como funciona,
-   carrossel sem giro, quem fez, oferta, FAQ, CTA final.
-   ============================================================ */
-
-/* ---------- HERO ---------- */
-.v2Lead { margin: 0 auto 20px; }
-
-/* Recorte do bloco de numeros da proposta, no desenho dela (azul e amarelo
-   da empresa de exemplo). HTML: nitido em qualquer tela e sem imagem. */
-.v2Numeros { max-width: 440px; margin: 0 auto 22px; }
-.v2NumerosFolha {
-  background: #fff;
-  color: #0f172a;
-  border-radius: 14px;
-  overflow: hidden;
-  text-align: left;
-  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-.v2NumerosTopo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 14px;
-  background: #1d4ed8;
-}
-.v2NumerosEmpresa { color: #fff; font-size: 15px; font-weight: 900; letter-spacing: -0.01em; }
-.v2NumerosSelo {
-  flex: none;
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: #fde047;
-  color: #1e3a8a;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.v2NumerosFaixa {
-  padding: 6px 14px;
-  background: #facc15;
-  color: #1e3a8a;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.v2NumerosGrade {
-  display: grid;
-  /* minmax(0, 1fr): sem ele a coluna cresce com o número e estoura em 320 px. */
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 10px;
-}
-.v2NumerosItem {
-  min-width: 0;
+.ancora {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 8px 10px;
-  border: 1px solid #e2e8f0;
-  border-bottom: 3px solid #1d4ed8;
-  border-radius: 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 12px;
+  margin: 20px 0 18px;
 }
-.v2NumerosItem dt {
-  margin-bottom: 3px;
-  color: #475569;
-  font-size: 12px;
+.ancoraNova {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+}
+.seta { color: var(--cinza); font-size: 20px; }
+.ancoraNova b {
+  color: var(--verde);
+  font-size: 28px;
   font-weight: 800;
-  letter-spacing: 0.04em;
   line-height: 1.25;
-  text-transform: uppercase;
 }
-.v2NumerosItem dd {
-  margin: 0;
-  color: #1d4ed8;
-  /* Em 320 o número pode quebrar linha ("4 anos e 5 meses") em vez de vazar. */
-  font-size: clamp(16px, 4.9vw, 19px);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-  overflow-wrap: break-word;
-  font-variant-numeric: tabular-nums;
-}
-.v2NumerosItemDestaque { background: #fef9c3; border-color: #fde68a; border-bottom-color: #eab308; }
-.v2NumerosItemDestaque dt,
-.v2NumerosItemDestaque dd { color: #1e3a8a; }
-.v2NumerosLegenda {
-  margin-top: 9px;
-  color: #cbd5e1;
-  font-size: 12.5px;
-  line-height: 1.4;
-  text-align: center;
-}
-
-/* Rodape da faixa de preco (toda aparicao do R$ 150 a R$ 300). */
-.v2NotaFaixa {
-  max-width: 560px;
-  margin: 10px auto 0;
-  color: #94a3b8;
-  font-size: 12px;
-  line-height: 1.45;
-  text-align: center;
-}
-:global(html[data-pub='marca']) .v2NotaFaixaHero,
-:global(html[data-pub='planilha']) .v2NotaFaixaHero { display: none; }
-
-.v2Fundadores {
-  margin-top: 16px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  line-height: 1.45;
-}
-.v2Fundadores b { color: var(--color-text); font-weight: 700; }
-
-@media (max-width: 640px) {
-  /* Respiro do hero apertado (08/12/2026) para o botão caber inteiro na
-     primeira tela de um celular baixo (390×664, Safari e navegador do Instagram). */
-  .hero { padding-top: 22px; padding-bottom: 44px; }
-  .hero .eyebrow { margin-bottom: 12px; }
-  .hero .h1 { margin-bottom: 10px; }
-  .v2Lead { margin-bottom: 12px; font-size: 15px; }
-  .v2Numeros { margin-bottom: 14px; }
-  .v2NumerosLegenda { margin-top: 7px; }
-  .v2NumerosItem dd { font-size: 17.5px; }
-  .hero .finalCtaBtn { font-size: 19px; padding: 17px 30px; }
-}
-@media (min-width: 980px) {
-  /* uma linha so' no computador: as 4 colunas tomam a largura do proprio
-     numero (auto), para "4 anos e 5 meses" nao cortar */
-  .v2Numeros { max-width: 820px; }
-  .v2NumerosItem dd { font-size: 21px; }
-  .v2NumerosGrade { grid-template-columns: repeat(4, auto); }
-}
-
-/* ---------- PROVA: os numeros numa linha so ---------- */
-.v2Numeros3 {
+.numeros {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  max-width: 820px;
-  margin: 28px auto 28px;
-  padding: 0;
+  gap: 12px;
+  max-width: 900px;
+  margin: 32px auto 0;
   list-style: none;
 }
-.v2Numeros3 li {
-  padding: 14px 8px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 14px;
-  background: rgba(30, 41, 59, 0.6);
-  text-align: center;
+.numeros li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border: 1px solid var(--linha);
+  border-radius: 16px;
+  background: var(--card);
+  text-align: left;
 }
-.v2Numeros3 b {
-  display: block;
-  color: #fbbf24;
-  font-size: clamp(22px, 5.6vw, 34px);
-  font-weight: 900;
+.numeros b {
+  flex: 0 0 92px;
+  color: var(--laranja);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.15;
   letter-spacing: -0.02em;
-  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
-.v2Numeros3 span {
+.numeros span { color: var(--cinza); font-size: 16px; line-height: 1.35; }
+
+/* ---------- 3. Vídeo ---------- */
+.video {
   display: block;
-  margin-top: 5px;
-  color: #cbd5e1;
-  font-size: 12px;
+  width: 100%;
+  max-width: 380px;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  margin: 0 auto;
+  border-radius: 18px;
+  background: var(--card);
+  object-fit: cover;
+}
+
+/* ---------- 4. Exemplo da proposta ---------- */
+.folha {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 24px 22px 20px;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+  color: #0a1226;
+}
+.folhaTopo {
+  padding-bottom: 14px;
+  border-bottom: 3px solid var(--laranja);
+  font-size: clamp(12.5px, 3.75vw, 18px);
+  font-weight: 800;
   line-height: 1.35;
 }
-@media (min-width: 640px) {
-  .v2Numeros3 { gap: 16px; }
-  .v2Numeros3 li { padding: 20px 14px; }
-  .v2Numeros3 span { font-size: 13.5px; }
+.folhaTabela { width: 100%; border-collapse: collapse; }
+.folhaTabela th,
+.folhaTabela td {
+  padding: 14px 0;
+  border-bottom: 1px solid #e3e8f1;
+  line-height: 1.35;
 }
-
-/* ---------- ANTES E DEPOIS em pares ---------- */
-.v2Pares {
-  max-width: 860px;
-  margin: 28px auto 0;
-  overflow: hidden;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 16px;
-}
-.v2ParesLinha { display: grid; grid-template-columns: 1fr 1fr; }
-.v2ParesLinha + .v2ParesLinha > div { border-top: 1px solid rgba(148, 163, 184, 0.12); }
-.v2ParesCab,
-.v2ParesHoje,
-.v2ParesAqui { padding: 13px 16px; font-size: 14.5px; line-height: 1.45; }
-.v2ParesCab {
-  background: rgba(15, 23, 42, 0.7);
-  color: #94a3b8;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.v2ParesCabAqui { color: #fbbf24; background: rgba(245, 158, 11, 0.12); }
-.v2ParesHoje { background: rgba(30, 41, 59, 0.45); color: #cbd5e1; }
-.v2ParesAqui {
-  display: flex;
-  gap: 8px;
-  background: rgba(245, 158, 11, 0.07);
-  color: #f1f5f9;
-  font-weight: 600;
-}
-.v2ParesCabAqui,
-.v2ParesAqui { border-left: 1px solid rgba(245, 158, 11, 0.35); }
-.v2ParesOk { flex: none; color: #34d399; font-weight: 900; }
-@media (max-width: 640px) {
-  .compare { padding: 56px 14px; }
-  .v2ParesCab,
-  .v2ParesHoje,
-  .v2ParesAqui { padding: 11px 11px; font-size: 13.5px; }
-  .v2ParesCab { font-size: 12px; letter-spacing: 0.06em; }
-}
-
-/* ---------- O QUE VEM NA ASSINATURA ---------- */
-.docs .sectionSub { margin-bottom: 28px; }
-.v2Conc {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(148, 163, 184, 0.14);
-}
-.v2ConcTitulo { margin-bottom: 12px; color: #cbd5e1; font-size: 12.5px; font-weight: 700; }
-.v2ConcLista {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 18px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.v2ConcLista li { display: flex; align-items: center; min-height: 28px; }
-.v2ConcLista .logoConc { opacity: 0.8; }
-.v2ConcNome {
-  color: rgba(241, 245, 249, 0.85);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-@media (max-width: 640px) {
-  .docs { padding-top: 56px; padding-bottom: 56px; }
-  .v2Bloco { padding: 18px 16px; }
-  .v2BlocoP { font-size: 14px; }
-}
-
-/* ---------- COMO FUNCIONA, compacto no celular ---------- */
-@media (max-width: 640px) {
-  .v2How { padding-top: 56px; padding-bottom: 56px; }
-  .v2How .howGrid { gap: 10px; margin-top: 24px; }
-  .v2How .howStep {
-    display: grid;
-    grid-template-columns: 40px 1fr;
-    column-gap: 14px;
-    padding: 16px;
-  }
-  .v2How .howNum { grid-row: span 2; margin: 0; font-size: 34px; line-height: 1; }
-  .v2How .howH { margin: 0 0 4px; font-size: 16px; }
-  .v2How .howP { font-size: 14px; }
-}
-
-/* ---------- CARROSSEL: arrastar, sem giro ---------- */
-.v2Car { margin-top: 8px; }
-.v2CarPalco { position: relative; }
-.v2CarTrilha {
-  display: flex;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 16px;
-  background: #0b1220;
-  box-shadow: 0 40px 90px rgba(2, 6, 23, 0.6);
-}
-.v2CarTrilha::-webkit-scrollbar { display: none; }
-.v2CarTrilha:focus-visible { outline: 2px solid #fbbf24; outline-offset: 3px; }
-.v2CarFolha {
-  flex: 0 0 100%;
-  margin: 0;
-  aspect-ratio: 1400 / 880;
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
-}
-.v2CarFolha picture,
-.v2CarFolha img {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.v2CarFolha img { object-fit: cover; object-position: top center; }
-.v2CarSeta {
-  position: absolute;
-  top: 50%;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-top: -22px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.85);
-  color: #f1f5f9;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: opacity 0.15s, border-color 0.15s;
-}
-.v2CarSeta:hover:not(:disabled) { border-color: #fbbf24; }
-.v2CarSeta:disabled { opacity: 0; pointer-events: none; }
-.v2CarSeta:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
-.v2CarSetaEsq { left: 10px; }
-.v2CarSetaDir { right: 10px; }
-.v2CarPontos { display: flex; flex-wrap: nowrap; justify-content: center; margin-top: 4px; }
-/* 9 pontos numa linha so: cada alvo tem 44 de altura e divide a largura ate
-   44 (38 em 390), encostados; o desenho e o traco fino no meio. */
-.v2CarPonto {
-  display: grid;
-  place-items: center;
-  flex: 0 1 44px;
-  min-width: 0;
-  height: 44px;
-  padding: 0;
-  border: none;
-  background: none;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.v2CarPonto span {
-  width: min(22px, 60%);
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.35);
-  transition: background-color 0.2s, transform 0.2s;
-}
-.v2CarPonto:hover span { background: rgba(148, 163, 184, 0.6); }
-.v2CarPontoOn span { transform: scaleX(1.45); background: var(--color-primary); }
-.v2CarPonto:focus-visible { outline: 2px solid #fbbf24; outline-offset: -4px; border-radius: 8px; }
-@media (max-width: 760px) {
-  /* Celular: a folha ocupa 86% e a próxima espia na borda (dá pra arrastar), e a
-     moldura escura da imagem sai. Na imagem de 975×1550 a folha vai de x 50 a 924
-     e de y 156 a 1392: a caixa tem a proporção da folha e a imagem é ampliada e
-     deslocada para a moldura ficar fora dela. */
-  .v2CarTrilha {
-    gap: 12px;
-    padding: 6px 7% 18px;
-    scroll-padding: 0 7%;
-    border: none;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-  }
-  .v2CarFolha {
-    position: relative;
-    flex: 0 0 86%;
-    aspect-ratio: 875 / 1237;
-    overflow: hidden;
-    border-radius: 10px;
-    background: #eef1f4;
-    box-shadow: 0 18px 40px rgba(2, 6, 23, 0.55);
-  }
-  .v2CarFolha picture { display: block; }
-  .v2CarFolha img {
-    position: absolute;
-    left: -5.71%;
-    top: -12.61%;
-    width: 111.43%;
-    max-width: none;
-    height: auto;
-    object-fit: fill;
-  }
-  .v2CarSeta { display: none; }
-}
-@media (max-width: 640px) {
-  .telas { padding-top: 56px; padding-bottom: 56px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .v2CarPonto span { transition: none; }
-}
-
-/* ---------- QUEM FEZ, mais curto ---------- */
-@media (max-width: 640px) {
-  .v2Founders .foundersCard { padding: 22px 18px; gap: 16px; }
-  .v2Founders .founder img { width: 72px; height: 72px; }
-}
-
-/* ---------- BARRA FIXA: Assinar + Pix ---------- */
-.v2Barra { gap: 10px; }
-.v2Barra .buyBarBtn { min-height: 46px; }
-.v2BarraPix {
-  flex: 0 0 auto;
-  min-width: 64px;
-  min-height: 46px;
-  padding: 0 16px;
-  border: 1.5px solid rgba(251, 191, 36, 0.7);
-  border-radius: 12px;
-  background: transparent;
-  color: #fbbf24;
-  font-family: inherit;
-  font-size: 14.5px;
-  font-weight: 800;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.v2BarraPix:hover { background: rgba(251, 191, 36, 0.1); }
-.v2BarraPix:focus-visible,
-.v2Barra .buyBarBtn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-@media (max-width: 860px) {
-  /* espaco para a barra nao cobrir o fim da pagina */
-  .footer { padding-bottom: 96px; }
-}
-@media (min-width: 861px) {
-  .v2Barra { display: none; }
-}
-/* Mesma borda das seções vizinhas (prova e assinatura) no desktop. */
-.v2How .howInner { max-width: 1080px; }
-
-/* Títulos sem palavra sozinha na última linha. */
-.h1, .sectionTitle { text-wrap: balance; }
-
-/* Fotos dos fundadores ao lado da linha do hero. */
-.v2Fundadores {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
+.folhaTabela th {
+  padding-right: 12px;
+  color: #45516b;
+  font-size: 16px;
+  font-weight: 400;
   text-align: left;
 }
-.v2FundadoresFotos { display: inline-flex; flex: 0 0 auto; }
-.v2FundadoresFotos img {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 2px solid #0f172a;
-  object-fit: cover;
-}
-.v2FundadoresFotos img + img { margin-left: -9px; }
-
-/* Oferta: garantia + selos numa caixa só. */
-.v2Garantia { max-width: 860px; margin-top: 22px; }
-.v2GarantiaSelos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin: 12px 0 0;
-  padding: 10px 0 0;
-  border-top: 1px solid rgba(34, 197, 94, 0.22);
-  list-style: none;
-}
-.v2GarantiaSelos li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #cbd5e1;
-  font-size: 13px;
-}
-.v2GarantiaSelos svg { color: #94a3b8; }
-
-/* ---------- RITMO ENTRE SEÇÕES (acabamento, 08/12/2026) ----------
-   Todas as seções abriam igual: etiqueta, título e subtítulo centralizados e
-   uma grade de cards. Agora o alinhamento conversa com o conteúdo: comparação,
-   assinatura, quem fez e dúvidas são leitura (título à esquerda, na mesma
-   borda do conteúdo); prova, resultado, oferta e fecho continuam centralizados
-   porque são vitrine. Os passos viram uma linha do tempo, sem caixa. */
-
-/* Antes e depois: título ao lado da tabela no desktop. */
-.v2Compare { padding-top: 64px; }
-.v2Compare .sectionTitle { text-align: left; margin-left: 0; }
-.v2Compare .compareNota { text-align: left; margin-left: 0; }
-@media (min-width: 980px) {
-  .v2Compare .compareInner {
-    display: grid;
-    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    column-gap: 56px;
-    align-items: start;
-  }
-  .v2Compare .sectionTitle { grid-column: 1; grid-row: 1; margin: 0; }
-  .v2Compare .compareNota { grid-column: 1; grid-row: 2; margin: 18px 0 0; }
-  .v2Compare .v2Pares { grid-column: 2; grid-row: 1 / span 2; margin: 0; max-width: none; }
-}
-
-/* Assinatura e quem fez: leitura à esquerda. */
-.v2Docs .sectionTitle,
-.v2Founders .sectionTitle { text-align: left; margin-left: 0; }
-@media (min-width: 980px) {
-  .v2Founders .foundersInner { max-width: 1000px; }
-}
-
-/* Como funciona: linha do tempo, sem os três cards iguais. */
-.v2How .howStep {
-  background: none;
-  border: none;
-  border-radius: 0;
-  overflow: visible;
-}
-.v2How .howStep::before { display: none; }
-.v2How .howStep:hover { transform: none; }
-@media (min-width: 760px) {
-  .v2How .howGrid { gap: 32px; }
-  .v2How .howStep {
-    padding: 22px 0 0;
-    border-top: 2px solid rgba(245, 158, 11, 0.35);
-  }
-  .v2How .howStep:first-child { border-top-color: var(--color-primary); }
-  .v2How .howNum { font-size: 56px; }
-}
-@media (max-width: 759px) {
-  .v2How .howGrid { gap: 0; }
-  .v2How .howStep {
-    padding: 4px 0 22px 18px;
-    border-left: 2px solid rgba(245, 158, 11, 0.35);
-    border-radius: 0;
-  }
-  .v2How .howStep:last-child { padding-bottom: 4px; }
-}
-
-/* Dúvidas: título fixo à esquerda e perguntas à direita no desktop. */
-.v2Faq .faqInner { max-width: 1080px; }
-.v2Faq .v2FaqCabeca .sectionLabelWrap,
-.v2Faq .v2FaqCabeca .sectionTitle { text-align: left; margin-left: 0; }
-.v2Faq .faqList { max-width: 760px; }
-@media (min-width: 980px) {
-  .v2Faq .faqInner {
-    display: grid;
-    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
-    column-gap: 56px;
-    align-items: start;
-  }
-  .v2Faq .v2FaqCabeca { position: sticky; top: 96px; }
-  .v2Faq .faqList { margin-top: 0; }
-}
-
-/* Etiqueta em #fbbf24: o #f59e0b dava 3,9:1 sobre o fundo claro das Dúvidas. */
-.sectionLabel { color: #fbbf24; }
-
-/* ---------- ASSINATURA: um bloco principal e três compactos (08/12/2026) ---------- */
-.v2Principal {
-  display: grid;
-  gap: 22px;
-  margin-top: 28px;
-  padding: 24px 20px;
-  border: 1px solid rgba(245, 158, 11, 0.32);
-  border-radius: 20px;
-  background:
-    radial-gradient(600px circle at 0% 0%, rgba(245, 158, 11, 0.12), transparent 60%),
-    rgba(30, 41, 59, 0.7);
-}
-.v2Principal .diffIcon { width: 44px; height: 44px; margin-bottom: 14px; border-radius: 12px; }
-.v2Principal .diffIcon svg { width: 22px; height: 22px; }
-.v2PrincipalH {
-  margin-bottom: 8px;
-  color: #f8fafc;
-  font-size: clamp(22px, 3vw, 30px);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-.v2PrincipalP { color: #cbd5e1; font-size: 15.5px; line-height: 1.6; max-width: 52ch; }
-.v2PrincipalFolha {
-  margin: 0;
-  overflow: hidden;
-  border-radius: 14px;
-  background: #fff;
-  color: #0f172a;
-  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.55);
-}
-.v2PrincipalLista { margin: 0; padding: 6px 14px 10px; }
-.v2PrincipalLista > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 0;
-  border-bottom: 1px solid #e2e8f0;
-}
-.v2PrincipalLista > div:last-child { border-bottom: none; }
-.v2PrincipalLista dt {
-  color: #475569;
-  font-size: 12px;
+.folhaTabela td {
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.v2PrincipalLista dd {
-  margin: 0;
-  color: #1d4ed8;
-  font-size: 19px;
-  font-weight: 900;
-  letter-spacing: -0.02em;
+  text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.v2PrincipalLista .v2PrincipalLinhaDestaque {
-  margin: 0 -14px;
-  padding: 11px 14px;
-  background: #fef9c3;
-  border-bottom-color: #fde68a;
-}
-.v2PrincipalLinhaDestaque dt,
-.v2PrincipalLinhaDestaque dd { color: #1e3a8a; }
-@media (min-width: 860px) {
-  .v2Principal {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: center;
-    gap: 44px;
-    padding: 40px 44px;
-  }
+.folhaPe {
+  margin-top: 14px;
+  color: #5b6780;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
-.v2Secundarios {
+/* ---------- 5. Comparação ---------- */
+.comparar {
   display: grid;
-  gap: 0;
-  margin-top: 8px;
+  gap: 16px;
+  max-width: 900px;
+  margin: 0 auto;
 }
-.v2Sec {
+.compararHoje { border-color: rgba(239, 68, 68, 0.45); }
+.comparar ul { margin-top: 14px; padding-left: 20px; }
+.comparar li { padding: 6px 0 6px 2px; line-height: 1.45; }
+.compararHoje li { color: var(--cinza); }
+.compararAqui li::marker { color: var(--laranja); }
+
+/* ---------- 6. Três passos ---------- */
+.passoNumero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  background: var(--laranja);
+  /* Azul-marinho sobre laranja: 7:1. Branco daria 2,6:1. */
+  color: var(--fundo);
+  font-size: 20px;
+  font-weight: 800;
+}
+.trio .card p { margin-top: 8px; color: var(--cinza); }
+
+/* ---------- 7. Depoimentos ---------- */
+.depo { display: flex; flex-direction: column; gap: 20px; }
+.depo blockquote { line-height: 1.55; text-wrap: pretty; }
+.depo figcaption {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid var(--linha);
+  color: var(--cinza);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.depo figcaption b { color: var(--branco); font-weight: 700; }
+/* As marcas têm fundo claro próprio: a pastilha branca iguala as três. */
+.depoMarca {
+  display: flex;
+  flex: 0 0 92px;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #ffffff;
+}
+.depoMarca img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* ---------- 9. Preço ---------- */
+/* O topo é fixo: as duas âncoras param com o título à vista, logo abaixo dele. */
+.preco { scroll-margin-top: calc(var(--topo-h) - 8px); }
+.oferta {
+  max-width: 560px;
+  margin: 0 auto 28px;
+  padding: 26px 20px 24px;
+  border: 2px solid var(--laranja);
+  border-radius: 20px;
+  background: var(--card);
+  text-align: center;
+  scroll-margin-top: calc(var(--topo-h) + 96px);
+}
+.ofertaMercado,
+.ofertaDia { color: var(--cinza); font-size: 16px; line-height: 1.5; text-wrap: balance; }
+.ofertaPreco {
+  margin: 10px 0 8px;
+  color: var(--verde);
+  font-size: clamp(56px, 18vw, 80px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.ofertaPreco small { font-size: 0.42em; font-weight: 700; letter-spacing: 0; }
+.ofertaLista {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  column-gap: 14px;
-  align-items: start;
-  padding: 18px 2px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  gap: 11px;
+  margin: 22px auto 26px;
+  padding-top: 22px;
+  border-top: 1px solid var(--linha);
+  list-style: none;
+  text-align: left;
 }
-.v2Sec:last-child { border-bottom: none; }
-.v2Sec .diffIcon { width: 40px; height: 40px; margin: 2px 0 0; border-radius: 11px; box-shadow: none; }
-.v2Sec .diffIcon svg { width: 20px; height: 20px; }
-.v2SecH { margin-bottom: 4px; color: #f1f5f9; font-size: 16.5px; font-weight: 800; line-height: 1.3; }
-.v2SecP { color: #cbd5e1; font-size: 14.5px; line-height: 1.55; }
-.v2SecConc { grid-column: 1 / -1; margin-top: 14px; }
-@media (min-width: 860px) {
-  .v2Secundarios { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 18px; }
-  .v2Sec { padding: 22px 0 0; border-bottom: none; border-top: 1px solid rgba(148, 163, 184, 0.18); }
+.ofertaLista li { display: flex; gap: 12px; line-height: 1.4; }
+.ofertaLista span { color: var(--verde); font-weight: 800; }
+.pixLink {
+  display: block;
+  min-height: 44px;
+  margin: 6px auto 0;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--cinza);
+  font-family: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pixLink:hover { color: var(--branco); }
+.oferta .micro { margin-top: 6px; }
+
+/* ---------- 10. FAQ ---------- */
+.faq { display: grid; gap: 12px; max-width: 760px; margin: 0 auto; }
+.faq details {
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--card);
+}
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 14px 20px;
+  border-radius: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  list-style: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: -4px 4px 0 0;
+  border-right: 2px solid var(--laranja);
+  border-bottom: 2px solid var(--laranja);
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+.faq details[open] summary::after { margin-top: 6px; transform: rotate(225deg); }
+.faq details p { padding: 0 20px 18px; color: var(--cinza); text-wrap: pretty; }
+
+/* ---------- 11. Fecho e rodapé ---------- */
+.fecho { padding-bottom: 64px; text-align: center; }
+.rodape {
+  padding: 22px 16px;
+  border-top: 1px solid var(--linha);
+  color: var(--cinza);
+  font-size: 14px;
+  text-align: center;
 }
 
-/* Hero: valores das 4 caixas na mesma altura (08/12/2026). Com 2 colunas, o
-   rótulo reserva 2 linhas, então o número começa na mesma linha em toda caixa.
-   Abaixo de 375 px a caixa não comporta "4 anos e 5 meses" sem quebrar: vira
-   lista, rótulo à esquerda e número à direita. */
-@media (max-width: 979px) {
-  .v2NumerosItem { justify-content: flex-start; }
-  .v2NumerosItem dt { min-height: 2.5em; }
-}
-@media (max-width: 374px) {
-  .v2NumerosGrade { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .v2NumerosItem {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 10px;
-  }
-  .v2NumerosItem dt { min-height: 0; margin: 0; }
-  .v2NumerosItem dd { white-space: nowrap; text-align: right; }
+/* ---------- Telas estreitas (320 a 350 px) ---------- */
+@media (max-width: 350px) {
+  .nome { font-size: 18px; }
+  .entrar { padding: 0 8px; font-size: 13px; }
+  .ctaTopo { padding: 8px 10px; font-size: 13px; }
 }
 
-/* Botão do hero como link de âncora: mesma cara do <button>. */
-.v2CtaLink { justify-content: center; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-.v2CtaLink:focus-visible { outline: 3px solid #fde68a; outline-offset: 3px; }
-
-/* Entrada do hero só com movimento, sem sumir: o fadeUp começava em opacity 0 e
-   o navegador não pinta o título (o maior elemento da dobra) até ele aparecer,
-   o que atrasava o LCP no 4G. */
-@keyframes v2Sobe { from { transform: translateY(14px); } to { transform: none; } }
-.hero .heroTop, .hero .heroBottom { animation-name: v2Sobe; }
+/* ---------- Tablet e desktop ---------- */
+@media (min-width: 700px) {
+  .largura, .topoLinha { padding: 0 24px; }
+  .entrar { padding: 0 20px; font-size: 15px; }
+  .ctaTopo { padding: 8px 20px; font-size: 16px; }
+  .ancora { flex-direction: row; align-items: baseline; }
+  .riscado { font-size: 18px; }
+  .ofertaMercado .riscado { font-size: inherit; }
+  .numeros { grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 44px; }
+  .numeros li { flex-direction: column; gap: 4px; padding: 22px 16px; text-align: center; }
+  .numeros b { flex: none; font-size: 42px; }
+  .comparar { grid-template-columns: 1fr 1fr; gap: 20px; }
+  .oferta { padding: 36px 40px 30px; }
+  .ofertaLista { width: fit-content; border-top: 0; padding-top: 0; }
+  .folha { padding: 30px 32px 26px; }
+}
+@media (min-width: 960px) {
+  .bloco { padding: 50px 0; }
+  .hero { padding: 56px 0 50px; }
+  .h2 { margin-bottom: 36px; }
+  .sub { font-size: 19px; }
+  .trio { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .depo figcaption { min-height: 83px; }
+  .fecho { padding-bottom: 96px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .hero .heroTop, .hero .heroBottom { animation: none; }
-}
-
-/* Celular: o brilho do hero fica parado e sem blur. O blur de 60 px animado sem
-   parar repinta a dobra a cada quadro e disputa a CPU com o carregamento num
-   celular de entrada; o degradê radial já é macio sozinho. */
-@media (max-width: 640px) {
-  .hero .auroraBlob { filter: none; animation: none; opacity: 0.45; }
-}
-
-/* ---------- RODADA r5 (09/12/2026): velocidade e altura ---------- */
-
-/* Celular: respiro das seções de 56 para 44 px (a página passava de 11 telas). */
-@media (max-width: 640px) {
-  .social, .compare, .docs, .how, .telas, .founders, .plans, .faq { padding-top: 44px; padding-bottom: 44px; }
-  .v2Compare, .v2How { padding-top: 44px; padding-bottom: 44px; }
-  /* Botão do hero com folga em 390×664 (estava a 7 px da borda). */
-  .v2NumerosGrade { padding: 8px; gap: 7px; }
-  .v2NumerosItem { padding: 6px 10px; }
-  .v2Lead { margin-bottom: 10px; }
-  .v2Numeros { margin-bottom: 12px; }
-}
-
-/* Seções abaixo da dobra só são desenhadas quando chegam perto da tela.
-   A página longa custava segundos de layout e pintura na CPU de um celular de
-   entrada antes do primeiro quadro. A oferta (#planos, alvo do botão do hero) e
-   o CTA final ficam fora, para a âncora e a barra fixa não dependerem de
-   estimativa. O tamanho reservado é a altura do conteúdo medida em 390 e 1280 px
-   (sem o padding, que o navegador soma por fora); `auto` faz ele lembrar a altura
-   real depois do 1º desenho. Se a estimativa errar, o botão do hero confere a
-   posição no fim da rolagem e corrige (scrollToPlans). */
-.social, .v2Compare, .v2Docs, .v2How, .telas, .v2Founders, .v2Faq, .footer {
-  content-visibility: auto;
-}
-.social      { contain-intrinsic-size: auto 826px; }
-.v2Compare   { contain-intrinsic-size: auto 279px; }
-.v2Docs      { contain-intrinsic-size: auto 871px; }
-.v2How       { contain-intrinsic-size: auto 387px; }
-.telas       { contain-intrinsic-size: auto 983px; }
-.v2Founders  { contain-intrinsic-size: auto 387px; }
-.v2Faq       { contain-intrinsic-size: auto 389px; }
-.footer      { contain-intrinsic-size: auto 45px; }
-@media (max-width: 640px) {
-  .social      { contain-intrinsic-size: auto 1325px; }
-  .v2Compare   { contain-intrinsic-size: auto 459px; }
-  .v2Docs      { contain-intrinsic-size: auto 1295px; }
-  .v2How       { contain-intrinsic-size: auto 477px; }
-  .telas       { contain-intrinsic-size: auto 666px; }
-  .v2Founders  { contain-intrinsic-size: auto 449px; }
-  .v2Faq       { contain-intrinsic-size: auto 400px; }
-  .footer      { contain-intrinsic-size: auto 122px; }
-}
-
-/* Com a etiqueta do hero em 12 px, em 320 ela quebrava em duas linhas. */
-@media (max-width: 359px) {
-  .hero .eyebrow { letter-spacing: 0.04em; padding: 5px 9px; }
+  .cta, .faq summary::after { transition: none; }
+  .giro { animation: none; }
 }

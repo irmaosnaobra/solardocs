@@ -16,140 +16,68 @@ declare global {
   }
 }
 
-function useReveal() {
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const els = document.querySelectorAll<HTMLElement>('[data-reveal]');
-    if (!els.length) return;
+// HOME v3 (30/12/2026): 11 blocos, na ordem e com o texto do dono, palavra por
+// palavra. Texto visível aqui é TRAVADO: não corrigir, não encurtar, não somar
+// frase. Em texto, alt e aria-label a palavra é "marca", nunca a outra.
 
-    if (!('IntersectionObserver' in window)) {
-      els.forEach(el => el.setAttribute('data-visible', 'true'));
-      return;
-    }
-
-    const obs = new IntersectionObserver(
-      entries => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            (entry.target as HTMLElement).setAttribute('data-visible', 'true');
-            obs.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: '0px 0px -10% 0px', threshold: 0.1 }
-    );
-    els.forEach(el => obs.observe(el));
-    return () => obs.disconnect();
-  }, []);
-}
-
-// PLANO ÚNICO (06/08/2026). A LP vendia Pro R$27 + VIP R$67 com 7 dias grátis e
-// ainda um downsell de R$49 no popup — três preços na mesma página. Agora é um
-// só: R$ 67/mês com COBRANÇA IMEDIATA (PLAN_MAP.ilimitado.trialDias = 0 na API).
-// Os planos antigos continuam existindo no backend (planByPrice resolve quem já
-// assinou por 27/49) — só sumiram da vitrine.
+// Plano único: R$ 67/mês com COBRANÇA IMEDIATA (PLAN_MAP.ilimitado.trialDias = 0 na
+// API). O anual (R$ 564) está fora da vitrine, mas o checkout dele continua vivo.
+// Os dois números são o `value` que a Meta otimiza no InitiateCheckout.
 const PRICE = 67;
-const PRICE_DIA = (PRICE / 30).toFixed(2).replace('.', ','); // "por dia" da oferta
-
-// PLANO ANUAL (14/08/2026). R$ 564 de uma vez, o que dá R$ 47/mês.
-//
-// A ordem dos dois números importa e foi corrigida em 15/08: nasceu com o
-// "R$ 47/mês" em destaque e o total em letra miúda, dentro do card do mensal.
-// Gente clicava achando que ia pagar 47, batia num checkout de R$ 564 e desistia
-// — abandono causado pela própria vitrine. Agora o preço em destaque é o COBRADO
-// (564) e o equivalente por mês é a legenda embaixo; ele continua fazendo o
-// mensal ser lido como caro, sem prometer um valor que a Stripe não vai cobrar.
-// Os R$ 240 são conta fechada e conferível na própria página: 67×12 = 804.
-// O anual saiu da VITRINE em 19/08/2026 (teste de oferta única), mas a oferta
-// continua existindo: link direto de checkout, PLAN_MAP e webhook intactos. Por
-// isso PRICE_ANUAL fica — é o `value` que a Meta otimiza quando alguém compra o
-// anual por fora. As outras duas eram só do card e saíram com ele.
 const PRICE_ANUAL = 564;
 
-// PRECO_FERRAMENTA saiu em 19/08/2026 com as duas ferramentas: a página não
-// cita mais produto que a assinatura não entrega. O preço delas vive no
-// catálogo (api/src/services/produtos/catalogo.ts) e na loja de dentro do app.
-// FERRAMENTAS_VALOR (R$ 134) saiu com o card anual: era a soma que fechava a
-// seção com "inclusas no plano anual". Sem anual na vitrine, somar as duas não
-// diz nada — cada uma se vende pelo próprio preço.
+// O modal do Pix monta o próprio texto em cima deste link.
 const WHATSAPP = 'https://wa.me/5534998165040';
-// Link geral (rodapé): o texto pronto leva "saber sobre o SolarDoc", que é o que
-// manda a conversa para a Carla. O modal do Pix monta o próprio texto em cima do WHATSAPP.
-const WHATSAPP_GERAL = `${WHATSAPP}?text=${encodeURIComponent('Quero saber sobre o SolarDoc.')}`;
 // E-mail do link de recuperação (?email=): só passa com formato de e-mail e sem sinal de HTML.
 const EMAIL_URL_RE = /^[^@\s<>"'`]+@[^@\s<>"'`]+\.[^@\s<>"'`]{2,}$/;
 
-// Concessionárias com procuração JÁ GERADA para cliente de integrador (conferido
-// no banco em 08/12/2026). A frase da faixa diz exatamente isso, e nada além:
-// não é "aceita", não é parceria. Enel e Light saíram (não estão na prova).
-// Copel, Neoenergia e EDP não têm logo no projeto: vão como nome em texto. Não
-// baixar logo de fora sem decisão.
-const CONCESSIONARIAS: { nome: string; img?: string; altura?: number }[] = [
-  { nome: 'CEMIG',      img: '/conc/cemig.svg',      altura: 24 },
-  { nome: 'Equatorial', img: '/conc/equatorial.png', altura: 19 },
-  { nome: 'Copel' },
-  { nome: 'Energisa',   img: '/conc/energisa.png',   altura: 25 },
-  { nome: 'CPFL',       img: '/conc/cpfl.png',       altura: 32 },
-  { nome: 'Neoenergia' },
-  { nome: 'EDP' },
-];
+/** O texto do botão, um só na página inteira. */
+const CTA = 'Quero acesso agora →';
 
 // Os números da prova. Recontados no banco solardoc-pro em 08/12/2026, SEM a
 // conta dos sócios (aiorosgroup@gmail.com, uso próprio). Para atualizar:
-//   propostas e clientes: documents com tipo = 'propostaSolar', user_id <> sócio;
-//     clientes distintos por (user_id, coalesce(cliente_id, nome do cliente))
+//   propostas: documents com tipo = 'propostaSolar', user_id <> sócio
 //   empresas: company com cnpj preenchido E com pelo menos uma propostaSolar
 //   mês: propostaSolar com created_at entre 01 e 30/11/2026, horário de Brasília
-//     (created_at at time zone 'America/Sao_Paulo')
-// Número que passa do mês fechado vira número sem fonte: troca junto o mês do rótulo.
+// Os rótulos são do dono (30/12/2026).
 const NUMEROS = [
-  { n: '4.795', rotulo: 'propostas para 3.403 clientes' },
-  { n: '141',   rotulo: 'empresas com CNPJ já geraram proposta' },
-  { n: '1.002', rotulo: 'propostas em novembro de 2026' },
+  { n: '4.795', rotulo: 'propostas geradas' },
+  { n: '141',   rotulo: 'empresas com CNPJ usando' },
+  { n: '1.002', rotulo: 'propostas em novembro/2026' },
 ];
 
-// Bloco de números do hero: recorte da proposta de exemplo (a mesma do carrossel,
-// gerada pelo sistema com dados fictícios em api/scripts/lp-docs.ts). Investimento,
-// conta depois e retorno vêm impressos nela; a conta de hoje é 780 kWh × R$ 0,98,
-// que também está nela (consumo médio e tarifa). Desenhado em HTML para ficar
-// nítido em qualquer tela e não pesar imagem na dobra.
-const HERO_NUMEROS = {
-  selo: 'Exemplo',
-  empresa: 'Sol Mineira Energia',
-  faixa: 'Análise financeira',
-  itens: [
-    // Destaque no retorno, não no custo: o amarelo no investimento brigava com
-    // o botão e puxava o olho para o preço do sistema (avaliador, 08/12/2026).
-    { rotulo: 'Investimento',           valor: 'R$ 38.900,00' },
-    { rotulo: 'Retorno do investimento', valor: '4 anos e 5 meses', destaque: true },
-    { rotulo: 'Conta de luz hoje',       valor: 'R$ 764,40' },
-    { rotulo: 'Conta de luz depois',     valor: 'R$ 100,00' },
-  ],
-  legenda: 'Exemplo com dados fictícios. É assim que o número chega pro seu cliente.',
-};
-
-// Rodapé de toda aparição da faixa de preço de mercado (regra da casa: é
-// estimativa nossa, nenhum fornecedor publica preço).
-const NOTA_FAIXA = '*Faixa estimada pela SolarDoc. Os fornecedores não publicam preço; consulte o de cada um.';
-
-// Antes e depois, em pares: cada linha compara a mesma coisa nos dois lados.
-const PARES: { hoje: string; aqui: string }[] = [
-  { hoje: 'R$ 150 a R$ 300 por mês*', aqui: 'R$ 67 por mês' },
-  { hoje: 'O cliente lê o número ou interpreta gráfico? Confira a sua', aqui: 'Número escrito em cima: conta hoje, conta depois e retorno' },
-  { hoje: 'Contrato e procuração: no seu plano ou à parte?', aqui: 'Contrato, procuração e recibo inclusos' },
-  { hoje: 'E se trocar der errado no meio da venda?', aqui: 'Você testa nas duas, com 7 dias de garantia' },
+// Bloco 4: a proposta simulada (dados fictícios, como o rodapé do card avisa).
+const EXEMPLO = [
+  { rotulo: 'Investimento',            valor: 'R$ 38.900,00' },
+  { rotulo: 'Conta de luz hoje',       valor: 'R$ 764,40' },
+  { rotulo: 'Conta de luz depois',     valor: 'R$ 100,00' },
+  { rotulo: 'Retorno do investimento', valor: '4 anos e 5 meses' },
 ];
 
-// Carrossel: o RESULTADO, não o formulário — é o documento pronto que o
-// integrador quer ver antes de assinar.
-//
-// De onde vem cada imagem (nenhuma é maquete):
-//  - as propostas saem de generateFromTemplate (api/scripts/lp-docs.ts), a MESMA
-//    função que o app chama quando o cliente clica em Gerar. Os números são
-//    calculados pelo próprio sistema com os dados de exemplo;
-//  - o contrato é a tela de preview do app renderizando esse mesmo conteúdo;
-//  - precificação e inventário são as telas de verdade, com os cálculos feitos.
+const PASSOS = [
+  { titulo: 'Configure a sua marca',
+    texto: 'Marca, cor e CNPJ da sua empresa, uma vez só. Todo documento já sai com a sua identidade.' },
+  { titulo: 'Escaneie a conta de luz',
+    texto: 'A plataforma puxa os dados do cliente pra você. Sem digitar tudo à mão.' },
+  { titulo: 'Gere e envie',
+    texto: 'Proposta, contrato e procuração em PDF, direto no WhatsApp do cliente. Na hora.' },
+];
+
+const INCLUSO = [
+  'Documentos ilimitados, sem teto no mês',
+  '8 tipos de documento com a sua marca e a sua cor',
+  'Proposta completa pronta pro WhatsApp',
+  'Contrato, procuração e recibo inclusos',
+  'Escaneia a conta de luz e preenche o cliente',
+  'Histórico salvo pra sempre',
+  'Suporte no WhatsApp',
+];
+
 /* DEPOIMENTOS — prova social de cliente.
+
+   HOME v3 (30/12/2026): na tela entram SO' os 3 de DEPOIMENTOS_DA_HOME, no texto
+   curto do dono. Esta lista de 11 FICA AQUI porque um teste da API le os
+   `nome: '...'` deste arquivo (api/src/__tests__/agentes5040Conhecimento.test.ts).
 
    ESTE ARQUIVO E' BUNDLE DE CLIENTE. Tudo que estiver neste array VAI PRO
    JAVASCRIPT que o navegador baixa, mesmo o que a pagina nao desenha. Depoimento
@@ -215,21 +143,9 @@ const PARES: { hoje: string; aqui: string }[] = [
 const DEPOIMENTOS: {
   nome: string; empresa: string; cidade: string; logo: string; logoW: number;
   texto: string; liberado: boolean;
-  /* `destaque` puxa o card pra largura inteira da grade, com a fala em corpo
-     maior. E' pra UM so': dois destaques nao destacam nada. Hoje e' o Juliano,
-     porque a fala dele e' a unica que junta as tres coisas que a pagina precisa
-     provar — o preco, o "so' uso a proposta" e o motivo tecnico de a nossa
-     ganhar. Se um depoimento melhor aparecer, move a marca, nao acumula. */
-  destaque?: boolean;
 }[] = [
   {
     nome: 'Juliano Grilo', empresa: 'Grilo Energia Solar', cidade: 'Artur Nogueira/SP',
-    // DESTAQUE DESLIGADO em 19/08/2026 (ordem do Thiago). Com ele ligado este
-    // card virava outra coisa — largura inteira, logo e fala maiores — e ficava
-    // fora do padrao dos outros cinco. E como ele comia uma fileira sozinho,
-    // sobravam 5 e a ultima fileira ficava com 2 centralizados e buraco dos dois
-    // lados. Desligado, sao 6 cards iguais em 3 + 3, sem sobra.
-    // O mecanismo continua no codigo: basta `destaque: true` pra reativar.
     logo: '/logos/grilo-energia.webp', logoW: 129, liberado: true,
     // Fala literal (transcrição em COPY-SOLARDOC-DOR-MENSALIDADE.md), conferida pelo
     // fiscal-verdade em 08/12/2026. "[na outra plataforma]" é a troca do nome da marca.
@@ -300,80 +216,47 @@ const DEPOIMENTOS: {
   },
 ];
 
-/* O que a pagina pode mostrar hoje. Se ninguem liberou, a secao some sozinha —
-   e' o mesmo comportamento de quando o array estava vazio. */
-/* ORDEM DE EXIBICAO (home v2, 08/12/2026): os tres visiveis sao os que falam de
-   quem ja' paga plataforma (preco, "outro CRM", custo alto). Nome fora desta
-   lista vai pro fim, na ordem do array. */
-const ORDEM_DEPO = [
-  'Juliano Grilo', 'Antônio Henrique', 'Vicente',
-  'Vanderlei', 'Eduardo Boso', 'Lucas Paulino', 'Alessandro Goulart',
-  'Gedalih Energia Solar', 'Carlos Vinícius', 'Ronailson Klesley', 'GSI Energia Solar',
-];
-const posDepo = (nome: string) => {
-  const i = ORDEM_DEPO.indexOf(nome);
-  return i === -1 ? ORDEM_DEPO.length : i;
-};
-const DEPOIMENTOS_NO_AR = DEPOIMENTOS
-  .filter((d) => d.liberado)
-  .sort((a, b) => posDepo(a.nome) - posDepo(b.nome));
+// Os 3 da tela, na ordem e no texto do dono. Empresa, cidade e imagem da marca vêm
+// da lista acima, pelo nome.
+const DEPOIMENTOS_DA_HOME = [
+  { quem: 'Juliano Grilo',
+    curto: 'Pra mim foi um divisor de águas. Primeiro, o preço. E eu só trabalho com a proposta, com os números em cima — gráfico dificulta a mente do cliente.' },
+  { quem: 'Vanderlei',
+    curto: 'Usei três anos outra plataforma. Entre todas que já usei e testei, essa é a que gera propostas mais rapidamente.' },
+  { quem: 'Alessandro Goulart',
+    curto: 'Criava meus orçamentos em planilha. Aqui, com quatro, cinco cliques, monto uma proposta. Recomendo.' },
+].flatMap(({ quem, curto }) => {
+  const d = DEPOIMENTOS.find((x) => x.liberado && x.nome === quem);
+  return d ? [{ ...d, curto }] : [];
+});
 
-/* Quantos aparecem antes do "Ver mais" (05/12/2026, funil v2). Onze falas
-   seguidas empurravam o resto da pagina ~7 mil px pra baixo no celular; tres
-   provam, e quem quer mais abre na mesma pagina, sem sair dali. */
-const DEPOIMENTOS_VISIVEIS = 3;
+// O botão nos dois lugares que levam ao checkout. O texto não muda enquanto abre
+// (pedido do dono): o estado aparece no giro, no apagado e no aria-busy.
+function BotaoCheckout({ abrindo, onAbrir }: { abrindo: boolean; onAbrir: () => void }) {
+  return (
+    <button type="button" className={styles.cta} onClick={onAbrir} disabled={abrindo} aria-busy={abrindo}>
+      {abrindo && <span className={styles.giro} aria-hidden />}
+      {CTA}
+    </button>
+  );
+}
 
-const TELAS = [
-  { img: '/tela/doc-proposta-a4.webp',   imgMobile: '/tela/doc-proposta-a4-mobile.webp',
-    titulo: 'Orçamento de 1 página',
-    texto: 'Investimento, economia mensal e tempo de retorno numa folha só, pronta pro WhatsApp.' },
-
-  { img: '/tela/doc-proposta.webp',      imgMobile: '/tela/doc-proposta-mobile.webp',
-    titulo: 'Proposta comercial',
-    texto: 'Economia em 25 anos, conta antes e depois e geração mês a mês, na marca da empresa.' },
-
-  { img: '/tela/doc-contrato.webp',      imgMobile: '/tela/doc-contrato-mobile.webp',
-    titulo: 'Contrato de compra e venda',
-    texto: 'Partes, equipamentos, prazos e garantias já escritos. Você só confere e envia.' },
-
-  { img: '/tela/doc-procuracao.webp',    imgMobile: '/tela/doc-procuracao-mobile.webp',
-    titulo: 'Procuração pra concessionária',
-    texto: 'Com UC, concessionária e os poderes já no lugar.' },
-
-  { img: '/tela/doc-recibo.webp',        imgMobile: '/tela/doc-recibo-mobile.webp',
-    titulo: 'Recibo de pagamento',
-    texto: 'Lança as parcelas e ele calcula sozinho o que o cliente já pagou e o que falta.' },
-
-  { img: '/tela/doc-banco.webp',         imgMobile: '/tela/doc-banco-mobile.webp',
-    titulo: 'Proposta pro banco financiar',
-    texto: 'No formato que a financeira pede: equipamento, mão de obra e valor total separados.' },
-
-  { img: '/tela/doc-servico.webp',       imgMobile: '/tela/doc-servico-mobile.webp',
-    titulo: 'Prestação de serviço',
-    texto: 'O contrato com o instalador terceirizado: escopo, prazo, valor e forma de pagamento.' },
-
-  { img: '/tela/doc-vendedor.webp',      imgMobile: '/tela/doc-vendedor-mobile.webp',
-    titulo: 'Contrato de vendedor',
-    texto: 'Representação comercial autônoma: comissão, meta e adiantamento, sem vínculo.' },
-
-  { img: '/tela/doc-vistoria.webp',      imgMobile: '/tela/doc-vistoria-mobile.webp',
-    titulo: 'Checklist de vistoria',
-    texto: 'A folha que vai pra obra: consumo, padrão, telhado, fotos e conclusão da visita.' },
-
-  // O carrossel tinha mais duas folhas — "Fechamento de preço" e "Inventário da
-  // empresa". Saíram em 19/08/2026: são a saída das duas ferramentas que a
-  // assinatura não entrega, e mostrar a folha delas aqui promete no carrossel o
-  // que a oferta não cobre. Os .webp continuam em public/tela para quando voltarem.
-];
-
-/** `**trecho**` vira negrito (texto que vem de faq.ts). */
-function comNegrito(t: string) {
-  return t.split('**').map((parte, i) => (i % 2 ? <b key={i}>{parte}</b> : parte));
+// Topo e hero: âncora de verdade, funciona antes do JavaScript carregar. Depois da
+// hidratação o clique rola suave e registra o evento.
+function BotaoPreco({ onIr, compacto = false }: { onIr: () => void; compacto?: boolean }) {
+  return (
+    <a
+      href="#preco"
+      className={compacto ? `${styles.cta} ${styles.ctaTopo}` : styles.cta}
+      onClick={(e) => { e.preventDefault(); onIr(); }}
+    >
+      {CTA}
+    </a>
+  );
 }
 
 export default function Landing() {
   const router = useRouter();
-  useReveal();
   const { trackEvent } = useLpTracking();
 
   // Tracking de seção: dispara 'section' { section: 'precos' } quando o bloco da oferta
@@ -415,58 +298,17 @@ export default function Landing() {
     irParaOferta();
   }
 
-  // Rola até a oferta e confere no fim. As seções antes dela têm
-  // content-visibility: a altura real só aparece quando são desenhadas no
-  // caminho, e a posição calculada no início pode errar. Se a pessoa tocar ou
-  // rolar no meio, ela manda: a conferência para.
-  // Onde a rolagem do hero para: o topo da oferta (#planos), descendo só o
-  // necessário para o preço e o "Assinar" caberem inteiros na tela (em 390×664
-  // e 320×640 o botão ficava cortado), sem passar do topo do cartão.
-  function destinoDaOferta(): number | null {
-    const sec = document.getElementById('planos');
-    if (!sec) return null;
-    const y = window.scrollY;
-    const margem = parseFloat(getComputedStyle(sec).scrollMarginTop) || 0;
-    const topoSecao = sec.getBoundingClientRect().top + y - margem;
-    const cartao = sec.querySelector<HTMLElement>('[data-oferta-cartao]');
-    const assinar = sec.querySelector<HTMLElement>('[data-oferta-assinar]');
-    if (!cartao || !assinar) return topoSecao;
-    const topoCartao = cartao.getBoundingClientRect().top + y - margem - 16;
-    const fundoAssinar = assinar.getBoundingClientRect().bottom + y;
-    return Math.max(0, Math.min(Math.max(topoSecao, fundoAssinar - window.innerHeight + 20), topoCartao));
-  }
-
-  // Rola até a oferta e confere no fim. As seções antes dela têm
-  // content-visibility: a altura real só aparece quando são desenhadas no
-  // caminho, e a posição calculada no início pode errar. Se a pessoa tocar,
-  // rolar ou usar o teclado no meio, ela manda: a conferência para.
+  // Rola até o título do preço. A folga para o topo fixo é o scroll-margin-top da
+  // seção (Landing.module.css), a mesma que vale para quem chega por /#preco.
   function irParaOferta() {
-    const destino = destinoDaOferta();
-    if (destino === null) return;
-    window.scrollTo({ top: destino, behavior: 'smooth' });
-    let mexeu = false;
-    const parar = () => { mexeu = true; };
-    const eventos = ['touchstart', 'wheel', 'keydown', 'pointerdown', 'mousedown'] as const;
-    eventos.forEach((e) => window.addEventListener(e, parar, { once: true, passive: true }));
-    let tentativas = 0;
-    const conferir = () => {
-      if (mexeu || ++tentativas > 4) {
-        eventos.forEach((e) => window.removeEventListener(e, parar));
-        return;
-      }
-      const certo = destinoDaOferta();
-      if (certo !== null && Math.abs(window.scrollY - certo) > 4) {
-        window.scrollTo({ top: certo, behavior: 'smooth' });
-      }
-      window.setTimeout(conferir, 500);
-    };
-    window.setTimeout(conferir, 700);
+    const calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById('preco')?.scrollIntoView({ behavior: calmo ? 'auto' : 'smooth', block: 'start' });
   }
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
 
   // Pix automático (modal, sem sair da LP). `pixOrigem` é o botão que abriu
-  // (modulos, oferta, final ou url); null = fechado.
+  // (oferta, url ou retomada); null = fechado.
   const [pixOrigem, setPixOrigem] = useState<string | null>(null);
   const [pixEmail, setPixEmail] = useState(''); // vem do link de recuperação (?email=)
   const pixAutoAbriu = useRef(false);
@@ -505,21 +347,13 @@ export default function Landing() {
     if (pelaUrl) abrirPix('url'); else setPixOrigem('retomada');
   }, [abrirPix]);
 
-  // VSL: `preload="none"` no player garante que quem rola a LP inteira sem
-  // clicar não baixa um byte de vídeo — só a capa. Vídeo é o item mais caro da
-  // página, e a maior parte do tráfego aqui é celular no 4G.
-  const [vslTocando, setVslTocando] = useState(false);
-  const [, setVslMarcos] = useState<Record<string, boolean>>({});
-  const vslRef = useRef<HTMLVideoElement>(null);
-
   // Um evento por marco (play / metade / fim). Sem a trava, o 'timeupdate'
   // dispararia 'metade' umas 4× por segundo até o vídeo acabar.
+  const vslMarcos = useRef(new Set<string>());
   function vslMarco(acao: string) {
-    setVslMarcos(prev => {
-      if (prev[acao]) return prev;
-      trackEvent('vsl', { acao });
-      return { ...prev, [acao]: true };
-    });
+    if (vslMarcos.current.has(acao)) return;
+    vslMarcos.current.add(acao);
+    trackEvent('vsl', { acao });
   }
 
   // Fluxo LP → Stripe → Cadastro: clica e vai DIRETO pro checkout público do
@@ -571,83 +405,6 @@ export default function Landing() {
     router.push(`/auth?${qs.toString()}`);
   }
 
-  const ctaLabel = checkoutLoading ? 'Abrindo checkout...' : `Assinar por R$ ${PRICE}/mês`;
-
-  // ---- Carrossel das folhas (home v2, 08/12/2026). SEM troca automática: a
-  // folha é uma A4 e ninguém lê uma A4 em 1,5 s (era o giro antigo, e ainda
-  // feria a regra de acessibilidade de conteúdo que se mexe sozinho). Abre na
-  // proposta, arrasta com o dedo (scroll-snap nativo, sem biblioteca) e os
-  // pontos e as setas levam direto a cada folha.
-  const [slide, setSlide] = useState(0);
-  const trilhaRef = useRef<HTMLDivElement>(null);
-  const aoRolarTrilha = useCallback(() => {
-    const el = trilhaRef.current;
-    if (!el || !el.clientWidth) return;
-    // Passo = distância entre duas folhas (no celular a folha tem 86% da trilha,
-    // com a próxima espiando na borda; no desktop, 100%).
-    const folhas = el.children;
-    const passo = folhas.length > 1
-      ? (folhas[1] as HTMLElement).offsetLeft - (folhas[0] as HTMLElement).offsetLeft
-      : el.clientWidth;
-    const i = Math.round(el.scrollLeft / (passo || el.clientWidth));
-    setSlide(Math.max(0, Math.min(TELAS.length - 1, i)));
-  }, []);
-  function irParaFolha(i: number) {
-    const el = trilhaRef.current;
-    const alvo = Math.max(0, Math.min(TELAS.length - 1, i));
-    const folha = el?.children[alvo] as HTMLElement | undefined;
-    if (el && folha) {
-      const esquerda = folha.offsetLeft - (el.clientWidth - folha.offsetWidth) / 2;
-      el.scrollTo({ left: Math.max(0, esquerda), behavior: 'smooth' });
-    }
-    setSlide(alvo);
-    trackEvent('cta_click', { label: `tela_${alvo}` });
-  }
-
-  const [depoTodos, setDepoTodos] = useState(false);
-  const depoPrimeiroExtra = useRef<HTMLElement>(null);
-  function abrirDepoimentos() {
-    trackEvent('cta_click', { label: 'depoimentos_ver_mais' });
-    setDepoTodos(true);
-  }
-  // O botão some ao abrir: o foco vai pro primeiro card novo, senão quem navega
-  // por teclado cai no topo da página.
-  useEffect(() => {
-    if (depoTodos) depoPrimeiroExtra.current?.focus({ preventScroll: true });
-  }, [depoTodos]);
-
-  // ---- Barra fixa de compra (celular). Aparece quando o botão do hero sai da
-  // tela e some onde a página já tem os próprios botões (a oferta e o fim), e
-  // com o modal do Pix aberto. Os botões chamam os MESMOS goToCheckout/abrirPix
-  // dos outros, com o rótulo 'barra': cta_click, InitiateCheckout e atribuição
-  // saem iguais.
-  const heroCtaRef = useRef<HTMLAnchorElement>(null);
-  const finalRef = useRef<HTMLElement>(null);
-  const [heroCtaNaTela, setHeroCtaNaTela] = useState(true);
-  const [planosNaTela, setPlanosNaTela] = useState(false);
-  const [finalNaTela, setFinalNaTela] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return;
-    const alvos: [Element | null, (v: boolean) => void][] = [
-      [heroCtaRef.current, setHeroCtaNaTela],
-      [document.getElementById('planos'), setPlanosNaTela],
-      [finalRef.current, setFinalNaTela],
-    ];
-    // O botão do hero só conta como "na tela" com 60% dele à vista: quase todo
-    // fora (ou abaixo da dobra num celular baixo, 390×664), a barra já entra.
-    // Oferta e CTA final escondem a barra com qualquer pedaço na tela.
-    const obs = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        const par = alvos.find(([el]) => el === e.target);
-        if (!par) return;
-        par[1](e.target === heroCtaRef.current ? e.intersectionRatio >= 0.6 : e.isIntersecting);
-      });
-    }, { threshold: [0, 0.3, 0.6, 1] });
-    alvos.forEach(([el]) => { if (el) obs.observe(el); });
-    return () => obs.disconnect();
-  }, []);
-  const barraLigada = !heroCtaNaTela && !planosNaTela && !finalNaTela && !pixOrigem;
-
   // Trava do fundo com o modal Pix aberto, só na home. `overflow:hidden` no html
   // ou no body não segura o Safari do iPhone: o fundo rola por baixo do modal.
   // O jeito que segura em todos é prender o body na posição atual (fixed com top
@@ -666,8 +423,7 @@ export default function Landing() {
     return () => {
       body.setAttribute('style', antes);
       window.scrollTo({ top: y, left: 0, behavior: 'instant' });
-      // Foco de volta no botão que abriu. No quadro seguinte, porque o botão da
-      // barra fixa fica `inert` enquanto o modal está aberto e só destrava agora.
+      // Foco de volta no botão que abriu.
       const abridor = pixAbridor.current;
       pixAbridor.current = null;
       if (abridor) {
@@ -677,7 +433,6 @@ export default function Landing() {
       }
     };
   }, [modalAberto]);
-
   return (
     <div className={styles.page}>
       {/* ROLAGEM NA JANELA, só na home. O CSS global do app (html, body com
@@ -688,823 +443,246 @@ export default function Landing() {
           o overflow-x:clip do .page e o overflow-x do <html>. */}
       <style dangerouslySetInnerHTML={{ __html: 'body{height:auto;overflow-x:visible}@media (max-width:860px){html{scroll-padding-bottom:96px}}' }} />
 
-      {/* NAV */}
-      <nav className={styles.nav}>
-        <div className={styles.navInner}>
-          <div className={styles.brand}>
-            <span>SolarDoc<span className={styles.brandAccent}>.App</span></span>
-          </div>
-          <div className={styles.navRight}>
-            <a href="/auth" className={styles.navLink}>Entrar</a>
-          </div>
+      {/* 1. TOPO */}
+      <header className={styles.topo}>
+        <div className={styles.topoLinha}>
+          <span className={styles.nome}>Solar<span>Doc</span></span>
+          <a href="/auth" className={styles.entrar}>Entrar</a>
+          <BotaoPreco compacto onIr={() => scrollToPlans('topo')} />
         </div>
-      </nav>
+      </header>
 
-      {/* 1. HERO */}
-      <section className={styles.hero}>
-        <div className={styles.aurora} aria-hidden>
-          <div className={`${styles.auroraBlob} ${styles.auroraBlob1}`} />
-          <div className={`${styles.auroraBlob} ${styles.auroraBlob2}`} />
-          <div className={`${styles.auroraBlob} ${styles.auroraBlob3}`} />
-        </div>
-        <div className={styles.gridPattern} aria-hidden />
-
-        <div className={styles.heroInner}>
-          <div className={styles.heroTop} style={{ textAlign: 'center' }}>
-            <span className={styles.eyebrow}>
-              <span className={styles.eyebrowDot} />
-              Pra integrador solar com CNPJ
-            </span>
-            {/* VARIANTES (script do <head> no layout carimba html[data-pub]).
-                Home v2, 08/12/2026: a frase do "crm" virou o PADRÃO, porque é a
-                dor que a pesquisa com clientes provou. A antiga ("Proposta clara,
-                pronta na hora") continua alcançável em ?p=antigo, para comparar
-                por período. ?p=crm mostra o mesmo que o padrão. */}
+      <main>
+        {/* 2. PRIMEIRA TELA */}
+        <section className={styles.hero}>
+          <div className={styles.largura}>
+            <p className={styles.selo}>Pra integrador solar com CNPJ</p>
             <h1 className={styles.h1}>
-              <span className={styles.varPadrao}>
-                Você paga o CRM inteiro. <strong>E só usa a proposta.</strong>
-              </span>
-              <span className={styles.varAntigo}>
-                Proposta clara, pronta na hora. <strong>Você fecha mais.</strong>
-              </span>
-              <span className={styles.varMarca}>
-                Gerador de proposta solar, <strong>com a sua marca</strong>.
-              </span>
-              <span className={styles.varPlanilha}>
-                Você promete &ldquo;mando ainda hoje&rdquo;. <strong>E manda depois de amanhã.</strong>
-              </span>
+              Você paga o CRM inteiro. <span>E só usa a proposta.</span>
             </h1>
-            <p className={`${styles.lead} ${styles.v2Lead}`}>
-              <span className={styles.varPadrao}>
-                Paga R$ 150 a R$ 300 por mês* pela tela de proposta? Aqui ela custa R$ 67, com o
-                retorno escrito em número no topo.
-              </span>
-              <span className={styles.varAntigo}>
-                Proposta e contrato com a sua logo, no celular, direto no WhatsApp do cliente. Sem
-                pagar R$ 150 a R$ 300 por mês*.
-              </span>
-              <span className={styles.varMarca}>
-                A proposta sai com o número escrito: quanto ele paga hoje, quanto vai pagar e em
-                quanto tempo se paga, numa folha só, do celular, com o cliente ainda na sua frente.
-              </span>
-              <span className={styles.varPlanilha}>
-                Aqui ela sai na hora, do celular: quanto ele paga hoje, quanto vai pagar e em quanto
-                tempo se paga, numa folha só. R$ 67 por mês, sem planilha, sem Word, sem template
-                quebrando.
+            <p className={styles.sub}>
+              {"Proposta clara, com a sua marca, pronta na hora pelo celular — com o retorno escrito em número no topo, direto no WhatsApp do cliente. Você promete 'mando ainda hoje' e manda hoje."}
+            </p>
+            <p className={styles.ancora}>
+              <s className={styles.riscado}>R$ 150 a R$ 300/mês</s>{' '}
+              <span className={styles.ancoraNova}>
+                <span className={styles.seta}>→</span> <b>R$ 67/mês aqui</b>
               </span>
             </p>
-
-            {/* O PRODUTO NA DOBRA: o recorte dos números da proposta, legível no
-                celular. Antes era a A4 inteira num notebook de 354 px, e o que o
-                cliente elogia (o número escrito no lugar do gráfico) não dava
-                pra ler. HTML puro: nítido, sem imagem pesando na dobra. */}
-            <figure className={styles.v2Numeros}>
-              <div className={styles.v2NumerosFolha}>
-                <div className={styles.v2NumerosTopo}>
-                  <span className={styles.v2NumerosEmpresa}>{HERO_NUMEROS.empresa}</span>
-                  <span className={styles.v2NumerosSelo}>{HERO_NUMEROS.selo}</span>
-                </div>
-                <div className={styles.v2NumerosFaixa}>{HERO_NUMEROS.faixa}</div>
-                <dl className={styles.v2NumerosGrade}>
-                  {HERO_NUMEROS.itens.map((it) => (
-                    <div
-                      key={it.rotulo}
-                      className={`${styles.v2NumerosItem} ${it.destaque ? styles.v2NumerosItemDestaque : ''}`}
-                    >
-                      <dt>{it.rotulo}</dt>
-                      <dd>{it.valor}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-              <figcaption className={styles.v2NumerosLegenda}>{HERO_NUMEROS.legenda}</figcaption>
-            </figure>
-
-            {/* Botão das 26 vendas (19/08/2026): rola para a oferta, onde a pessoa
-                escolhe cartão ou Pix. Não trocar sem medir. */}
-            {/* Link de âncora, não <button>: funciona desde o primeiro quadro, antes
-                do JavaScript carregar (no 4G a hidratação leva segundos). Depois
-                dela o clique rola suave e registra o evento, como antes. */}
-            <a
-              ref={heroCtaRef}
-              href="#planos"
-              className={`${styles.finalCtaBtn} ${styles.v2CtaLink}`}
-              onClick={(e) => { e.preventDefault(); scrollToPlans('hero'); }}
-            >
-              Quero acesso agora →
-            </a>
-
-            <div className={styles.pricePill}>
-              <b>R$ {PRICE}/mês</b>
-              <span className={styles.pricePillSep} aria-hidden />
-              acesso liberado na hora
-            </div>
-
-            <p className={`${styles.v2NotaFaixa} ${styles.v2NotaFaixaHero}`}>{NOTA_FAIXA}</p>
-
-            {VSL.src ? (
-              <div className={styles.vslHero} id="vsl">
-                <p className={styles.vslHeroLinha}>
-                  Prefere trabalhar no <b>computador</b>? Veja rodando na tela grande.
-                </p>
-
-                <div
-                  className={styles.vslPalco}
-                  style={{ aspectRatio: VSL.proporcao, maxWidth: VSL.proporcao === '9 / 16' ? 340 : undefined }}
-                >
-                  {/* O <video> fica SEMPRE montado, com a capa por cima. Trocar o
-                      botão pelo player no clique parece equivalente, mas o iOS só
-                      deixa tocar vídeo com som quando o play() sai do próprio gesto
-                      do dedo — num elemento que acabou de nascer, não sai, e o
-                      visitante ficaria olhando um player parado. Com `preload="none"`
-                      nada é baixado até o play, então montar cedo não custa banda. */}
-                  <video
-                    ref={vslRef}
-                    className={styles.vslVideo}
-                    src={VSL.src}
-                    poster={VSL.poster || undefined}
-                    controls={vslTocando}
-                    playsInline
-                    preload="none"
-                    onPlay={() => { setVslTocando(true); vslMarco('play'); }}
-                    onTimeUpdate={(e) => {
-                      const v = e.currentTarget;
-                      if (v.duration && v.currentTime / v.duration >= 0.5) vslMarco('metade');
-                    }}
-                    onEnded={() => vslMarco('fim')}
-                  />
-                  {!vslTocando ? (
-                    <button
-                      type="button"
-                      className={styles.vslCapa}
-                      onClick={() => {
-                        setVslTocando(true);
-                        vslMarco('play');
-                        vslRef.current?.play().catch(() => {
-                          // autoplay barrado: os controles nativos já apareceram,
-                          // a pessoa dá play neles. Melhor que capa travada.
-                        });
-                      }}
-                      aria-label="Assistir o vídeo: o orçamento pelo computador"
-                    >
-                      {VSL.poster ? (
-                        <img src={VSL.poster} alt="" width={720} height={1280} loading="lazy" />
-                      ) : null}
-                      <span className={styles.vslPlay} aria-hidden>
-                        <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" /></svg>
-                      </span>
-                      {VSL.duracao ? <span className={styles.vslDur}>{VSL.duracao}</span> : null}
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-
-            <p className={styles.v2Fundadores}>
-              {/* Mesmas fotos do "Quem fez" (a segunda vez sai do cache). */}
-              <span className={styles.v2FundadoresFotos} aria-hidden>
-                <img src="/founder-thiago.webp" width={30} height={30} alt="" loading="lazy" decoding="async" />
-                <img src="/founder-diego.webp" width={30} height={30} alt="" loading="lazy" decoding="async" />
-              </span>
-              <span>
-                Feito por <b>Thiago e Diego</b>, integradores solares, pra usar nas vendas deles.
-              </span>
+            <BotaoPreco onIr={() => scrollToPlans('hero')} />
+            <p className={styles.micro}>
+              Acesso liberado na hora · Garantia de 7 dias · Cancele quando quiser · Documentos ilimitados
             </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. FICHA TÉCNICA: "e no MEU aparelho?" + as três garantias. */}
-      <section className={styles.fichaTecnica}>
-        <div className={styles.fichaTecnicaInner}>
-          <div className={styles.rodaEmSozinha}>
-            <div className={styles.rodaEm}>
-              <span className={styles.rodaEmTitulo}>Funciona em</span>
-              <ul className={styles.rodaEmLista}>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                    <path d="M6.4 10.2h11.2v6.6a1.6 1.6 0 0 1-1.6 1.6H8a1.6 1.6 0 0 1-1.6-1.6v-6.6Z" />
-                    <rect x="3.1" y="10.2" width="2.4" height="6" rx="1.2" />
-                    <rect x="18.5" y="10.2" width="2.4" height="6" rx="1.2" />
-                    <rect x="8.9" y="18.4" width="2.3" height="4.2" rx="1.15" />
-                    <rect x="12.8" y="18.4" width="2.3" height="4.2" rx="1.15" />
-                    <path d="M6.6 9.2a5.4 5.4 0 0 1 10.8 0H6.6Z" />
-                    <path d="M8.2 4.1 7.1 2.3M15.8 4.1l1.1-1.8" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" fill="none" />
-                  </svg>
-                  Android
+            <ul className={styles.numeros}>
+              {NUMEROS.map((x) => (
+                <li key={x.n}>
+                  <b>{x.n}</b> <span>{x.rotulo}</span>
                 </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                    <path d="M16.9 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.15-2.9.88-3.65.88-.76 0-1.92-.86-3.16-.84-1.63.03-3.13.95-3.96 2.4-1.69 2.93-.43 7.27 1.21 9.65.8 1.16 1.76 2.47 3.02 2.42 1.21-.05 1.67-.78 3.14-.78 1.46 0 1.88.78 3.16.76 1.31-.02 2.14-1.19 2.94-2.36.92-1.35 1.3-2.65 1.32-2.72-.03-.01-2.54-.98-2.57-3.86Z" />
-                    <path d="M14.5 5.6c.67-.81 1.12-1.94.99-3.06-.96.04-2.12.64-2.81 1.45-.62.72-1.16 1.87-1.02 2.97 1.07.08 2.17-.55 2.84-1.36Z" />
-                  </svg>
-                  iPhone e iPad
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                    <path d="M3 5.6l7.6-1.05v7.1H3V5.6Z" />
-                    <path d="M11.6 4.4 21 3.1v8.55h-9.4V4.4Z" />
-                    <path d="M3 12.65h7.6v7.1L3 18.7v-6.05Z" />
-                    <path d="M11.6 12.65H21v8.55l-9.4-1.3v-7.25Z" />
-                  </svg>
-                  Windows
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
-                    <circle cx="12" cy="12" r="9.1" strokeWidth="1.7" />
-                    <ellipse cx="12" cy="12" rx="4" ry="9.1" strokeWidth="1.5" />
-                    <path d="M3.3 9.2h17.4M3.3 14.8h17.4" strokeWidth="1.5" />
-                  </svg>
-                  Qualquer navegador
-                </li>
-              </ul>
-              <p className={styles.rodaEmNota}>
-                Abre no navegador, <b>nada pra instalar</b>. Se quiser, dá pra fixar na tela
-                inicial do celular e usar como aplicativo.
-              </p>
-            </div>
-          </div>
-
-          <div className={styles.trustRow} style={{ justifyContent: 'center', marginTop: 20 }}>
-            <span className={styles.trustItem}>
-              <span className={styles.trustCheck}>✓</span> <b>Documentos ilimitados no mês</b>
-            </span>
-            <span className={styles.trustItem}>
-              <span className={styles.trustCheck}>✓</span> Garantia de 7 dias
-            </span>
-            <span className={styles.trustItem}>
-              <span className={styles.trustCheck}>✓</span> Cancele quando quiser
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. PROVA: 3 falas visíveis (as de quem já paga plataforma), o resto no
-          "ver mais", e os números numa linha só. */}
-      <section className={styles.social}>
-        <div className={styles.socialInner}>
-          <h2 className={styles.sectionTitle} data-reveal>
-            Quem já pagava caro em outra plataforma
-            {' '}<strong>explica melhor do que a gente</strong>.
-          </h2>
-
-          {DEPOIMENTOS_NO_AR.length > 0 && (
-            <div
-              id="depoimentos"
-              className={`${styles.depoGrid} ${DEPOIMENTOS_NO_AR.length < 3 ? styles.depoGridPoucos : ''}`}
-            >
-              {/* Os escondidos JA' nascem no HTML (display:none): o useReveal so'
-                  observa o que existe na montagem, e card criado depois ficaria
-                  invisivel pra sempre. Abrir e' tirar a classe. */}
-              {DEPOIMENTOS_NO_AR.map((d, i) => (
-                <article
-                  key={d.nome}
-                  ref={i === DEPOIMENTOS_VISIVEIS ? depoPrimeiroExtra : undefined}
-                  tabIndex={i === DEPOIMENTOS_VISIVEIS ? -1 : undefined}
-                  className={`${styles.depoCard} ${d.destaque ? styles.depoDestaque : ''} ${!depoTodos && i >= DEPOIMENTOS_VISIVEIS ? styles.depoOculto : ''}`}
-                  data-reveal
-                  style={{ transitionDelay: `${0.05 * (i % DEPOIMENTOS_VISIVEIS)}s` }}
-                >
-                  <div className={styles.depoLogo}>
-                    <img
-                      src={d.logo}
-                      alt={`Logo da ${d.empresa || d.nome}`}
-                      width={d.logoW}
-                      height={60}
-                      loading="lazy"
-                    />
-                  </div>
-                  <p className={styles.depoTexto}>{d.texto}</p>
-                  <div className={styles.depoQuem}>
-                    <div className={styles.depoNome}>{d.nome}</div>
-                    <div className={styles.depoEmpresa}>
-                      {[d.empresa, d.cidade].filter(Boolean).join(' · ')}
-                    </div>
-                  </div>
-                </article>
               ))}
-            </div>
-          )}
-
-          {!depoTodos && DEPOIMENTOS_NO_AR.length > DEPOIMENTOS_VISIVEIS && (
-            <div className={styles.depoMaisWrap}>
-              <button
-                type="button"
-                className={styles.depoMais}
-                onClick={abrirDepoimentos}
-                aria-expanded={depoTodos}
-                aria-controls="depoimentos"
-              >
-                Ver mais {DEPOIMENTOS_NO_AR.length - DEPOIMENTOS_VISIVEIS} depoimentos
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
-              </button>
-            </div>
-          )}
-
-          {/* Os números fecham a seção numa linha compacta (ver NUMEROS). */}
-          <ul className={styles.v2Numeros3} data-reveal>
-            {NUMEROS.map((x) => (
-              <li key={x.rotulo}>
-                <b>{x.n}</b>
-                <span>{x.rotulo}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className={styles.provaCta} data-reveal>
-            <button type="button" className={styles.finalCtaBtn} onClick={() => scrollToPlans('provas')}>
-              Quero começar por R$ {PRICE}/mês →
-            </button>
+            </ul>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* 5. ANTES E DEPOIS, em pares: cada linha compara a mesma coisa. Os itens
-          falam do gasto e do uso DELE, nunca do produto alheio (comparação de
-          terceiro exige prova objetiva). */}
-      <section className={`${styles.compare} ${styles.v2Compare}`}>
-        <div className={styles.compareInner}>
-          <h2 className={styles.sectionTitle} data-reveal>
-            O que você paga hoje, <strong>e o que você usa</strong>.
-          </h2>
-
-          <div className={styles.v2Pares} role="table" aria-label="Comparação: plataforma que você já paga e SolarDoc" data-reveal>
-            <div className={styles.v2ParesLinha} role="row">
-              <div className={styles.v2ParesCab} role="columnheader">Na plataforma que você já paga</div>
-              <div className={`${styles.v2ParesCab} ${styles.v2ParesCabAqui}`} role="columnheader">No SolarDoc</div>
-            </div>
-            {PARES.map((p) => (
-              <div className={styles.v2ParesLinha} role="row" key={p.aqui}>
-                <div className={styles.v2ParesHoje} role="cell">{p.hoje}</div>
-                <div className={styles.v2ParesAqui} role="cell">
-                  <span className={styles.v2ParesOk} aria-hidden>✓</span>
-                  {p.aqui}
-                </div>
-              </div>
-            ))}
+        {/* 3. VÍDEO: controles nativos, sem tocar sozinho. Antes do play o navegador
+            baixa a capa e o cabeçalho do arquivo, não o vídeo. */}
+        <section className={styles.bloco}>
+          <div className={styles.largura}>
+            <h2 className={styles.h2} id="video-titulo">
+              Veja funcionando: da conta de luz à proposta em menos de 1 minuto
+            </h2>
+            <video
+              className={styles.video}
+              src={VSL.src}
+              poster={VSL.poster}
+              width={720}
+              height={1280}
+              controls
+              playsInline
+              preload="metadata"
+              aria-labelledby="video-titulo"
+              onPlay={() => vslMarco('play')}
+              onTimeUpdate={(e) => {
+                const v = e.currentTarget;
+                if (v.duration && v.currentTime / v.duration >= 0.5) vslMarco('metade');
+              }}
+              onEnded={() => vslMarco('fim')}
+            />
+            <p className={styles.nota}>
+              Escaneia a conta, gera com a sua marca, manda no WhatsApp. Sem Word, sem planilha.
+            </p>
           </div>
+        </section>
 
-          <p className={styles.compareNota} data-reveal>{NOTA_FAIXA}</p>
-        </div>
-      </section>
-
-      {/* 6. O QUE VEM NA ASSINATURA: diferenciais e módulos fundidos em 4 blocos
-          (eram 6 cards + 4 módulos dizendo a mesma coisa). Só o que o MENSAL
-          libera: Precificação e Inventário são do anual e não entram aqui. */}
-      <section className={`${styles.docs} ${styles.v2Docs}`}>
-        <div className={styles.docsInner}>
-          <h2 className={styles.sectionTitle} data-reveal>
-            O que entra nos <strong>R$ 67 por mês</strong>.
-          </h2>
-
-          {/* Bloco 1 é o PRINCIPAL (direção de 08/12/2026): é o que o cliente elogia
-              nos depoimentos. Grande, com o topo da proposta desenhado como lista
-              (variação do recorte do hero, mesmos números). Os outros três são
-              compactos, numa linha só no desktop. */}
-          <article className={styles.v2Principal} data-reveal>
-            <div className={styles.v2PrincipalTexto}>
-              <div className={styles.diffIcon}><svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M7 15V9M12 15V5M17 15v-3"/></svg></div>
-              <h3 className={styles.v2PrincipalH}>O número escrito em cima</h3>
-              <p className={styles.v2PrincipalP}>
-                O cliente lê o retorno em número, no topo da proposta, sem precisar tirar de um
-                gráfico. Na proposta completa entram também a economia em 25 anos e a geração mês a
-                mês.
+        {/* 4. EXEMPLO DA PROPOSTA */}
+        <section className={styles.bloco}>
+          <div className={styles.largura}>
+            <h2 className={styles.h2}>É isso que chega pro seu cliente</h2>
+            <div className={styles.folha}>
+              <p className={styles.folhaTopo}>SUA EMPRESA SOLAR · Análise financeira</p>
+              <table className={styles.folhaTabela}>
+                <tbody>
+                  {EXEMPLO.map((x) => (
+                    <tr key={x.rotulo}>
+                      <th scope="row">{x.rotulo}</th>
+                      <td>{x.valor}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className={styles.folhaPe}>
+                Exemplo com dados fictícios. Número escrito no topo — seu cliente lê, não interpreta gráfico.
               </p>
             </div>
-            <figure className={styles.v2PrincipalFolha} aria-label="Exemplo do topo da proposta, com dados fictícios">
-              <div className={styles.v2NumerosTopo}>
-                <span className={styles.v2NumerosEmpresa}>{HERO_NUMEROS.empresa}</span>
-                <span className={styles.v2NumerosSelo}>{HERO_NUMEROS.selo}</span>
-              </div>
-              <div className={styles.v2NumerosFaixa}>{HERO_NUMEROS.faixa}</div>
-              <dl className={styles.v2PrincipalLista}>
-                {HERO_NUMEROS.itens.map((it) => (
-                  <div key={it.rotulo} className={it.destaque ? styles.v2PrincipalLinhaDestaque : undefined}>
-                    <dt>{it.rotulo}</dt>
-                    <dd>{it.valor}</dd>
-                  </div>
-                ))}
-              </dl>
-            </figure>
-          </article>
+          </div>
+        </section>
 
-          <div className={styles.v2Secundarios}>
-            <article className={styles.v2Sec} data-reveal>
-              <div className={styles.diffIcon}><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg></div>
-              <div>
-                <h3 className={styles.v2SecH}>Com a sua marca, do celular</h3>
-                <p className={styles.v2SecP}>Logo, cor e CNPJ da sua empresa, e o PDF sai direto pro WhatsApp.</p>
-              </div>
-            </article>
-            <article className={styles.v2Sec} data-reveal style={{ transitionDelay: '0.05s' }}>
-              <div className={styles.diffIcon}><svg viewBox="0 0 24 24"><path d="M8 4h7l4 4v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M15 4v4h4"/><path d="M5 8v11a1 1 0 0 0 1 1h9"/></svg></div>
-              <div>
-                <h3 className={styles.v2SecH}>Contrato, procuração e recibo vêm junto</h3>
-                <p className={styles.v2SecP}>Mais proposta pro banco e vistoria, puxando os dados do cadastro.</p>
-              </div>
-            </article>
-            <article className={styles.v2Sec} data-reveal style={{ transitionDelay: '0.1s' }}>
-              <div className={styles.diffIcon}><svg viewBox="0 0 24 24"><path d="M4 9h16"/><path d="M12 3 4 7v2h16V7z"/><path d="M6 9v8M10 9v8M14 9v8M18 9v8"/><path d="M3 21h18"/></svg></div>
-              <div>
-                <h3 className={styles.v2SecH}>Procuração pra concessionária</h3>
-                <p className={styles.v2SecP}>Com UC, concessionária e os poderes já no lugar.</p>
-              </div>
-              <div className={`${styles.v2Conc} ${styles.v2SecConc}`}>
-                <div className={styles.v2ConcTitulo}>Procurações já geradas para clientes de:</div>
-                {/* Logo em monocromático (filtro do CSS) indica só onde a
-                    procuração já foi usada, não parceria. Quem não tem logo no
-                    projeto vai pelo nome. */}
-                <ul className={styles.v2ConcLista}>
-                  {CONCESSIONARIAS.map((c) => (
-                    <li key={c.nome}>
-                      {c.img ? (
-                        <img
-                          src={c.img}
-                          alt={c.nome}
-                          className={styles.logoConc}
-                          style={{ '--h': `${c.altura}px` } as React.CSSProperties}
-                          height={c.altura}
-                          loading="lazy"
-                        />
-                      ) : (
-                        <span className={styles.v2ConcNome}>{c.nome}</span>
-                      )}
-                    </li>
-                  ))}
+        {/* 5. COMPARAÇÃO */}
+        <section className={styles.bloco}>
+          <div className={styles.largura}>
+            <h2 className={styles.h2}>O que você paga hoje, e o que você usa</h2>
+            <div className={styles.comparar}>
+              <div className={`${styles.card} ${styles.compararHoje}`}>
+                <h3 className={styles.h3}>Na plataforma atual</h3>
+                <ul>
+                  <li>R$ 150 a R$ 300 por mês*</li>
+                  <li>Retorno escondido em gráfico</li>
+                  <li>Contrato e procuração à parte ou no plano caro</li>
+                  <li>Medo de trocar no meio da venda</li>
                 </ul>
               </div>
-            </article>
-          </div>
-
-          <div className={styles.modsCta} data-reveal>
-            <button onClick={() => goToCheckout('modulos')} className={styles.offerBtn} disabled={checkoutLoading}>
-              {checkoutLoading ? 'Abrindo checkout...' : `Assinar por R$ ${PRICE}/mês`}
-            </button>
-            <button type="button" onClick={() => abrirPix('modulos')} className={styles.pixSecBtn}>
-              Pagar no Pix
-            </button>
-            <div className={styles.modsCtaFoot}>
-              Acesso na hora · garantia de 7 dias · cancele quando quiser
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 7. COMO FUNCIONA */}
-      <section className={`${styles.how} ${styles.v2How}`}>
-        <div className={styles.howInner}>
-          <h2 className={styles.sectionTitle} data-reveal>
-            Da conta de luz à proposta no WhatsApp <strong>em 3 passos</strong>.
-          </h2>
-
-          <div className={styles.howGrid}>
-            <div className={styles.howStep} data-reveal>
-              <div className={styles.howNum}>1</div>
-              <h3 className={styles.howH}>Configure a sua marca</h3>
-              <p className={styles.howP}>
-                Sobe a logo, escolhe a cor da empresa e pronto, <b>uma vez só</b>. Todo documento
-                que você gerar já sai com a sua identidade.
-              </p>
-            </div>
-            <div className={styles.howStep} data-reveal style={{ transitionDelay: '0.1s' }}>
-              <div className={styles.howNum}>2</div>
-              <h3 className={styles.howH}>Cadastre o cliente</h3>
-              <p className={styles.howP}>
-                Preenche os dados da venda, ou <b>escaneia a conta de luz</b> e a plataforma puxa o
-                cliente pra você. Sem digitar tudo à mão.
-              </p>
-            </div>
-            <div className={styles.howStep} data-reveal style={{ transitionDelay: '0.2s' }}>
-              <div className={styles.howNum}>3</div>
-              <h3 className={styles.howH}>Gere e envie</h3>
-              <p className={styles.howP}>
-                Escolhe o documento, clica em gerar e <b>manda pro WhatsApp do cliente</b> em PDF.
-                Formatado, com a sua cara, na hora.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 8. O RESULTADO: as folhas de verdade, sem troca automática. */}
-      <section className={styles.telas}>
-        <div className={styles.telasInner}>
-          <h2 className={styles.sectionTitle} data-reveal>
-            É <strong>isso que sai</strong> quando você clica em gerar.
-          </h2>
-          <p className={styles.sectionSub} data-reveal>
-            As duas primeiras são a proposta. Repare na cor: sai com a marca <b>da sua empresa</b>.
-          </p>
-
-          <div className={styles.v2Car} data-reveal>
-            <div className={styles.v2CarPalco}>
-              <div
-                ref={trilhaRef}
-                className={styles.v2CarTrilha}
-                onScroll={aoRolarTrilha}
-                tabIndex={0}
-                role="region"
-                aria-roledescription="carrossel"
-                aria-label="Documentos gerados pelo SolarDoc. Arraste para o lado para ver o próximo."
-              >
-                {TELAS.map((t, i) => (
-                  <figure
-                    key={t.img}
-                    className={styles.v2CarFolha}
-                    aria-roledescription="slide"
-                    aria-label={`${i + 1} de ${TELAS.length}: ${t.titulo}`}
-                  >
-                    <picture>
-                      <source media="(max-width: 760px)" srcSet={t.imgMobile} />
-                      <img
-                        src={t.img}
-                        alt={`${t.titulo} gerado no SolarDoc, com a marca de uma empresa de exemplo`}
-                        width={1400}
-                        height={880}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </picture>
-                  </figure>
-                ))}
+              <div className={`${styles.card} ${styles.compararAqui}`}>
+                <h3 className={styles.h3}>No SolarDoc</h3>
+                <ul>
+                  <li><b>R$ 67 por mês</b></li>
+                  <li>Número escrito em cima: hoje, depois e retorno</li>
+                  <li>Contrato, procuração e recibo inclusos</li>
+                  <li>Testa nas duas, com 7 dias de garantia</li>
+                </ul>
               </div>
-              <button
-                type="button"
-                className={`${styles.v2CarSeta} ${styles.v2CarSetaEsq}`}
-                onClick={() => irParaFolha(slide - 1)}
-                disabled={slide === 0}
-                aria-label="Folha anterior"
-              >
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m15 6-6 6 6 6" /></svg>
-              </button>
-              <button
-                type="button"
-                className={`${styles.v2CarSeta} ${styles.v2CarSetaDir}`}
-                onClick={() => irParaFolha(slide + 1)}
-                disabled={slide === TELAS.length - 1}
-                aria-label="Próxima folha"
-              >
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m9 6 6 6-6 6" /></svg>
-              </button>
             </div>
+            <p className={styles.nota}>
+              *Faixa estimada pela SolarDoc. Os fornecedores não publicam preço; consulte o de cada um.
+            </p>
+          </div>
+        </section>
 
-            <div className={styles.slideLegenda} aria-live="polite">
-              <b>{TELAS[slide].titulo}</b>
-              <span>{TELAS[slide].texto}</span>
-            </div>
+        {/* 6. TRÊS PASSOS */}
+        <section className={styles.bloco}>
+          <div className={styles.largura}>
+            <h2 className={styles.h2}>Em 3 passos, com o cliente na sua frente</h2>
+            <ol className={styles.trio}>
+              {PASSOS.map((p, i) => (
+                <li key={p.titulo} className={styles.card}>
+                  <span className={styles.passoNumero} aria-hidden>{i + 1}</span>
+                  <h3 className={styles.h3}>{p.titulo}</h3>
+                  <p>{p.texto}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
 
-            <div className={styles.v2CarPontos}>
-              {TELAS.map((t, i) => (
-                <button
-                  key={t.img}
-                  type="button"
-                  aria-label={`Ver ${t.titulo}`}
-                  aria-current={i === slide ? 'true' : undefined}
-                  className={`${styles.v2CarPonto} ${i === slide ? styles.v2CarPontoOn : ''}`}
-                  onClick={() => irParaFolha(i)}
-                >
-                  <span aria-hidden />
-                </button>
+        {/* 7. DEPOIMENTOS: só estes 3, nesta ordem */}
+        <section className={styles.bloco}>
+          <div className={styles.largura}>
+            <h2 className={styles.h2}>Quem já pagava caro em outra plataforma explica melhor</h2>
+            <div className={styles.trio}>
+              {DEPOIMENTOS_DA_HOME.map((d) => (
+                <figure key={d.nome} className={`${styles.card} ${styles.depo}`}>
+                  <blockquote>{d.curto}</blockquote>
+                  <figcaption>
+                    <span className={styles.depoMarca}>
+                      <img src={d.logo} alt={d.empresa} width={d.logoW} height={60} loading="lazy" decoding="async" />
+                    </span>
+                    <span>
+                      <b>{d.nome}</b> · {d.empresa} · {d.cidade}
+                    </span>
+                  </figcaption>
+                </figure>
               ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* 9. QUEM FEZ */}
-      <section className={`${styles.founders} ${styles.v2Founders}`}>
-        <div className={styles.foundersInner}>
-          <h2 className={styles.sectionTitle} data-reveal>
-            Feito por dois integradores, <strong>pra proposta que eles mesmos mandam</strong>.
-          </h2>
-
-          <div className={styles.foundersCard} data-reveal>
-            <div className={styles.foundersPeople}>
-              <figure className={styles.founder}>
-                <img src="/founder-thiago.webp" width={128} height={128} alt="Thiago, sócio-fundador do SolarDoc" loading="lazy" />
-                <figcaption>
-                  <span className={styles.founderName}>Thiago</span>
-                  <span className={styles.founderRole}>Sócio-fundador</span>
-                </figcaption>
-              </figure>
-              <figure className={styles.founder}>
-                <img src="/founder-diego.webp" width={128} height={128} alt="Diego, sócio-fundador do SolarDoc" loading="lazy" />
-                <figcaption>
-                  <span className={styles.founderName}>Diego</span>
-                  <span className={styles.founderRole}>Sócio-fundador</span>
-                </figcaption>
-              </figure>
-            </div>
-
-            <div className={styles.foundersText}>
-              <p>
-                A gente é o <b>Thiago e o Diego</b>, irmãos, do Triângulo Mineiro. Trabalhamos com
-                energia solar, e o SolarDoc nasceu de um problema nosso: <b>a venda esfriava
-                esperando papel</b>. Montamos a ferramenta pra usar nas nossas vendas, e depois abrimos
-                pros outros integradores.
-              </p>
-            </div>
+        {/* 8. FUNDADORES */}
+        <section className={styles.bloco}>
+          <div className={styles.largura}>
+            <h2 className={styles.h2}>Feito por dois integradores, pra proposta que eles mesmos mandam</h2>
+            <p className={styles.texto}>
+              A gente é o <b>Thiago e o Diego</b>, irmãos, do Triângulo Mineiro. O SolarDoc nasceu de um
+              problema nosso: <b>a venda esfriava esperando papel</b>. Montamos pra usar nas nossas
+              vendas — depois abrimos pros outros integradores.
+            </p>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* 10. OFERTA, plano único (o anual saiu da vitrine em 19/08/2026; o código
-          dele continua vivo para link direto). O mockup que repetia o do hero saiu. */}
-      <section id="planos" className={styles.plans} style={{ scrollMarginTop: 80 }}>
-        <div className={styles.plansInner}>
-          <h2 className={styles.sectionTitle} data-reveal>
-            Um plano. <strong>R$ 67 por mês.</strong>
-          </h2>
-          <p className={styles.sectionSub} data-reveal>
-            Você paga pela proposta, e contrato, procuração e recibo vêm junto. Documentos
-            ilimitados e sem fidelidade.
-          </p>
-
-          <div className={styles.offerGrid} data-reveal>
-            <div className={styles.offer} data-oferta-cartao>
-              <div className={styles.offerTag}>Mensal</div>
-
-              <div className={styles.offerName}>SolarDoc Pro: mês a mês</div>
-              <div className={styles.offerAnchor}>
-                Software de proposta solar no mercado: <b>R$ 150 a R$ 300/mês*</b>
-              </div>
-              <div className={styles.offerPrice}>
-                <span>R$</span>{PRICE}<small>/mês</small>
-              </div>
-              <div className={styles.offerCobranca}>
-                Cobrado <b>todo mês</b>, R$ {PRICE} por vez. Cartão ou Pix.
-              </div>
-              <div className={styles.offerPerDay}>
-                dá <b>R$ {PRICE_DIA} por dia</b>, menos que o combustível de uma visita
-              </div>
-
-              <button
-                onClick={() => goToCheckout('oferta')}
-                className={styles.offerBtn}
-                data-oferta-assinar
-                disabled={checkoutLoading}
-              >
-                {ctaLabel}
-              </button>
-              <button type="button" onClick={() => abrirPix('oferta')} className={styles.pixSecBtn}>
+        {/* 9. PREÇO. Dois ids de propósito: #preco é o destino dos botões; #planos é
+            usado por login, cadastro, cobrança e pela medição 'section' { precos }. */}
+        <section id="preco" className={`${styles.bloco} ${styles.preco}`}>
+          <div className={styles.largura}>
+            <h2 className={styles.h2}>Um plano. Sem pegadinha.</h2>
+            <div id="planos" className={styles.oferta}>
+              <p className={styles.ofertaMercado}>
+                Software de proposta solar no mercado: <s className={styles.riscado}>R$ 150 a R$ 300/mês*</s>
+              </p>
+              <p className={styles.ofertaPreco}>R$ 67<small>/mês</small></p>
+              <p className={styles.ofertaDia}>
+                R$ 2,23 por dia — menos que o combustível de uma visita. Cartão ou Pix · sem fidelidade
+              </p>
+              <ul className={styles.ofertaLista}>
+                {INCLUSO.map((x) => (
+                  <li key={x}><span aria-hidden>✓</span>{x}</li>
+                ))}
+              </ul>
+              <BotaoCheckout abrindo={checkoutLoading} onAbrir={() => goToCheckout('oferta')} />
+              <button type="button" className={styles.pixLink} onClick={() => abrirPix('oferta')}>
                 Pagar no Pix
               </button>
-              <p className={styles.offerGarantia}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                Garantia de 7 dias: não serviu, devolvemos o valor integral.
+              <p className={styles.micro}>
+                Garantia de 7 dias: não serviu, devolvemos o valor integral, sem perguntas.
               </p>
+            </div>
+            <p className={styles.texto}>
+              <b>Não precisa cancelar a sua.</b> Assina, pega a próxima proposta que cair na sua mão e faz
+              nas duas. Se a nossa não ficar mais fácil do seu cliente entender, o dinheiro volta.
+            </p>
+          </div>
+        </section>
 
-              <div className={styles.offerFoot}>
-                Sem fidelidade: no cartão, cancela sozinho em <b>Minha conta → Gerenciar assinatura</b>.
-                No Pix, cancela no app do seu banco.
-              </div>
-
-              <ul className={styles.offerList}>
-                <li><b>Documentos ilimitados</b>, sem teto no mês</li>
-                <li>Os <b>8 tipos de documento</b> com a sua logo e a sua cor</li>
-                <li>Proposta solar completa pronta pra enviar no WhatsApp</li>
-                <li>Procuração com UC, concessionária e os poderes já no lugar</li>
-                <li>Cadastro de clientes e de prestadores parceiros</li>
-                <li>Escaneia a conta de luz e preenche o cliente sozinho</li>
-                <li><b>Histórico salvo pra sempre</b>: acha qualquer contrato depois</li>
-                <li>Suporte no WhatsApp</li>
-              </ul>
-
-              <p className={styles.v2NotaFaixa}>{NOTA_FAIXA}</p>
+        {/* 10. FAQ: as perguntas moram em ./faq.ts, que também gera o FAQPage dos
+            dados estruturados (app/page.tsx). */}
+        <section className={styles.bloco}>
+          <div className={styles.largura}>
+            <h2 className={styles.h2}>Tira a dúvida. Depois assina.</h2>
+            <div className={styles.faq}>
+              {FAQ.map((f) => (
+                <details key={f.pergunta}>
+                  <summary>{f.pergunta}</summary>
+                  <p>{f.resposta}</p>
+                </details>
+              ))}
             </div>
           </div>
+        </section>
 
-          {/* Uma caixa só (08/12/2026): a garantia aparecia 4 vezes na seção. Fica
-              junto ao botão e aqui, onde responde o medo da MIGRAÇÃO (rodar as duas
-              em paralelo, como o próprio cliente fez). As etiquetas entram no pé
-              dela; "cancela quando quiser" já está no subtítulo e no pé do card, e o
-              suporte no WhatsApp, na lista do card. */}
-          <div className={`${styles.guarantee} ${styles.v2Garantia}`} data-reveal>
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M3 12h13"/><polyline points="12 8 16 12 12 16"/><path d="M20 5v14"/></svg>
-            <div>
-              <b>Não precisa cancelar a sua.</b> Assina, pega a próxima proposta que cair na sua mão e
-              faz nas duas. Se a nossa não ficar mais fácil do seu cliente entender, chama no WhatsApp
-              dentro de 7 dias e a gente devolve o valor integral, sem perguntas.
-              <ul className={styles.v2GarantiaSelos}>
-                <li>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                  Cartão pela Stripe, Pix pelo seu banco
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Os 3 passos são o fluxo real: Stripe → /auth?session= (senha) → empresa → documento. */}
-          <div className={styles.after} data-reveal>
-            <div className={styles.afterTitle}>Depois que você assina</div>
-            <ol className={styles.afterSteps}>
-              <li>
-                <span className={styles.afterNum}>1</span>
-                <div>
-                  <b>Paga</b>: no cartão, pelo checkout da Stripe, ou no Pix, na própria página. Cobrança na hora.
-                </div>
-              </li>
-              <li>
-                <span className={styles.afterNum}>2</span>
-                <div>
-                  <b>Cria sua senha</b>: depois do pagamento, a tela leva você pra isso. Se fechar a
-                  aba, o link chega no seu e-mail (e no WhatsApp, se você informou o número): a conta
-                  é criada paga do mesmo jeito.
-                </div>
-              </li>
-              <li>
-                <span className={styles.afterNum}>3</span>
-                <div>
-                  <b>Sobe a logo e gera</b>: cadastra a empresa uma vez e o primeiro documento
-                  sai com a sua marca.
-                </div>
-              </li>
-            </ol>
-          </div>
-        </div>
-      </section>
-
-      {/* 11. FAQ: as perguntas moram em ./faq.ts, que também gera o FAQPage dos
-          dados estruturados (app/page.tsx). */}
-      <section className={`${styles.faq} ${styles.v2Faq}`}>
-        <div className={styles.faqInner}>
-          <div className={styles.v2FaqCabeca}>
-            <h2 className={styles.sectionTitle} data-reveal>
-              Tira a dúvida. Depois assina.
+        {/* 11. FECHO */}
+        <section className={`${styles.bloco} ${styles.fecho}`}>
+          <div className={styles.largura}>
+            <h2 className={styles.h2}>
+              Faz a próxima proposta aqui. Se não ficar melhor em 7 dias, o dinheiro volta.
             </h2>
+            <BotaoCheckout abrindo={checkoutLoading} onAbrir={() => goToCheckout('final')} />
+            <p className={styles.micro}>
+              R$ 67/mês · acesso na hora · garantia de 7 dias · cancele quando quiser
+            </p>
           </div>
+        </section>
+      </main>
 
-          <div className={styles.faqList}>
-            {FAQ.map((f) => (
-              <details className={styles.faqItem} data-reveal key={f.pergunta}>
-                <summary>{f.pergunta}</summary>
-                <div className={styles.faqAnswer}>{comNegrito(f.resposta)}</div>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 12. CTA FINAL */}
-      <section ref={finalRef} className={styles.finalCta}>
-        <div className={styles.finalCtaInner}>
-          <h2 className={styles.finalCtaTitle} data-reveal>
-            Faz a próxima proposta aqui.{' '}
-            <strong>Se não ficar melhor em 7 dias, o dinheiro volta.</strong>
-          </h2>
-          <p className={styles.finalCtaSub} data-reveal>
-            Você continua com a sua plataforma enquanto compara, e depois decide qual fica.
-          </p>
-          <div data-reveal>
-            <button className={styles.finalCtaBtn} onClick={() => goToCheckout('final')} disabled={checkoutLoading}>
-              {checkoutLoading ? 'Abrindo checkout...' : `Assinar por R$ ${PRICE}/mês`}
-            </button>
-            <button type="button" onClick={() => abrirPix('final')} className={styles.pixSecBtn}>
-              Pagar no Pix
-            </button>
-            <div className={styles.finalCtaFoot}>
-              R$ {PRICE}/mês · acesso na hora · garantia de 7 dias · cancele quando quiser.
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 13. RODAPÉ */}
-      <footer className={styles.footer}>
-        <div className={styles.footerInner}>
-          <div>
-            <strong>SolarDoc Pro</strong> · Gerador de proposta solar · {new Date().getFullYear()}
-          </div>
-          <div className={styles.footerLinks}>
-            <a href={WHATSAPP_GERAL} target="_blank" rel="noopener noreferrer">Suporte WhatsApp</a>
-          </div>
-        </div>
+      {/* O HTML sai do build com o ano do build; na virada do ano o navegador calcula outro. */}
+      <footer className={styles.rodape} suppressHydrationWarning>
+        <strong>SolarDoc Pro</strong> · Gerador de proposta solar · {new Date().getFullYear()}
       </footer>
-
-      {/* 2. BARRA FIXA DE COMPRA (celular). Fica no fim do HTML para não entrar na
-          ordem de leitura antes do conteúdo; `inert` tira os botões do teclado
-          enquanto ela está escondida. */}
-      <div
-        className={`${styles.buyBar} ${styles.v2Barra} ${barraLigada ? styles.buyBarOn : ''}`}
-        inert={!barraLigada}
-        aria-hidden={!barraLigada}
-      >
-        <div className={styles.buyBarInfo}>
-          <b>R$ {PRICE}/mês</b>
-          <span>garantia 7 dias</span>
-        </div>
-        <button
-          type="button"
-          className={styles.buyBarBtn}
-          onClick={() => goToCheckout('barra')}
-          disabled={checkoutLoading}
-        >
-          {checkoutLoading ? 'Abrindo…' : 'Assinar'}
-        </button>
-        <button type="button" className={styles.v2BarraPix} onClick={() => abrirPix('barra')}>
-          Pix
-        </button>
-      </div>
 
       {pixOrigem && (
         <PixAutomaticoModal

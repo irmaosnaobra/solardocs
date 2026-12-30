@@ -1,27 +1,25 @@
 import type { Metadata, Viewport } from 'next';
 import Landing from '@/components/Landing/Landing';
-import { FAQ, semMarcas } from '@/components/Landing/faq';
+import { FAQ } from '@/components/Landing/faq';
 
-// Textos da chefe-copy (home v2, 08/12/2026).
-const TITULO = 'SolarDoc: proposta solar com a sua marca, R$ 67 por mês';
+// Título e descrição do dono (30/12/2026), palavra por palavra. Open Graph e Twitter
+// usam os mesmos dois.
+const TITULO = 'SolarDoc — proposta solar com a sua marca, R$ 67/mês';
 const DESCRICAO =
-  'Gerador de proposta solar com a sua logo, feito no celular. Mostra conta hoje, conta depois e retorno em número. R$ 67 por mês, garantia de 7 dias.';
-const OG_TITULO = 'Você paga o CRM inteiro e só usa a proposta?';
-const OG_DESCRICAO =
-  'No SolarDoc, a proposta solar custa R$ 67 por mês, com a sua marca, feita do celular e com o número escrito em cima. Garantia de 7 dias.';
+  'Gerador de proposta solar com a sua marca, feito no celular. Conta hoje, conta depois e retorno em número. R$ 67/mês, garantia de 7 dias.';
 // 1200×630, desenhada a partir do bloco de números do hero (public/og/home-v2.jpg).
 // Arquivo com nome novo a cada troca: WhatsApp e Facebook guardam a prévia pela URL.
 const OG_IMAGEM = 'https://solardoc.app/og/home-v2.jpg';
 
 export const metadata: Metadata = {
-  title: TITULO,
+  title: { absolute: TITULO },
   description: DESCRICAO,
   // Só na home, nunca no layout: canonical no layout vale para toda rota do app
   // e mandaria o Google tratar cada página como cópia desta.
   alternates: { canonical: 'https://solardoc.app' },
   openGraph: {
-    title: OG_TITULO,
-    description: OG_DESCRICAO,
+    title: TITULO,
+    description: DESCRICAO,
     type: 'website',
     url: 'https://solardoc.app',
     siteName: 'SolarDoc',
@@ -30,8 +28,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: OG_TITULO,
-    description: OG_DESCRICAO,
+    title: TITULO,
+    description: DESCRICAO,
     images: [OG_IMAGEM],
   },
 };
@@ -80,7 +78,7 @@ const DADOS_ESTRUTURADOS = {
       mainEntity: FAQ.map((f) => ({
         '@type': 'Question',
         name: f.pergunta,
-        acceptedAnswer: { '@type': 'Answer', text: semMarcas(f.resposta) },
+        acceptedAnswer: { '@type': 'Answer', text: f.resposta },
       })),
     },
   ],
