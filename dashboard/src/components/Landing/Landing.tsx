@@ -75,8 +75,8 @@ const INCLUSO = [
 
 /* DEPOIMENTOS — prova social de cliente.
 
-   HOME v3 (30/12/2026): na tela entram SO' os 3 de DEPOIMENTOS_DA_HOME, no texto
-   curto do dono. Esta lista de 11 FICA AQUI porque um teste da API le os
+   HOME v3 (30/12/2026, por ordem do dono): 4 na tela (DEPOIMENTOS_NA_TELA) e os
+   outros 7 no botao "Ver mais feedbacks". Um teste da API tambem le os
    `nome: '...'` deste arquivo (api/src/__tests__/agentes5040Conhecimento.test.ts).
 
    ESTE ARQUIVO E' BUNDLE DE CLIENTE. Tudo que estiver neste array VAI PRO
@@ -216,32 +216,52 @@ const DEPOIMENTOS: {
   },
 ];
 
-// Os 3 da tela, na ordem e no texto do dono. Empresa, cidade e imagem da marca vêm
-// da lista acima, pelo nome.
-const DEPOIMENTOS_DA_HOME = [
-  { quem: 'Juliano Grilo',
+// Os 4 da tela, por ordem do dono. Os 3 primeiros saem no texto curto dele; o
+// quarto (sem `curto`) sai com o `texto` da lista acima, inteiro. Empresa, cidade
+// e imagem da marca vêm da lista, pelo nome.
+const DEPOIMENTOS_NA_TELA: { nome: string; curto?: string }[] = [
+  { nome: 'Juliano Grilo',
     curto: 'Pra mim foi um divisor de águas. Primeiro, o preço. E eu só trabalho com a proposta, com os números em cima — gráfico dificulta a mente do cliente.' },
-  { quem: 'Vanderlei',
+  { nome: 'Vanderlei',
     curto: 'Usei três anos outra plataforma. Entre todas que já usei e testei, essa é a que gera propostas mais rapidamente.' },
-  { quem: 'Alessandro Goulart',
+  { nome: 'Alessandro Goulart',
     curto: 'Criava meus orçamentos em planilha. Aqui, com quatro, cinco cliques, monto uma proposta. Recomendo.' },
-].flatMap(({ quem, curto }) => {
-  const d = DEPOIMENTOS.find((x) => x.liberado && x.nome === quem);
-  return d ? [{ ...d, curto }] : [];
-});
+  { nome: 'Lucas Paulino' },
+];
 
-// O botão nos dois lugares que levam ao checkout. O texto não muda enquanto abre
-// (pedido do dono): o estado aparece no giro, no apagado e no aria-busy.
-function BotaoCheckout({ abrindo, onAbrir }: { abrindo: boolean; onAbrir: () => void }) {
+// Os outros 7, na ordem da lista: só entram na tela pelo botão "Ver mais feedbacks".
+const DEPOIMENTOS_DO_BOTAO = DEPOIMENTOS.filter(
+  (d) => d.liberado && !DEPOIMENTOS_NA_TELA.some((x) => x.nome === d.nome),
+);
+
+function CartaoDepoimento({ d, fala }: { d: (typeof DEPOIMENTOS)[number]; fala: string }) {
   return (
-    <button type="button" className={styles.cta} onClick={onAbrir} disabled={abrindo} aria-busy={abrindo}>
+    <figure className={`${styles.card} ${styles.depo}`}>
+      <blockquote>{fala}</blockquote>
+      <figcaption>
+        <span className={styles.depoMarca}>
+          <img src={d.logo} alt={d.empresa || d.nome} width={d.logoW} height={60} loading="lazy" decoding="async" />
+        </span>
+        <span>
+          <b>{d.nome}</b>{d.empresa && ` · ${d.empresa}`} · {d.cidade}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+// Card de preço, cartão de crédito. O texto não muda enquanto abre (pedido do
+// dono): o estado aparece no giro, no apagado e no aria-busy.
+function BotaoCartao({ abrindo, onAbrir }: { abrindo: boolean; onAbrir: () => void }) {
+  return (
+    <button type="button" className={`${styles.cta} ${styles.ctaPagar}`} onClick={onAbrir} disabled={abrindo} aria-busy={abrindo}>
       {abrindo && <span className={styles.giro} aria-hidden />}
-      {CTA}
+      Quero no cartão de crédito
     </button>
   );
 }
 
-// Topo e hero: âncora de verdade, funciona antes do JavaScript carregar. Depois da
+// Topo, hero e fecho: âncora de verdade, funciona antes do JavaScript carregar. Depois da
 // hidratação o clique rola suave e registra o evento.
 function BotaoPreco({ onIr, compacto = false }: { onIr: () => void; compacto?: boolean }) {
   return (
@@ -306,6 +326,7 @@ export default function Landing() {
   }
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [maisFeedbacks, setMaisFeedbacks] = useState(false);
 
   // Pix automático (modal, sem sair da LP). `pixOrigem` é o botão que abriu
   // (oferta, url ou retomada); null = fechado.
@@ -460,6 +481,18 @@ export default function Landing() {
             <h1 className={styles.h1}>
               Você paga o CRM inteiro. <span>E só usa a proposta.</span>
             </h1>
+            {/* Maior imagem da primeira tela: sem lazy. width/height reservam o espaço. */}
+            <picture className={styles.mockup}>
+              <source media="(max-width: 640px)" srcSet="/tela/mockup-plataforma-720.webp" />
+              <img
+                src="/tela/mockup-plataforma-1200.webp"
+                alt="Plataforma SolarDoc no notebook, no tablet e no celular, com a proposta de energia solar com a sua marca."
+                width={1200}
+                height={750}
+                fetchPriority="high"
+                decoding="async"
+              />
+            </picture>
             <p className={styles.sub}>
               {"Proposta clara, com a sua marca, pronta na hora pelo celular — com o retorno escrito em número no topo, direto no WhatsApp do cliente. Você promete 'mando ainda hoje' e manda hoje."}
             </p>
@@ -582,25 +615,29 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 7. DEPOIMENTOS: só estes 3, nesta ordem */}
+        {/* 7. DEPOIMENTOS: 4 na tela e os outros 7 no botão (ordem do dono, 30/12/2026) */}
         <section className={styles.bloco}>
           <div className={styles.largura}>
             <h2 className={styles.h2}>Quem já pagava caro em outra plataforma explica melhor</h2>
-            <div className={styles.trio}>
-              {DEPOIMENTOS_DA_HOME.map((d) => (
-                <figure key={d.nome} className={`${styles.card} ${styles.depo}`}>
-                  <blockquote>{d.curto}</blockquote>
-                  <figcaption>
-                    <span className={styles.depoMarca}>
-                      <img src={d.logo} alt={d.empresa} width={d.logoW} height={60} loading="lazy" decoding="async" />
-                    </span>
-                    <span>
-                      <b>{d.nome}</b> · {d.empresa} · {d.cidade}
-                    </span>
-                  </figcaption>
-                </figure>
-              ))}
+            <div className={styles.depoGrade}>
+              {DEPOIMENTOS_NA_TELA.map(({ nome, curto }) => {
+                const d = DEPOIMENTOS.find((x) => x.liberado && x.nome === nome);
+                return d ? <CartaoDepoimento key={nome} d={d} fala={curto ?? d.texto} /> : null;
+              })}
             </div>
+            <div id="mais-feedbacks" className={styles.depoGrade} tabIndex={-1}>
+              {maisFeedbacks && DEPOIMENTOS_DO_BOTAO.map((d) => <CartaoDepoimento key={d.nome} d={d} fala={d.texto} />)}
+            </div>
+            {!maisFeedbacks && (
+              <button type="button" className={styles.verMais} aria-expanded={false} aria-controls="mais-feedbacks"
+                onClick={() => {
+                  setMaisFeedbacks(true);
+                  // O botão some: o foco segue para os depoimentos que abriram.
+                  requestAnimationFrame(() => document.getElementById('mais-feedbacks')?.focus({ preventScroll: true }));
+                }}>
+                Ver mais feedbacks
+              </button>
+            )}
           </div>
         </section>
 
@@ -634,9 +671,9 @@ export default function Landing() {
                   <li key={x}><span aria-hidden>✓</span>{x}</li>
                 ))}
               </ul>
-              <BotaoCheckout abrindo={checkoutLoading} onAbrir={() => goToCheckout('oferta')} />
-              <button type="button" className={styles.pixLink} onClick={() => abrirPix('oferta')}>
-                Pagar no Pix
+              <BotaoCartao abrindo={checkoutLoading} onAbrir={() => goToCheckout('oferta')} />
+              <button type="button" className={`${styles.cta} ${styles.ctaPagar}`} onClick={() => abrirPix('oferta')}>
+                Quero no Pix
               </button>
               <p className={styles.micro}>
                 Garantia de 7 dias: não serviu, devolvemos o valor integral, sem perguntas.
@@ -671,7 +708,7 @@ export default function Landing() {
             <h2 className={styles.h2}>
               Faz a próxima proposta aqui. Se não ficar melhor em 7 dias, o dinheiro volta.
             </h2>
-            <BotaoCheckout abrindo={checkoutLoading} onAbrir={() => goToCheckout('final')} />
+            <BotaoPreco onIr={() => scrollToPlans('final')} />
             <p className={styles.micro}>
               R$ 67/mês · acesso na hora · garantia de 7 dias · cancele quando quiser
             </p>

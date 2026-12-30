@@ -83,7 +83,7 @@
 }
 .micro { margin-top: 14px; font-size: 14px; }
 
-/* O botão, um só na página inteira. */
+/* O botão de compra: um só estilo na página inteira. */
 .cta {
   position: relative;
   display: inline-flex;
@@ -202,6 +202,8 @@
   text-wrap: balance;
 }
 .h1 span { display: block; color: var(--laranja); }
+.mockup { display: block; max-width: 640px; margin: 20px auto; }
+.mockup img { display: block; width: 100%; height: auto; }
 .sub {
   max-width: 660px;
   margin: 18px auto 0;
@@ -346,6 +348,35 @@
 .trio .card p { margin-top: 8px; color: var(--cinza); }
 
 /* ---------- 7. Depoimentos ---------- */
+/* Flex, e não grid: card que sobra sozinho na última linha fica no meio. */
+.depoGrade {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  max-width: 940px;
+  margin: 0 auto;
+}
+.depoGrade .depo { flex: 0 0 100%; }
+.depoGrade + .depoGrade:not(:empty) { margin-top: 16px; }
+.verMais {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  margin: 24px auto 0;
+  padding: 10px 26px;
+  border: 1px solid rgba(185, 196, 216, 0.45);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--branco);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.verMais:hover { border-color: var(--branco); }
 .depo { display: flex; flex-direction: column; gap: 20px; }
 .depo blockquote { line-height: 1.55; text-wrap: pretty; }
 .depo figcaption {
@@ -360,7 +391,7 @@
   line-height: 1.4;
 }
 .depo figcaption b { color: var(--branco); font-weight: 700; }
-/* As marcas têm fundo claro próprio: a pastilha branca iguala as três. */
+/* As marcas têm fundo claro próprio: a pastilha branca iguala todas. */
 .depoMarca {
   display: flex;
   flex: 0 0 92px;
@@ -413,23 +444,15 @@
 }
 .ofertaLista li { display: flex; gap: 12px; line-height: 1.4; }
 .ofertaLista span { color: var(--verde); font-weight: 800; }
-.pixLink {
-  display: block;
-  min-height: 44px;
-  margin: 6px auto 0;
-  padding: 0 14px;
-  border: 0;
-  background: none;
-  color: var(--cinza);
-  font-family: inherit;
-  font-size: 15px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  cursor: pointer;
-  touch-action: manipulation;
+/* Cartão e Pix: os dois do mesmo tamanho, um embaixo do outro. A fonte encolhe
+   na tela estreita para o rótulo caber em uma linha. */
+.ctaPagar {
+  display: flex;
+  width: 100%;
+  padding: 14px 8px;
+  font-size: clamp(15px, 4.7vw, 19px);
 }
-.pixLink:hover { color: var(--branco); }
-.oferta .micro { margin-top: 6px; }
+.ctaPagar + .ctaPagar { margin-top: 12px; }
 
 /* ---------- 10. FAQ ---------- */
 .faq { display: grid; gap: 12px; max-width: 760px; margin: 0 auto; }
@@ -497,6 +520,9 @@
   .numeros b { flex: none; font-size: 42px; }
   .comparar { grid-template-columns: 1fr 1fr; gap: 20px; }
   .oferta { padding: 36px 40px 30px; }
+  .depoGrade { gap: 20px; }
+  .depoGrade .depo { flex-basis: calc(50% - 10px); }
+  .depoGrade + .depoGrade:not(:empty) { margin-top: 20px; }
   .ofertaLista { width: fit-content; border-top: 0; padding-top: 0; }
   .folha { padding: 30px 32px 26px; }
 }
