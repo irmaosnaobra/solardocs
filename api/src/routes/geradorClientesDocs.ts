@@ -1,6 +1,7 @@
 import { SLOTS_FOTO_ENTREGA } from '../services/gerador/obraDocs';
 import { Router, Request, Response, NextFunction } from 'express';
 import { exigeConsultor } from './geradorDossie';
+import { porteiroDosDocs, lerEmpresaDosDocs } from '../services/gerador/docsParceiro';
 import { ehAdm, ehSocio, nomeSimples, podeVer } from '../services/gerador/solarObras';
 import { podeVerValorDaObra } from '../services/gerador/jornadaDinheiro';
 import { lerAjustes } from '../services/gerador/jornadaDinheiroBanco';
@@ -25,7 +26,7 @@ import {
   CATALOGO, SLOTS_FORA_DO_RELATORIO, SLOTS_DO_TRELLO_AUTO, extDoArquivo, mimeDoKmz, LIMITE_BYTES, LIMITE_TEXTO, LIMITES, ehLinha, codigoDeRota, itemDoCatalogo, mimeServeAoItem, normalizarMime, novoCaminho,
   lerCaminho, comArquivo, semArquivo, comVinculo, motivoSemEspaco, nomesParecidos, dadosSolarPlanilha, dadosVendaSolar, dadosEletroposto,
   equipamentoDaPlanilha, montarRelatorio, assinaturaBate, assinaturaPedeArquivoInteiro, comArquivoMovido, motivoSemEspacoParaMover, TIPOS_FORA_DA_HOMOLOGACAO,
-  limiteDoItem, tetoDaVenda, SLOT_DO_DOSSIE_NA_VENDASOLAR, comArquivosTrocados, semSugestao, SLOTS_COM_DINHEIRO, normalizarLinkLocal, comLink, semLink, SLOT_A_CONFERIR,
+  limiteDoItem, ehLinhaDeEmpresa, tetoDaVenda, SLOT_DO_DOSSIE_NA_VENDASOLAR, comArquivosTrocados, semSugestao, SLOTS_COM_DINHEIRO, normalizarLinkLocal, comLink, semLink, SLOT_A_CONFERIR,
   MIME_XML, LIMITE_XML_BYTES, mimeDoXml, ehDestinoProprio,
   type ArquivoDoc, type Linha, type RegistroDocs, type DocBruto, type DadosHomologacao, type ItemDoc, type SugestaoDoc, type EncaminhadoDoc,
 } from '../services/gerador/docsCliente';
@@ -69,6 +70,10 @@ import { paresDoGerador } from '../services/gerador/linhasGerador';
 //
 // :linha é `solar` ou `eletroposto`. O código aceita `0057`, `57` e `#0057` (o `#` chega como %23) no Solar e o id do
 // card no Eletroposto; a chave e o caminho guardam só dígitos.
+//
+// :linha `parceiro` (empresa do portal NEXUS, código = UUID) e `integrador` (quem só respondeu o quiz, código = id da linha de
+// `eletroposto_parceria`): só lista, envio, registro, PATCH e DELETE do arquivo, e só para sócio
+// (`porteiroDosDocs`, docsParceiro.ts). Empresa que não existe: 404.
 //
 // POSSE é a mesma da ficha da linha e é conferida ANTES de qualquer outra recusa (item, tipo, tamanho): venda
 // inexistente e venda alheia respondem IGUAL (404, mesma mensagem), senão a ordem das recusas revelaria o código.
@@ -209,13 +214,21 @@ function falhou(res: Response, que: string, err: unknown): void {
  * Formato da linha e do código (400), depois a POSSE (404 igual para inexistente e alheia). Devolve null depois de
  * responder. Nada além disto é conferido antes da posse.
  */
-export async function contexto(req: Request, res: Response, linhaFixa?: Linha, opcoes?: { envioPelaJornada?: boolean }): Promise<Ctx | null> {
+export async function contexto(req: Request, res: Response, linhaFixa?: Linha, opcoes?: { envioPelaJornada?: boolean; aceitaEmpresa?: boolean }): Promise<Ctx | null> {
   const { nome, socio } = quem(req);
   const linha = linhaFixa ?? req.params.linha;
   if (!ehLinha(linha)) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return null; }
+  // As linhas de empresa só entram na rota que pede (as que também passam pelo `porteiroDosDocs`): relatório, link e anexador são de venda.
+  if (ehLinhaDeEmpresa(linha) && !opcoes?.aceitaEmpresa) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return null; }
   const codigo = codigoDeRota(linha, req.params.codigo);
   if (!codigo) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return null; }
   try {
+    if (linha === 'parceiro' || linha === 'integrador') {
+      // Quem chegou aqui já passou no porteiro (só sócio); falta a empresa existir.
+      const p = await lerEmpresaDosDocs(linha, codigo);
+      if (!p) { res.status(404).json({ ok: false, error: 'Empresa não encontrada.' }); return null; }
+      return { linha, codigo, nome, socio, cliente: p.empresa };
+    }
     if (linha === 'solar') {
       const s = await vendaSolarDoDono(nome, socio, `#${codigo.padStart(4, '0')}`);
       if (!s) { res.status(404).json({ ok: false, error: MSG_NAO_ACHEI }); return null; }
@@ -496,12 +509,13 @@ async function fecharGanchosDoLote(ctx: Ctx, lote: LoteGanchos): Promise<void> {
 export function mountClientesDocs(router: Router): void {
   const base = [exigeConsultor, semCache];
   // Só os dois POSTs de anexo (o global não os conta): teto por IP ANTES do login, depois o login, depois o teto por pessoa.
-  const envio = [docsEnvioIpLimiter, exigeConsultor, semCache, docsEnvioLimiter];
+  const envio = [docsEnvioIpLimiter, porteiroDosDocs, semCache, docsEnvioLimiter];
+  const doArquivo = [porteiroDosDocs, semCache];   // lista, PATCH e DELETE: as que também atendem as linhas de empresa
 
   // ── Lista ──────────────────────────────────────────────────────────────────
-  router.get('/clientes/:linha/:codigo/docs', ...base, async (req: Request, res: Response) => {
+  router.get('/clientes/:linha/:codigo/docs', ...doArquivo, async (req: Request, res: Response) => {
     // Eletroposto (ordem do dono, 14/12/2026: "pode ser tudo feito por todos"): ver a lista segue a regra do envio (jornada aberta). Fora do eletroposto nada muda.
-    const ctx = await contexto(req, res, undefined, { envioPelaJornada: true });
+    const ctx = await contexto(req, res, undefined, { envioPelaJornada: true, aceitaEmpresa: true });
     if (!ctx) return;
     try {
       await garantirBucketDocs();
@@ -542,7 +556,7 @@ export function mountClientesDocs(router: Router): void {
 
   // ── URL de envio ───────────────────────────────────────────────────────────
   router.post('/clientes/:linha/:codigo/docs/upload-url', ...envio, async (req: Request, res: Response) => {
-    const ctx = await contexto(req, res, undefined, { envioPelaJornada: true });
+    const ctx = await contexto(req, res, undefined, { envioPelaJornada: true, aceitaEmpresa: true });
     if (!ctx) return;
     if (await recusaSolarDoAlocador(ctx, res)) return;
     const b = corpoDe(req);
@@ -584,7 +598,7 @@ export function mountClientesDocs(router: Router): void {
   // ── Registrar o que foi enviado ────────────────────────────────────────────
   router.post('/clientes/:linha/:codigo/docs', ...envio, async (req: Request, res: Response) => {
     const inicioDoPedido = Date.now();
-    const ctx = await contexto(req, res, undefined, { envioPelaJornada: true });
+    const ctx = await contexto(req, res, undefined, { envioPelaJornada: true, aceitaEmpresa: true });
     if (!ctx) return;
     if (await recusaSolarDoAlocador(ctx, res)) return;
     const b = corpoDe(req);
@@ -744,8 +758,8 @@ export function mountClientesDocs(router: Router): void {
   });
 
   // ── Remover ────────────────────────────────────────────────────────────────
-  router.delete('/clientes/:linha/:codigo/docs/:id', ...base, async (req: Request, res: Response) => {
-    const ctx = await contexto(req, res);
+  router.delete('/clientes/:linha/:codigo/docs/:id', ...doArquivo, async (req: Request, res: Response) => {
+    const ctx = await contexto(req, res, undefined, { aceitaEmpresa: true });
     if (!ctx) return;
     const id = String(req.params.id || '');
     if (!/^[0-9a-f-]{36}$/.test(id)) { res.status(400).json({ ok: false, error: MSG_PEDIDO }); return; }
@@ -772,8 +786,8 @@ export function mountClientesDocs(router: Router): void {
 
   // ── Renomear e/ou mover ────────────────────────────────────────────────────
   // Ordem das recusas: formato da linha/código, posse (404 igual), id, `podeRemover`, corpo, item, formato, espaço.
-  router.patch('/clientes/:linha/:codigo/docs/:id', ...base, async (req: Request, res: Response) => {
-    const ctx = await contexto(req, res);
+  router.patch('/clientes/:linha/:codigo/docs/:id', ...doArquivo, async (req: Request, res: Response) => {
+    const ctx = await contexto(req, res, undefined, { aceitaEmpresa: true });
     if (!ctx) return;
     if (await recusaSolarDoAlocador(ctx, res)) return;
     const id = String(req.params.id || '');
@@ -1226,7 +1240,7 @@ function propostaDoPapel(ctx: Ctx, consultorDaProposta: string): boolean {
 
 /** Quem chega às rotas de documentos já passou na posse (dono ou sócio): a regra de remover é a mesma. */
 function podeRemover(ctx: Ctx): boolean {
-  if (ctx.socio) return true;
+  if (ctx.socio || ehLinhaDeEmpresa(ctx.linha)) return true;   // empresa: quem passou no porteiro (só sócio)
   // Venda solar pelo card: a posse já aceitou o vendedor do card, o consultor da venda ligada ou o sócio.
   if (ctx.linha === 'vendasolar') return !!ctx.card;
   return ctx.linha === 'solar' ? !!ctx.solar : podeVer(ctx.nome, String(ctx.card?.vendedor_nome ?? ''));

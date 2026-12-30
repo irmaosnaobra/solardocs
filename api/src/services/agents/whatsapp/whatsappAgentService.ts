@@ -888,7 +888,8 @@ async function excluirOuSilenciarContato(
     .update({ whatsapp_opt_out: true, email_opt_out: true })
     .eq('id', user.id);
 
-  if (ehPagante) {
+  // Conta de integrador com documentos anexados (ou sem como conferir) fica como a do pagante: apagar deixaria os arquivos órfãos.
+  if (ehPagante || await import('../../gerador/docsParceiro').then((m) => m.contaPresaPorDocumentos(user.id)).catch(() => true)) {
     await bloquearContato(phone, motivo, false);
     return { deletado: false };
   }

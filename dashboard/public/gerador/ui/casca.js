@@ -50,6 +50,7 @@
     ],
     /* Folha "Mais". `sair` nao tem id: e o item do rodape que nao e o Atualizar. */
     mais: [
+      { chave: 'nav-integradores', rotulo: 'Integradores Eletroposto' },
       { chave: 'nav-agenda', rotulo: 'Agenda' },
       { chave: 'nav-prospeccao', rotulo: 'Prospecção' },
       { chave: 'nav-cobrancas', rotulo: 'Cobranças' },
@@ -83,6 +84,7 @@
       { sec: 'planilhaSolarSection', titulo: 'Planilha de clientes', area: 'Solar' },
       { sec: 'documentosSolarSection', titulo: 'Documentos', area: 'Solar' },
       { sec: 'eletroSection', titulo: 'Eletroposto', eletro: true },
+      { sec: 'integradoresSection', titulo: 'Integradores Eletroposto' },
       { sec: 'crmSection', titulo: 'CRM', aba: '.crm-subtab.ativo' },
       { sec: 'automacaoSection', titulo: 'Central de Automação', aba: '.auto-tab.ativa, .auto-tab.ativo, .auto-tab.on' },
       { sec: 'redesSection', titulo: 'Redes sociais' }
@@ -98,13 +100,13 @@
     /* Reguas de aba: a ativa e trazida para a vista quando nao cabe. */
     reguas: '.solar-subnav, .eletro-subnav, .eletro-subnav2, .cad-abas, .crm-subnav',
     /* gerador-ir: destino pedido por outra pagina (subapps) -> funcao de navegacao existente. */
-    ir: { inicio: 'navInicio', solar: 'navClientesSolar', eletroposto: 'navEletroposto', crm: 'navCRM', automacao: 'navAutomacao', sair: 'sairGerador', perfil: 'abrirMeuPerfil', 'perfil-equipe': 'abrirPerfisEquipe' },
+    ir: { inicio: 'navInicio', solar: 'navClientesSolar', eletroposto: 'navEletroposto', crm: 'navCRM', integradores: 'navIntegradores', automacao: 'navAutomacao', sair: 'sairGerador', perfil: 'abrirMeuPerfil', 'perfil-equipe': 'abrirPerfisEquipe' },
     /* Ordem da barra lateral do index (a dos subapps repete esta). */
-    barra: ['nav-inicio', 'nav-solar', 'nav-eletroposto', 'nav-agenda', 'nav-crm', 'nav-prospeccao', 'nav-cobrancas', 'nav-parceiros', 'nav-agentes', 'nav-automacao'],
+    barra: ['nav-inicio', 'nav-solar', 'nav-eletroposto', 'nav-integradores', 'nav-agenda', 'nav-crm', 'nav-prospeccao', 'nav-cobrancas', 'nav-parceiros', 'nav-agentes', 'nav-automacao'],
     /* Onde cada item mora. `index`: grava gerador-ir e abre /gerador limpo. `sub`: abre /gerador/<nome>. */
     destinos: {
       'nav-inicio': { index: 'inicio' }, 'nav-solar': { index: 'solar' }, 'nav-eletroposto': { index: 'eletroposto' },
-      'nav-crm': { index: 'crm' }, 'nav-automacao': { index: 'automacao' }, 'sair': { index: 'sair' },
+      'nav-crm': { index: 'crm' }, 'nav-integradores': { index: 'integradores' }, 'nav-automacao': { index: 'automacao' }, 'sair': { index: 'sair' },
       'perfil': { index: 'perfil' }, 'perfil-equipe': { index: 'perfil-equipe' },
       'nav-agenda': { sub: 'agenda' }, 'nav-prospeccao': { sub: 'prospeccao' }, 'nav-cobrancas': { sub: 'cobrancas' }, 'nav-parceiros': { sub: 'parceiros' }, 'nav-agentes': { sub: 'agentes' }
     },
@@ -135,11 +137,17 @@
   /* Fase 0 (04/11/2026): o que so o ADM ve nos menus que a casca monta (folha "Mais", menu do usuario, trilho dos subapps).
      O ADM vem do GET /gerador/perfil (eu.adm). No index, o #app-sidebar e escondido pelo proprio index (data-so-adm). */
   var SO_ADM = { 'nav-prospeccao': 1, 'nav-cobrancas': 1, 'nav-parceiros': 1, 'nav-agentes': 1, 'nav-automacao': 1, 'perfil-equipe': 1 };
+  /* O mesmo para o que so SOCIO ve (eu.socio do perfil; data-so-socio no index). Socio e ADM sao listas separadas no servidor. */
+  var SO_SOCIO = { 'nav-integradores': 1 };
+  /* Quem ve o item: '1' (ADM), 'socio' ou '' (todos). Vai no atributo data-io2-adm. */
+  function trancaDe(k) { return SO_ADM[k] ? '1' : SO_SOCIO[k] ? 'socio' : ''; }
+  function perfilAbre(tranca) { return !tranca || !!(perfilEu && (tranca === 'socio' ? perfilEu.socio : perfilEu.adm)); }
   /* Icones da barra nos subapps (la nao existe #app-sidebar para clonar). Mesmos tracos do index. */
   var NAV_ICONES = {
     'nav-inicio': '<path d="M3 11l9-8 9 8"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-6h4v6"></path>',
     'nav-solar': '<circle cx="12" cy="12" r="4"></circle><line x1="12" y1="2" x2="12" y2="4"></line><line x1="12" y1="20" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="4" y2="12"></line><line x1="20" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"></line><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line>',
     'nav-eletroposto': '<polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polyline>',
+    'nav-integradores': '<path d="M3 21V7l8-4v18"></path><path d="M11 9h10v12"></path><path d="M2 21h20"></path><path d="M6.5 9.5h1M6.5 13.5h1M6.5 17.5h1"></path><path d="M17 12l-2 3.5h3L16 19"></path>',
     'nav-agenda': '<rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
     'nav-crm': '<line x1="6" y1="3" x2="6" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path>',
     'nav-prospeccao': '<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="1" x2="12" y2="4"></line><line x1="12" y1="20" x2="12" y2="23"></line><line x1="1" y1="12" x2="4" y2="12"></line><line x1="20" y1="12" x2="23" y2="12"></line>',
@@ -297,7 +305,7 @@
       b.appendChild(iconeDe(it));
       var r = criar('span'); r.textContent = it.rotulo;
       b.appendChild(r);
-      if (SO_ADM[it.chave]) { b.hidden = true; b.setAttribute('data-io2-adm', '1'); }
+      if (trancaDe(it.chave)) { b.hidden = true; b.setAttribute('data-io2-adm', trancaDe(it.chave)); }
       b.addEventListener('click', function () { fecharFolha(false); acionar(it.chave); });
       lista.appendChild(b);
     });
@@ -409,12 +417,12 @@
     if (el.umNome) el.umNome.textContent = c;
     if (el.umMail) el.umMail.textContent = (perfilEu && perfilEu.email) || '';
     if (el.umPapel) { var p = papelDoPerfil(); el.umPapel.textContent = p; el.umPapel.hidden = !p; }
-    var adm = !!(perfilEu && perfilEu.adm);
-    itensMenu.forEach(function (b) { if (b.getAttribute('data-io2-adm')) b.hidden = !adm; });
+    var abre = function (no) { return perfilAbre(no.getAttribute('data-io2-adm')); };
+    itensMenu.forEach(function (b) { if (b.getAttribute('data-io2-adm')) b.hidden = !abre(b); });
     var fs = el.folha ? el.folha.querySelectorAll('[data-io2-adm]') : [];
-    for (var i = 0; i < fs.length; i++) fs[i].hidden = !adm;
+    for (var i = 0; i < fs.length; i++) fs[i].hidden = !abre(fs[i]);
     var bs = el.barra ? el.barra.querySelectorAll('[data-io2-adm]') : [];
-    for (var j = 0; j < bs.length; j++) bs[j].style.display = adm ? '' : 'none';
+    for (var j = 0; j < bs.length; j++) bs[j].style.display = abre(bs[j]) ? '' : 'none';
   }
   function aplicarPerfil(eu, gravar) {
     if (!eu || !eu.nome) return;
@@ -767,7 +775,7 @@
     MODELO.barra.forEach(function (k) {
       var b = itemBarra(k, rotuloDe(k));
       /* .sb-item tem display:flex no io2.css, entao [hidden] nao basta: estilo na linha, desfeito no pintarUsuario. */
-      if (SO_ADM[k]) { b.setAttribute('data-io2-adm', '1'); b.style.display = 'none'; }
+      if (trancaDe(k)) { b.setAttribute('data-io2-adm', trancaDe(k)); b.style.display = 'none'; }
       b.addEventListener('click', function () { acionar(k); });
       lista.appendChild(b);
     });
@@ -866,7 +874,7 @@
     MODELO.barra.forEach(function (k) {
       var f = modoSub ? null : fonteDe(k);
       if (!modoSub && (!f || !visivel(f))) return;
-      if (modoSub && SO_ADM[k] && !(perfilEu && perfilEu.adm)) return; /* subapp: o trilho nao passa pelo visivel() */
+      if (modoSub && !perfilAbre(trancaDe(k))) return; /* subapp: o trilho nao passa pelo visivel() */
       var r = (f && textoDe(f)) || rotuloDe(k);
       raizes[k] = r;
       add([r], [{ chave: k }], k);

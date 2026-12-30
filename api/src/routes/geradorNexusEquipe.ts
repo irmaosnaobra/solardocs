@@ -19,6 +19,9 @@
 import { Router } from 'express';
 import { supabase } from '../utils/supabase';
 import { exigeEquipeNexus } from '../services/nexus/equipeAuth';
+import { contarDocsDasEmpresas } from '../services/gerador/docsClienteBanco';
+import { mountNexusIntegradores } from './geradorNexusIntegradores';
+import { logger } from '../utils/logger';
 import { calcularNivel } from '../services/nexus/niveis';
 import { emailOportunidadeOferecida } from '../services/nexus/email';
 import { inicioDiaBRT, inicioMesBRT } from '../services/nexus/tempo';
@@ -79,6 +82,7 @@ function contatoValido(v: unknown): { nome: string | null; telefone: string | nu
 
 export function mountNexusEquipe(router: Router): void {
   const equipe = [exigeEquipeNexus, exigePortalLigado];
+  mountNexusIntegradores(router);
 
   // ── Parceiros ──────────────────────────────────────────────────────────────
   router.get('/nexus/equipe/parceiros', ...equipe, rota('GET /nexus/equipe/parceiros', async (_req, res) => {
@@ -132,6 +136,10 @@ export function mountNexusEquipe(router: Router): void {
     const desde30 = new Date(agora - 30 * DIA_MS).toISOString();
     const mesIso = inicioMesBRT().toISOString();
 
+    // Documentos por empresa (linha `parceiro`). Falha só deixa o número em branco: o painel não cai por causa dele.
+    const docs = await contarDocsDasEmpresas('parceiro', parceiros.map((p) => String(p.id)))
+      .catch((e) => { logger.error('nexus-equipe', 'não consegui contar os documentos das empresas', e); return null; });
+
     const lista = parceiros.map((p) => {
       const minhas = propostasDe.get(String(p.user_id)) ?? [];
       const { nivel, progresso } = calcularNivel(entradaDoNivel(p, { logo_base64: temLogo.has(String(p.user_id)) ? 'sim' : null }));
@@ -151,6 +159,7 @@ export function mountNexusEquipe(router: Router): void {
         termo_versao: p.termo_versao ?? null,
         termo_aceito_em: p.termo_aceito_em ?? null,
         montagem_aprovada_em: p.montagem_aprovada_em ?? null,
+        docs_total: docs ? docs.get(String(p.id)) ?? 0 : null,
       };
     });
 

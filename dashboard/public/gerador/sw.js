@@ -1,6 +1,6 @@
 // Service Worker do gerador hospedado em /gerador/ (subpath do dashboard)
 // Scope limitado a /gerador/ pra não interferir no resto do app.
-const CACHE = 'gerador-propostas-v513';
+const CACHE = 'gerador-propostas-v514';
 const PRECACHE = [
   '/gerador/',
   '/gerador/index.html',
@@ -15,6 +15,7 @@ const PRECACHE = [
   '/gerador/jornada-obra.js',
   '/gerador/jornada-posvenda.js',
   '/gerador/jornada-ep.js',
+  '/gerador/integradores.js',
   '/gerador/papeis-solar.js',
   '/gerador/qrcode.js',
   '/gerador/mapa-arrendamento.js',
