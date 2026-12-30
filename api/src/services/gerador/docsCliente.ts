@@ -31,9 +31,12 @@ import { nomeComparavel } from './nomesComparaveis';
 // `vendasolar` (20/10/2026): a venda SOLAR tendo o CARD VENDIDO como centro (código = id do card, como no eletroposto).
 // `solar` segue sendo a venda da planilha mãe (`#NNNN`). As duas convivem: o card e a venda ficam ligados pelo hub
 // (`venda_solar:<card>` no `system_state`, veja `vendaSolarHub.ts`).
-export type Linha = 'solar' | 'eletroposto' | 'vendasolar';
-export const LINHAS: readonly Linha[] = ['solar', 'eletroposto', 'vendasolar'];
-export const ehLinha = (x: unknown): x is Linha => x === 'solar' || x === 'eletroposto' || x === 'vendasolar';
+// Documentos de EMPRESA (não de venda), só para a equipe NEXUS (docsParceiro.ts): `parceiro` = quem está no portal (código = UUID de
+// `nexus_parceiros`); `integrador` = quem só respondeu o quiz (código = id de `eletroposto_parceria`, lado integrador, banco do Gerador).
+export type Linha = 'solar' | 'eletroposto' | 'vendasolar' | 'parceiro' | 'integrador';
+export const LINHAS: readonly Linha[] = ['solar', 'eletroposto', 'vendasolar', 'parceiro', 'integrador'];
+export const ehLinha = (x: unknown): x is Linha => (LINHAS as readonly unknown[]).includes(x);
+export const ehLinhaDeEmpresa = (x: unknown): boolean => x === 'parceiro' || x === 'integrador';
 
 export const LIMITE_BYTES = 50 * 1024 * 1024;
 /** O teto em texto ("50 MB"), derivado de LIMITE_BYTES, para as mensagens não repetirem o número à mão. */
@@ -105,6 +108,18 @@ export interface ItemDoc {
 
 const it = (chave: string, rotulo: string, aceita: Aceita, obrigatorio: boolean, varios = false, etapa?: number): ItemDoc =>
   (etapa === undefined ? { chave, rotulo, aceita, obrigatorio, varios } : { chave, rotulo, aceita, obrigatorio, varios, etapa });
+
+// Os documentos de uma empresa (linhas `parceiro` e `integrador`, o mesmo catálogo). Nenhum é obrigatório: não há portão nem relatório.
+const CATALOGO_EMPRESA: readonly ItemDoc[] = [
+  it('contrato_social', 'Contrato social', 'ambos', false),
+  it('cartao_cnpj', 'Cartão CNPJ', 'ambos', false),
+  it('doc_responsavel', 'Documento do responsável', 'ambos', false),
+  it('comprovante_endereco', 'Comprovante de endereço da empresa', 'ambos', false),
+  it('contrato_nexus', 'Contrato com a NEXUS', 'ambos', false),
+  it('certificados', 'Certificados e registros', 'ambos', false, true),
+  it('fotos_obras', 'Fotos de obras', 'imagem', false, true),
+  it('outros', 'Outros', 'ambos', false, true),
+];
 
 // Os 4 itens de foto que já existem no dossiê (fachada, padrão, disjuntor, medidor) seguem só imagem, como lá.
 // Obrigatório = os documentos e as fotos principais; "outros" nunca é. No eletroposto, procuração e anuência só
@@ -237,6 +252,8 @@ export const CATALOGO: Record<Linha, readonly ItemDoc[]> = {
     // Anexador (05/12/2026): fila de espera dos arquivos subidos em lote. A IA sugere o item, a pessoa confirma e `mover-lote` leva ao lugar certo.
     it(SLOT_A_CONFERIR, 'Para conferir', 'ambos', false, true),
   ],
+  parceiro: CATALOGO_EMPRESA,
+  integrador: CATALOGO_EMPRESA,
 };
 
 /** Os itens do dossiê eletroposto que só a jornada chave na mão usa (13/12/2026). A IA do cadastro não os lê nem os classifica. */
@@ -299,18 +316,23 @@ export const normalizarMime = (m: unknown): string => String(m ?? '').split(';')
 
 // ── Código, chave e caminho ──────────────────────────────────────────────────
 
+const UUID_PARCEIRO = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const RE_CODIGO_PARCEIRO = new RegExp(`^${UUID_PARCEIRO}$`);
+
 /**
- * Código na forma em que a chave e o caminho o guardam: SÓ DÍGITOS. Solar: `#57`, `57` e `0057` são a mesma venda
- * (`0057`). Eletroposto: o id do card, sem zero à esquerda. null = formato inválido.
+ * Código na forma em que a chave e o caminho o guardam: SÓ DÍGITOS (menos `parceiro`). Solar: `#57`, `57` e `0057` são a mesma venda
+ * (`0057`). Eletroposto: o id do card, sem zero à esquerda. Parceiro: o UUID da empresa, em minúsculas. Integrador: o id da linha
+ * do quiz (número). null = formato inválido.
  */
 export function codigoDeRota(linha: Linha, bruto: unknown): string | null {
   const t = String(bruto ?? '').trim();
+  if (linha === 'parceiro') return RE_CODIGO_PARCEIRO.test(t.toLowerCase()) ? t.toLowerCase() : null;
   if (linha === 'solar') {
     if (!/^#?\d{1,6}$/.test(t)) return null;
     const n = Number(t.replace('#', ''));
     return n > 0 ? codigoCanonico(t).replace(/\D/g, '') : null;
   }
-  // Eletroposto e vendasolar: o id do card, sem zero à esquerda.
+  // Eletroposto e vendasolar: o id do card. Integrador: o id da linha de `eletroposto_parceria`. Sem zero à esquerda.
   if (!/^\d{1,12}$/.test(t) || Number(t) <= 0) return null;
   return String(Number(t));
 }
@@ -322,15 +344,17 @@ export function novoCaminho(linha: Linha, codigo: string, mime: string): string 
   return `${linha}/${codigo}/${crypto.randomUUID()}.${EXT_POR_MIME[mime] ?? 'bin'}`;
 }
 
-const RE_CAMINHO = /^(solar|eletroposto|vendasolar)\/(\d{1,12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(jpg|png|webp|pdf|kmz|kml|xml)$/;
+// A pasta do meio é só UUID em `parceiro` e só dígitos nas outras linhas: nunca trocados.
+const RE_CAMINHO = new RegExp(`^(?:(solar|eletroposto|vendasolar|integrador)/(\\d{1,12})|(parceiro)/(${UUID_PARCEIRO}))/(${UUID_PARCEIRO})\\.(jpg|png|webp|pdf|kmz|kml|xml)$`);
 
 /** O caminho INTEIRO tem que casar o formato que o servidor gera. Qualquer outra coisa (`..`, barra extra, outra extensão) é null. */
 export function lerCaminho(caminho: unknown): { linha: Linha; codigo: string; uuid: string; ext: string; mime: string } | null {
   if (typeof caminho !== 'string' || caminho.length > 120) return null;
   const m = RE_CAMINHO.exec(caminho);
   if (!m) return null;
-  const mime = Object.entries(EXT_POR_MIME).find(([, e]) => e === m[4])?.[0] ?? '';
-  return { linha: m[1] as Linha, codigo: m[2], uuid: m[3], ext: m[4], mime };
+  const [linha, codigo, uuid, ext] = [m[1] ?? m[3], m[2] ?? m[4], m[5], m[6]];
+  const mime = Object.entries(EXT_POR_MIME).find(([, e]) => e === ext)?.[0] ?? '';
+  return { linha: linha as Linha, codigo, uuid, ext, mime };
 }
 
 // ── Metadados ────────────────────────────────────────────────────────────────
@@ -1109,6 +1133,8 @@ const DESTINO_DOC: Record<Linha, Record<string, Destino>> = {
     medidor: { secao: 5, tipo: 'medidor' },
     ...COMPLEMENTOS,
   },
+  parceiro: {},   // empresa não tem relatório de engenharia
+  integrador: {},
 };
 /** O documento de quem é o titular ATUAL da conta: só entra quando há troca de titularidade. */
 const SLOT_TITULAR_ATUAL: Partial<Record<Linha, string>> = { eletroposto: 'documento_cedente' };

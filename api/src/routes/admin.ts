@@ -26,6 +26,7 @@ import { buscarConjuntosMeta } from '../services/io/metaConjuntos';
 import { lerTudo, lerFunilQuizSolar } from '../services/io/painelQuizSolar';
 import { lerFunilQuizSolardoc } from '../services/solardoc/painelQuizSolardoc';
 import adminFichasRouter from './adminFichas';
+import { recusaExclusaoComDocumentos } from '../services/gerador/docsParceiro';
 import { sondarRecuperacaoQuiz } from '../services/solardoc/recuperacaoCarla';
 import { vagasDoFrioLinha } from '../services/agents/whatsapp/lineThrottle';
 import { novoAnthropic } from "../utils/anthropicClient";
@@ -76,6 +77,7 @@ router.post('/users/delete-bootstrap', async (req: Request, res: Response): Prom
     }
 
     const deleted: Record<string, number> = {};
+    if (await recusaExclusaoComDocumentos(userId, res)) return;
     for (const t of ['documents', 'clients', 'terceiros', 'company']) {
       const { count } = await supabase.from(t).delete({ count: 'exact' }).eq('user_id', userId);
       deleted[t] = count || 0;
@@ -1720,6 +1722,8 @@ router.post('/users/delete', async (req: Request, res: Response): Promise<void> 
       const { data: u } = await supabase.from('users').select('email').eq('id', userId).single();
       userEmail = u?.email ?? null;
     }
+
+    if (await recusaExclusaoComDocumentos(userId, res)) return;
 
     // Delete em ordem (FK constraints)
     const deleted: Record<string, number> = {};

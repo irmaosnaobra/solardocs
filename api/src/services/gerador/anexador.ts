@@ -103,6 +103,8 @@ const ABERTURA_POR_LINHA: Readonly<Record<Linha, string>> = {
   vendasolar: 'anexado à venda de um sistema de energia solar fotovoltaica no Brasil',
   eletroposto: 'anexado à venda de um carregador de veículo elétrico (eletroposto) no Brasil',
   solar: 'anexado à venda de um sistema de energia solar fotovoltaica no Brasil',
+  parceiro: 'do cadastro de uma empresa parceira no Brasil',   // o Anexador não atende as linhas de empresa; só completam o mapa
+  integrador: 'do cadastro de uma empresa parceira no Brasil',
 };
 
 export function sistemaDoAnexador(candidatos: readonly Candidato[], linha: Linha = 'vendasolar'): string {

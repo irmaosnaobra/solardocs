@@ -179,6 +179,23 @@ export async function gravarDocs(linha: Linha, codigo: string, reg: RegistroDocs
   return Array.isArray(data) && data.length > 0;
 }
 
+/** Quantos documentos cada empresa tem (`docs_cliente:<parceiro|integrador>:<id>`), em lotes de `.in`. Só conta o arquivo cujo caminho é da própria empresa. */
+export async function contarDocsDasEmpresas(linha: 'parceiro' | 'integrador', ids: string[]): Promise<Map<string, number>> {
+  const mapa = new Map<string, number>();
+  const prefixo = chaveDocs(linha, '');
+  for (let i = 0; i < ids.length; i += POR_CONSULTA) {
+    const lote = ids.slice(i, i + POR_CONSULTA);
+    const { data, error } = await supabase.from('system_state').select('key, value').in('key', lote.map((c) => chaveDocs(linha, c)));
+    if (error) throw new ErroDocs(codigoDe(error), 502);
+    for (const l of (data ?? []) as Array<{ key: string; value: unknown }>) {
+      const id = String(l.key).slice(prefixo.length);
+      const meus = lerRegistroDocs(l.value).arquivos.filter((a) => a.caminho.startsWith(`${linha}/${id}/`));
+      mapa.set(id, meus.length);
+    }
+  }
+  return mapa;
+}
+
 /** Vínculos de proposta das vendas pedidas (códigos em dígitos), em lotes de `.in` (nunca LIKE: o `_` é curinga). venda → proposta. */
 export async function lerVinculos(codigos: string[]): Promise<Map<string, string>> {
   const mapa = new Map<string, string>();
