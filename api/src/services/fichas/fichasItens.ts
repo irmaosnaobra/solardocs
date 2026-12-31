@@ -4,7 +4,7 @@
 // Os caminhos do `bruto` (full_price, price, commissions PRODUCER) são os mesmos da função hotmart-fichas (index.ts, `cols()`).
 // ───────────────────────────────────────────────────────────────────────────
 import type { EventoHotmart } from './fichasLeitura';
-import { TRANSACOES_DE_TESTE, etapa, r2, sckDeTeste, type RotuloFichas } from './fichasCatalogo';
+import { TRANSACOES_DE_TESTE, ehProdutoFichas, etapa, r2, sckDeTeste, type RotuloFichas } from './fichasCatalogo';
 import type { StatusItemFichas } from './fichasTipos';
 
 const EV_PAGO = new Set(['PURCHASE_APPROVED', 'PURCHASE_COMPLETE']);
@@ -49,10 +49,11 @@ const sckDoEvento = (e: EventoHotmart): string | null => {
   return s && s !== '[removido]' ? s : null;
 };
 
-/** Aviso de teste: evento_id TESTE-, produto de teste, sck TESTE-/teste- ou a encomenda HP1860152461. */
+/** «Testes sem Stress» é produto de verdade, não é teste.
+ *  Aviso de teste: evento_id TESTE-, produto de teste, sck TESTE-/teste- ou a encomenda HP1860152461. */
 export function ehEventoDeTeste(e: EventoHotmart): boolean {
   const produto = (e.produto ?? '').toLowerCase();
-  return (e.evento_id ?? '').startsWith('TESTE-') || produto.startsWith('produto test') || produto.startsWith('teste')
+  return (e.evento_id ?? '').startsWith('TESTE-') || produto.startsWith('produto test') || (produto.startsWith('teste') && !produto.startsWith('testes sem stress'))
     || sckDeTeste(e.sck_origem) || (e.transacao !== null && TRANSACOES_DE_TESTE.has(e.transacao));
 }
 
@@ -98,8 +99,9 @@ export function agruparItens(eventos: EventoHotmart[]): ItemVenda[] {
   const grupos = new Map<string, EventoHotmart[]>();
   const ordenados = [...semTestes(eventos)].sort((a, b) => ms(a) - ms(b) || a.id - b.id);
   for (const e of ordenados) {
-    if (nomeEvento(e) === EV_CARRINHO || !e.produto || etapa(e.produto, e.order_bump === true) === null) continue;
-    const chave = e.transacao ? `${e.transacao}|${e.produto}` : `aviso:${e.evento_id ?? e.id}`;
+    if (nomeEvento(e) === EV_CARRINHO || !e.produto || etapa(e.produto, e.order_bump === true, e.produto_id) === null) continue;
+    // Pelo id: o nome do produto muda na Hotmart, e o reembolso com o nome novo tem de cair na mesma venda.
+    const chave = e.transacao ? `${e.transacao}|${ehProdutoFichas(e.produto_id) ? e.produto_id : e.produto}` : `aviso:${e.evento_id ?? e.id}`;
     const g = grupos.get(chave);
     if (g) g.push(e); else grupos.set(chave, [e]);
   }
@@ -111,7 +113,7 @@ export function agruparItens(eventos: EventoHotmart[]): ItemVenda[] {
     const pago = g.find((e) => nomeEvento(e) === 'PURCHASE_APPROVED');
     const base = pago ?? [...g].reverse().find((e) => EV_AGUARDA.has(nomeEvento(e)) || EV_CANCELA.has(nomeEvento(e))) ?? g[0];
     const bump = g.some((e) => e.order_bump === true);
-    const rotulo = etapa(base.produto ?? '', bump);
+    const rotulo = etapa(base.produto ?? '', bump, base.produto_id ?? g.find((e) => e.produto_id)?.produto_id);
     if (!rotulo) continue;
     const din = dinheiroDoEvento(base);
     itens.push({
@@ -142,7 +144,7 @@ export function abandonosDoCheckout(eventos: EventoHotmart[]): EventoHotmart[] {
   const saida: EventoHotmart[] = [];
   const ordenados = [...semTestes(eventos)].sort((a, b) => ms(a) - ms(b) || a.id - b.id);
   for (const e of ordenados) {
-    if (nomeEvento(e) !== EV_CARRINHO || etapa(e.produto ?? '', false) !== 'Produto Front') continue;
+    if (nomeEvento(e) !== EV_CARRINHO || etapa(e.produto ?? '', false, e.produto_id) !== 'Produto Front') continue;
     const k = e.comprador ? `${e.comprador}|${e.produto}` : `aviso:${e.evento_id ?? e.id}`;
     if (vistos.has(k)) continue; // vale o primeiro abandono de cada comprador
     vistos.add(k);

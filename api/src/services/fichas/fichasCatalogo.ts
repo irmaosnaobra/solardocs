@@ -52,20 +52,42 @@ export function janelaEmMs(desde: string, ate: string): { inicio: number; fim: n
 
 // ── Rótulos das etapas do funil de produtos (cópia de etapa() e ORDEM da hotmart-fichas) ──────────────────────────
 // Desde 08/12/2026: OB 1 = Inglês (3,90), OB 2 = Revisões como bump (5,90), US 1 = Leitura, DS = Checklist; o Desafio saiu do funil.
-export const ROTULOS_ORDEM = ['Produto Front', 'OB 1', 'OB 2', 'US 1', 'US Revisões', 'DS', 'OF'] as const;
+// Desde 10/12/2026: OB 3 = Conversas em Família e OB 4 = Valores para Crescer (bumps do Premium, 4,90).
+export const ROTULOS_ORDEM = ['Produto Front', 'OB 1', 'OB 2', 'OB 3', 'OB 4', 'US 1', 'US Revisões', 'DS', 'OF'] as const;
 export type RotuloFichas = (typeof ROTULOS_ORDEM)[number];
 
-/** Rótulo do produto, ou null se não for um dos produtos do Fichas na Mão (esses eventos são ignorados). */
-export function etapa(produto: string, bump: boolean): RotuloFichas | null {
+/** O produto antes de olhar o bump: as Revisões (hoje «Testes sem Stress») são OB 2 como bump e US Revisões fora dele. */
+type Familia = Exclude<RotuloFichas, 'OB 2' | 'US Revisões'> | 'Revisões';
+
+/** produto_id da Hotmart de cada produto do Fichas na Mão (os mesmos de PRODUTOS na área de membros). O nome muda, o id não. */
+const PRODUTOS_FICHAS = new Map<string, Familia>([
+  ['9173465', 'Produto Front'], ['9173543', 'Produto Front'], ['9269357', 'Produto Front'], ['9173594', 'OB 1'], ['9173877', 'Revisões'],
+  ['9173884', 'US 1'], ['9173921', 'DS'], ['9173972', 'OF'], ['9214345', 'OB 3'], ['9214385', 'OB 4'],
+]);
+export const ehProdutoFichas = (produtoId: string | null | undefined): boolean => PRODUTOS_FICHAS.has(String(produtoId ?? ''));
+
+/** Reserva para o aviso sem produto_id conhecido. */
+function familiaPeloNome(produto: string): Familia | null {
   const n = produto.toLowerCase();
-  // Front = Básico ou Premium ("Fichas na Mão · ...") e nunca como bump.
-  if (n.startsWith('fichas na mão ·')) return bump ? null : 'Produto Front';
+  // Front = Básico ou Premium ("Fichas na Mão · ...").
+  if (n.startsWith('fichas na mão ·')) return 'Produto Front';
   if (n.includes('inglês no 1.º ciclo')) return 'OB 1';
-  if (n.includes('revisões e minitestes')) return bump ? 'OB 2' : 'US Revisões';
+  if (n.includes('revisões e minitestes') || n.includes('testes sem stress')) return 'Revisões';
+  if (n.includes('conversas em família')) return 'OB 3';
+  if (n.includes('valores para crescer')) return 'OB 4';
   if (n.includes('leitura graduada')) return 'US 1';
   if (n.includes('checklist do período')) return 'DS';
   if (n.includes('desafio 30 dias')) return 'OF';
   return null;
+}
+
+/** Rótulo do produto (pelo produto_id; sem ele, pelo nome), ou null se não for do Fichas na Mão (esses eventos são ignorados). */
+export function etapa(produto: string, bump: boolean, produtoId?: string | null): RotuloFichas | null {
+  const familia = PRODUTOS_FICHAS.get(String(produtoId ?? '')) ?? familiaPeloNome(produto);
+  // O front nunca é bump.
+  if (familia === 'Produto Front') return bump ? null : familia;
+  if (familia === 'Revisões') return bump ? 'OB 2' : 'US Revisões';
+  return familia;
 }
 
 /** Nome do tipo de pagamento da Hotmart no painel. */
