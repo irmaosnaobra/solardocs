@@ -33,7 +33,7 @@ function unicos(eventos: EventoFunil[], filtro: (e: EventoFunil) => boolean): Se
 }
 const nosEventos = (eventos: EventoFunil[], pagina: string, evento: string): Set<string> => unicos(eventos, (e) => e.pagina === pagina && e.evento === evento);
 
-function cabecalho(periodo: string, agora: Date, truncado: boolean): CabecalhoFichas & { inicio: number; fim: number } {
+export function cabecalho(periodo: string, agora: Date, truncado: boolean): CabecalhoFichas & { inicio: number; fim: number } {
   const per = normalizarPeriodo(periodo);
   const { desde, ate } = periodoParaDatas(per, agora);
   return { periodo: per, desde, ate, atualizadoEm: agora.toISOString(), truncado, ...janelaEmMs(desde, ate) };
@@ -209,7 +209,7 @@ function lembrar<T>(chave: string, ler: () => Promise<T>): Promise<T> {
   return lido;
 }
 
-async function lerTudo(periodo: string, agora: Date, comSite: boolean): Promise<Entrada> {
+export async function lerTudo(periodo: string, agora: Date, comSite: boolean): Promise<Entrada> {
   const c = cabecalho(periodo, agora, false);
   // Período inteiro antes da largada: nada a ler.
   if (c.inicio >= c.fim) return { eventosHotmart: [], eventosFunil: [], periodo: c.periodo, agora };

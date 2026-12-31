@@ -173,6 +173,69 @@ describe('rótulos por etapa (cópia de etapa() da hotmart-fichas)', () => {
     expect(etapa('Fichas na Mão sem ponto', false)).toBeNull();
     expect(etapa('Guia das Fichas na Mão · extra', false)).toBeNull();
   });
+
+  it('OB 3, OB 4 e o nome novo das Revisões, por produto_id e, sem ele, pelo nome', () => {
+    for (const [nome, id] of [['Conversas em Família', '9214345'], ['Valores para Crescer', '9214385']]) {
+      const rotulo = id === '9214345' ? 'OB 3' : 'OB 4';
+      expect(etapa(nome, true, id)).toBe(rotulo);
+      expect(etapa(nome, true)).toBe(rotulo);
+      expect(etapa('Nome que mudou', true, id)).toBe(rotulo);
+    }
+    for (const id of ['9173877', null]) {
+      expect(etapa('Testes sem Stress', true, id)).toBe('OB 2');
+      expect(etapa('Testes sem Stress', false, id)).toBe('US Revisões');
+    }
+  });
+
+  it('o produto_id manda sobre o nome; id desconhecido cai no nome; o front nunca é bump', () => {
+    const porId: [string, string][] = [
+      ['9173465', 'Produto Front'], ['9173543', 'Produto Front'], ['9269357', 'Produto Front'], ['9173594', 'OB 1'],
+      ['9173884', 'US 1'], ['9173921', 'DS'], ['9173972', 'OF'],
+    ];
+    for (const [id, rotulo] of porId) expect(etapa('Nome que mudou', false, id)).toBe(rotulo);
+    expect(etapa('Nome que mudou', true, '9173465')).toBeNull();
+    expect(etapa(LEITURA, false, '111')).toBe('US 1');
+    expect(etapa('Curso de outra coisa', false, '111')).toBeNull();
+  });
+});
+
+describe('totais com produto_id', () => {
+  const IDS: Record<string, string> = {
+    [FRONT]: '9173465', 'Fichas na Mão · Premium': '9173543', [INGLES]: '9173594', [REVISOES]: '9173877', [LEITURA]: '9173884', [CHECKLIST]: '9173921',
+  };
+  const ler = async () => {
+    limparCacheFichas();
+    return {
+      resumo: await lerResumoFichas('7dias', AGORA),
+      itens: (await lerVendasFichas('7dias', 100, AGORA)).itens.map((i) => [i.transacao, i.rotulo, i.status, i.eur]),
+    };
+  };
+
+  it('produto já conhecido dá exatamente os mesmos totais, com ou sem produto_id', async () => {
+    cenario();
+    const semId = await ler();
+    for (const l of banco.hotmart) l.produto_id = IDS[l.produto ?? ''] ?? null;
+    expect(banco.hotmart.filter((l) => l.produto_id).length).toBeGreaterThan(5);
+    expect(await ler()).toEqual(semId);
+    expect(banco.consultas.find((c) => c.tabela === 'fichas_hotmart_eventos')?.colunas).toContain('produto_id');
+  });
+
+  it('os produtos novos entram no Resumo e nas Vendas sem mexer nas etapas antigas', async () => {
+    cenario();
+    const antes = await ler();
+    banco.hotmart.push(
+      hotmart({ transacao: 'N1', produto: 'Conversas em Família', produtoId: '9214345', bump: true, eur: 4.9 }),
+      hotmart({ transacao: 'N2', produto: 'Valores para Crescer', produtoId: '9214385', bump: true, eur: 4.9 }),
+      hotmart({ transacao: 'N3', produto: 'Testes sem Stress', produtoId: '9173877', eur: 14.9 }),
+    );
+    const depois = await ler();
+    const etapas = (r: typeof depois) => Object.fromEntries(r.resumo.porEtapa.map((e) => [e.rotulo, e.aprovadas]));
+    expect(etapas(depois)).toEqual({ ...etapas(antes), 'OB 3': 1, 'OB 4': 1, 'US Revisões': etapas(antes)['US Revisões'] + 1 });
+    expect(depois.resumo.itensAprovados).toBe(antes.resumo.itensAprovados + 3);
+    expect(depois.resumo.pedidos).toBe(antes.resumo.pedidos);
+    expect(depois.resumo.faturamento.eur).toBe(78);
+    expect(depois.itens).toHaveLength(antes.itens.length + 3);
+  });
 });
 
 /** Um dia cheio de vendas, testes e visitas. Valores conferidos à mão nos testes abaixo. */
@@ -287,14 +350,14 @@ describe('resumo', () => {
     expect((await lerVendasFichas('7dias', 100, AGORA)).total).toBe(0);
   });
 
-  it('porEtapa traz as 7 linhas na ordem do funil, com o rótulo certo de cada produto', async () => {
+  it('porEtapa traz as 9 linhas na ordem do funil, com o rótulo certo de cada produto', async () => {
     cenario();
     const r = await lerResumoFichas('7dias', AGORA);
-    expect(r.porEtapa.map((e) => e.rotulo)).toEqual(['Produto Front', 'OB 1', 'OB 2', 'US 1', 'US Revisões', 'DS', 'OF']);
-    expect(r.porEtapa.map((e) => e.aprovadas)).toEqual([2, 1, 1, 1, 1, 1, 0]);
+    expect(r.porEtapa.map((e) => e.rotulo)).toEqual(['Produto Front', 'OB 1', 'OB 2', 'OB 3', 'OB 4', 'US 1', 'US Revisões', 'DS', 'OF']);
+    expect(r.porEtapa.map((e) => e.aprovadas)).toEqual([2, 1, 1, 0, 0, 1, 1, 1, 0]);
     expect(r.porEtapa[0]).toEqual({ rotulo: 'Produto Front', aprovadas: 2, eur: 22.8, brl: 103.35 });
     expect(r.porEtapa[2]).toEqual({ rotulo: 'OB 2', aprovadas: 1, eur: 5.9, brl: 24.81 });
-    expect(r.porEtapa[4].rotulo).toBe('US Revisões'); // a mesma Revisões, mas comprada fora do bump
+    expect(r.porEtapa[6].rotulo).toBe('US Revisões'); // a mesma Revisões, mas comprada fora do bump
   });
 
   it('visitas, cliques, abandonos e conversão', async () => {
@@ -352,7 +415,7 @@ describe('resumo', () => {
     limparCacheFichas();
     const v = await lerResumoFichas('7dias', AGORA);
     expect(v).toMatchObject({ visitas: 0, pedidos: 0, conversao: 0, ticketMedioEur: 0, faturamento: { eur: 0, eurSemIva: 0, brl: 0 } });
-    expect(v.porEtapa).toHaveLength(7);
+    expect(v.porEtapa).toHaveLength(9);
   });
 
   it('sem conversão para reais, o brl fica zero e o euro segue', async () => {

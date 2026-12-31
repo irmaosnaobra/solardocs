@@ -3,7 +3,7 @@
 // dashboard/src/app/(dashboard)/admin/hubs/_panels/hubFichas.types.ts: mudou aqui, mude lá.
 // ───────────────────────────────────────────────────────────────────────────
 export type PeriodoFichas = 'hoje' | 'ontem' | '7dias' | '30dias' | 'maximo';
-export type EtapaFichas = 'Produto Front' | 'OB 1' | 'OB 2' | 'US 1' | 'US Revisões' | 'DS' | 'OF';
+export type EtapaFichas = 'Produto Front' | 'OB 1' | 'OB 2' | 'OB 3' | 'OB 4' | 'US 1' | 'US Revisões' | 'DS' | 'OF';
 /** aprovado = pago e não devolvido; aguardando = Multibanco com referência emitida; cancelado = cancelado, expirado ou atrasado;
  *  reembolsado = reembolso ou chargeback; reembolso_pedido = o cliente pediu reembolso (PROTEST) e ainda não foi devolvido. */
 export type StatusItemFichas = 'aprovado' | 'aguardando' | 'cancelado' | 'reembolsado' | 'reembolso_pedido';
@@ -42,7 +42,7 @@ export interface ResumoFichas extends CabecalhoFichas {
   ticketMedioEur: number;
   /** pedidos / visitas, de 0 a 1. */
   conversao: number;
-  /** Na ordem do funil: Produto Front, OB 1, OB 2, US 1, US Revisões, DS, OF. Sempre as 7 linhas. */
+  /** Na ordem do funil: Produto Front, OB 1, OB 2, OB 3, OB 4, US 1, US Revisões, DS, OF. Sempre as 9 linhas. */
   porEtapa: { rotulo: EtapaFichas; aprovadas: number; eur: number; brl: number }[];
   /** Um item por dia do período (dia de São Paulo), com zeros. */
   porDia: { dia: string; visitas: number; cliquesCheckout: number; pedidos: number; eur: number }[];
@@ -129,4 +129,46 @@ export interface FichasPublico {
   idade: AberturaPublicoFichas;
   regiao: AberturaPublicoFichas;
   posicionamento: AberturaPublicoFichas;
+}
+
+/** 'sem_registro' = o app não conhece nenhuma transação da pessoa: não se pode dizer que não entrou. */
+export type EstadoAcessoFichas = 'entrou' | 'nao_entrou' | 'sem_registro';
+
+/** Um comprador (as compras ligadas pela marca, que não sai na resposta) com compra paga no período. */
+export interface LinhaAcessoFichas {
+  /** Transação da primeira compra paga no período. */
+  id: string;
+  /** ISO UTC da primeira compra paga no período. */
+  quando: string;
+  /** Só as compras pagas do período. */
+  compras: { rotulo: EtapaFichas; produto: string }[];
+  /** Pago nas compras do período, com IVA. Null se nenhuma veio em euro. */
+  eur: number | null;
+  estado: EstadoAcessoFichas;
+  contaCriadaEm: string | null;
+  /** Minutos da primeira compra da pessoa até à conta. Null sem conta ou com a conta anterior à compra. */
+  minutosAteConta: number | null;
+  ultimoUsoEm: string | null;
+  ofertasVistas: { oferta: string; vistaEm: string }[];
+  /** Compras pagas, não reembolsadas, feitas depois de criar a conta e até ao fim do período. */
+  upsells: { rotulo: EtapaFichas; produto: string; quando: string; eur: number | null }[];
+}
+
+/** GET /admin/fichas/acessos?period=. */
+export interface AcessosFichas extends CabecalhoFichas {
+  /** false = a função do app não está configurada ou não respondeu: linhas vazias e totais de acesso em null. */
+  disponivel: boolean;
+  totais: {
+    compradores: number;
+    entraram: number | null;
+    /** entraram / (entraram + naoEntraram), de 0 a 1: quem está sem registro fica fora da conta. */
+    pctEntraram: number | null;
+    naoEntraram: number | null;
+    semRegistro: number | null;
+    viramOferta: number | null;
+    compraramUpsell: number | null;
+  };
+  /** CLUB_FIRST_ACCESS no período. O aviso não traz comprador: nunca se liga a uma linha. */
+  primeirosAcessosHotmart: number;
+  linhas: LinhaAcessoFichas[];
 }

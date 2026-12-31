@@ -2,7 +2,7 @@
 // formatos (euro, real, hora de Brasília e de Lisboa) e os nomes que o painel mostra.
 // O contrato campo a campo está em hubFichas.types.ts.
 import type {
-  CabecalhoFichas, EtapaFichas, FichasPublico, FunilFichas, PeriodoFichas, ResumoFichas, StatusItemFichas, VendasFichas,
+  AcessosFichas, CabecalhoFichas, EtapaFichas, FichasPublico, FunilFichas, PeriodoFichas, ResumoFichas, StatusItemFichas, VendasFichas,
 } from './hubFichas.types';
 
 export const PERIODOS: { k: PeriodoFichas; label: string }[] = [
@@ -36,6 +36,14 @@ export function lerPublico(x: unknown): FichasPublico | null {
 export function lerVendas(x: unknown): VendasFichas | null {
   if (!eObj(x) || !temCabecalho(x) || typeof x.total !== 'number') return null;
   return Array.isArray(x.itens) ? (x as unknown as VendasFichas) : null;
+}
+
+const linhaDeAcessoOk = (x: unknown) => eObj(x) && typeof x.estado === 'string' && listas(x, ['compras', 'ofertasVistas', 'upsells']);
+/** Acessos: sem `disponivel` explícito é erro, para nunca mostrar "não entrou" a partir de resposta torta. */
+export function lerAcessos(x: unknown): AcessosFichas | null {
+  if (!eObj(x) || !temCabecalho(x) || typeof x.disponivel !== 'boolean' || !eObj(x.totais)) return null;
+  if (!numero(x.totais.compradores) || !numero(x.primeirosAcessosHotmart)) return null;
+  return Array.isArray(x.linhas) && x.linhas.every(linhaDeAcessoOk) ? (x as unknown as AcessosFichas) : null;
 }
 
 // ── formatos ────────────────────────────────────────────────────────────────
@@ -89,13 +97,15 @@ export const ETAPA_DESC: Record<EtapaFichas, string> = {
   'Produto Front': 'Fichas, Básico ou Premium',
   'OB 1': 'Bump de Inglês',
   'OB 2': 'Bump de Revisões',
+  'OB 3': 'Bump Conversas em Família',
+  'OB 4': 'Bump Valores para Crescer',
   'US 1': 'Upsell de Leitura',
   'US Revisões': 'Revisões como upsell',
   DS: 'Downsell do Checklist',
   OF: 'Desafio 30 dias',
 };
 /** Etapas que o funil de hoje oferece. As outras só aparecem se venderem no período. */
-export const ETAPAS_ATIVAS: EtapaFichas[] = ['Produto Front', 'OB 1', 'OB 2', 'US 1', 'DS'];
+export const ETAPAS_ATIVAS: EtapaFichas[] = ['Produto Front', 'OB 1', 'OB 2', 'OB 3', 'OB 4', 'US 1', 'DS'];
 
 /** Os passos do funil com o nome do jeito que o dono fala. Chave nova cai no rótulo da api. */
 export const PASSO_NOME: Record<string, string> = {

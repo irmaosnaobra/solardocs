@@ -3,7 +3,7 @@
 export interface LinhaHotmart {
   id: number; recebido_em: string; evento_id: string | null; evento: string; criado_hotmart: string | null; produto: string | null; valor: number | null;
   moeda: string | null; pagamento: string | null; status: string | null; transacao: string | null; order_bump: boolean | null;
-  transacao_pai: string | null; pais: string | null; comprador: string | null; bruto: Record<string, unknown> | null;
+  transacao_pai: string | null; pais: string | null; comprador: string | null; bruto: Record<string, unknown> | null; produto_id?: string | null;
 }
 export type LinhaFunil = Record<string, unknown>;
 
@@ -80,6 +80,7 @@ let seq = 0;
 export interface OpcoesHotmart {
   evento?: string; produto?: string; quando?: string; transacao?: string | null; bump?: boolean; pagamento?: string; eur?: number; eurSemIva?: number;
   brl?: number | null; sck?: string | null; semEuro?: boolean; eventoId?: string | null; pai?: string | null; comprador?: string | null; pais?: string;
+  produtoId?: string | null;
 }
 export const FRONT = 'Fichas na Mão · Básico';
 export const INGLES = 'Inglês no 1.º Ciclo · fichas para imprimir';
@@ -94,7 +95,7 @@ export function hotmart(o: OpcoesHotmart): LinhaHotmart {
     id: seq, recebido_em: o.quando ?? '2026-12-08T12:00:00.000Z', evento_id: o.eventoId === undefined ? `ev-${seq}` : o.eventoId, evento: o.evento ?? 'PURCHASE_APPROVED',
     criado_hotmart: null, produto: o.produto ?? FRONT, valor: o.semEuro ? null : (o.eurSemIva ?? 6.42), moeda: 'EUR', pagamento: o.pagamento ?? 'MB_WAY', status: 'APPROVED',
     transacao: o.transacao === undefined ? `HP${seq}` : o.transacao, order_bump: o.bump ?? false, transacao_pai: o.pai ?? null, pais: o.pais ?? 'PT',
-    comprador: o.comprador ?? null,
+    comprador: o.comprador ?? null, produto_id: o.produtoId ?? null,
     bruto: {
       data: {
         purchase: {

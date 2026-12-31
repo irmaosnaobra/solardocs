@@ -11,7 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import api from '@/services/api';
 import type { PeriodoFichas } from './hubFichas.types';
 
-type Rota = 'resumo' | 'funil' | 'vendas' | 'publico';
+type Rota = 'resumo' | 'funil' | 'vendas' | 'publico' | 'acessos';
 type Leitura = { dados: unknown; erro: string; em: number };
 
 type Ctx = {

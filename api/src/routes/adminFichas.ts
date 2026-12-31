@@ -6,6 +6,7 @@
 import { Router, Request, Response } from 'express';
 import { logger } from '../utils/logger';
 import { lerPublicoFichas } from '../services/fichas/fichasPublico';
+import { lerAcessosFichas } from '../services/fichas/fichasAcessos';
 import { lerFunilFichas, lerResumoFichas, lerVendasFichas, limiteValido } from '../services/fichas/fichasPainel';
 
 const router = Router();
@@ -35,6 +36,14 @@ router.get('/vendas', async (req: Request, res: Response): Promise<void> => {
     res.set('Cache-Control', 'no-store');
     res.json(await lerVendasFichas(String(req.query.period || '7dias'), limiteValido(req.query.limite)));
   } catch (err) { falhou(res, 'vendas', err); }
+});
+
+// Quem comprou e já entrou no app (fichas.aioros.app). Sem a função do app, responde 200 com disponivel: false.
+router.get('/acessos', async (req: Request, res: Response): Promise<void> => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json(await lerAcessosFichas(String(req.query.period || '7dias')));
+  } catch (err) { falhou(res, 'acessos', err); }
 });
 
 // O público dos anúncios (gênero, idade, região, posicionamento), direto da Meta. Token sem acesso ou Meta fora: 500 genérico.

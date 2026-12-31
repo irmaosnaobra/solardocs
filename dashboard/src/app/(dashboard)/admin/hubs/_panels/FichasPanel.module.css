@@ -61,6 +61,7 @@
 .destaque b { font-weight: 800; }
 /* O (?) do título: o desenho fica em 15 px, o alvo invisível passa de 32 px. */
 .raiz button[aria-label='Ajuda']::after { top: -12px; bottom: -6px; left: -8px; right: -12px; }
+.raiz button[aria-label='Ajuda']:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 50%; }
 
 /* ── bloco ────────────────────────────── */
 .bloco { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; padding: 18px 20px; margin-top: 14px; min-width: 0; }
@@ -174,6 +175,23 @@
 .vazioCelula { text-align: center; color: var(--color-text-dim) !important; padding: 24px !important; }
 .mais { display: block; width: 100%; margin-top: 10px; min-height: 44px; }
 
+/* ── acessos ──────────────────────────── */
+.acessos { min-width: 860px; }
+.acessos th, .acessos td { padding-left: 9px; padding-right: 9px; }
+.acessos th { white-space: normal; line-height: 1.25; }
+.acessos td { vertical-align: top; }
+.item { display: block; }
+.detalhe { display: block; margin-top: 2px; font-size: 12px; color: var(--color-text-muted); }
+.legendaFiltro { margin: -4px 0 12px; font-size: 13px; color: var(--color-text-muted); }
+@media (min-width: 1001px) {
+  .numerosCinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .numerosCinco { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .numerosCinco > * { grid-column: span 2; }
+  .numerosCinco > :nth-child(n+4) { grid-column: span 3; }
+}
+
 /* selos de status */
 .selo { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
 .selo_bom { background: var(--verde-suave); color: var(--verde); }
@@ -237,6 +255,21 @@
   .vendas td[data-rotulo='Pagamento'] { grid-area: pagamento; } .vendas td[data-rotulo='R$ líquido'] { grid-area: reais; }
   .vendas td[data-rotulo='País'] { grid-area: pais; } .vendas td[data-rotulo='Criativo'] { grid-area: criativo; }
   .raiz .filtros { flex-wrap: wrap; }
+  .raiz .filtrosAcesso { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* acessos: quem e se entrou em cima, o que pagou no meio, o uso embaixo */
+  .acessos { min-width: 0; }
+  .acessos tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 0.2fr) minmax(0, 0.8fr); grid-template-areas: 'quando acesso acesso' 'compras compras pago' 'tempo uso uso' 'ofertas upsell upsell'; }
+  .acessos td.aQuando { grid-area: quando; font-weight: 700; }
+  .acessos td.aAcesso { grid-area: acesso; text-align: right; }
+  .acessos td.aCompras { grid-area: compras; }
+  .acessos td.aPago { grid-area: pago; text-align: right; font-size: 16px; }
+  .acessos td.aTempo { grid-area: tempo; white-space: normal; }
+  .acessos td.aUso { grid-area: uso; }
+  .acessos td.aOfertas { grid-area: ofertas; }
+  .acessos td.aUpsell { grid-area: upsell; }
+  .acessos td.aQuando::before, .acessos td.aAcesso::before, .acessos td.aCompras::before, .acessos td.aPago::before { display: none; }
+  .acessos td.aSome { display: none; }
   .pos { flex-direction: column; align-items: stretch; }
   .posNums { justify-content: space-between; }
   .pares { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

@@ -16,6 +16,7 @@ export interface EventoHotmart {
   evento_id: string | null;
   evento: string | null;
   produto: string | null;
+  produto_id: string | null;
   moeda: string | null;
   pagamento: string | null;
   transacao: string | null;
@@ -36,7 +37,7 @@ export interface EventoHotmart {
 }
 
 const COLUNAS_HOTMART = [
-  'id', 'recebido_em', 'evento_id', 'evento', 'produto', 'moeda', 'pagamento', 'transacao',
+  'id', 'recebido_em', 'evento_id', 'evento', 'produto', 'produto_id', 'moeda', 'pagamento', 'transacao',
   'order_bump', 'transacao_pai', 'pais', 'comprador',
   'eur:bruto->data->purchase->full_price->>value',
   'eur_sem_iva:bruto->data->purchase->price->>value',

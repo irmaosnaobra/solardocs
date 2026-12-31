@@ -1,11 +1,12 @@
 // Tipos das 3 respostas de /admin/fichas/* (hub Produtos, Fichas na Mão), 08/12/2026. Só leitura.
 // Espelho de api/src/services/fichas/fichasTipos.ts: mudou lá, mude aqui.
 // Rotas: GET /admin/fichas/resumo?period=, /funil?period=, /vendas?period=&limite= e /publico?period= (público dos anúncios)
+// e /acessos?period= (quem comprou e já entrou no app)
 // period: hoje | ontem | 7dias | 30dias | maximo (padrão 7dias; valor inválido vira 7dias; nunca antes de 2026-12-07).
 // Dinheiro: eur é euro com IVA (o que o cliente pagou), eurSemIva é sem IVA, brl é o líquido do produtor em reais.
 
 export type PeriodoFichas = 'hoje' | 'ontem' | '7dias' | '30dias' | 'maximo';
-export type EtapaFichas = 'Produto Front' | 'OB 1' | 'OB 2' | 'US 1' | 'US Revisões' | 'DS' | 'OF';
+export type EtapaFichas = 'Produto Front' | 'OB 1' | 'OB 2' | 'OB 3' | 'OB 4' | 'US 1' | 'US Revisões' | 'DS' | 'OF';
 /** aprovado = pago e não devolvido; aguardando = Multibanco com referência emitida; cancelado = cancelado, expirado ou atrasado;
  *  reembolsado = reembolso ou chargeback; reembolso_pedido = o cliente pediu reembolso (PROTEST) e ainda não foi devolvido. */
 export type StatusItemFichas = 'aprovado' | 'aguardando' | 'cancelado' | 'reembolsado' | 'reembolso_pedido';
@@ -44,7 +45,7 @@ export interface ResumoFichas extends CabecalhoFichas {
   ticketMedioEur: number;
   /** pedidos / visitas, de 0 a 1. */
   conversao: number;
-  /** Na ordem do funil: Produto Front, OB 1, OB 2, US 1, US Revisões, DS, OF. Sempre as 7 linhas. */
+  /** Na ordem do funil: Produto Front, OB 1, OB 2, OB 3, OB 4, US 1, US Revisões, DS, OF. Sempre as 9 linhas. */
   porEtapa: { rotulo: EtapaFichas; aprovadas: number; eur: number; brl: number }[];
   /** Um item por dia do período (dia de São Paulo), com zeros. */
   porDia: { dia: string; visitas: number; cliquesCheckout: number; pedidos: number; eur: number }[];
@@ -131,4 +132,42 @@ export interface FichasPublico {
   idade: AberturaPublicoFichas;
   regiao: AberturaPublicoFichas;
   posicionamento: AberturaPublicoFichas;
+}
+
+/** 'sem_registro' = o app não conhece nenhuma transação da pessoa: não se pode dizer que não entrou. */
+export type EstadoAcessoFichas = 'entrou' | 'nao_entrou' | 'sem_registro';
+
+export interface LinhaAcessoFichas {
+  /** Transação da primeira compra paga no período. */
+  id: string;
+  quando: string;
+  /** Só as compras pagas do período. */
+  compras: { rotulo: EtapaFichas; produto: string }[];
+  eur: number | null;
+  estado: EstadoAcessoFichas;
+  contaCriadaEm: string | null;
+  /** Minutos da primeira compra da pessoa até à conta. Null sem conta ou com a conta anterior à compra. */
+  minutosAteConta: number | null;
+  ultimoUsoEm: string | null;
+  ofertasVistas: { oferta: string; vistaEm: string }[];
+  /** Compras pagas e não reembolsadas, feitas depois de criar a conta (até o fim do período). */
+  upsells: { rotulo: EtapaFichas; produto: string; quando: string; eur: number | null }[];
+}
+
+export interface AcessosFichas extends CabecalhoFichas {
+  /** false = a função do app não respondeu: linhas vazias e totais de acesso em null. */
+  disponivel: boolean;
+  totais: {
+    compradores: number;
+    entraram: number | null;
+    /** De 0 a 1, só entre quem tem registro (entraram + naoEntraram). */
+    pctEntraram: number | null;
+    naoEntraram: number | null;
+    semRegistro: number | null;
+    viramOferta: number | null;
+    compraramUpsell: number | null;
+  };
+  /** CLUB_FIRST_ACCESS no período: o aviso não traz comprador. */
+  primeirosAcessosHotmart: number;
+  linhas: LinhaAcessoFichas[];
 }
